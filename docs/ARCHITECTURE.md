@@ -232,7 +232,8 @@ a release: it checks and builds, raises the version, writes `CHANGELOG.md`,
 tags `vX.Y.Z` and moves the `stable` branch to it. The tag's GitHub Action
 makes a GitHub Release and calls every portal's Cloudflare deploy hook, so
 every portal on `stable` rebuilds with it. [RELEASES.md](RELEASES.md) has all
-of it.
+of it; what portals rely on, so a release doesn't break them, is
+[COMPATIBILITY.md](COMPATIBILITY.md).
 
 | A change to | Reaches the live site when |
 | --- | --- |

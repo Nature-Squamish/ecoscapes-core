@@ -87,6 +87,10 @@ To see a real portal's preview built with your work before a release, push
 
 ## The rules that keep portals safe
 
+What portals rely on, what counts as breaking them, and how to change
+something in two steps instead: [COMPATIBILITY.md](COMPATIBILITY.md). Read it
+before changing a setting, a portal file, a file format or an address.
+
 - **No organisation's content in the core.** Not its words, layers, media,
   logo or address. If code needs something that differs by portal, it's a
   setting in `portal.md` or a file in the portal, with a default

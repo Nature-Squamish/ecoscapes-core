@@ -10,6 +10,7 @@ Start with **How it works**, then go to the guide for what you're doing.
 | [NEW-PORTAL.md](NEW-PORTAL.md) | Set up a new portal, start to finish: accounts, repo, area, look, layers, content, deploy, domain, go-live |
 | [RUNNING-A-PORTAL.md](RUNNING-A-PORTAL.md) | Make everyday changes to a live portal, watch it, renew tokens, and fix things when they go wrong |
 | [RELEASES.md](RELEASES.md) | Get core changes to every portal: channels, `npm run release`, deploy hooks, holding back, rolling back |
+| [COMPATIBILITY.md](COMPATIBILITY.md) | Keep portals working when the core changes: what portals rely on, what's breaking, changing things safely, checks before and after a release |
 | [DEVELOPING.md](DEVELOPING.md) | Work on the core: your Mac's layout, dev servers, branches, checks, and the rules that keep portals safe |
 
 ## Reference

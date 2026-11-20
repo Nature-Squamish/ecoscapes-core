@@ -74,6 +74,13 @@ Then on GitHub, the tag starts `.github/workflows/release.yml`
 Afterwards, check each portal's new deploy in Cloudflare (its log says
 `version 2.4.0`), and the version line at the top of its pages.
 
+### Breaking changes
+
+A change that makes a portal have to change something is `major`, and most
+can be made in two non-breaking steps instead. What counts, how, and the
+checks before and after every release (including building Nature Squamish's
+portal, which uses more than the example does): [COMPATIBILITY.md](COMPATIBILITY.md).
+
 ### Write commits for the notes
 
 The notes are the commits' first lines, so make each one say what changed for
