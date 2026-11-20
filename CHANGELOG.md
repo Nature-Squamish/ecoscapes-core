@@ -2,6 +2,11 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.2.1 (2026-11-20)
+
+- Docs: every new portal needs its deploy hook; making it and its secret in one go from Terminal
+- Docs: the portal plan, deploy proposal and layer simplification plan taken out (done; ARCHITECTURE and RELEASES say how it works)
+
 ## v2.2.0 (2026-11-20)
 
 - Docs for the two-repo setup: docs/README.md (which to read), ARCHITECTURE (how core, portals, Cloudflare, R2 and GitHub fit), NEW-PORTAL rewritten start to finish (template repo to go-live), RUNNING-A-PORTAL (everyday changes, watching, tokens, troubleshooting), RELEASES, DEVELOPING; FILES, COMMANDS and the READMEs brought up to date; PORTAL-PLAN and PORTAL-DEPLOY marked as history
