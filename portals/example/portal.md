@@ -2,7 +2,7 @@
 # A demo portal: what a new organisation's portal starts as, and what the
 # core is tested with. Its area is a small box round the Squamish valley so
 # it can use three of Nature Squamish's openly licensed layers (their
-# tiles are already on the tile host). Build it with
+# tiles are already in Nature Squamish's bucket). Build it with
 #   PORTAL_DIR=portals/example npm run dev
 # Everything here is made up but the data: "Example Watershed Society" is
 # not a real organisation.
@@ -24,11 +24,15 @@ bear:
 # them to (bucket:) and the folder in it (folder:). With no host:, the site
 # serves them itself at /map-files/ (the bucket bound to its Pages project as
 # TILES); host: names a custom domain on the bucket instead. This demo's
-# layers are copies of Nature Squamish's entries (layers.json), read from its
-# tile domain as they are there: it builds and uploads none.
+# layers are copies of Nature Squamish's entries (layers.json), read from
+# Nature Squamish's bucket (ecoscapes) as they are there: it builds and
+# uploads none. Your own portal names its own bucket.
 tiles:
-  host: https://tiles.example.org
+  bucket: ecoscapes
   folder: v2/
+# The portal's own address once deployed: its canonical address, and where
+# `npm run dev` reads the map files from (its /map-files/).
+site: https://ecoscapes-portal-demo.pages.dev
 # EcoTours and EcoSites: there's no report template (so no EcoProfiles). EcoPLAN, the Data Sandbox, is switched off,
 # as one open layer is too few to plan with.
 modules: { ecoplan: false }

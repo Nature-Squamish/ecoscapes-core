@@ -23,7 +23,8 @@
     "upload": "python3 shared/tools/layer.py upload --all",
     "layers": "python3 shared/tools/layers-app/server.py",
     "test:sandbox": "node ecoplan/tools/test-sandbox.mjs",
-    "bench:sandbox": "node ecoplan/tools/bench-sandbox.mjs"
+    "bench:sandbox": "node ecoplan/tools/bench-sandbox.mjs",
+    "release": "python3 shared/tools/release.py"
   },
   "dependencies": {
     "@codemirror/lang-markdown": "^6.5.2",

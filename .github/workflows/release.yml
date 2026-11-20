@@ -1,0 +1,51 @@
+# A release of the core (shared/tools/release.py pushes a vX.Y.Z tag):
+#  1. a GitHub Release, with that version's notes from CHANGELOG.md;
+#  2. every portal's Cloudflare Pages deploy hook called, so each portal whose
+#     core.json says "stable" rebuilds with the new release.
+#
+# Each portal's deploy hook is one repository secret here, named
+# DEPLOY_HOOK_<PORTAL> (DEPLOY_HOOK_NATURE_SQUAMISH, DEPLOY_HOOK_DEMO, ...):
+# in the portal's Pages project, Settings, Builds, Deploy hooks, Add (branch
+# main); then in this repo, Settings, Secrets and variables, Actions, New
+# repository secret. A portal on another Cloudflare account works the same.
+# docs/RELEASES.md has the whole of it.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: GitHub Release with this version's notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          awk -v tag="$TAG" '$0 ~ "^## "tag" " {on=1; next} /^## v/ {on=0} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "Release $TAG" > notes.md
+          gh release create "$TAG" --title "$TAG" --notes-file notes.md --verify-tag
+
+      - name: Rebuild every portal on stable
+        env:
+          SECRETS: ${{ toJSON(secrets) }}
+        run: |
+          names=$(echo "$SECRETS" | jq -r 'keys[] | select(startswith("DEPLOY_HOOK_"))')
+          if [ -z "$names" ]; then echo "No DEPLOY_HOOK_ secrets: no portal to rebuild."; exit 0; fi
+          failed=0
+          for n in $names; do
+            url=$(echo "$SECRETS" | jq -r --arg n "$n" '.[$n]')
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$url")
+            echo "$n: HTTP $code"
+            case "$code" in 2*) ;; *) failed=1 ;; esac
+          done
+          exit $failed
