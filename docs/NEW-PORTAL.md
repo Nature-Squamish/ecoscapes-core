@@ -258,8 +258,8 @@ data:
 
 ```json
 {
-  "EcoScapes-Zenodo": "~/Library/CloudStorage/…/EcoScapes-Zenodo",
-  "Biosphere-Data": "~/Library/CloudStorage/…/Biosphere-Data"
+  "EcoScapes-Zenodo": "/path/to/EcoScapes-Zenodo",
+  "Biosphere-Data": "/path/to/Biosphere-Data"
 }
 ```
 

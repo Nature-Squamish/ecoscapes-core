@@ -141,7 +141,7 @@ tiles.example.org. Each step is also an npm script.
 3. `npm run build:layers` (`shared/tools/layer.py`) -- every data layer, from
    the GeoTIFFs in EcoScapes-Zenodo on the Drive (read only). `portal.md`'s
    `data: source:` names it, and `~/.config/ecoscapes/sources.json` says where
-   it is on your machine (`{"EcoScapes-Zenodo": "~/Library/CloudStorage/…"}`);
+   it is on your machine (`{"EcoScapes-Zenodo": "/path/to/the/GeoTIFFs"}`);
    `$ECOSCAPES_DATA` overrides it. Layers name their GeoTIFF by file name, found
    anywhere in that folder: one file of values a layer, and one a year for a layer with
    years. How it gets from GeoTIFF to PMTiles is at the top of the script.
