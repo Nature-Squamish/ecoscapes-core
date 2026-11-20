@@ -83,7 +83,25 @@ going out.
 
 ## Adding a portal to releases
 
-Once, per portal (step 13 of [NEW-PORTAL.md](NEW-PORTAL.md)):
+**Once for every new portal** (step 13 of [NEW-PORTAL.md](NEW-PORTAL.md)).
+Without its hook, a portal on `stable` isn't rebuilt by a release; it only
+picks up the new core on its next push. From Terminal, both halves at once:
+
+```sh
+source ~/.config/ecoscapes/<id>.env
+P=ecoscapes-portal-<id>        # the Pages project
+API="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$P/deploy_hooks"
+H=$(curl -s -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+  "$API" --data '{"name":"core release","branch":"main"}' | python3 -c "import json,sys; print(json.load(sys.stdin)['result']['hook_id'])")
+printf '%s' "https://api.cloudflare.com/client/v4/pages/webhooks/deploy_hooks/$H" \
+  | gh secret set DEPLOY_HOOK_<ID> -R Nature-Squamish/ecoscapes-core
+gh secret list -R Nature-Squamish/ecoscapes-core       # DEPLOY_HOOK_<ID> is there
+```
+
+The hook's address is never shown. `<ID>` is the portal's id in upper case
+with underscores: `DEPLOY_HOOK_BIOSPHERE`.
+
+Or by hand:
 
 1. The portal's Pages project: *Settings*, *Builds*, *Deploy hooks*, *Add
    deploy hook*: name `core release`, branch `main`. Copy the URL.

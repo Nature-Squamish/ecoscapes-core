@@ -516,7 +516,30 @@ preview address (`dev.ecoscapes-portal-<id>.pages.dev`) built with
 
 ## 13. Join the releases
 
-So that every release of the core rebuilds this portal:
+**Every new portal needs this, once.** Without it, a release of the core
+doesn't rebuild the portal: it would only get the new core on its next push.
+
+A deploy hook is a secret address that starts a build of the portal. It's
+made in the portal's Pages project, and its address is kept as a secret in
+the core's GitHub repo, where the release Action calls it. Both at once, from
+Terminal (with the portal's Cloudflare token from step 6, and `gh` signed in
+as someone who can change the core repo's settings):
+
+```sh
+source ~/.config/ecoscapes/<id>.env
+P=ecoscapes-portal-<id>        # the Pages project
+API="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$P/deploy_hooks"
+H=$(curl -s -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+  "$API" --data '{"name":"core release","branch":"main"}' | python3 -c "import json,sys; print(json.load(sys.stdin)['result']['hook_id'])")
+printf '%s' "https://api.cloudflare.com/client/v4/pages/webhooks/deploy_hooks/$H" \
+  | gh secret set DEPLOY_HOOK_<ID> -R Nature-Squamish/ecoscapes-core
+gh secret list -R Nature-Squamish/ecoscapes-core       # DEPLOY_HOOK_<ID> is there
+```
+
+The hook's address is never shown. `<ID>` is the portal's id in upper case
+with underscores: `DEPLOY_HOOK_BIOSPHERE`.
+
+Or by hand:
 
 1. In the Pages project: *Settings*, *Builds* (or *Builds & deployments*),
    *Deploy hooks*, *Add deploy hook*: name `core release`, branch `main`.
@@ -568,7 +591,7 @@ Nothing is uploaded again. To go back, take the `host:` line out.
 - [ ] The footer's organisation, contact and licence are right.
 - [ ] The app's names are right (install it on a phone: *Add to Home Screen*).
 - [ ] `site:` is the live address.
-- [ ] The deploy hook is in the core (step 13).
+- [ ] The deploy hook is in the core (step 13): `gh secret list -R Nature-Squamish/ecoscapes-core` lists `DEPLOY_HOOK_<ID>`.
 - [ ] At least two people own their GitHub organisation; you're an
       administrator on their Cloudflare.
 - [ ] `CORE_TOKEN`'s expiry is in a diary.
