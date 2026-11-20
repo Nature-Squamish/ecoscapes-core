@@ -1,0 +1,40 @@
+---
+// In short: The foot of the pages that scroll (Stories, the posts list, Bugs):
+// whose portal it is, how to reach them, the licence line, and EcoScapes's
+// own line, which is the same in every portal. From portal.md's org: and
+// licence:; a portal that names no org gets just EcoScapes's line. The pages that fill the screen (the
+// Map, a tour, the Sandbox, the Director) have none.
+import { portalOrg } from '../brand/brand.mjs';
+
+const org = portalOrg();
+/** EcoScapes's own: whose project it is. The same in every portal. */
+const CORE = { org: 'Nature Squamish', url: 'https://naturesquamish.ca' };
+// Nature Squamish's own portal says it once, in EcoScapes's line.
+const own = org.name && org.name !== CORE.org;
+// An email address, or a page with a form on it.
+const contact = org.contact && (org.contact.includes('@') && !org.contact.includes('/') ? `mailto:${org.contact}` : org.contact);
+---
+<footer class="site-foot">
+  <div class="in">
+    {(own || contact) && (
+      <p class="org">
+        {own && <>A portal of {org.url ? <a href={org.url}>{org.name}</a> : org.name}</>}
+        {own && contact && ' · '}
+        {contact && <a href={contact}>Get in touch</a>}
+      </p>
+    )}
+    <p class="built">Powered by EcoScapes – <a href={CORE.url}>a {CORE.org} Project</a></p>
+    {org.licence && <p class="licence">{org.licence}</p>}
+  </div>
+</footer>
+
+<style>
+  /* Quiet: a rule across, small dim words, the brand's own colours. */
+  .site-foot { border-top: 1px solid var(--brand-line); background: var(--brand-bg); color: var(--brand-ink-dim); font: 400 14px/1.6 var(--brand-font); }
+  .in { max-width: 60rem; margin: 0 auto; padding: 22px 16px calc(var(--safe-b, 0px) + 26px); display: flex; flex-wrap: wrap; gap: 6px 24px; align-items: baseline; justify-content: space-between; }
+  p { margin: 0; }
+  .licence { flex-basis: 100%; order: 3; font-size: 13px; }
+  a { color: var(--brand-ink); text-decoration: underline; text-decoration-color: var(--brand-line); text-underline-offset: 3px; }
+  a:hover { text-decoration-color: var(--brand-accent); }
+  a:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; border-radius: 2px; }
+</style>

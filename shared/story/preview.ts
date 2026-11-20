@@ -1,0 +1,146 @@
+// In short: The director's side of a story page in preview: the story being
+// written (kept in this browser by the director) drawn in place of the page's
+// own before its script starts, and the messages between the page and the
+// director around it -- where the reader is, what's wrong with the story,
+// and the director asking it to go somewhere.
+import { areaOf, mapProblems, storyConfig, viewOf, type ShownView } from './views';
+import { esc, paras, parseStory, slug, type Problem, type Step } from './parse';
+import { renderBeats, renderRail, storyModel } from './render';
+
+/** The story being written, as the director keeps it in this browser. */
+export const DRAFT_KEY = 'ecoscapes-director-draft';
+export type Draft = { name: string; text: string; saved: number };
+export function readDraft(): Draft | null {
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null');
+    return d && typeof d.text === 'string' ? d : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Where the preview picks up after it's redrawn: the step, and the camera
+ *  exactly, from its address (?at=12&cam=lng,lat,zoom,pitch,bearing). */
+export type Resume = { at: number; cam?: { center: [number, number]; zoom: number; pitch: number; bearing: number } };
+export function readResume(): Resume | null {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('at')) return null;
+  const c = q.get('cam')?.split(',').map(Number);
+  return {
+    at: Number(q.get('at')),
+    cam: c && c.length === 5 && !c.some(isNaN) ? { center: [c[0], c[1]], zoom: c[2], pitch: c[3], bearing: c[4] } : undefined,
+  };
+}
+
+/** Messages to the director around the preview. */
+export type FromPreview =
+  | { type: 'ready' }
+  | { type: 'problems'; problems: Problem[] }
+  | { type: 'where'; at: number; line: number; cam: string }
+  | { type: 'key'; key: string }
+  | { type: 'view'; line: number; text: string }
+  | { type: 'directing'; on: boolean; where: string; view: string }
+  /** A closer look's pin placed (a click) or dragged on the map, for its
+   *  pin: line; `done` once it's let go. */
+  | { type: 'pin'; at: [number, number]; done: boolean }
+  /** An area being drawn on the map (area.ts): its corners or its label's
+   *  place, `done` once let go. */
+  | { type: 'area'; area?: [number, number][]; labelAt?: [number, number]; done: boolean };
+
+/** What a redraw would change, beyond words and views: everything parsed but
+ *  the paragraphs, where each heading sits in the file, each card's camera
+ *  (place, tilt, turn, framing, turning) and its pin or area (the closer
+ *  looks' are all in cfg.looks, put in afresh). Two texts with the same
+ *  shape differ only in those, which wordsInPlace puts on the page without
+ *  drawing it again. */
+export function storyShape(text: string) {
+  const { steps } = parseStory(text);
+  return JSON.stringify(steps.map(({ text: _t, line: _l, at: _a, pitch: _p, bearing: _b, centre: _c, orbit: _o, orbitDir: _od, pin: _pin, area: _ar, boundary: _bd, label: _lb, labelAt: _la, labelStyle: _ls, pins, ...s }) =>
+    ({ ...s, pins: pins?.map(({ text: _p, line: _pl, pin: _pin, area: _ar, boundary: _bd, label: _lb, labelAt: _la, labelStyle: _ls, ...q }) => q) })));
+}
+export const tellDirector = (m: FromPreview) => parent !== window && parent.postMessage(m, location.origin);
+
+function tellProblems(steps: Step[], problems: Problem[], conf: ReturnType<typeof storyConfig>, layers: Record<string, { sample?: unknown; years?: number[] }>, schemes: string[]) {
+  const countable = new Set(Object.entries(layers).filter(([, l]) => l.sample).map(([id]) => id));
+  problems.push(...mapProblems(steps, conf.steps, new Set(Object.keys(layers)), schemes, countable, Object.fromEntries(Object.entries(layers).map(([id, l]) => [id, l.years ?? []]))));
+  tellDirector({ type: 'problems', problems: problems.sort((a, b) => a.line - b.line) });
+}
+
+/** The draft's words put on the page as it is, the map left alone: each
+ *  card's paragraphs, the closer looks' words and where each card's heading
+ *  now sits in the file (in cfg, the page's own config, changed in place).
+ *  Only for a draft with the same shape as the one drawn (storyShape). */
+/** Where the draft's photos and videos are: its story's media folder (Home's,
+ *  or <portal>/media/stories/<file name>/), a new story's the one its file
+ *  will have once it's downloaded (named as the director names it). */
+type MediaCfg = { media?: string; mediaByName?: Record<string, string>; mediaRoot?: string };
+const mediaOf = (cfg: MediaCfg, name: string) => cfg.mediaByName?.[name] ?? (cfg.mediaRoot ? `${cfg.mediaRoot}${slug(name) || 'story'}/` : cfg.media);
+
+export function wordsInPlace(cfg: { steps: object[]; looks: unknown; told: Record<string, { html: string }>; story: unknown; layers: Record<string, { sample?: unknown }> } & MediaCfg, schemes: string[]) {
+  const draft = readDraft();
+  if (!draft) return;
+  const { steps, problems } = parseStory(draft.text, undefined, { media: mediaOf(cfg, draft.name) });
+  const conf = storyConfig(storyModel(steps), draft.name, draft.text);
+  // Each card's camera as it's written now (the same cards, in the same order).
+  // A side path's view is its node's first card's, as applyDraft makes it.
+  const toldDone = new Set<string>();
+  conf.steps.forEach((v, i) => {
+    const s = cfg.steps[i];
+    if (!s) return;
+    Object.assign(s, { at: v.at, pitch: v.pitch, bearing: v.bearing, centre: v.centre, orbit: v.orbit, orbitDir: v.orbitDir, area: undefined, boundary: undefined, rings: undefined, spot: undefined, label: undefined, labelAt: undefined, labelStyle: undefined }, areaOf(v));
+    const t = (v.kind !== 'stop' && !toldDone.has(v.node) ? cfg.told?.[v.node] : null) as Partial<ShownView> | null;
+    if (v.kind !== 'stop') toldDone.add(v.node);
+    if (t) {
+      const { map: _m, ...view } = viewOf(conf.steps, i);
+      delete t.centre;
+      delete t.orbitDir;
+      Object.assign(t, view);
+    }
+  });
+  steps.forEach((s, i) => {
+    const box = document.querySelector(`.beat[data-i="${i}"] ${s.kind === 'act' ? '.act-words' : '.card'}`);
+    const head = box?.querySelector(':scope > h2, :scope > h3');
+    if (!box || !head) return;
+    box.querySelectorAll(':scope > p, :scope > figure.media').forEach((p) => p.remove());
+    head.insertAdjacentHTML('afterend', paras(s.text));
+    if (s.kind !== 'stop' && cfg.told[s.node]) cfg.told[s.node].html = paras(s.text);
+  });
+  cfg.looks = conf.looks;
+  cfg.story = conf.story;
+  tellProblems(steps, problems, conf, cfg.layers, schemes);
+}
+
+/** The draft drawn into the page: its part titles and cards in place of the
+ *  page's (the closing one kept), its rail map, and the config the page's
+ *  script reads, with every layer the page has to hand. What Home has from
+ *  the ontology (arcs, the graph's side paths, tags, Learn more) is left out.
+ *  Problems with the story, the maps included, go to the director. */
+export function applyDraft(story: HTMLElement, schemes: string[]) {
+  const draft = readDraft();
+  if (!draft) return;
+  const cfg = JSON.parse(story.dataset.config!);
+  const { steps, problems } = parseStory(draft.text, undefined, { media: mediaOf(cfg, draft.name) });
+  const m = storyModel(steps);
+  const conf = storyConfig(m, draft.name, draft.text);
+  tellProblems(steps, problems, conf, cfg.layers, schemes);
+  if (!steps.length) return;
+  const beats = story.querySelector('.steps')!;
+  beats.querySelectorAll('.beat:not(.outro)').forEach((b) => b.remove());
+  beats.insertAdjacentHTML('afterbegin', renderBeats(m));
+  const outro = beats.querySelector<HTMLElement>('.outro')!;
+  outro.dataset.i = String(steps.length);
+  // Any story but Home's ends as a story's own page does (HomePage.astro).
+  if (draft.name !== 'Home') {
+    const map = outro.querySelector<HTMLAnchorElement>('a.button.gold')?.href ?? '/map/';
+    outro.querySelector('.act-words')!.innerHTML =
+      `<h2>${esc(draft.name)}</h2><p>That's the end of the story. Every map in it, and many more, can be explored in the EcoScapes Map.</p>` +
+      `<div class="outro-actions"><a class="button gold" href="${esc(map)}">Open the Map</a><a class="button blue" href="#${esc(steps[0].id)}">Back to the Start</a></div>`;
+  }
+  document.querySelector('.track')!.innerHTML = renderRail(m);
+  // Each card as its own side path (a closer look's heading names its section's).
+  const told: Record<string, ShownView & { name: string; html: string; anchor: string }> = {};
+  steps.forEach((s, i) => {
+    if (s.kind !== 'stop') told[s.node] ??= { name: s.name, html: paras(s.text), ...viewOf(conf.steps, i), anchor: s.id };
+  });
+  story.dataset.config = JSON.stringify({ ...cfg, ...conf, told, anchorOf: Object.fromEntries(steps.map((s) => [s.node, s.id])), arcs: {} });
+}

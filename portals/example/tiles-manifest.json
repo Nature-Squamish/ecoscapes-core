@@ -1,0 +1,21 @@
+{
+  "basemap-study.pmtiles": "7694e8408711ecc9",
+  "terrain.pmtiles": "55769a3712ca11a1",
+  "v2/values/land-cover.pmtiles": "b6869f042d89b508",
+  "v2/values/land-cover.sample.webp": "005be078454075d2",
+  "v2/values/land-cover/1984.pmtiles": "285eb173444c885b",
+  "v2/values/land-cover/1985.pmtiles": "d52e89cac9280331",
+  "v2/values/land-cover/1995.pmtiles": "5364820fadf20e6b",
+  "v2/values/land-cover/2005.pmtiles": "78bc2421f74f2aa6",
+  "v2/values/land-cover/2015.pmtiles": "fe00ff9e5bfc617f",
+  "v2/values/land-cover/2024.pmtiles": "64ad7beefd54bb0a",
+  "v2/values/protected-areas.pmtiles": "93a21677eb90f1e0",
+  "v2/values/protected-areas.sample.webp": "3d0d989572bd975e",
+  "v2/values/true-colour.pmtiles": "3cc47de97faff745",
+  "v2/values/true-colour.sample.webp": "5eae07fdcb916257",
+  "v2/values/true-colour/1985.pmtiles": "e5fb158f8becc0dd",
+  "v2/values/true-colour/1995.pmtiles": "246c8127173db4e0",
+  "v2/values/true-colour/2005.pmtiles": "dd93d511e3521b60",
+  "v2/values/true-colour/2015.pmtiles": "7e1974e0b7a12026",
+  "v2/values/true-colour/2022.pmtiles": "522bba108c87d1f8"
+}

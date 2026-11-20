@@ -1,0 +1,41 @@
+/* In short: The post pages dressed as the stories are (shared/story/story.css,
+   portal/HomePage.astro): the site's deep navy, Poppins, yellow for the one
+   thing to do next and blue for the rest, dark glass cards with a fine edge.
+   What is a post's own stays: the panorama, the years, the photograph, the
+   wall. Worn by a page whose <body> has the class like-story
+   (ecosite/PostPage.astro, ecosite/PostsPage.astro). */
+body.like-story {
+  --navy: var(--brand-panel);
+  --blue: var(--brand-button);
+  --gold: var(--brand-accent);
+  --bg: var(--brand-bg);
+  --bg-lift: var(--brand-raised);
+  --line: var(--brand-line);
+  --ink: var(--brand-ink);
+  --ink-dim: var(--brand-ink-dim);
+  --accent: var(--gold);
+  --accent-rgb: var(--brand-accent-rgb);
+  --glass: var(--brand-glass);
+  background: var(--bg);
+  font-family: var(--brand-font);
+}
+/* The type, as the site sets it: heavy headings, no tightening. */
+body.like-story :is(h1, h2) { font-weight: 800; letter-spacing: 0; }
+body.like-story h3 { font-weight: 700; letter-spacing: 0; }
+/* Where you are, over a heading: small capitals in the yellow, as on a card. */
+body.like-story :is(.eyebrow, .sc-where) { font-weight: 800; letter-spacing: 0.1em; color: var(--gold); }
+
+/* The one thing to do next: the site's yellow pill, in capitals. */
+body.like-story :is(.closing-more, .cap-primary, .howto-close) {
+  border-color: transparent; background: var(--gold); color: var(--brand-on-accent);
+  font-weight: 700; text-transform: uppercase; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+body.like-story :is(.closing-more, .cap-primary, .howto-close):hover:not(:disabled) { border-color: transparent; background: var(--brand-accent-hover); color: var(--brand-on-accent); }
+/* The next: its blue. */
+body.like-story .closing-install {
+  border-color: transparent; background: var(--blue); color: #fff;
+  font-weight: 700; text-transform: uppercase; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+body.like-story .closing-install:hover:not(:disabled) { border-color: transparent; background: var(--brand-button-hover); }
+/* The camera button: yellow, its picture in navy. */
+body.like-story .cap-go { color: var(--brand-on-accent); }

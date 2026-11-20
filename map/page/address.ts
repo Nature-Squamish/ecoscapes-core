@@ -1,0 +1,81 @@
+// In short: Reads the page's address (which layers, what view), makes the map, and writes the address back as things change.
+/** The Map's page, part 3 of 19: the address, and the map itself.
+ *
+ *  One of the modules map/MapPage.astro's script is made of (map/page/index.ts
+ *  lists them, and why their order matters). Each has what it shares marked
+ *  `export`, and names what it uses of the others below. */
+// Runs after this one: keep it the first import (see ./index.ts).
+import { fewer, looks, only, panLimit } from './colours';
+import * as maplibregl from 'maplibre-gl';
+import { studyStyle } from '../../shared/lib/study-style';
+import { abs } from '../../shared/lib/save';
+import { PALETTES, splitLook } from '../../shared/lib/palettes';
+import { config, el, type LngLat } from './setup';
+
+// ---- The address ---------------------------------------------------------
+// Plain version: The web address remembers what you've got on screen (layers,
+// opacity, where you're looking), so sending the link shows someone else the
+// same map.
+// The map as it is, kept in the address after the #, so a link opens it the
+// same: the layers on, any opacity moved off its own, the layers showing
+// fewer colours, and the view (centre, zoom, then turn and tilt if any).
+//   /map/#layers=a,b&opacity=a:0.6&fewer=a&view=-123.15,49.7,11.2,30,55
+// A link is anyone's to write: an id the map does not have is dropped, and
+// a number out of range is put back in it.
+export const shared = (() => {
+  const q = new URLSearchParams(location.hash.slice(1));
+  const ids = new Set(config.layers.map((l) => l.id));
+  const list = (k: string) => (q.get(k) ?? '').split(',').filter(Boolean);
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  const opacity = new Map<string, number>();
+  for (const pair of list('opacity')) {
+    const [id, v] = pair.split(':');
+    if (ids.has(id) && Number.isFinite(Number(v))) opacity.set(id, clamp(Number(v), 0, 1));
+  }
+  const v = list('view').map(Number);
+  const view =
+    v.length >= 3 && v.every(Number.isFinite)
+      ? {
+          center: [clamp(v[0], panLimit[0][0], panLimit[1][0]), clamp(v[1], panLimit[0][1], panLimit[1][1])] as LngLat,
+          zoom: clamp(v[2], 0, 22),
+          bearing: v[3] ?? 0,
+          pitch: clamp(v[4] ?? 0, 0, 80),
+        }
+      : undefined;
+  return {
+    layers: q.has('layers') ? new Set(list('layers').filter((id) => ids.has(id))) : undefined,
+    opacity,
+    fewer: list('fewer').filter((id) => config.fewerColours[id]),
+    // only=a:Snow%20%26%20ice|Barren -- the categories a layer shows alone.
+    only: list('only')
+      .map((p) => {
+        const [id, ls = ''] = p.split(':');
+        const labels = ls.split('|').filter(Boolean).flatMap((x) => { try { return [decodeURIComponent(x)]; } catch { return []; } });
+        return [id, new Set(labels)] as const;
+      })
+      .filter(([id, ls]) => ids.has(id) && ls.size),
+    // look=a:gold,b:distinct -- a layer in a theme, not its own colours.
+    looks: list('look')
+      .map((p) => p.split(':') as [string, string])
+      .filter(([id, theme]) => ids.has(id) && [...PALETTES.map((x) => x.id), 'distinct', 'bold', 'soft'].includes(splitLook(theme).id)),
+    view,
+  };
+})();
+for (const id of shared.fewer) fewer.add(id);
+for (const [id, ls] of shared.only) only.set(id, ls);
+for (const [id, theme] of shared.looks) looks.set(id, theme);
+
+export const map = new maplibregl.Map({
+  container: el,
+  // A shared view opens flat and turns and tilts once loaded, so the 3D
+  // ground rises with it (terrain.ts).
+  ...(shared.view ? { center: shared.view.center, zoom: shared.view.zoom } : { bounds: config.bounds }),
+  maxBounds: panLimit,
+  fitBoundsOptions: { padding: 20 },
+  attributionControl: false,
+  dragRotate: false,
+  boxZoom: false,
+  style: studyStyle({ basemap: abs(config.basemap), glyphs: abs(config.glyphs), limit: config.limit }),
+});
+// In dev only, the map to the console, for looking into what is drawn.
+if (import.meta.env.DEV) (window as unknown as { __map: maplibregl.Map }).__map = map;

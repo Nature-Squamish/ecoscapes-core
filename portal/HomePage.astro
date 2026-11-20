@@ -1,0 +1,718 @@
+---
+// In short: The EcoScapes home page, second try: the WordPress nav, the hero, then a
+// living graph of the data authors' ontology to step into the story, then the story itself
+// told as you scroll -- one map behind it all, changing and flying about as each
+// part comes up. The words and maps come from <portal>/home.md, the graph from
+// <portal>/ontology/ontology.json (portal/tools/extract-ontology.py).
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { getEntry } from 'astro:content';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import Shell from '../shared/layouts/Shell.astro';
+import { asset, tile } from '../shared/lib/paths';
+import { LAYERS, mapLayers, OUTLINES, outlineLayers } from '../shared/lib/layers';
+import { COLOUR_SETS, PALETTES } from '../shared/lib/palettes';
+import themes from '@portal/themes.json';
+import navHtml from '@portal/header/wp-nav.html?raw';
+import bodyClass from '@portal/header/wp-body-class.txt?raw';
+import '@portal/header/wp-nav.css';
+import { readOntology, readStory, STORY_FILE, type Step } from './lib/story';
+import { HAS_HOME } from '../shared/lib/portal';
+import { moduleHref, on, OWN_LOGO } from '../shared/lib/portal';
+import { mapStack } from '../shared/story/map-stack';
+import { sectionNav } from './lib/nav';
+import { AWAY, renderBeats, renderRail, storyModel, type Extras } from '../shared/story/render';
+import { paras as storyParas, parseStory } from '../shared/story/parse';
+import { listPostStories, listStories, type StoryFile } from '../shared/story/files';
+import { mapProblems, shownOf, storyConfig, viewOf } from '../shared/story/views';
+import '../shared/story/story.css';
+// rail lab: the story bar's styles (shared/story/rail-lab.ts).
+import '../shared/story/rail-lab.css';
+import { studyOutline } from '../shared/lib/study-area';
+import { storyCards } from '../ecosite/lib/story-cards';
+import StoryCard from '../ecosite/components/StoryCard.astro';
+
+/** In preview, the page the director shows: the story being written in
+ *  place of Home's own (drawn in the browser), straight into it, every layer
+ *  to hand. Given a story file (`story`, from <portal>/ecotour/ or <portal>/ecosite/stories/), that story on its
+ *  own page: no nav, welcome or graph, just the logo over it, and
+ *  none of what Home has from the ontology and documentation. */
+const { preview = false, story: given } = Astro.props as { preview?: boolean; story?: StoryFile };
+/** In a portal without a Home, the director's preview starts from a story of
+ *  one card, as a new story does: the draft it is sent replaces it. */
+const own: StoryFile | undefined = given ?? (preview && !HAS_HOME
+  ? { slug: 'new-story', name: 'A new story', file: 'new-story.md', text: '# A new story\n\nWrite the story on the left.\n', listed: false }
+  : undefined);
+const ont = readOntology();
+const file = own?.file ?? STORY_FILE;
+/** Where a story's photos and videos are (a file named alone in its words):
+ *  <portal>/media/stories/<story>/, and Home's <portal>/media/home/. */
+const media = asset(own ? `/media/stories/${own.slug}/` : '/media/home/');
+const steps = own ? ownStory(own) : readStory(ont, media);
+const byId = new Map(ont.nodes.map((n) => [n.id, n]));
+/** A story file's steps; anything wrong with it stops the build, saying where. */
+function ownStory(f: StoryFile) {
+  const { steps, problems } = parseStory(f.text, undefined, { media });
+  if (problems.length) throw new Error(`${f.file}:${problems[0].line}: ${problems[0].message}`);
+  if (!steps.length) throw new Error(`${f.file}: has no headings, so no cards`);
+  return steps;
+}
+
+/** Where each concept is told in the story: its own act, chapter or section,
+ *  or, for one the story doesn't have a heading for, its nearest parent's. */
+const anchorOf: Record<string, string> = {};
+for (const s of steps) if (s.kind !== 'stop') anchorOf[s.node] ??= s.id;
+for (const n of own ? [] : ont.nodes) {
+  if (anchorOf[n.id]) continue;
+  for (let p = n.parent; p; p = byId.get(p)?.parent ?? null) if (anchorOf[p]) { anchorOf[n.id] = anchorOf[p]; break; }
+  anchorOf[n.id] ??= steps[0].id;
+}
+
+/** Each step's map and view (shared/story/views.ts); any layer or colour
+ *  scheme the Map hasn't got stops the build. */
+// The outlines (<portal>/outlines.json) too: a map: line lays one over
+// any layer.
+const drawable = Object.fromEntries([...mapLayers(), ...outlineLayers()].map((l) => [l.id, l]));
+const shown = shownOf(steps);
+const countable = new Set(Object.values(drawable).filter((l) => 'sample' in l && l.sample).map((l) => l.id));
+const bad = mapProblems(steps, shown, new Set(Object.keys(drawable)), [...COLOUR_SETS, ...PALETTES].map((x) => x.id), countable, Object.fromEntries(Object.values(drawable).map((l) => [l.id, l.years])));
+if (bad.length) throw new Error(`${file}${own ? `:${bad[0].line}` : ''}: ${bad[0].message}`);
+
+/** Every concept as a side path tells it: its words, map and view. Its own
+ *  part, chapter or section where the story has one; a species from the stop
+ *  that names it (Grizzly bear); anything else, its nearest parent's map with
+ *  a line saying where it belongs. */
+type Told = { name: string; html: string; map: string | null; at?: [number, number, number]; pitch: number; bearing: number; anchor: string };
+const told: Record<string, Told> = {};
+const view = (i: number) => viewOf(shown, i);
+const paras = storyParas;
+for (const n of own ? [] : ont.nodes) {
+  if (n.id === 'ROOT') continue;
+  const own = steps.findIndex((s) => s.node === n.id && s.kind !== 'stop' && s.node !== 'ROOT');
+  const stop = own < 0 ? steps.findIndex((s) => s.kind === 'stop' && s.node === n.parent && s.name.toLowerCase() === n.name.toLowerCase()) : -1;
+  const at = own >= 0 ? own : stop;
+  if (at >= 0) {
+    told[n.id] = { name: n.name, html: paras(steps[at].text), ...view(at), anchor: anchorOf[n.id] };
+    continue;
+  }
+  const home = steps.findIndex((s) => s.id === anchorOf[n.id]);
+  const parent = n.parent ? byId.get(n.parent)?.name : null;
+  told[n.id] = { name: n.name, html: `<p>Part of ${parent ?? 'the story'}.</p>${steps[home].text[0] ? `<p>${steps[home].text[0]}</p>` : ''}`, ...view(home), anchor: anchorOf[n.id] };
+}
+// A story of its own: each card its own side path.
+if (own) steps.forEach((s, i) => s.kind !== 'stop' && (told[s.node] ??= { name: s.name, html: paras(s.text), ...view(i), anchor: s.id }));
+/** The story's shape: its parts, each card's place and colour (shared/story/render.ts). */
+const model = storyModel(steps);
+const { parts } = model;
+const sectionCount = steps.filter((s) => s.kind === 'section').length;
+
+/** The panoramas the story's cards fly into (pano:), from the posts: each
+ *  one's photo, where it was taken, where north sits on it, and the way it
+ *  opens facing (a compass bearing, and degrees above or below level). */
+const panos: Record<string, { src: string; lng: number; lat: number; alt?: number; north: number; yaw: number; pitch: number }> = {};
+for (const s of steps) {
+  if (!s.pano || panos[s.pano.id]) continue;
+  const p = await getEntry('locations', s.pano.id);
+  if (!p) throw new Error(`${file}:${s.line}: pano: "${s.pano.id}" isn't a post (a file in ${__PORTAL_DIR__}/ecosite/)`);
+  const d = p.data;
+  // Where the drone was, where the post knows (its photos' own data); else the post's own spot.
+  const at = d.pano.drone;
+  panos[s.pano.id] = { src: asset(d.pano.src), lng: at?.lng ?? d.lng, lat: at?.lat ?? d.lat, ...(at ? { alt: at.altitude } : {}), north: d.pano.north, yaw: d.pano.startYaw, pitch: d.pano.startPitch };
+}
+
+const entry = await getEntry('portal', 'portal');
+if (!entry) throw new Error('portal.md is missing');
+const { data } = entry;
+const used = new Set([
+  // Pinned cards (#####) too: one can show a map no card in the story does.
+  ...[...shown.map((s) => s.map), ...Object.values(told).map((t) => t.map), ...steps.flatMap((s) => (s.pins ?? []).map((p) => p.map))].flatMap((m) => mapStack(m ?? null).map((l) => l.id)),
+  ...shown.flatMap((s) => (s.chart ? [s.chart.id] : [])),
+]);
+const config = {
+  ...storyConfig(model, file, own?.text ?? (HAS_HOME ? readFileSync(resolve(STORY_FILE), 'utf8') : '')),
+  media,
+  panos,
+  // In preview: each story's media folder by its name, as the draft names
+  // it, so its photos show there too; a new story's, the one it will have.
+  ...(preview ? { mediaByName: Object.fromEntries([['Home', asset('/media/home/')], ...[...listStories(), ...listPostStories()].map((s) => [s.name, asset(`/media/stories/${s.slug}/`)])]), mediaRoot: asset('/media/stories/') } : {}),
+  nodes: ont.nodes,
+  arcs: own ? {} : ont.arcs,
+  anchorOf,
+  told,
+  bounds: data.bounds,
+  limit: data.limit,
+  basemap: tile(data.basemap),
+  terrain: tile('/tiles/terrain.pmtiles'),
+  glyphs: asset('/tiles/fonts/{fontstack}/{range}.pbf'),
+  explore: asset('/map/'),
+  // In preview (the director), every layer, as the story being written may ask for any.
+  layers: Object.fromEntries(
+    [...(preview ? Object.keys(drawable) : used)].map((id) => {
+      const l = drawable[id];
+      return [id, { ...l, src: tile(l.src), yearsSrc: tile(l.yearsSrc), ...('sample' in l && l.sample ? { sample: { ...l.sample, src: tile(l.sample.src) } } : {}) }];
+    }),
+  ),
+  // The study area's outline, which the charts count inside.
+  study: studyOutline,
+  /** Every layer the Map has, for the list behind L: its id to write in the
+   *  story, its name, the documentation chapter and section it sits under,
+   *  its years, and the cards that show it already. */
+  catalogue: LAYERS.filter((e) => e.map && drawable[e.id]).map((e) => {
+    const theme = themes.find((t) => t.id === e.map!.theme);
+    return {
+      id: e.id,
+      name: e.name,
+      chapter: theme?.name ?? 'Other',
+      section: theme?.subthemes.find((x) => x.id === e.map!.subtheme)?.name ?? '',
+      years: e.series?.at ?? [],
+      cards: steps.filter((st) => mapStack(st.map).some((x) => x.id === e.id)).map((st) => st.name),
+    };
+  }).concat(
+    OUTLINES.map((o) => {
+      const theme = themes.find((t) => t.id === o.theme);
+      return {
+        id: o.id,
+        name: o.name,
+        chapter: 'Outlines',
+        section: theme?.subthemes.find((x) => x.id === o.subtheme)?.name ?? '',
+        years: [],
+        cards: steps.filter((st) => mapStack(st.map).some((x) => x.id === o.id)).map((st) => st.name),
+      };
+    }),
+  ),
+};
+const nav = sectionNav(
+  navHtml,
+  parts.map((a) => ({
+    name: a.name,
+    href: `#${a.id}`,
+    topics: steps.filter((s) => s.kind === 'chapter' && s.act === steps.indexOf(a)).map((c) => ({ name: c.name, href: `#${c.id}` })),
+  })),
+);
+/** A station's interchange tags, as on a carriage map: how many threats and
+ *  ways to mitigate them the ontology connects to its concept. */
+const tagsOf = (node: string) => {
+  const a = ont.arcs[node];
+  return a ? { press: a.vulnerable_to.filter((x) => x !== node).length, help: new Set([...a.buffered_by, ...a.reinforces].filter((x) => x !== node)).size } : null;
+};
+/** The names behind a station's tags, listed when one is pointed at: as the
+ *  story names each concept where it has a section, else the ontology's name. */
+const conceptName = (id: string) => steps.find((x) => x.kind === 'section' && x.node === id)?.name ?? ont.nodes.find((n) => n.id === id)?.name ?? id;
+const tagNames = (node: string) => {
+  const a = ont.arcs[node];
+  return a
+    ? { press: a.vulnerable_to.filter((x) => x !== node).map(conceptName), help: [...new Set([...a.buffered_by, ...a.reinforces].filter((x) => x !== node))].map(conceptName) }
+    : null;
+};
+/** How many stops a card's arc has (none where the ontology gives it none):
+ *  the concept, its threats and mitigations, and full circle. */
+const arcStops = (node: string) => {
+  const t = tagsOf(node);
+  return t && t.press + t.help ? t.press + t.help + 2 : 0;
+};
+/** Each part's icon, the EcoScapes site's own (public/home/icons/). */
+const PART_ICONS: Record<string, string> = { '1': 'mountain-landscapes', '2': 'regional-biodiversity', '3': 'ecological-connectivity' };
+/** For "How the story is built": how many of each level there are and the
+ *  first of each by name, and how many closer looks and arcs. */
+const guide = (() => {
+  const part = parts[0] ?? steps[0], pi = steps.indexOf(part);
+  const chapter = steps.find((x) => x.kind === 'chapter' && x.act === pi) ?? steps.find((x) => x.kind === 'chapter') ?? part;
+  const section = steps.find((x) => x.kind === 'section' && x.chapter === steps.indexOf(chapter)) ?? steps.find((x) => x.kind === 'section') ?? chapter;
+  // A tour may have no Parts, or no Sections: only the levels it has.
+  const levels = [
+    { n: parts.length, kind: 'Parts', one: 'Part', what: "The story's big themes.", first: part.name },
+    { n: steps.filter((x) => x.kind === 'chapter' && steps[x.act]?.node !== 'ROOT').length, kind: 'Chapters', one: 'Chapter', what: parts.length ? 'The topics within each Part.' : "The story's topics.", first: chapter.name },
+    { n: sectionCount, kind: 'Sections', one: 'Section', what: 'One idea each, with its own map.', first: section.name },
+  ].filter((l) => l.n > 0);
+  const lede = levels.slice(0, -1).map((l, k) => `${k ? 'each' : 'Each'} ${l.one} has ${k ? 'several' : 'a few'} ${levels[k + 1].kind}`).join(', and ');
+  return {
+    levels,
+    lede: lede ? `${lede}.` : '',
+    looks: steps.filter((x) => x.kind === 'stop').length,
+    arcs: steps.filter((x) => (x.kind === 'chapter' || x.kind === 'section') && arcStops(x.node) > 0).length,
+  };
+})();
+/** The documentation's own words for a part of the story, folded away under
+ *  its card's words until asked for. */
+const docHtml = (s: Step) =>
+  s.docs
+    ? `<details class="doc"><summary>Learn more</summary>${s.docs.context.map((p) => `<p>${p}</p>`).join('')}${s.docs.relevance.length ? `<h4>Why it matters</h4>${s.docs.relevance.map((p) => `<p>${p}</p>`).join('')}` : ''}</details>`
+    : '';
+/** What Home adds to its story's cards and rail: the parts' icons, the
+ *  documentation's words, arcs and the ontology's tags, and Connections. */
+const extras: Extras = own ? {} : {
+  icon: (a) => (PART_ICONS[a.node] ? asset(`/home/icons/${PART_ICONS[a.node]}.png`) : null),
+  docHtml,
+  arcStops,
+  tags: tagNames,
+  connections: true,
+  howTo: true,
+};
+/** Home on a phone: its story's cards as filmed for phones (npm run
+ *  render:story -- home), one to a screen, in place of everything else. */
+const phoneCards = !own && !preview ? storyCards('home').cards : null;
+const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The human footprint'], ['3.1.2', 'Wildlife corridors']].filter(([id]) => byId.has(id));
+---
+<Shell
+  bodyClass={`${bodyClass.trim()}${preview ? ' story-preview' : ''}${own ? ' story-page' : ''}`}
+  title={own ? `${own.name} · EcoScapes` : preview ? 'Story preview' : 'EcoScapes Home'}
+  description={own ? (steps.find((x) => x.text.length)?.text[0].replace(/<[^>]+>/g, '') ?? own.name) : 'Explore how our wild places are changing, and what we must do to protect them for future generations.'}
+  noindex
+>
+  {own ? (
+    <header class="story-top" id="story-top">
+      {OWN_LOGO
+        ? <a href={asset('/')} aria-label="Home"><img src={OWN_LOGO} alt="" width="150" height="34" /></a>
+        : <a href="https://ecoscapes.naturesquamish.ca/" aria-label="EcoScapes"><img src="https://ecoscapes.naturesquamish.ca/wp-content/uploads/2026/02/EcoScapes_White_Logo_with_tagline_v2-300x98.png" alt="EcoScapes" width="150" height="49" /></a>}
+      <span class="story-name">{own.name}</span>
+    </header>
+  ) : <div class="wp-nav" set:html={nav} />}
+
+  <!-- On a phone, in place of everything below: the live story's too much for
+       one (its maps and data). Home shows its story as filmed for phones (the
+       deck); any other story, a note sending phones to the mobile stories,
+       the posts, with a way to send this one on to a computer. Not in the
+       director's preview. -->
+  {phoneCards && (
+    <main class="deck phone-deck" id="phone-deck" aria-label="The EcoScapes story">
+      {phoneCards.map((c, i) => (
+        <StoryCard
+          id={c.id}
+          name={c.name}
+          where={c.where}
+          html={c.html}
+          legend={c.legend}
+          clips={c.clips}
+          full={`${asset('/')}#${c.step}`}
+          first={i === 0}
+          prev={i === 0 ? undefined : `#${phoneCards[i - 1].id}`}
+          next={i === phoneCards.length - 1 ? undefined : `#${phoneCards[i + 1].id}`}
+        />
+      ))}
+    </main>
+  )}
+  {!preview && !phoneCards && (
+    <section class="phone-note" id="phone-note" data-name={own?.name ?? 'EcoScapes'} aria-labelledby="phone-note-title">
+      <p class="pn-kicker">Best on a bigger screen</p>
+      <h1 id="phone-note-title">{own?.name ?? 'The EcoScapes story'}</h1>
+      <p>This story is told over a live map, with a lot of data behind it: too much for a phone. Open it on a laptop or desktop to explore it properly.</p>
+      <p>On your phone, try our mobile stories: short, made for a small screen.</p>
+      <div class="pn-actions">
+        {on('ecosite') && <a class="button gold" href={moduleHref('ecosite')}>Mobile stories</a>}
+        <a class="button blue" id="phone-mail" href="mailto:">Email me a link</a>
+      </div>
+      <p class="pn-small">Email me a link opens your mail app with this story's address in it, ready to send to yourself.</p>
+    </section>
+  )}
+
+  <section class="hero" id="hero" aria-label="Welcome">
+    <video autoplay loop muted playsinline poster="">
+      <source src="https://ecoscapes.naturesquamish.ca/wp-content/uploads/2026/02/EcoScapes-Home-Page-Hero-optimised.mp4" type="video/mp4" />
+    </video>
+    <div class="hero-text">
+      <h1>Welcome</h1>
+      <h3>Explore how our wild places are changing, and what we must do to protect them for future generations</h3>
+      <a class="hero-down" href="#connect" aria-label="Scroll down">
+        <img src="https://ecoscapes.naturesquamish.ca/wp-content/uploads/2026/02/Down-Arrow-Animated.gif" alt="" width="46" height="46" />
+      </a>
+    </div>
+    <!-- The site's own wave, into the navy below. -->
+    <svg class="wave" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path opacity="0.33" d="M473,67.3c-203.9,88.3-263.1-34-320.3,0C66,119.1,0,59.7,0,59.7V0h1000v59.7 c0,0-62.1,26.1-94.9,29.3c-32.8,3.3-62.8-12.3-75.8-22.1C806,49.6,745.3,8.7,694.9,4.7S492.4,59,473,67.3z"/><path opacity="0.66" d="M734,67.3c-45.5,0-77.2-23.2-129.1-39.1c-28.6-8.7-150.3-10.1-254,39.1 s-91.7-34.4-149.2,0C115.7,118.3,0,39.8,0,39.8V0h1000v36.5c0,0-28.2-18.5-92.1-18.5C810.2,18.1,775.7,67.3,734,67.3z"/><path d="M766.1,28.9c-200-57.5-266,65.5-395.1,19.5C242,1.8,242,5.4,184.8,20.6C128,35.8,132.3,44.9,89.9,52.5C28.6,63.7,0,0,0,0 h1000c0,0-9.9,40.9-83.6,48.1S829.6,47,766.1,28.9z"/></svg>
+  </section>
+
+  <!-- Behind A Connected Landscape: the story's opening map, turning slowly
+       through a few of its layers (filmed by shared/tools/render-backdrop.mjs),
+       played only while they're on screen. -->
+  {!own && (
+    <div class="home-backdrop" id="home-backdrop" aria-hidden="true">
+      <video muted loop playsinline preload="none" poster={asset('/media/home/backdrop.jpg')}>
+        <source src={asset('/media/home/backdrop.hevc.mp4')} type='video/mp4; codecs="hvc1"' />
+        <source src={asset('/media/home/backdrop.mp4')} type="video/mp4" />
+      </video>
+    </div>
+  )}
+  <!-- The way in: the whole story as one living picture. -->
+  <section class="connect" id="connect" aria-labelledby="connect-title">
+    <!-- One card in the middle, as How we Present the Story is: the words on
+         the left, the network beside them; a dot clicked, its card beside
+         it, the two kept in the middle together. -->
+    <div class="connect-row">
+    <div class="connect-in home-card">
+    <!-- The words are the site's own (its home page), and its way of saying so. -->
+    <div class="connect-words">
+      <h2 id="connect-title">A Connected Landscape</h2>
+      <p class="lead"><strong>ECOSCAPES</strong> are the physical landforms and living systems which evolve over time through interactions between people and the natural environment.</p>
+      <p>Each node on the network is a small piece of the story of our region. They represent either: the values these landscapes hold, the threats they face, and the protections that can help.</p>
+      <ul class="legend">
+        <li style="--c:#8FAD3D"><i></i>Values</li>
+        <li style="--c:#F2A33A"><i></i>Threats</li>
+        <li style="--c:#8AC3C7"><i></i>Protections</li>
+      </ul>
+      <p class="hint">ⓘ Click a node to learn more.</p>
+      <div class="try"><span>Start with</span>{TRY.map(([id, name]) => <button type="button" data-try={id}>{name}</button>)}</div>
+      <a class="button gold" href={`#${steps[0].id}`}>Start the Story</a>
+    </div>
+    <div class="graph-host" id="graph-intro"></div>
+    </div>
+    <aside class="node-card" id="card-intro" hidden></aside>
+    </div>
+  </section>
+
+  <!-- The story: the map stays put behind, the words scroll over it. -->
+  <section class="story" id="story" data-config={JSON.stringify(config)} data-preview={preview ? '' : undefined} data-standalone={own ? '' : undefined}>
+    <div class="stage">
+      <div class="map" id="map"></div>
+      <!-- A card that's a panorama (pano:): the photo the map fades into. -->
+      <div class="pano-stage" id="pano-stage" hidden></div>
+      <!-- On a panorama: between the photo and the map behind it, lined up
+           with it (the card's own map, its data over the real view). -->
+      <div class="pano-mix" id="pano-mix" hidden>
+        <button type="button" data-mix="1">Photo</button>
+        <input type="range" min="0" max="100" value="0" aria-label="Between the photo and the map" />
+        <button type="button" data-mix="0">Map</button>
+      </div>
+      <div class="shade" id="shade"></div>
+      <!-- Over a step whose map isn't made yet. -->
+      <div class="pending" id="pending" hidden><span>Map data pending</span></div>
+      <!-- A card with years: (the satellite pictures, land cover): its map
+           played through them, the year it's at lit. -->
+      <div class="years" id="years" hidden></div>
+      <!-- A closer look picked: its words beside the card, a line from them
+           to its place on the map, the map turning slowly round it. -->
+      <aside class="look-panel" id="look-panel" hidden aria-live="polite"></aside>
+      <div class="leader" id="leader" aria-hidden="true" hidden><svg><path /><circle class="ring" r="9" /><circle class="pin" r="3.5" /></svg></div>
+      <!-- A closer look tucked into its place: just the dot left on the map,
+           and the dot, clicked, brings the words back. -->
+      <button type="button" class="look-dot" id="look-dot" aria-label="Show the closer look" title="Show the closer look" hidden></button>
+      <!-- A closer look picked on a small screen: its words, by its card. -->
+      <aside class="arc-pop" id="arc-pop" hidden aria-live="polite"></aside>
+    </div>
+    <!-- A photo in a card, clicked: larger (on a computer, a card of its own
+         filling the open map beside the story; on a phone, over everything),
+         until clicked again or Escape. On a card that says lightbox: true, its photos and
+         videos come up here in turn as the story walks on. -->
+    <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Photo" hidden>
+      <button type="button" class="x" aria-label="Close">×</button>
+      <figure><img alt="" /><video muted loop playsinline hidden></video><figcaption></figcaption><p class="light-hint" hidden>Videos loop. Press → or scroll to advance.</p></figure>
+    </div>
+    <div class="steps">
+      <Fragment set:html={renderBeats(model, extras)} />
+      <article class="beat outro" id="s-end" data-i={steps.length}>
+        {own ? (
+          <div class="act-words">
+            <h2>{own.name}</h2>
+            <p>That's the end of the story. Every map in it, and many more, can be explored in the EcoScapes Map.</p>
+            <div class="outro-actions">
+              <a class="button gold" href={asset('/map/')}>Open the Map</a>
+              <a class="button blue" href={`#${steps[0].id}`}>Back to the Start</a>
+            </div>
+          </div>
+        ) : (
+          <div class="act-words">
+            <h2>Think Global, Act Local</h2>
+            <p>Global challenges like biodiversity loss and climate change can feel overwhelming, but meaningful change happens when awareness is translated into practical action at local and regional scales.</p>
+            <div class="outro-actions">
+              <a class="button gold" href={asset('/map/')}>Open the Map</a>
+              <button type="button" class="button blue open-graph">Connections</button>
+              <a class="button blue" href="#hero">Back to Top</a>
+            </div>
+          </div>
+        )}
+      </article>
+    </div>
+  </section>
+
+  <!-- Where you are in the story, drawn as the line map in a train carriage:
+       the story one line down the left edge, each part a zone along it, each
+       chapter an interchange and each section a station, its tags the threats
+       and mitigations the ontology connects to it. It runs as a loop that
+       scrolls, where you are kept a third of the way down and the end of the
+       last part coming round into the first (the Introduction is before the
+       loop, not on it). Back and on at its ends. The pointer on it opens it
+       out with every station named. -->
+  <nav class="progress" id="progress" aria-label="The story, section by section">
+    <button type="button" class="arrow" id="prev" aria-label="Back a step" title="Back (↑)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7" /></svg></button>
+    <!-- What the two numbers by each station count, at the head of their columns. -->
+    <span class="tag-heads" aria-hidden="true"><i class="press">Threats</i><i class="help">Protections</i></span>
+    <!-- What a tag counts, listed while it's pointed at. -->
+    <div class="tag-tip" id="tag-tip" hidden></div>
+    <!-- The parts in a loop, three times over so it wraps round: the middle
+         one is the line you use, the others its ends seen coming round. -->
+    <div class="notches">
+      <div class="track">
+        <Fragment set:html={renderRail(model, extras)} />
+      </div>
+    </div>
+    <button type="button" class="arrow" id="next" aria-label="On a step" title="On (↓)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" /></svg></button>
+  </nav>
+  <!-- The story's cards slid away (each card's handle): a handle by the line
+       to bring them back. -->
+  <button type="button" class="step story-back" id="story-back" title="Bring the story back" aria-label="Unhide: bring the story back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M9 4.5v15M13 10l2.5 2-2.5 2" /></svg><span class="way-label" aria-hidden="true">Unhide</span></button>
+  <!-- Under the story's cards, bottom left: the overview, where the map is
+       looking, its buttons in it, and beside it what's where the map was
+       clicked (on a small screen, the map's key). -->
+  <div class="dock" id="dock">
+    <div class="minimap" id="minimap">
+      <div class="mm-map" id="mm-map" aria-hidden="true"></div>
+      <svg class="mm-view" aria-hidden="true"><g class="mm-eye"><path class="mm-cone" /><circle r="4.5" /><path class="mm-arrow" d="M0 -9 L7 8 L0 4 L-7 8 Z" /></g></svg>
+      <span class="mm-n" aria-hidden="true">N</span>
+      <div class="mm-zoom"><button type="button" data-mz="1" aria-label="Zoom the overview in">+</button><button type="button" data-mz="-1" aria-label="Zoom the overview out">−</button></div>
+      <!-- In it: back to Squamish, north held, and the overview on the camera. -->
+      <div class="mm-bar" id="mm-bar">
+        <button type="button" class="mm-lost" id="mm-lost" title="Lost? Back to Squamish, north up" aria-label="Lost? Back to Squamish, north up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6.5 8 6.5M6.5 9.5V19h11V9.5" /></svg></button>
+        <button type="button" class="mm-lock" id="mm-lock" aria-pressed="false" title="Lock north: keep the map north up through the story" aria-label="Lock north"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l4 9h-8z" class="fill" /><path d="M12 12v9" /><path d="M8.5 21h7" /></svg></button>
+        <button type="button" class="mm-on" id="mm-on" role="switch" aria-checked="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z" /><circle cx="12" cy="13" r="3.2" /></svg></button>
+      </div>
+    </div>
+    <aside class="map-key" id="map-key" hidden></aside>
+    <!-- What the map holds where it was last clicked (a marker there). -->
+    <aside class="probe" id="probe" aria-live="polite"><strong>What's here</strong><p class="probe-hint">Click anywhere on the map to see what's there.</p></aside>
+  </div>
+  <!-- Down the right: room for what a card puts there (nothing yet; a
+       card's chart is on its Chart tab). -->
+  <div class="side" id="side"></div>
+
+  <!-- Off on an arc: its stop's words where the story's card was. -->
+  <div class="detour" id="detour" hidden aria-live="polite">
+    <div class="stack">
+    <div class="card">
+      <div class="over where"><span class="pname d-arc"></span><Fragment set:html={AWAY} /></div>
+      <span class="place d-count"></span>
+      <!-- The arc's shape: the idea, its threats, its protections, and back;
+           this stop lit, any stop a click away. -->
+      <div class="d-track" role="group" aria-label="This story arc"></div>
+      <span class="d-kind"></span>
+      <h3 class="d-name"></h3>
+      <p class="d-explain"></p>
+      <div class="d-words"></div>
+      <p class="d-from"></p>
+      <div class="d-nav">
+        <button type="button" class="arrow" data-d="-1" aria-label="Back along the arc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
+        <button type="button" class="arrow" data-d="1" aria-label="On along the arc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
+        <span class="d-hint"></span>
+        <button type="button" class="button blue small d-back">Back to the Story</button>
+      </div>
+    </div>
+    </div>
+  </div>
+
+  <!-- How it works: a short walk round the screen before the story starts,
+       each part lit up in turn with a few words on it. ? brings it back. -->
+  <!-- How we Present the Story: how the story is built, its three levels,
+       each with how many there are and the first of them by name, then the
+       two things a card can offer on top. Shown once, the first time a
+       visitor starts a story (Home or a tour), and remembered after
+       (story-page.ts). Not in the director's preview. -->
+  {!preview && (
+    <div class="guide-modal" id="guide" hidden role="dialog" aria-modal="true" aria-labelledby="guide-title">
+      <div class="guide-in home-card">
+        <button type="button" class="guide-x" aria-label="Close">×</button>
+        <h2 id="guide-title">How we Present the Story</h2>
+        <p class="guide-lede">{guide.lede} You read one card at a time, with the map behind it.</p>
+        <ol class="guide-levels">
+          {guide.levels.map((l) => (
+            <li>
+              <b class="g-n">{l.n}</b>
+              <span class="g-kind">{l.kind}</span>
+              <p>{l.what}</p>
+              <span class="g-eg"><small>The first</small>{l.first}</span>
+            </li>
+          ))}
+        </ol>
+        <ul class="guide-more">
+          {guide.looks > 0 && (
+            <li><b>Closer Looks</b><p>Some cards list places and species. Pick one and the map flies there.</p></li>
+          )}
+          {guide.arcs > 0 && (
+            <li><b>Story Arcs</b><p>Where a card shows <em>Explore Its Arc</em>, follow what <span class="g-press">threatens</span> that idea and what <span class="g-help">protects</span> it, then carry on from where you left.</p></li>
+          )}
+        </ul>
+        <p class="guide-foot">Scroll or use the arrow keys to move through the story. {own ? <>Press <kbd>?</kbd> to see this again.</> : <>Press <kbd>?</kbd> at any time for a tour of the screen.</>}</p>
+        <button type="button" class="button gold guide-go">Start the Story</button>
+      </div>
+    </div>
+  )}
+
+  <div class="tour" id="tour" hidden role="dialog" aria-modal="true" aria-labelledby="tour-title">
+    <div class="tour-hole"></div>
+    <div class="tour-box">
+      <span class="tour-n"></span>
+      <h3 id="tour-title"></h3>
+      <div class="tour-words"></div>
+      <div class="tour-actions">
+        <button type="button" class="tour-skip">Skip</button>
+        <span class="grow"></span>
+        <button type="button" class="button blue small" data-tour="-1">Back</button>
+        <button type="button" class="button gold small" data-tour="1">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- For working on the story: the file behind it, the step you're on lit
+       up in it. d opens and closes it. -->
+  <aside class="debug" id="debug" hidden aria-label="The story file">
+    <header><b></b><span class="where"></span><button type="button" class="x" aria-label="Close">×</button></header>
+    <pre></pre>
+  </aside>
+
+  <!-- L: every layer the Map has, by its id, for writing map: lines. -->
+  <aside class="debug layer-list" id="layer-list" hidden aria-label="Every layer">
+    <header><b>Layers</b><span class="where">click one to copy its map: line</span><button type="button" class="x" aria-label="Close">×</button></header>
+    <input type="search" class="ll-filter" placeholder="Filter by id, name or chapter" aria-label="Filter the layers" />
+    <div class="ll-body"></div>
+  </aside>
+
+  <!-- M: the base maps to choose from, one for dark and one for light. -->
+  <aside class="base-list" id="base-list" hidden aria-label="Base maps">
+    <header><b>Base map</b><button type="button" class="x" aria-label="Close">×</button></header>
+    <h4>Dark mode <small data-showing="dark">showing</small></h4>
+    <div role="radiogroup" aria-label="Dark mode" data-mode="dark"></div>
+    <h4>Light mode <small data-showing="light" hidden>showing</small></h4>
+    <div role="radiogroup" aria-label="Light mode" data-mode="light"></div>
+  </aside>
+
+  <!-- /: every key the page answers to. -->
+  <aside class="key-list" id="key-list" hidden aria-label="Keyboard shortcuts">
+    <header><b>Keyboard shortcuts</b><button type="button" class="x" aria-label="Close">×</button></header>
+    <dl>
+      <dt><kbd>↓</kbd> <kbd>↑</kbd></dt><dd>Next or previous card</dd>
+      <dt><kbd>Space</kbd></dt><dd>Next card; with <kbd>Shift</kbd>, the one before</dd>
+      <dt><kbd>→</kbd> <kbd>←</kbd></dt><dd>Next or previous card, in the story</dd>
+      <dt><kbd>U</kbd></dt><dd>Pick which parts of the screen show</dd>
+      <dt><kbd>Shift</kbd> <kbd>U</kbd></dt><dd>Hide or show every part at once</dd>
+      <dt><kbd>M</kbd></dt><dd>Base maps</dd>
+      <dt><kbd>L</kbd></dt><dd>Every layer, to copy its map: line</dd>
+      <dt><kbd>D</kbd></dt><dd>The story file, at the card showing</dd>
+      <dt><kbd>X</kbd></dt><dd>Direct: move the camera and copy where it is</dd>
+      <dt data-key="?"><kbd>?</kbd></dt><dd data-key="?">A walk round the page</dd>
+      <dt><kbd>Esc</kbd></dt><dd>Close what's open</dd>
+      <dt><kbd>0</kbd> – <kbd>3</kbd></dt><dd>Try another story line (0 is the one in use)</dd>
+      <dt><kbd>/</kbd></dt><dd>This list</dd>
+    </dl>
+  </aside>
+
+  <!-- The graph again, over everything, from anywhere in the story. -->
+  <div class="graph-overlay" id="overlay" hidden role="dialog" aria-modal="true" aria-label="How it all connects">
+    <div class="graph-host" id="graph-overlay"></div>
+    <div class="overlay-words">
+      <h2>How It All Connects</h2>
+      <ul class="legend">
+        <li style="--c:#8FAD3D"><i></i>Values</li>
+        <li style="--c:#F2A33A"><i></i>Threats</li>
+        <li style="--c:#8AC3C7"><i></i>Protections</li>
+      </ul>
+    </div>
+    <button type="button" class="button gold small overlay-x" id="overlay-x">Back to the Story</button>
+    <aside class="node-card" id="card-overlay" hidden></aside>
+  </div>
+</Shell>
+
+<style is:global>
+  /* This page scrolls like any other: the shared frame holds the page still. */
+  html, body { height: auto; overflow: visible; }
+  /* Each scroll lands on one step of the story: the hero, the graph, each card
+     in turn. A wheel or trackpad is stepped by the script (a browser's own snap
+     drifts back on a short scroll); a finger keeps the browser's snap. */
+  html { scroll-behavior: smooth; overflow-x: clip; }
+  @media (pointer: coarse) { html { scroll-snap-type: y mandatory; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body { background: var(--brand-bg); }
+  /* As the EcoScapes site looks: Poppins throughout, its navy blocks for the
+     panels, its blue pill buttons for everyday actions and its yellow for the
+     one that matters most; flat, no glows. The parts' and roles' colours are
+     accents only: rules, the line, small labels. */
+  :root {
+    --navy: var(--brand-panel);
+    --blue: var(--brand-button);
+    --deep: var(--brand-bg);
+    --panel: rgba(0, 0, 0, 0.62);
+    --panel-edge: rgba(255, 255, 255, 0.1);
+    --gold: var(--brand-accent);
+    --accent: var(--gold);
+    --bg: var(--deep);
+    --bg-lift: var(--brand-raised);
+    --line: var(--brand-line);
+    --ink: var(--brand-ink);
+    --ink-dim: var(--brand-ink-dim);
+  }
+  body { font-family: var(--brand-font); }
+  .wp-nav #masthead { position: fixed; top: 0; left: 0; right: 0; z-index: 40; }
+  .wp-nav { position: relative; z-index: 40; }
+  /* Held still under Connections: on the page itself, not the body, which
+     would become a scroller of its own and carry the map's sticky stage away. */
+  html:has(body.overlay-open) { overflow: hidden; }
+</style>
+
+
+<script>
+  // The story itself (portal/story-page.ts) on a computer, and in the director;
+  // on a phone not loaded at all (no map, none of its data): the note
+  // (.phone-note) shows instead, its Email me a link written here.
+  const story = document.getElementById('story');
+  const phone = matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 500px)').matches;
+  // Filmed for phones (?render, shared/tools/render-story.mjs): at a phone's
+  // size, but the live story, so the phone's version taken away.
+  const filming = new URLSearchParams(location.search).has('render');
+  if (filming) document.querySelectorAll('#phone-note, #phone-deck').forEach((el) => el.remove());
+  if (!phone || filming || story?.dataset.preview !== undefined) import('./story-page');
+  else {
+    const mail = document.getElementById('phone-mail') as HTMLAnchorElement | null;
+    const name = document.getElementById('phone-note')?.dataset.name ?? 'EcoScapes';
+    if (mail) mail.href = `mailto:?subject=${encodeURIComponent(`EcoScapes: ${name}`)}&body=${encodeURIComponent(`The EcoScapes story "${name}", to open on a computer:\n\n${location.href}`)}`;
+  }
+</script>
+
+<script>
+  // The WordPress nav's behaviour, in place of Astra's script: which header shows
+  // (desktop above 921px, the mobile one below), the menu button, the submenu
+  // arrows, and the header's height for the page to leave room for.
+  const body = document.body;
+  const head = document.getElementById('masthead');
+  const wide = matchMedia('(min-width: 922px)');
+  const fit = () => {
+    body.classList.toggle('ast-desktop', wide.matches);
+    body.classList.toggle('ast-header-break-point', !wide.matches);
+    if (wide.matches) body.classList.remove('ast-main-header-nav-open');
+    // A story's own page has its slim header with the logo in place of the nav.
+    const h = head
+      ? (head.querySelector<HTMLElement>(wide.matches ? '#ast-desktop-header' : '#ast-mobile-header .ast-main-header-wrap')?.offsetHeight ?? 0)
+      : (document.getElementById('story-top')?.offsetHeight ?? 0);
+    document.documentElement.style.setProperty('--nav-h', `${Math.ceil(h)}px`);
+  };
+  fit();
+  wide.addEventListener('change', fit);
+  addEventListener('resize', fit);
+  addEventListener('load', fit);
+
+  const burger = head?.querySelector('.menu-toggle');
+  burger?.addEventListener('click', () => {
+    const open = burger.classList.toggle('toggled');
+    burger.setAttribute('aria-expanded', String(open));
+    body.classList.toggle('ast-main-header-nav-open', open);
+    fit();
+  });
+  // A menu link into the story closes the mobile menu on its way there.
+  head?.addEventListener('click', (e) => {
+    if (!(e.target as Element).closest('a[href^="#"]')) return;
+    body.classList.remove('ast-main-header-nav-open');
+    burger?.classList.remove('toggled');
+  });
+  // Mobile: each parent's arrow opens its submenu.
+  head?.querySelectorAll('#ast-mobile-header .menu-item-has-children > .menu-link').forEach((link) => {
+    const item = link.parentElement!;
+    const toggle = link.querySelector('.dropdown-menu-toggle');
+    const sub = item.querySelector(':scope > .sub-menu');
+    toggle?.addEventListener('click', (e) => {
+      e.preventDefault();
+      const open = !sub?.classList.contains('toggled-on');
+      sub?.classList.toggle('toggled-on', open);
+      item.classList.toggle('ast-submenu-expanded', open);
+      toggle.setAttribute('aria-expanded', String(open));
+    });
+  });
+  // Desktop: keyboard focus opens a submenu as hovering does.
+  head?.querySelectorAll('#ast-desktop-header .menu-item-has-children').forEach((item) => {
+    item.addEventListener('focusin', () => item.classList.add('focus'));
+    item.addEventListener('focusout', () => item.classList.remove('focus'));
+  });
+</script>

@@ -1,0 +1,121 @@
+{
+  "story": "tantalus-range",
+  "steps": {
+    "s-forty-years-from-above": {
+      "key": "f45260b69ada",
+      "i": 0,
+      "kind": "chapter",
+      "arrive": {
+        "duration": 2.6,
+        "years": [
+          {
+            "t": 0,
+            "year": 1985
+          },
+          {
+            "t": 0.9,
+            "year": 1995
+          },
+          {
+            "t": 1.8,
+            "year": 2005
+          }
+        ],
+        "sizes": {
+          "s-forty-years-from-above.arrive.720.hevc.mp4": 623049,
+          "s-forty-years-from-above.arrive.720.mp4": 499529
+        }
+      },
+      "hold": {
+        "duration": 5.5,
+        "loop": true,
+        "years": [
+          {
+            "t": 0,
+            "year": 2005
+          },
+          {
+            "t": 0.133,
+            "year": 2015
+          },
+          {
+            "t": 1.033,
+            "year": 2024
+          },
+          {
+            "t": 2.833,
+            "year": 1984
+          },
+          {
+            "t": 3.733,
+            "year": 1985
+          },
+          {
+            "t": 4.633,
+            "year": 1995
+          }
+        ],
+        "sizes": {
+          "s-forty-years-from-above.hold.720.hevc.mp4": 1248197,
+          "s-forty-years-from-above.hold.720.mp4": 1013913
+        }
+      }
+    },
+    "s-forty-years-from-above-snow-and-ice": {
+      "key": "18c86d6f114f",
+      "i": 1,
+      "kind": "stop",
+      "arrive": {
+        "duration": 2.667,
+        "years": [
+          {
+            "t": 0,
+            "year": 2024
+          },
+          {
+            "t": 0.033,
+            "year": 1984
+          }
+        ],
+        "sizes": {
+          "s-forty-years-from-above-snow-and-ice.arrive.720.hevc.mp4": 687212,
+          "s-forty-years-from-above-snow-and-ice.arrive.720.mp4": 496624
+        }
+      },
+      "hold": {
+        "duration": 5.467,
+        "loop": true,
+        "years": [
+          {
+            "t": 0,
+            "year": 1984
+          },
+          {
+            "t": 0.1,
+            "year": 1985
+          },
+          {
+            "t": 1,
+            "year": 1995
+          },
+          {
+            "t": 1.9,
+            "year": 2005
+          },
+          {
+            "t": 2.8,
+            "year": 2015
+          },
+          {
+            "t": 3.7,
+            "year": 2024
+          }
+        ],
+        "sizes": {
+          "s-forty-years-from-above-snow-and-ice.hold.720.hevc.mp4": 701740,
+          "s-forty-years-from-above-snow-and-ice.hold.720.mp4": 621333
+        }
+      }
+    }
+  }
+}

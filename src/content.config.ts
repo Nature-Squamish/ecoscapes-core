@@ -1,0 +1,278 @@
+// In short: The rulebook for the words files. Lists every field a post and the
+// study-area file can have, so a typo stops the build instead of quietly
+// breaking a page.
+import { defineCollection, z } from 'astro:content';
+import { glob } from 'astro/loaders';
+import { PORTAL_DIR } from '../shared/portal-dir.mjs';
+import { portalHas } from '../shared/tools/portal-files.mjs';
+import { DEFAULT_APP, DEFAULT_BRAND } from '../shared/brand/brand.mjs';
+
+// One markdown file per physical post. Adding a location is adding a file here
+// plus its media folder -- no database, no admin UI required.
+const locations = defineCollection({
+  // None for a portal without EcoSites, rather than a warning that the
+  // folder isn't there.
+  loader: portalHas('ecosite') ? glob({ pattern: '*.md', base: `${PORTAL_DIR}/ecosite` }) : () => [],
+  schema: z.object({
+    title: z.string(),
+    /** false keeps a post in the works off the built site -- no page, no pin
+     *  on the map, no card on the home page, and its media left out (see
+     *  ecosite/tools/unpublished.mjs) -- while `npm run dev` still shows it, so
+     *  it can be committed half-done. */
+    published: z.boolean().default(true),
+    place: z.string(),
+    /** YAML parses a bare date into a Date, so coerce rather than fight it. */
+    installed: z.coerce.date(),
+    lat: z.number(),
+    lng: z.number(),
+    intro: z.string(),
+    /** Full-bleed portrait still behind the opening panel, reprojected out of
+     *  the panorama by tools/hero.mjs. These angles are the source of truth and
+     *  the JPEG is derived from them: the build regenerates it, and so does a
+     *  save in dev. It is baked rather than reprojected in the page because it
+     *  is the opening background and has to paint before the sphere is
+     *  downloaded. */
+    hero: z
+      .object({
+        src: z.string(),
+        /** Bearing the still faces, in the same frame as everything else here
+         *  -- so the ?aim readout's value pastes straight across. The hero tool
+         *  converts it back to a position in the source image using pano.north. */
+        yaw: z.number().default(0),
+        /** Degrees above (+) or below (-) the horizon. Matches pano.startPitch. */
+        pitch: z.number().default(0),
+        /** Vertical field of view: the zoom, inverted -- smaller is tighter.
+         *  The viewer opens at 95; 75 reads more like a photograph. */
+        vfov: z.number().gt(0).lt(180).default(75),
+      })
+      .optional(),
+    pano: z.object({
+      src: z.string(),
+      /** The line under the panel: whose way of looking this is, and what to
+       *  do with it. Defaulted to the house copy, so a location only says it
+       *  when it wants to say something else. */
+      rail: z
+        .object({
+          title: z.string(),
+          body: z.string(),
+          /** The animal's picture, under public/ -- the hero of its page. */
+          image: z.string().optional(),
+        })
+        .default({ title: 'Eagle', body: 'Eagles see far more sharply than we do, and from high above they take in a whole valley at once. Look around you and find your place in this landscape.' }),
+      /** Wide crop for the index card; falls back to the sphere itself. */
+      card: z.string().optional(),
+      caption: z.string(),
+      /** Where true north is on the panorama's own scale: pan to north in the
+       *  ?aim readout and this is the number it shows before calibration.
+       *
+       *  Setting it rotates the sphere so that direction sits at the viewer's
+       *  zero, which makes every other angle in this file a real compass
+       *  bearing -- `startYaw`, each marker's `yaw`, and `hero.yaw`. It is also
+       *  what lets motion line the view up with the landscape in front of you.
+       *
+       *  Calibrating it: aim the crosshair at something whose true bearing you
+       *  know, read the `Y` the panel prints, and add the difference to this
+       *  number -- `north += Y - bearing`. Do it before placing markers, since
+       *  moving north afterwards moves every bearing with it. */
+      north: z.number().default(0),
+      /** Where the drone was when it took the panorama, from its photos'
+       *  own data (DJI's GPS and AbsoluteAltitude): longitude, latitude and
+       *  metres above sea level. What a story card that is this panorama
+       *  (pano:) stands the map's camera at, before fading into it. */
+      drone: z.object({ lat: z.number(), lng: z.number(), altitude: z.number() }).optional(),
+      /** Bearing the view opens facing. 0 is north, so a location whose best
+       *  opening view is not north says so here. */
+      startYaw: z.number().default(0),
+      /** Local magnetic declination, degrees east. Only used for devices that
+       *  report a magnetic heading rather than a true one (Android's absolute
+       *  orientation); iOS reports true north itself and is left alone. Without
+       *  it, motion lines up wrong by the declination -- about 16 degrees east
+       *  in Squamish, and worth looking up per site. */
+      declination: z.number().default(0),
+      /** Degrees above (+) or below (-) the horizon the view opens on. This
+       *  aims the camera rather than tilting the sphere, so the horizon stays
+       *  level as you pan. Clamped to +/-90 by the viewer. */
+      startPitch: z.number().min(-90).max(90).default(0),
+      /** Features named on the horizon. Each one is pinned to a direction, and
+       *  opens when the centre of the view comes within `radius` of it -- so
+       *  the sphere names what you are looking at, when you are looking at it,
+       *  rather than carrying a constellation of labels wherever you pan.
+       *  Open the page with ?aim and turn to a feature to read its angles off. */
+      markers: z
+        .array(
+          z.object({
+            /** Compass bearing of the feature, once `north` is calibrated.
+             *  The ?aim readout's `marker` block pastes straight in. */
+            yaw: z.number(),
+            /** Degrees above (+) or below (-) the horizon. */
+            pitch: z.number().min(-90).max(90).default(0),
+            title: z.string(),
+            body: z.string().optional(),
+            /** Which side of the dot the words sit on. A feature low in the
+             *  frame, or one whose label would fall behind the control row,
+             *  labels upward instead. */
+            place: z.enum(['above', 'below']).default('below'),
+            /** How far off centre the view can be with this still open, in
+             *  degrees. This is the real angle between the two directions, not
+             *  a box, so a feature well above or below the centre stays shut
+             *  even when the bearing lines up -- which is why the default is
+             *  wider than a purely horizontal pan would need. */
+            radius: z.number().gt(0).max(90).default(16),
+          }),
+        )
+        .default([]),
+    }),
+    // The story told between the panorama and "Add your photograph" on the
+    // post's page (/ecosite/<slug>/): a story in <portal>/ecosite/stories/, by its file name,
+    // its cards played as the clips filmed for phones
+    // (shared/tools/render-story.mjs). Every post has one.
+    story: z.string(),
+    /** The Raven's page, opened from its pill on the story's cards and on to
+     *  the end: whose way of looking this is, and what to do with it.
+     *  Defaulted to the house copy, so a post only says it when it wants to
+     *  say something else. */
+    raven: z
+      .object({
+        title: z.string(),
+        body: z.string(),
+        /** The animal's picture, under public/ -- the hero of its page. */
+        image: z.string().optional(),
+      })
+      .default({ title: 'Raven', body: 'Ravens are among the cleverest birds. They remember places and faces for years, and notice when something has changed. Look back over forty years of change here, then add what you see today: photograph this place and tell us about it.' }),
+    capture: z.object({
+      prompt: z.string(),
+      shareTo: z.string(),
+    }),
+    /** The last panel: what to take away from here. Not tied to a section of
+     *  the post, because it is about the ones you have not visited yet. */
+    closing: z
+      .object({
+        eyebrow: z.string(),
+        title: z.string(),
+        body: z.string(),
+        /** The quieter second paragraph. */
+        note: z.string(),
+        /** The label on the button that opens the map. */
+        action: z.string(),
+        /** The label on the button that offers to install the app. */
+        install: z.string().default('Add to home'),
+      })
+      .default({
+        eyebrow: 'Keep going',
+        title: 'Take this with you',
+        body: 'What you just did here — stand still, look properly, notice what has changed, tell its story — works anywhere in the Sea-to-Sky.',
+        note: 'There are posts like this one across the region, each with its own QR code and its own view. Every photograph and every story sent from them joins the same record, so the landscape gets told by the people who walk it rather than by the satellites alone.',
+        action: 'Explore the map',
+        install: 'Add to home',
+      }),
+    /** Repeat photographs from this same post, drifting behind the closing
+     *  panel. Prepared by ecosite/tools/make-story-wall.py, which names every file for
+     *  the day it was taken -- so the dates below are the filenames, and the
+     *  page has its captions without a second list to keep in step. */
+    wall: z
+      .object({
+        dir: z.string(),
+        /** Larger copies of the same dates, for the full-screen gallery. Same
+         *  tool, a wider --width. */
+        full: z.string().optional(),
+        ext: z.string().default('webp'),
+        /** ISO dates, kept as strings: these are filenames, and a Date here
+         *  would drag timezones into what is really a label. */
+        dates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).min(3),
+      })
+      .optional(),
+  }),
+});
+
+const lngLat = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
+
+/** Where you are standing, for a layer that asks: any painted pixel under
+ *  you. A tag by your dot on the map says `label`; tapped, it opens a card
+ *  headed "You're in <what>" -- joined with "and" when you are in more than
+ *  one -- over a pill per layer and its `body`. */
+const here = z.object({
+  label: z.string(),
+  /** The layer as a phrase, article and all: "a habitat core". */
+  what: z.string(),
+  body: z.string(),
+  /** "Things to look for": short things a person standing there could
+   *  actually notice. A bullet each. */
+  look: z.array(z.string()).optional(),
+});
+
+/** The map (map/MapPage.astro): every data layer, where you are on it, the
+ *  posts, the stories and the Bear. The layers are not in this file: every
+ *  one, however it was made, is in <portal>/layers.json, and the
+ *  headings they are listed under in <portal>/themes.json. This
+ *  file holds the site's own words: the view it opens on, the intro, the
+ *  Bear, what you are told standing in a layer, and the pins. */
+/** A colour as #rrggbb. */
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'a colour as #rrggbb, e.g. "#ffc635"');
+
+const portal = defineCollection({
+  loader: glob({ pattern: 'portal.md', base: PORTAL_DIR }),
+  schema: z.object({
+    title: z.string(),
+    /** South-west and north-east corners of the view the map opens on. */
+    bounds: z.tuple([lngLat, lngLat]),
+    /** The map's area: the box the basemap was cut to
+     *  (shared/tools/extract-basemap.py). The map draws its edge along this and
+     *  pans a little way past it. */
+    limit: z.tuple([lngLat, lngLat]),
+    /** The basemap PMTiles file, under public/ -- the whole EcoScapes study
+     *  area, cut by tools/extract-basemap.py. */
+    basemap: z.string(),
+    /** Degrees east of true north that a magnetic compass reads here. Only
+     *  used where the phone reports a magnetic heading (Android) rather than a
+     *  true one (iOS) -- for the cone showing which way you face. */
+    declination: z.number().default(16),
+    intro: z.string(),
+    /** The Bear's page, opened from its pill. */
+    bear: z.object({
+      title: z.string(),
+      body: z.string(),
+      image: z.string().optional(),
+    }),
+    /** What someone standing in a layer is told, by the layer's id. */
+    here: z.record(z.string(), here).default({}),
+    /** The portal's look (shared/brand/brand.mjs): any colour or the font
+     *  left out is EcoScapes's own. */
+    brand: z
+      .object({
+        colours: z
+          .object(Object.fromEntries(Object.entries(DEFAULT_BRAND.colours).map(([k, v]) => [k, hex.default(v)])))
+          .default(DEFAULT_BRAND.colours),
+        font: z.string().default(DEFAULT_BRAND.font),
+        /** Its logo, an SVG in the portal folder (brand/logo.svg). */
+        logo: z.string().optional(),
+      })
+      .default(DEFAULT_BRAND),
+    /** The modules beside the Map, any switched off (shared/modules.mjs).
+     *  Each is on when the portal has what it needs. */
+    modules: z
+      .object({ ecotour: z.boolean(), ecosite: z.boolean(), ecoprofile: z.boolean(), ecoplan: z.boolean() })
+      .partial()
+      .strict()
+      .optional(),
+    /** Whose portal it is: the footer (shared/components/SiteFooter.astro). */
+    org: z
+      .object({
+        name: z.string(),
+        url: z.string().regex(/^https?:\/\//, 'a web address, starting https://').optional(),
+        contact: z.string().optional(),
+      })
+      .optional(),
+    /** The line on whose the words and pictures are, under the footer. */
+    licence: z.string().optional(),
+    /** The app's names on a phone's home screen (the manifest). */
+    app: z
+      .object({
+        name: z.string().default(DEFAULT_APP.name),
+        short: z.string().default(DEFAULT_APP.short),
+        line: z.string().default(DEFAULT_APP.line),
+      })
+      .default(DEFAULT_APP),
+  }),
+});
+
+export const collections = { locations, portal };

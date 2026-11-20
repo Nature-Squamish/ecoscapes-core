@@ -1,0 +1,17 @@
+---
+// In short: Makes one page for every post file, then hands each to
+// ecosite/PostPage.astro.
+// /ecosite/<slug>/: one page per post in <portal>/ecosite/. None when
+// EcoSites is off.
+import { livePosts } from '../../../shared/lib/posts';
+import { on } from '../../../shared/lib/portal';
+import PostPage from '../../../ecosite/PostPage.astro';
+
+export async function getStaticPaths() {
+  if (!on('ecosite')) return [];
+  const locations = await livePosts();
+  return locations.map((entry) => ({ params: { ecosite: 'ecosite', slug: entry.id }, props: { entry } }));
+}
+---
+
+<PostPage entry={Astro.props.entry} />

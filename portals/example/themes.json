@@ -1,0 +1,60 @@
+[
+  {
+    "id": "1-1-physiography",
+    "name": "Physiography",
+    "description": "The physiography of the Southern Coast Mountains gives the region much of its ecological character. Steep, glaciated slopes, narrow valleys, fjords, icefields, alpine ridges, lakes, wetlands, and river systems occur within strong gradients from coastlines to drier interior landscapes. Beneath these patterns, bedrock geology, surficial materials, elevation, slope, aspect, soils, hydrology, and climate interact to shape local site conditions. This physical landscape reflects deep geologic time—tectonic uplift, volcanic and intrusive activity, repeated glaciation, erosion, and ongoing river and slope processes. Together, these forces have created varied terrain where small changes in landform or elevation can produce very different soils, drainage patterns, vegetation communities, and ecosystem types.",
+    "subthemes": [
+      {
+        "id": "1-1-1-geology",
+        "name": "Geology"
+      },
+      {
+        "id": "1-1-2-topography",
+        "name": "Topography"
+      },
+      {
+        "id": "1-1-3-landscape",
+        "name": "Landscape"
+      },
+      {
+        "id": "1-1-4-climate",
+        "name": "Climate"
+      },
+      {
+        "id": "1-1-5-hydrology",
+        "name": "Hydrology"
+      }
+    ]
+  },
+  {
+    "id": "2-1-conservation-opportunities",
+    "name": "Conservation Opportunities",
+    "description": "Conservation opportunities are areas where future protection, restoration, stewardship, or land-use planning could strengthen biodiversity values and ecological connectivity across the southern Coast Mountains. They are identified by comparing existing conservation measures with patterns of ecosystem health and resilience to pinpoint gaps across ecosystem types. These opportunities may include under-protected habitats, degraded corridors, climate refugia, culturally important landscapes, or places where Indigenous-led stewardship and local conservation priorities can guide coordinated action. Mapping them provides a practical basis for assessing where new or enhanced measures could improve ecosystem resilience, support wildlife movement, and advance regional biodiversity goals.",
+    "subthemes": [
+      {
+        "id": "2-1-1-protected-and-conserved-areas",
+        "name": "Protected and Conserved Areas"
+      },
+      {
+        "id": "2-1-2-habitat-restoration",
+        "name": "Habitat Restoration"
+      },
+      {
+        "id": "2-1-3-habitat-protection",
+        "name": "Habitat Protection"
+      },
+      {
+        "id": "2-1-4-climate-refugia",
+        "name": "Climate Refugia"
+      },
+      {
+        "id": "2-1-5-ecosystem-functions",
+        "name": "Ecosystem Functions"
+      },
+      {
+        "id": "2-1-6-riparian-area-networks",
+        "name": "Riparian Area Networks"
+      }
+    ]
+  }
+]

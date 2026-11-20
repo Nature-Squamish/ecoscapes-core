@@ -1,0 +1,62 @@
+{
+  "name": "ecoscapes",
+  "type": "module",
+  "version": "0.0.1",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro",
+    "check": "node map/tools/check-page-order.mjs && astro check",
+    "check:data": "python3 shared/tools/layer.py check",
+    "hero": "node ecosite/tools/hero.mjs",
+    "render:story": "node shared/tools/render-story.mjs",
+    "render:backdrop": "node shared/tools/render-backdrop.mjs",
+    "build:basemap": "python3 shared/tools/extract-basemap.py",
+    "build:terrain": "python3 shared/tools/extract-terrain.py",
+    "portal": "python3 shared/tools/portal.py",
+    "layer": "python3 shared/tools/layer.py",
+    "build:layers": "python3 shared/tools/layer.py build",
+    "upload": "python3 shared/tools/layer.py upload --all",
+    "layers": "python3 shared/tools/layers-app/server.py",
+    "test:sandbox": "node ecoplan/tools/test-sandbox.mjs",
+    "bench:sandbox": "node ecoplan/tools/bench-sandbox.mjs"
+  },
+  "dependencies": {
+    "@codemirror/lang-markdown": "^6.5.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.15",
+    "@jsquash/webp": "1.5.0",
+    "@lezer/highlight": "^1.2.5",
+    "@photo-sphere-viewer/core": "^5.15.1",
+    "@photo-sphere-viewer/gyroscope-plugin": "^5.15.1",
+    "@protomaps/basemaps": "^5.7.2",
+    "astro": "^7.3.3",
+    "codemirror": "^6.0.2",
+    "d3-force": "^3.0.0",
+    "fflate": "^0.8.3",
+    "maplibre-gl": "^6.11.2",
+    "mediabunny": "^1.60.0",
+    "pmtiles": "^4.5.0",
+    "proj4": "^2.22.0",
+    "qrcode-generator": "^2.0.4",
+    "three": "^0.186.0",
+    "yaml": "^2.9.1"
+  },
+  "allowScripts": {
+    "esbuild": true
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.10",
+    "@types/d3-force": "^3.0.10",
+    "@types/node": "^22.20.4",
+    "js-yaml": "^5.4.2",
+    "playwright": "^1.62.1",
+    "sharp": "^0.35.4",
+    "typescript": "^6.0.3"
+  }
+}

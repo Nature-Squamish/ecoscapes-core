@@ -1,0 +1,11 @@
+---
+// /ecoplan/, the Data Sandbox (EcoPLAN). The page itself is
+// ecoplan/SandboxPage.astro. Only when the portal has EcoPLAN on
+// (shared/modules.mjs). The old /sandbox/ redirects here (astro.config.mjs).
+import SandboxPage from '../../ecoplan/SandboxPage.astro';
+import { on } from '../../shared/lib/portal';
+
+export const getStaticPaths = () => (on('ecoplan') ? [{ params: { ecoplan: 'ecoplan' } }] : []);
+---
+
+<SandboxPage />

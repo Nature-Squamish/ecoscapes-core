@@ -1,0 +1,11 @@
+---
+// /director/preview/, the story the director is writing, as the
+// page will show it: Home's page in preview (portal/HomePage.astro), drawing the
+// story kept in this browser in place of Home's own. The director shows it
+// beside its editor (director/DirectorPage.astro).
+import HomePage from '../../../portal/HomePage.astro';
+import { DIRECTOR } from '../../../shared/lib/portal';
+
+export const getStaticPaths = () => (DIRECTOR ? [{ params: { director: 'director' } }] : []);
+---
+<HomePage preview />

@@ -1,0 +1,126 @@
+// @ts-check
+// In short: Astro's settings. Says where the site lives and which build helpers
+// run: hero pictures, hiding unpublished posts, and stamping the offline
+// cache version; and, in dev, reloading a story's page when its file is saved.
+import { defineConfig } from 'astro/config';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
+
+import heroes from './ecosite/tools/hero-integration.mjs';
+import swVersion from './shared/tools/sw-version.mjs';
+import unpublished from './ecosite/tools/unpublished.mjs';
+import storyReload from './shared/tools/story-reload.mjs';
+import { PORTAL_DIR, portalPath } from './shared/portal-dir.mjs';
+import portalFiles, { portalHas, portalText } from './shared/tools/portal-files.mjs';
+import { on } from './shared/modules.mjs';
+import { portalTiles } from './shared/tiles.mjs';
+import { lendersOf } from './shared/layers-file.mjs';
+import path from 'node:path';
+import cloudflareRedirects from './shared/tools/cloudflare-redirects.mjs';
+import devPortals from './shared/tools/dev-portals.mjs';
+import portalMedia from './shared/tools/portal-media.mjs';
+
+// The site can live under a path (/<repo>/) as well as at a root. Both are read
+// from the env so `npm run dev` stays at the root and the host's build settings
+// supply the real values. Everything that builds a URL goes through
+// shared/lib/paths.ts.
+const base = process.env.PUBLIC_BASE_PATH || '/';
+// The map files: in a build, from the tile host portal.md's tiles: names
+// (shared/tiles.mjs) unless PUBLIC_TILES_BASE says another; in dev, from
+// public/tiles, so a layer just built shows before it's uploaded.
+const tiles = portalTiles();
+if (process.argv.includes('build') && !process.env.PUBLIC_TILES_BASE && tiles.host) process.env.PUBLIC_TILES_BASE = tiles.host;
+const site = process.env.PUBLIC_SITE_URL || 'http://localhost:4321';
+
+// Which upload of the map files this build goes with: the manifest
+// shared/tools/layer.py upload writes, hashed. Added to every address on the
+// tile host (shared/lib/paths.ts), so a file replaced there is asked for
+// afresh rather than read from a day-old cached copy.
+/** The old address of each page made from a folder's files, sent to its new
+ *  one: one by one, as Astro can't redirect to a route whose own folder is a
+ *  parameter (src/pages/[ecotour]/).
+ *  @param {string} folder @param {string} from @param {string} to */
+const movedEach = (folder, from, to) =>
+  !portalHas(folder) ? {} : Object.fromEntries(
+    readdirSync(portalPath(folder)).filter((f) => f.endsWith('.md')).map((f) => f.replace(/\.md$/, ''))
+      .map((slug) => [`${from}${slug}`, `${to}${slug}`]),
+  );
+// With any layers borrowed from another portal (shared/layers-file.mjs), its
+// manifest too: their files are on its host, and change when it uploads.
+const tilesVersion = createHash('sha256')
+  .update(portalText('tiles-manifest.json'))
+  .update(lendersOf().map((d) => readFileSync(path.join(d, 'tiles-manifest.json'), 'utf8')).join('\n'))
+  .digest('hex').slice(0, 10);
+// Borrowed layers are read from their own portal's tile host. One host for
+// both is all this build can do yet: say so, rather than ask the wrong one.
+for (const d of lendersOf()) {
+  const theirs = portalTiles(d);
+  if (theirs.host !== tiles.host || theirs.folder !== tiles.folder)
+    throw new Error(`layers.json borrows from ${path.basename(d)}, whose map files are at ${theirs.host || 'public/tiles'} ${theirs.folder}; this portal's tiles: says ${tiles.host || 'public/tiles'} ${tiles.folder}. Give it the same tiles: host and folder.`);
+}
+
+// The commit this build was made from, for the version line at the top of every
+// page (shared/layouts/Shell.astro). Cloudflare Pages names it in the env; a
+// local build falls back to what main points at, then to the checkout.
+const git = (cmd) => { try { return execSync(cmd, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return ''; } };
+const liveCommit = (process.env.CF_PAGES_COMMIT_SHA || git('git rev-parse origin/main') || git('git rev-parse HEAD') || 'unknown').slice(0, 7);
+
+// Old addresses, sent on: Home moved from /home/ to /, and the modules to
+// their own names (shared/modules.mjs), each only where it's on.
+const redirects = {
+  '/home': '/',
+  ...(on('ecotour') && { '/stories': '/ecotour', ...movedEach('ecotour', '/stories/', '/ecotour/') }),
+  ...(on('ecosite') && {
+    '/posts': '/ecosite',
+    ...movedEach('ecosite', '/posts/', '/ecosite/'),
+    ...movedEach('ecosite/stories', '/posts/story/', '/ecosite/story/'),
+    '/posts/agm-test': '/ecosite/agm-test',
+  }),
+  ...(on('ecoprofile') && { '/map/report': '/ecoprofile' }),
+  ...(on('ecoplan') && { '/sandbox': '/ecoplan' }),
+};
+
+export default defineConfig({
+  site,
+  base,
+  // Re-renders each location's hero still from its frontmatter, on build and on
+  // save in dev. See tools/hero.mjs. A post marked `published: false` has its
+  // media taken back out of the build (tools/unpublished.mjs).
+  // A saved story file (<portal>/ecotour/, <portal>/ecosite/stories/, <portal>/home.md) redraws its page in dev
+  // (tools/story-reload.mjs). The portal's media/ folder is served at /media/
+  // (shared/tools/portal-media.mjs), before unpublished() trims it.
+  integrations: [heroes(), portalMedia(base), unpublished(), swVersion(), storyReload(), cloudflareRedirects(redirects, base)],
+  build: { format: 'directory' },
+  redirects,
+
+  // The gyroscope needs a secure context, which a LAN IP is not, so phone
+  // testing goes through a cloudflared tunnel. Vite rejects hostnames it was
+  // not told about, and quick tunnels get a fresh *.trycloudflare.com name
+  // every run.
+  server: { allowedHosts: ['.trycloudflare.com'] },
+  // The dev toolbar docks to the bottom centre of the screen, which is where the
+  // panel arrows now live -- on a phone it sits right on top of them.
+  devToolbar: { enabled: false },
+  // Loaded only when the planning map's full image is saved, and when a video
+  // is made (the map's years): Vite's first scan misses them, and
+  // finding one later re-bundles every dependency under a page already open,
+  // which breaks that page (no map, no buttons, no panorama) until a reload.
+  // The panorama viewer too, loaded when a story card is a panorama.
+  vite: {
+    // The portal this build is for (shared/portal-dir.mjs): its files are
+    // imported as '@portal/<file>', with the defaults in
+    // shared/portal-files.json for the optional ones it hasn't got.
+    // /dev/portals/: every portal in portals/, each opened on its own dev
+    // server (shared/tools/dev-portals.mjs). Dev only, never built.
+    plugins: [portalFiles(), devPortals()],
+    optimizeDeps: { include: ['qrcode-generator', 'mediabunny', '@photo-sphere-viewer/core'], exclude: ['@jsquash/webp'] },
+    define: { 'import.meta.env.PUBLIC_TILES_VERSION': JSON.stringify(tilesVersion),
+      'import.meta.env.PUBLIC_LIVE_COMMIT': JSON.stringify(liveCommit),
+      // Not import.meta.env: Astro fills that from the real env in server code.
+      __PORTAL_DIR__: JSON.stringify(PORTAL_DIR),
+      // The folder on the tile host this version's layers sit in (v2/).
+      __TILES_FOLDER__: JSON.stringify(tiles.folder),
+    },
+  },
+});

@@ -1,0 +1,45 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "study-area",
+        "name": "Demo study area",
+        "label_at": [
+          -123.17,
+          49.78
+        ]
+      },
+      "geometry": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [
+            [
+              [
+                -123.36,
+                49.62
+              ],
+              [
+                -122.98,
+                49.62
+              ],
+              [
+                -122.98,
+                49.94
+              ],
+              [
+                -123.36,
+                49.94
+              ],
+              [
+                -123.36,
+                49.62
+              ]
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+<svg aria-hidden="true" viewBox="0 0 2299 529" xmlns="http://www.w3.org/2000/svg">
+    <!-- A placeholder for the emblem on the map (the same shape as
+         EcoScapes's own: 2299 by 529). The words fade on the map, as its do. -->
+    <rect x="12" y="12" width="505" height="505" rx="90" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="22" stroke-dasharray="60 40"/>
+    <text x="264" y="300" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="120" font-weight="700" fill="#ffffff">LOGO</text>
+    <g class="logo-words">
+        <text x="600" y="300" font-family="Helvetica, Arial, sans-serif" font-size="230" font-weight="700" fill="#ffffff" letter-spacing="10">YOUR LOGO</text>
+        <text x="610" y="450" font-family="Helvetica, Arial, sans-serif" font-size="100" fill="#ffffff" fill-opacity="0.75" letter-spacing="24">PLACEHOLDER</text>
+    </g>
+</svg>

@@ -1,0 +1,2578 @@
+---
+// In short: The whole /map/ page. Basemap, layer search and the layer list, the
+// web of linked maps, and saving a
+// picture. The top part runs at build time; the script further down is what
+// runs in the browser.
+import { getEntry } from 'astro:content';
+import { livePosts } from '../shared/lib/posts';
+import { listStories } from '../shared/story/files';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import Shell from '../shared/layouts/Shell.astro';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import AnimalButton from '../shared/components/AnimalButton.astro';
+import { asset, tile } from '../shared/lib/paths';
+import { mediaFile } from '../shared/media.mjs';
+import { LOGO, moduleHref, on, portalHas } from '../shared/lib/portal';
+import { LAYERS, mapLayers, yearsFile } from '../shared/lib/layers';
+import { webRoles } from '../shared/layer-roles.mjs';
+import { sampleGrid, studyArea } from '../shared/lib/study-area';
+import { simplify, type Shape as AreaShape } from '../shared/lib/area-count';
+import boundariesJson from '@portal/boundaries.geojson?raw';
+import reportAreasJson from '@portal/report-areas.geojson?raw';
+import allThemes from '@portal/themes.json';
+import connectionsJson from '@portal/connections.json';
+import type { WebNet } from './lib/web';
+// Its words drawn as shapes (Poppins), so it needs no font to look right.
+import logoSvg from '@portal/brand/ecoscapes-logo.svg?raw';
+
+/** The map: the Sea-to-Sky, where you are on it, every data layer over it,
+ *  and pins for the posts and the stories. The
+ *  Bear's -- not a page of any one post's story, it sits beside all of them. */
+const entry = await getEntry('portal', 'portal');
+if (!entry) throw new Error('portal.md is missing');
+const { data } = entry;
+
+// The pins that open something: each field post where it stands, and each
+// story that asks for one (`pin:` above its first heading, shared/story/files.ts)
+// and is on the list of stories. One kind of pin and card for both, told
+// apart by their icon.
+const spots = [
+  ...(on('ecosite') ? await livePosts() : []).map((loc) => ({
+    kind: 'post' as const,
+    href: moduleHref('ecosite', `${loc.id}/`),
+    title: loc.data.title,
+    text: loc.data.place,
+    lat: loc.data.lat,
+    lng: loc.data.lng,
+    image: asset(loc.data.pano.card ?? loc.data.pano.src),
+  })),
+  ...(on('ecotour') ? listStories() : []).filter((s) => s.pin && s.listed).map((s) => ({
+    kind: 'story' as const,
+    href: moduleHref('ecotour', `${s.slug}/`),
+    title: s.pin!.title,
+    text: s.pin!.text,
+    lat: s.pin!.lat,
+    lng: s.pin!.lng,
+  })),
+];
+
+type AreaFeature = { properties: { id: string; name: string }; geometry: { coordinates: AreaShape } };
+// Every data layer on the map (<portal>/layers.json, the last drawn on
+// top), with what someone standing in it is told (portal.md) by its id.
+const allLayers = mapLayers();
+for (const id of Object.keys(data.here))
+  if (!allLayers.some((l) => l.id === id)) throw new Error(`portal.md: here: no layer ${id} on the map (${__PORTAL_DIR__}/layers.json)`);
+// The words the search also finds a layer by, and a layer's fewer colours.
+const onMap = LAYERS.filter((e) => e.map);
+const searchWords = Object.fromEntries(onMap.filter((e) => e.words).map((e) => [e.id, e.words!]));
+const fewerColours = Object.fromEntries(onMap.filter((e) => e.groups).map((e) => [e.id, e.groups!]));
+const layers = allLayers.map((l) => ({
+  ...l,
+  resampling: l.resampling as 'nearest' | 'linear',
+  kind: l.kind as 'classes' | 'categories' | 'continuous' | 'imagery',
+  here: data.here[l.id],
+  on: false,
+  src: tile(l.src),
+}));
+// And the headings they are listed under (themes.json).
+const themes = allThemes;
+
+// What the lens's rim can be narrowed to: plain groups of the layers, one for
+// each of the documentation's three parts (a theme's id starts with its
+// part's number). A part with no layers on this map drops out.
+const lensGroups = [
+  { name: 'Mountain landscapes', part: '1-' },
+  { name: 'Biodiversity', part: '2-' },
+  { name: 'Connectivity', part: '3-' },
+]
+  .map((g, i) => ({ id: `g${i}`, name: g.name, layers: layers.filter((l) => l.theme!.startsWith(g.part)).map((l) => l.id) }))
+  .filter((g) => g.layers.length > 0);
+{
+  const grouped = new Set(lensGroups.flatMap((g) => g.layers));
+  const loose = layers.filter((l) => !grouped.has(l.id)).map((l) => l.id);
+  if (loose.length) throw new Error(`lens groups: no group for ${loose.join(', ')}`);
+}
+
+// Typed here, not from the file: an empty set of connections (no layers yet) has no types
+// of its own to go by.
+// The roles' layers are worked out, not listed (shared/layer-roles.mjs): each
+// layer's own role, else its concept's in the ontology.
+const connections = { ...(connectionsJson as Partial<WebNet>), roles: webRoles(LAYERS.filter((e) => layers.some((l) => l.id === e.id)), (connectionsJson as { roles?: Record<string, object> }).roles) } as WebNet;
+
+// The connections (connections.json): every layer in one of its roles, and
+// nothing linked that the map does not have -- caught here, not on the page.
+// A layer with no role (no ontology says, and it has no `role` of its own)
+// is left off the web.
+{
+  const ids = new Set(layers.map((l) => l.id));
+  const placed = Object.values(connections.roles).flatMap((r) => r.layers);
+  const named = [
+    ...placed,
+    ...Object.entries(connections.links).flatMap(([id, by]) => [id, ...Object.values(by).flat()]),
+  ];
+  named.push(...Object.keys(searchWords));
+  const unknown = [...new Set(named.filter((id) => !ids.has(id)))];
+  if (unknown.length) throw new Error(`connections.json: no such layer ${unknown.join(', ')}`);
+}
+
+// The layers that have years (a layer's `series`): every year from the first
+// to the last, each its own file.
+const series = onMap
+  .filter((e) => e.series)
+  .map((e) => {
+    const t = e.series!;
+    const [first, last] = t.years;
+    const step = t.step ?? 1;
+    // Without a legend of its own, the years are keyed as the layer is, and
+    // their files hold values as its does; with one, places in that legend.
+    const legend = t.legend ?? layers.find((l) => l.id === e.id)!.legend;
+    return {
+      layer: e.id,
+      name: t.name,
+      about: t.about,
+      legend,
+      index: !!t.legend,
+      resampling: 'nearest' as const,
+      src: tile(yearsFile(e.id)),
+      // The years it was made in (`at`, when not every `step`): decadal land
+      // cover is 1984, 1985 and then every ten years.
+      years: t.at ?? Array.from({ length: Math.floor((last - first) / step) + 1 }, (_, i) => first + i * step),
+    };
+  });
+
+// A layer's fewer colours (its `groups`): its classes gathered into a few,
+// one colour each, for a map that is easier to take in. Every class named
+// must be in the layer's legend and its years'.
+for (const [id, groups] of Object.entries(fewerColours)) {
+  const l = layers.find((x) => x.id === id);
+  if (!l) throw new Error(`${__PORTAL_DIR__}/layers.json: ${id} has groups but is not on the map`);
+  for (const key of [l.legend, ...series.filter((t) => t.layer === id).map((t) => t.legend)]) {
+    const labels = new Set(key.map((k) => k.label));
+    const missing = groups.flatMap((g) => g.of).filter((c) => !labels.has(c));
+    if (missing.length) throw new Error(`${__PORTAL_DIR__}/layers.json: ${id}'s groups name ${missing.join(', ')}, not in its legend`);
+  }
+}
+
+// Everything the script needs, with every path already through asset() so the
+// map works under a GitHub Pages project path as well as at a root.
+const config = {
+  bounds: data.bounds,
+  limit: data.limit,
+  declination: data.declination,
+  basemap: tile(data.basemap),
+  terrain: tile('/tiles/terrain.pmtiles'),
+  logo: LOGO,
+  glyphs: asset('/tiles/fonts/{fontstack}/{range}.pbf'),
+  layers,
+  themes,
+  lensGroups,
+  network: connections,
+  searchWords,
+  series,
+  fewerColours,
+  spots,
+  // Opened in the sheet, like a story, rather than as a full-screen animal
+  // page: the map stays in view beside it. The picture only once it exists.
+  // The study area, and the grid the layers' samples share: what an area
+  // drawn for a report is measured against (lib/area.ts).
+  study: studyArea,
+  grid: sampleGrid,
+  // None when EcoProfiles is off, and the area tool with it (page/area.ts).
+  report: on('ecoprofile') ? moduleHref('ecoprofile') : '',
+  // Boundaries an area can be picked from, for its report: the biosphere
+  // region (<portal>/boundaries.geojson), and the Squamish Estuary
+  // and the District of Squamish (<portal>/report-areas.geojson), to about 10 m.
+  boundaries: [
+    ...(JSON.parse(boundariesJson).features as AreaFeature[]).filter((f) => ['biosphere-region'].includes(f.properties.id)),
+    ...(JSON.parse(reportAreasJson).features as AreaFeature[]),
+  ].map((f) => ({ id: f.properties.id, name: f.properties.name, shape: simplify(f.geometry.coordinates, 0.0001) })),
+  bear: {
+    title: data.bear.title,
+    body: data.bear.body,
+    image: data.bear.image && existsSync(mediaFile(data.bear.image)) ? asset(data.bear.image) : undefined,
+  },
+};
+---
+<Shell title="EcoScapes Map" description={data.intro} noindex bodyClass="map-site">
+  <!-- Poppins, for the cards over the posts' and stories' pins: as a story's cards are set. -->
+  <main class="map-page">
+    <div class="map" id="map" data-config={JSON.stringify(config)}></div>
+
+    <!-- The lens: a circle dragged over the map that looks through it to one
+         layer of its own, its rim turning it on down the stack (lens.ts). -->
+    <div class="lens" id="lens" hidden>
+      <div class="lens-map"></div>
+      <div class="lens-ring" tabindex="0" role="slider" aria-label="Lens: turn the rim or use the arrow keys for the next layer">
+        <svg class="lens-dial" aria-hidden="true">
+          <circle class="lens-grip" cx="0" cy="0" />
+          {Array.from({ length: 12 }, (_, i) => <line x1="0" x2="0" transform={`rotate(${i * 30})`} />)}
+        </svg>
+        <i class="lens-mark" aria-hidden="true"></i>
+      </div>
+      <!-- Stood off the rim at the right, not turning with it: the handles. -->
+      <div class="lens-tab">
+        <button class="lens-size" type="button" aria-label="Lens size: drag, or use the arrow keys">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18L18 6M11 6h7v7M6 11v7h7" /></svg>
+        </button>
+        <button class="lens-move" type="button" aria-label="Move the lens: drag, or use the arrow keys">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" /></svg>
+        </button>
+      </div>
+      <!-- And on the left, the groups the rim turns through. -->
+      <div class="lens-tab lens-tab-left">
+        <button class="lens-groups-btn" type="button" aria-expanded="false" aria-label="Which layers the lens turns through">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg>
+        </button>
+        <!-- Pressed, the rim turns the map's top layer rather than the lens's. -->
+        <button class="lens-target-btn" type="button" aria-pressed="false" aria-label="Turn the map's top layer with the rim, not the lens's">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l8.5 4.5L12 13 3.5 8.5z" /><path d="M3.5 12.5L12 17l8.5-4.5" opacity="0.45" /><path d="M3.5 16.5L12 21l8.5-4.5" opacity="0.45" /></svg>
+        </button>
+      </div>
+      <div class="lens-tag">
+        <button class="lens-prev" type="button" aria-label="The layer above">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+        </button>
+        <span class="lens-text"><span class="lens-name-row"><span class="lens-which"></span><span class="lens-name"></span></span><span class="lens-key" aria-hidden="true"></span></span>
+        <button class="lens-next" type="button" aria-label="The layer below">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- The lens's list of groups: outside it, so it is over your dot too. -->
+    <div class="lens-groups" id="lens-groups" role="group" aria-label="Lens layers" hidden></div>
+
+    <!-- Two maps on: the lower one (the focus) on its own in a second map,
+         cut to the filter's circle or to the left of the swipe's line. -->
+    <div class="cmp" id="cmp" hidden>
+      <div class="cmp-map"></div>
+      <div class="cmp-circle" aria-hidden="true">
+        <span class="cmp-circle-tag"></span>
+        <button class="cmp-size" type="button" tabindex="-1" aria-label="Filter size"></button>
+        <!-- Three or more on: a dial down the left third of the rim, a notch
+             for each map after home and a node to turn between them. -->
+        <span class="cmp-dial">
+          <svg class="cmp-dial-track" viewBox="-1 -1 2 2"><path d="M-0.5 -0.866 A1 1 0 0 0 -0.5 0.866" /></svg>
+          <span class="cmp-dial-ticks"></span>
+          <button class="cmp-dial-node" type="button" tabindex="-1" aria-label="Turn to the next map">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95" /><path d="M17.5 3.5v4h-4" /></svg>
+          </button>
+        </span>
+      </div>
+      <!-- The swipe's line: straight, or bent through points of the
+           visitor's own. -->
+      <svg class="cmp-swipe" aria-hidden="true"><path class="cmp-path" /><path class="cmp-hit" /><g class="cmp-nodes"></g><circle class="cmp-hub" r="11" /></svg>
+      <!-- Three or more on, the swipe's slices: a name in each. -->
+      <div class="cmp-slices" aria-hidden="true"></div>
+      <button class="cmp-knob" type="button" tabindex="-1" aria-label="Move the line">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5" /></svg>
+      </button>
+      <span class="cmp-tag cmp-tag-l"></span>
+      <span class="cmp-tag cmp-tag-r"></span>
+    </div>
+
+    <!-- Opening fresh, with nothing on: the map dimmed under one question,
+         a search, and the web as the other way in (explore.ts). -->
+    <!-- The dimming under the landing's search and the web: one layer for
+         both, so going from one to the other only deepens or lightens it. -->
+    <div class="land-dim" id="land-dim" aria-hidden="true"></div>
+    <div class="explore" id="explore" hidden></div>
+
+    <!-- The web over the map: every map round a circle, the one picked on
+         the map under it; put away, small in the top corner. -->
+    <div class="webmap" id="webmap" hidden></div>
+
+    <!-- Recording the years: the box the video shows, the rest dimmed. -->
+    <div class="rec" id="rec" hidden>
+      <div class="rec-box" id="rec-box"></div>
+      <div class="rec-bar">
+        <p id="rec-say"></p>
+        <button type="button" class="rec-go" id="rec-go">Record</button>
+        <button type="button" id="rec-stop">Cancel</button>
+      </div>
+    </div>
+
+    <!-- The web of every map, on its own over the dimmed map (web.ts). -->
+    <div class="web-view" id="web-view" hidden></div>
+
+
+    <p class="toast" id="toast" role="status" aria-live="polite" hidden></p>
+
+
+    <AnimalButton animal="bear" />
+    <!-- The emblem, top right; pointed at (or tapped), the whole logo. -->
+    <div class="brand" id="brand" role="img" aria-label="EcoScapes"><Fragment set:html={logoSvg} /></div>
+
+    <!-- Under the Bear's pill: the keys (with a keyboard only), then the credits. -->
+    <div class="foot-left">
+      <button class="step" id="keys-btn" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2" /><path d="M6 9.5h.01M9.3 9.5h.01M12.6 9.5h.01M15.9 9.5h.01M18 9.5h.01M6 12h.01M18 12h.01M8 14.8h8" /></svg>
+      </button>
+      <button class="step" id="credits-btn" type="button" aria-label="Map credits" title="Map credits">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M14.6 9.6a3.4 3.4 0 1 0 0 4.8" /></svg>
+      </button>
+    </div>
+
+    <!-- What the layers that are on mean, for as long as they are on. Folded
+         to its title on a phone, where the map is short of room. -->
+    <aside class="legend" id="legend" aria-label="Legend" hidden>
+      <button class="legend-head" id="legend-toggle" type="button" aria-expanded="true" aria-controls="legend-body">
+        <span>Legend</span><span class="legend-dots" id="legend-dots" aria-hidden="true"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
+      </button>
+      <div class="legend-body" id="legend-body"></div>
+    </aside>
+
+    <!-- A layer through time: the years of the one switched to them from its
+         legend entry, to move through or play. -->
+    <div class="ts-bar" id="ts-bar" hidden>
+      <button class="ts-play" type="button" aria-pressed="false" aria-label="Play the years">
+        <svg class="ts-go" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+        <svg class="ts-wait" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5.5h3.5v13H7zM13.5 5.5H17v13h-3.5z" /></svg>
+      </button>
+      <div class="ts-mid">
+        <div class="ts-head"><span class="ts-name"></span><b class="ts-year"></b></div>
+        <input class="ts-slider" type="range" min="0" max="0" step="1" value="0" aria-label="Year" />
+      </div>
+      <button class="ts-close" type="button" aria-label="Back to the one map">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </div>
+
+    <!-- The light: the sun over the Sea-to-Sky at a time of day and of year,
+         lighting the ground and the layers on it. Behind the L key for now. -->
+    <div class="sun-bar" id="sun-bar" role="group" aria-label="Light" hidden>
+      <button class="sun-play" type="button" aria-pressed="false" aria-label="Play the day">
+        <svg class="ts-go" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+        <svg class="ts-wait" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5.5h3.5v13H7zM13.5 5.5H17v13h-3.5z" /></svg>
+      </button>
+      <button class="sun-speed" type="button" aria-label="Speed">×1</button>
+      <div class="sun-row">
+        <span>Time</span><b class="sun-time"></b>
+        <input class="sun-hour" type="range" min="0" max="1439" step="any" aria-label="Time of day" />
+      </div>
+      <div class="sun-row">
+        <span>Day</span><b class="sun-day"></b>
+        <input class="sun-date" type="range" min="0" max="364" step="1" aria-label="Day of the year" />
+      </div>
+      <button class="sun-close" type="button" aria-label="Back to the usual light">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </div>
+
+    <!-- Two maps on at once: three ways to set the one on top against the
+         one under it. -->
+    <div class="cmp-bar" id="cmp-bar" role="group" aria-label="Compare the two maps" hidden>
+      <p class="cmp-names"></p>
+      <div class="cmp-row">
+        <div class="cmp-modes">
+          <button type="button" data-mode="filter" aria-pressed="false">Filter</button>
+          <button type="button" data-mode="swipe" aria-pressed="false">Swipe</button>
+          <button type="button" data-mode="opacity" aria-pressed="true">Opacity</button>
+        </div>
+        <input class="cmp-opacity" type="range" min="0" max="1" step="0.05" aria-label="How clear the map on top is" />
+        <button class="cmp-bend" type="button" aria-pressed="false" aria-label="Bend the line" title="Bend the line: points to drag it by" hidden>
+          <svg class="cmp-bend-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20c3-6 5-3 8-8s5-4 8-8" /><circle cx="4" cy="20" r="1.8" fill="currentColor" /><circle cx="12" cy="12" r="2.2" fill="currentColor" /><circle cx="20" cy="4" r="1.8" fill="currentColor" /></svg>
+          <!-- Bent: back to straight, with a reset arrow to say so. -->
+          <svg class="cmp-bend-reset" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" /><path d="M4.5 3.5v3.7h3.7" /></svg>
+        </button>
+        <span class="cmp-hint" hidden></span>
+      </div>
+    </div>
+
+    <!-- The page's controls, in a column in the far corner as on the story
+         pages. -->
+    <div class="map-side" id="map-side">
+      <!-- Only with ?at in the address: arm it, then tap the map to be put
+           there. For trying the map anywhere without going there. -->
+      <button class="step place-me" id="place-me" type="button" aria-label="Put me here: tap, then tap the map" aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <path d="M12 21s6.5-5.2 6.5-10.5a6.5 6.5 0 10-13 0C5.5 15.8 12 21 12 21z" /><path d="M12 7.5v6M9 10.5h6" />
+        </svg>
+      </button>
+      <!-- The ways into the maps, as on the landing: search and the web. One is opened out with its name (search, to
+           begin with); pointed at, another takes its place. -->
+      <div class="ways" id="ways">
+      <!-- The search: "What do you want to explore?" over the dimmed map
+           (explore.ts), as the map opens fresh. -->
+      <button class="step way wide" id="search-btn" type="button" aria-label="Search the maps">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+        <span class="way-label" aria-hidden="true">Search</span>
+      </button>
+      <!-- Flat, or tilted over the ground's own shape. The tilt slides out of
+           the button while 3D is on: a mouse's way to it (a right-drag also
+           tilts). Not on a touch screen, where two fingers do it. -->
+      <button class="step way" id="web-btn" type="button" aria-pressed="false" aria-label="Web" title="Web: every map and how they connect">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5C11 9 7 13 4.6 16.3M19.4 16.3C16 14 10 13 4.6 16.3M12 3.5c1 5.5 4.5 9.5 7.4 12.8M3.6 11c5 .5 11.5.5 16.8 0" stroke-width="1.1" /></svg>
+        <span class="way-label" aria-hidden="true">Web</span>
+      </button>
+      </div>
+      <!-- The lens that turned through every layer: put by for now (lens.ts
+           is still wired, just not offered). Its circle lives on as the
+           compare bar's filter. -->
+      <button class="step" id="lens-btn" hidden type="button" aria-pressed="false" aria-label="Lens" title="Lens: look through the map to another layer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="5" stroke-dasharray="2 2.2" />
+        </svg>
+      </button>
+      <div class="tilt-wrap">
+        <label class="tilt" id="tilt" aria-hidden="true">
+          <span>Tilt</span>
+          <input type="range" min="0" max="80" step="1" value="60" tabindex="-1" aria-label="Tilt" />
+        </label>
+        <button class="step way" id="three-d" type="button" aria-pressed="false" aria-label="3D view" title="3D view"><span class="step-text">3D</span><span class="way-label" aria-hidden="true">3D view</span></button>
+      </div>
+      <!-- The ground as it looks from space: an open satellite picture, over
+           the base map and under the layers, lying over the mountains in 3D. -->
+      <button class="step way" id="sat-btn" type="button" aria-pressed="false" aria-label="Satellite" title="Satellite: the ground as it looks from space">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8.5 8.5l7 7M13 4l-4 4 7 7 4-4z" /><path d="M4 13l4 4M3.5 20.5c0-3 2-5 5-5" /><path d="M16.5 3.5a4 4 0 014 4" />
+        </svg>
+        <span class="way-label" aria-hidden="true">Satellite</span>
+      </button>
+      <!-- The ground by day: the base map light, the layers over it as they are. -->
+      <button class="step way" id="light-btn" type="button" aria-pressed="false" aria-label="Light map" title="Light map: the base map in light colours">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+        </svg>
+        <span class="way-label" aria-hidden="true">Light map</span>
+      </button>
+      <!-- The inspector: on, a tap on the map drops a pin (and the next moves
+           it), and the tag over your dot reads what is at the pin instead. -->
+      <button class="step way" id="inspect-btn" type="button" aria-pressed="false" aria-label="Inspect: tap the map to see what is there" title="Inspect: tap the map to drop a pin and see what is there">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 21s6-5.1 6-10.2a6 6 0 10-12 0C6 15.9 12 21 12 21z" /><path d="M12 8v5.5M9.25 10.75h5.5" />
+        </svg>
+        <span class="way-label" aria-hidden="true">Inspect</span>
+      </button>
+      <!-- The ruler: on, each click on the map a point of a line, its length
+           shown at its end (lib/measure.ts). -->
+      <button class="step way" id="measure-btn" type="button" aria-pressed="false" aria-label="Measure a distance" title="Measure: click the map to measure a distance">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3.5 15.5l12-12 5 5-12 12z" /><path d="M7 12l2 2M9.5 9.5l1.5 1.5M12 7l2 2M14.5 4.5l1.5 1.5" />
+        </svg>
+        <span class="way-label" aria-hidden="true">Measure</span>
+      </button>
+      <!-- Where you are, in three: off, following you, following you with the
+           compass. Each tap steps on; after a drag it takes hold again first. -->
+      <button class="step way" id="locate" type="button" aria-label="Follow me" data-mode="off">
+        <svg class="loc-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
+        </svg>
+        <svg class="loc-track" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" fill="currentColor" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
+        </svg>
+        <svg class="loc-compass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3l5.5 16L12 15.5 6.5 19z" fill="currentColor" />
+        </svg>
+        <span class="way-label" aria-hidden="true">Locate</span>
+      </button>
+      <!-- An area for a report: drawn on the map, its size and share of the
+           study area shown here, then the report on it (lib/area.ts). -->
+      <div class="pop-wrap area-wrap" id="area-wrap">
+        <div class="pop-menu area-menu" id="area-menu" hidden></div>
+        <button class="step way" id="area-btn" type="button" aria-expanded="false" aria-controls="area-menu" aria-label="Area report" title="Area report: draw an area and see what EcoScapes knows about it">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 7l7-3.5 7 5-2 9.5H7.5z" stroke-dasharray="2.6 2.2" /><circle cx="5" cy="7" r="1.6" fill="currentColor" /><circle cx="12" cy="3.5" r="1.6" fill="currentColor" /><circle cx="19" cy="8.5" r="1.6" fill="currentColor" /><circle cx="17" cy="18" r="1.6" fill="currentColor" /><circle cx="7.5" cy="18" r="1.6" fill="currentColor" />
+          </svg>
+          <span class="way-label" aria-hidden="true">Area</span>
+        </button>
+      </div>
+      <!-- Saving the map as a picture, as the Data Sandbox does: the whole
+           area with its key, or the view. Not on a phone. -->
+      <div class="pop-wrap save-wrap" id="save-wrap">
+        <div class="pop-menu" id="save-menu" hidden>
+          <button type="button" data-save="full">Map: Full<small>The whole area, with its key</small></button>
+          <button type="button" data-save="view">Map: View<small>An area you frame, 4:5 upright, with its key</small></button>
+          <button type="button" data-save="grab">Screengrab<small>The map as it is on screen</small></button>
+          <button type="button" data-save="link">Copy link<small>Opens the map as it is now: its layers and view</small></button>
+          <!-- Only while a layer is going through time. -->
+          <button type="button" data-save="years" hidden>The years, as a video<small>For a post: 4:3, with the logo, years and credit</small></button>
+        </div>
+        <button class="step way" id="save-btn" type="button" aria-expanded="false" aria-controls="save-menu" aria-label="Save the map" title="Save the map as a picture">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14" /></svg>
+          <span class="way-label" aria-hidden="true">Save</span>
+        </button>
+      </div>
+      <!-- Every map off, back to the base map alone: the web put away too,
+           but not the landing. On a phone, above the
+           chevron. -->
+      <button class="step way" id="clear-btn" type="button" aria-label="Clear the maps" title="Clear all maps, back to the base map">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5h16M9.5 6.5V4.5h5v2M6.5 6.5l1 13.5h9l1-13.5M10 10.5v6M14 10.5v6" /></svg>
+        <span class="way-label" aria-hidden="true">Clear</span>
+      </button>
+      <!-- A phone's, under Clear: folds the column away but for the
+           search, and back. -->
+      <button class="step side-fold" id="side-fold" type="button" aria-expanded="true" aria-controls="map-side" aria-label="Hide the controls" title="Hide the controls">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5l6 6 6-6" /></svg>
+      </button>
+    </div>
+
+    <!-- One sheet for everything that opens over the map: a pin, the layers,
+         the list of what is near. Up from the foot on a phone, a card on the
+         left on a wider screen. Filled by the script. -->
+    <section class="sheet" id="sheet" aria-labelledby="sheet-title" hidden>
+      <button class="sheet-close" id="sheet-close" type="button" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+      <div class="sheet-body" id="sheet-body"></div>
+    </section>
+
+    <!-- Credits and the keyboard shortcuts: in the middle, the map dimmed. -->
+    <dialog class="info" id="info" aria-labelledby="info-title">
+      <button class="info-close" type="button" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+      <div class="info-body" id="info-body" tabindex="-1" autofocus></div>
+    </dialog>
+  </main>
+  <!-- Analysing an area drawn: the report page itself (/ecoprofile/,
+       embed=1) docked at the right, the map moved over to make room. It
+       shows its sections' layers on the map; its foot saves the report as a
+       PDF. -->
+  <aside class="analysis" id="analysis" aria-label="Area analysis" hidden>
+    <iframe id="report-frame" title="Area analysis"></iframe>
+  </aside>
+
+</Shell>
+
+<style is:global>
+  /* As the rest of the site looks (shared/story/story.css, ecosite/story-theme.css):
+     deep navy, Poppins, the yellow for what is picked and the one thing to do
+     next. Every panel and button here reads these, so this is the whole theme. */
+  body.map-site {
+    --navy: var(--brand-panel);
+    --blue: var(--brand-button);
+    --gold: var(--brand-accent);
+    --bg: var(--brand-bg);
+    --bg-lift: var(--brand-raised);
+    --line: var(--brand-line);
+    --ink: var(--brand-ink);
+    --ink-dim: var(--brand-ink-dim);
+    --accent: var(--gold);
+    --accent-rgb: var(--brand-accent-rgb);
+    --glass: var(--brand-glass);
+    background: var(--bg);
+    font-family: var(--brand-font);
+  }
+</style>
+
+<style>
+  .map-page { position: relative; height: 100dvh; overflow: hidden; }
+  .map { position: absolute; inset: 0; background: var(--bg); }
+
+  /* The lens: its map as big as the page's, cut to the circle; the rim a
+     band just outside it, the grip for moving and turning it. */
+  .lens { position: absolute; inset: 0; z-index: 2; pointer-events: none; --rim: 22px; }
+  .lens[hidden] { display: none; }
+  .lens-map { position: absolute; inset: 0; clip-path: circle(var(--r) at var(--x) var(--y)); }
+  .lens-ring {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: calc(2 * (var(--r) + var(--rim)));
+    height: calc(2 * (var(--r) + var(--rim)));
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    border: var(--rim) solid rgba(var(--glass), 0.78);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.28), 0 6px 24px rgba(0, 0, 0, 0.45);
+  }
+  /* The rim band is the only part that takes a touch; inside, the map. */
+  .lens-grip { fill: none; stroke: transparent; pointer-events: stroke; touch-action: none; cursor: grab; }
+  .lens-ring.turning .lens-grip { cursor: grabbing; }
+  .lens-ring:focus { outline: none; }
+  .lens-ring:focus-visible { box-shadow: 0 0 0 2px var(--accent), 0 6px 24px rgba(0, 0, 0, 0.45); }
+  /* The ticks go round with the rim; the mark at the top stays put. */
+  .lens-dial {
+    position: absolute;
+    inset: calc(-1 * var(--rim));
+    width: calc(100% + 2 * var(--rim));
+    height: calc(100% + 2 * var(--rim));
+    transform: rotate(var(--turn, 0deg));
+    stroke: rgba(255, 255, 255, 0.55);
+    stroke-width: 2;
+    stroke-linecap: round;
+    pointer-events: none;
+  }
+  .lens-dial.settling { transition: transform 0.22s ease-out; }
+  .lens-ring.turning .lens-dial line { stroke: var(--accent); }
+  .lens-mark {
+    position: absolute;
+    left: 50%;
+    top: calc(-1 * var(--rim) - 1px);
+    width: 0;
+    height: 0;
+    transform: translateX(-50%);
+    border: 6px solid transparent;
+    border-top: 7px solid var(--accent);
+    border-bottom: 0;
+  }
+  /* The tab: out from the rim at three o'clock, the rim's own dark, cut
+     round the rim's outer edge so the two read as one piece. */
+  .lens-tab {
+    --out: calc(var(--r) + var(--rim));
+    position: absolute;
+    left: calc(var(--x) + var(--out) - 14px);
+    top: var(--y);
+    transform: translateY(-50%);
+    display: grid;
+    gap: 6px;
+    padding: 9px 8px 9px 20px;
+    border-radius: 0 18px 18px 0;
+    background: rgba(var(--glass), 0.78);
+    -webkit-mask-image: radial-gradient(circle at calc(14px - var(--out)) 50%, transparent var(--out), #000 calc(var(--out) + 0.5px));
+    mask-image: radial-gradient(circle at calc(14px - var(--out)) 50%, transparent var(--out), #000 calc(var(--out) + 0.5px));
+    pointer-events: auto;
+  }
+  /* The same, mirrored, on the left. */
+  .lens-tab-left {
+    left: auto;
+    right: calc(100% - var(--x) + var(--out) - 14px);
+    padding: 9px 20px 9px 8px;
+    border-radius: 18px 0 0 18px;
+    -webkit-mask-image: radial-gradient(circle at calc(100% - 14px + var(--out)) 50%, transparent var(--out), #000 calc(var(--out) + 0.5px));
+    mask-image: radial-gradient(circle at calc(100% - 14px + var(--out)) 50%, transparent var(--out), #000 calc(var(--out) + 0.5px));
+  }
+  .lens-groups-btn { cursor: pointer; }
+  /* Narrowed to some of the groups: lit, so it is plain the rim is not
+     going through everything. */
+  .lens-groups-btn.narrowed, .lens-groups-btn[aria-expanded='true'] { color: var(--accent); border-color: var(--accent); }
+  .lens-groups {
+    position: absolute;
+    z-index: 4;
+    width: 15rem;
+    display: grid;
+    gap: 0.1rem;
+    padding: 0.45rem;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.94);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    pointer-events: auto;
+    animation: drop-down 0.16s ease-out;
+  }
+  .lens-groups[hidden] { display: none; }
+  .lens-groups :global(label) {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.45rem 0.5rem;
+    border-radius: 9px;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+  .lens-groups :global(label:hover) { background: rgba(255, 255, 255, 0.06); }
+  .lens-groups :global(input) { accent-color: var(--accent); margin: 0; }
+  .lens-groups :global(span) { flex: 1; }
+  .lens-groups :global(em) { font-style: normal; font-size: 0.72rem; color: var(--ink-dim); }
+  .lens-tab button {
+    appearance: none;
+    -webkit-appearance: none;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: #050d15;
+    color: var(--ink);
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .lens-tab svg { width: 17px; height: 17px; }
+  .lens-size { cursor: nwse-resize; }
+  .lens-move { cursor: move; }
+  .lens-tab button:hover, .sizing .lens-size, .moving .lens-move { color: var(--accent); border-color: var(--accent); }
+  .lens-tab button:focus { outline: none; }
+  .lens-tab button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* Its name and key, under it. */
+  .lens-tag {
+    position: absolute;
+    left: var(--x);
+    top: calc(var(--y) + var(--r) + var(--rim) + 8px);
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    /* One width whatever the name, so it does not jump about as the rim turns. */
+    width: min(16rem, calc(100vw - 2rem));
+    padding: 0.2rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.9);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    pointer-events: auto;
+  }
+  .lens-tag button {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--ink);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .lens-tag button:hover { color: var(--accent); }
+  .lens-tag button:focus { outline: none; }
+  .lens-tag button:focus-visible { outline: 2px solid var(--accent); }
+  .lens-tag button svg { width: 16px; height: 16px; }
+  .lens-text { flex: 1; min-width: 0; display: grid; gap: 3px; padding: 0.15rem 0.2rem; text-align: center; }
+  .lens-name-row { display: flex; align-items: baseline; justify-content: center; gap: 0.4rem; min-width: 0; }
+  .lens-name { min-width: 0; font-size: 0.78rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Which the rim is turning: the lens's layer, or the map's. */
+  .lens-which { flex: none; font-size: 0.6rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-dim); }
+  .turning-map .lens-which { color: var(--accent); }
+  .lens-target-btn { cursor: pointer; }
+  .lens-target-btn[aria-pressed='true'] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+  .lens-key { display: flex; height: 5px; border-radius: 2px; overflow: hidden; }
+  .lens-key :global(i) { flex: 1; }
+  #lens-btn[aria-pressed='true'] { color: var(--accent); border-color: var(--accent); }
+
+  /* ---- Where it starts ---------------------------------------------------
+     Opened fresh: the map dimmed (dimmed only -- no blur), one question over it, a search and the
+     two other ways in. Filled by explore.ts. */
+  .explore {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
+    display: grid;
+    /* One column, no wider than the screen allows: sized by the question it
+       would stretch past a phone's edge. */
+    grid-template-columns: minmax(0, 40rem);
+    justify-content: center;
+    align-content: start;
+    padding: calc(var(--safe-t) + min(24dvh, 12rem)) 1rem 1rem;
+    animation: ex-in 0.35s ease-out;
+  }
+  /* The one dim under both the search and the web (see #land-dim's wiring):
+     changing between them it eases from one depth to the other rather than
+     each fading its own out and in, which flashed the map up in between. */
+  .land-dim {
+    position: absolute;
+    inset: 0;
+    z-index: 7;
+    pointer-events: none;
+    background: rgba(8, 12, 10, 0);
+    transition: background-color 0.3s ease;
+  }
+  .land-dim[data-level='search'] { background: rgba(8, 12, 10, 0.84); }
+  /* The web's names are small: the map under it darker still, and blurred,
+     so its detail doesn't show through them. */
+  .land-dim[data-level='web'] {
+    background: rgba(8, 12, 10, 0.9);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+  .explore.leaving { opacity: 0; transition: opacity 0.22s ease; }
+  @keyframes ex-in { from { opacity: 0; } }
+  .explore :global(.ex-card) { width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; }
+  /* Centred: the turning first word's slot is always as wide as the widest
+     (see .ex-ask), so the line is one width whatever the word, and "do you
+     want to explore?" stays put. */
+  .explore :global(.ex-logo) { justify-self: center; width: clamp(9rem, 24vw, 13rem); height: auto; }
+  /* A phone on its side: the logo, the question and the row closer
+     together and higher, so what a search finds has room under them. */
+  @media (max-height: 30rem) {
+    .explore { padding-top: calc(var(--safe-t) + 1rem); }
+    .explore :global(.ex-card) { gap: 0.7rem; }
+    .explore :global(.ex-logo) { width: 7.5rem; }
+    .explore :global(.ex-card #ex-title) { font-size: 1.6rem; }
+  }
+  .explore :global(#ex-title) {
+    /* Poppins runs wide: sized so the question is one line, phone to desktop. */
+    font-size: clamp(1.25rem, 5vw, 2.2rem);
+    white-space: nowrap;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    text-align: center;
+  }
+  /* The question's first word, turning (explore.ts): a window as wide as
+     the widest word (laid in unseen) and a line high, the word against its
+     right side, faded at its top and bottom edges. A change rolls down, a
+     letter at a time from the first: the old out of the bottom, the new in
+     from the top, each letter a beat after the last. The whole question is
+     read once, from the hidden copy. */
+  .explore :global(.ex-ask) { position: relative; display: inline-grid; }
+  .explore :global(.ex-size) { grid-area: 1 / 1; visibility: hidden; }
+  .explore :global(.ex-reel) {
+    position: absolute;
+    inset: -0.12em 0;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+    mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+  }
+  .explore :global(.ex-word) { position: absolute; top: 0; right: 0; bottom: 0; display: flex; align-items: center; white-space: nowrap; }
+  .explore :global(.ex-word > span) { display: inline-block; }
+  .explore :global(.ex-word.in > span) { animation: ex-roll-in 0.5s cubic-bezier(0.34, 1.3, 0.5, 1) both; animation-delay: calc(var(--i) * 45ms); }
+  .explore :global(.ex-word.out > span) { animation: ex-roll-out 0.34s ease-in both; animation-delay: calc(var(--i) * 45ms); }
+  @keyframes ex-roll-in { from { transform: translateY(-120%); } }
+  @keyframes ex-roll-out { to { transform: translateY(120%); } }
+  .explore :global(.ex-sr) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .explore :global(.ex-row) { display: flex; align-items: center; gap: 0.6rem; --ease: 0.38s cubic-bezier(0.4, 0, 0.2, 1); --round: 56px; }
+  /* Every item starts from the circle's width and only the room it takes
+     beyond that changes -- so, between one state and the next, nothing is
+     ever narrower than a circle. */
+  .explore :global(.ex-box) {
+    position: relative;
+    flex: 1 0 var(--round);
+    min-width: 0;
+    overflow: hidden;
+    transition: flex-grow var(--ease), border-color 0.18s;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    height: var(--round);
+    padding: 0 calc(var(--round) / 2 - 10px);
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(var(--glass), 0.92);
+    box-shadow: 0 10px 34px rgba(0, 0, 0, 0.45);
+  }
+  .explore :global(.ex-box:focus-within) { border-color: var(--accent); }
+  .explore :global(.ex-box > svg) { width: 20px; height: 20px; flex: none; color: var(--ink-dim); }
+  .explore :global(.ex-input) {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-size: 1.05rem;
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .explore :global(.ex-input::-webkit-search-cancel-button) { -webkit-appearance: none; }
+  /* The turning hint, in the box where a placeholder would be. */
+  .explore :global(.ex-hint) {
+    position: absolute;
+    left: calc(var(--round) / 2 + 10px + 0.6rem);
+    right: calc(var(--round) / 2 - 10px);
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--ink-dim);
+    font-size: 1.05rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+  }
+  /* "Try" stays; the thing to try, in its quotes, fades in and out, on the
+     question's beat (3.4s, explore.ts ASK_TURN): only the question moves. */
+  .explore :global(.ex-try) { display: inline-block; opacity: 0; }
+  .explore :global(.ex-try.in) { animation: ex-hint 3.4s ease-in-out both; }
+  @keyframes ex-hint {
+    0% { opacity: 0; }
+    12%, 88% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+  .explore :global(.ex-mode) {
+    flex: 0 0 var(--round);
+    width: auto;
+    height: var(--round);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(var(--glass), 0.92);
+    transition: flex-grow var(--ease), gap var(--ease), border-color 0.18s;
+  }
+  .explore :global(.ex-mode svg) { width: 22px; height: 22px; flex: none; }
+  .explore :global(.ex-label) {
+    max-width: 0;
+    opacity: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    font-size: 1.05rem;
+    font-weight: 500;
+    transition: max-width var(--ease), opacity 0.2s;
+  }
+  /* A mode pointed at: it takes the search's room, words and all, and the
+     search draws in to a circle round its glass. */
+  .explore :global(.ex-row[data-wide] .ex-box) { flex-grow: 0; border-color: rgba(255, 255, 255, 0.22); }
+  .explore :global(.ex-row[data-wide] .ex-box > :not(svg)) { opacity: 0; }
+  .explore :global(.ex-row[data-wide='web'] [data-mode='web']) { flex-grow: 1; gap: 0.7rem; border-color: var(--accent); color: var(--accent); }
+  .explore :global(.ex-row[data-wide='web'] [data-mode='web'] .ex-label) { max-width: 20rem; opacity: 1; transition-delay: 0s, 0.12s; }
+  .explore :global(.ex-card:has(.ex-row[data-wide]) .ex-results) { visibility: hidden; }
+  /* The landing scrolls if it is taller than the screen. */
+  .explore { overflow-y: auto; }
+  /* Under the search: keep adding, what is on so far, and Go. */
+  /* Tucked under the bar (the card's rows are 1.1rem apart), in line with
+     what is typed after the glass. */
+  .explore :global(.ex-sub) { margin: -0.7rem 0 0; padding-left: 3rem; font-size: 0.86rem; color: var(--ink-dim); }
+  /* Only with the search itself open: not while the row is opened out on
+     the web. */
+  .explore :global(.ex-card:has(.ex-row[data-wide]) .ex-sub) { display: none; }
+  /* "or jump straight in": the landing's quiet way out, under the row.
+     Only on the landing itself, before anything is on. */
+  .explore :global(.ex-skip) {
+    justify-self: center;
+    margin-top: -0.2rem;
+    padding: 0.3rem 0.5rem;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 0.86rem;
+    color: var(--ink-dim);
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+    transition: color 0.15s, text-decoration-color 0.15s;
+  }
+  .explore :global(.ex-skip:hover), .explore :global(.ex-skip:focus-visible) { color: var(--ink); text-decoration-color: currentColor; }
+  .explore.search-only :global(.ex-skip),
+  .explore :global(.ex-card:has(.ex-roster:not([hidden])) .ex-skip) { display: none; }
+  .explore :global(.ex-roster) { display: flex; align-items: flex-start; gap: 0.6rem; margin-top: -0.4rem; }
+  .explore :global(.ex-roster[hidden]) { display: none; }
+  .explore :global(.ex-chips) { flex: 1; display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; min-width: 0; }
+  .explore :global(.ex-chip) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    max-width: 100%;
+    padding: 0.28rem 0.3rem 0.28rem 0.65rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.9);
+    font-size: 0.8rem;
+  }
+  .explore :global(.ex-chip i) { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .explore :global(.ex-chip span) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .explore :global(.ex-chip button) {
+    appearance: none;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--ink-dim);
+    cursor: pointer;
+  }
+  .explore :global(.ex-chip button:hover) { color: var(--ink); background: rgba(255, 255, 255, 0.08); }
+  .explore :global(.ex-chip svg) { width: 13px; height: 13px; }
+  .explore :global(.ex-go) {
+    appearance: none;
+    flex: none;
+    padding: 0.5rem 1.3rem;
+    border: 0;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--bg);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .explore :global(.ex-results li.is-on) { opacity: 0.6; cursor: default; }
+  /* A place: a pin where a map has its colour dot. */
+  .explore :global(.ex-results li.ex-place svg) { width: 16px; height: 16px; flex: none; color: var(--accent); }
+  /* The web on its own: the map dimmed, and the web floated over it with no
+     card round it -- its words above it, the circle as big as the screen
+     allows. */
+  .web-view {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
+    display: grid;
+    place-items: center;
+    padding: calc(var(--safe-t) + 1rem) 1rem 1rem;
+    overflow-y: auto;
+    animation: ex-in 0.3s ease-out;
+  }
+  .web-view :global(.web-card) {
+    width: min(52rem, 100%);
+    max-height: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    justify-items: center;
+    text-align: center;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
+  }
+  .web-view :global(.web-card > p) { max-width: 36rem; padding-right: 0; font-size: 0.95rem; }
+  /* Clear of the × either side. */
+  .web-view :global(.web-card > h2) { margin: 0; padding-inline: 2.4rem; font-size: clamp(1.4rem, 3.6vw, 1.9rem); font-weight: 600; letter-spacing: -0.01em; }
+  .web-view :global(.web-card .web) { justify-self: stretch; }
+  .web-view :global(.web svg) { width: min(100%, calc(100dvh - 12rem)); margin: 0 auto; }
+
+  /* The web: every map round a circle, lines between the linked. */
+  :global(.web svg) { display: block; width: 100%; height: auto; margin-top: 0.2rem; overflow: visible; }
+  :global(.web-line) { fill: none; stroke: rgba(255, 255, 255, 0.13); stroke-width: 0.7; transition: stroke-opacity 0.18s, opacity 0.18s; }
+  :global(.web-arc) { fill: none; stroke-width: 2.2; stroke-linecap: round; opacity: 0.8; }
+  :global(.web-node) { cursor: pointer; outline: none; }
+  :global(.web-node text) {
+    font-size: 9px;
+    fill: var(--ink-dim);
+    /* A thin dark halo, so a name reads over lines and map alike. */
+    stroke: rgba(8, 12, 10, 0.55);
+    stroke-width: 1.5px;
+    stroke-linejoin: round;
+    paint-order: stroke;
+    transition: fill 0.18s, opacity 0.18s;
+  }
+  :global(.web-node circle) { transition: r 0.18s, opacity 0.18s; }
+  /* Each map's slice: clear until pointed at, a tint of its colour then. */
+  :global(.web-hit) { fill-opacity: 0; transition: fill-opacity 0.18s; }
+  :global(.web-node.on .web-hit) { fill-opacity: 0.14; }
+  :global(.web-node.picked .web-hit) { fill-opacity: 0.22; }
+  :global(.web-mid) { pointer-events: none; }
+  :global(.web-mid rect) { fill: rgba(var(--glass), 0.82); stroke-width: 1; stroke-opacity: 0.7; }
+  :global(.web-mid-name) { font-size: 13px; font-weight: 600; fill: var(--ink); }
+  :global(.web-mid-count) { font-size: 8px; fill: var(--ink-dim); letter-spacing: 0.08em; text-transform: uppercase; }
+  /* One lit: its lines in its colour, the maps they reach named bright, the
+     rest faded back. */
+  :global(.web svg.lit .web-line) { opacity: 0.25; }
+  :global(.web svg.lit .web-line.on) { opacity: 1; stroke-width: 1.3; }
+  :global(.web svg.lit .web-node) { opacity: 0.35; }
+  :global(.web svg.lit .web-node.on), :global(.web svg.lit .web-node.near) { opacity: 1; }
+  :global(.web-node.on text) { fill: var(--ink); font-weight: 700; }
+  /* The pair on the map now (from the network): their line bright gold --
+     no third's colour, and not the accent, which is near Life's green -- in
+     front, glowing, whatever else is pointed at; the laid-over map's name
+     gold too. Over the colour the pointed-at map's lines are given inline. */
+  :global(.web) { --web-cur: #ffc933; }
+  :global(.web-line.cur) {
+    stroke: var(--web-cur) !important;
+    stroke-width: 3;
+    opacity: 1 !important;
+    filter: drop-shadow(0 0 3px rgba(255, 201, 51, 0.95)) drop-shadow(0 0 10px rgba(255, 180, 20, 0.75));
+    animation: web-glow 2.4s ease-in-out infinite alternate;
+  }
+  @keyframes web-glow { from { stroke-opacity: 0.75; } to { stroke-opacity: 1; } }
+  :global(.web svg.lit .web-node.cur), :global(.web-node.cur) { opacity: 1; }
+  :global(.web .web-node.cur text) { fill: var(--web-cur); font-weight: 700; }
+  :global(.web-node.near text) { fill: var(--ink); }
+  :global(.web-node.on circle) { r: 5.5; }
+  :global(.web-node:focus-visible text) { fill: var(--accent); }
+
+  /* Opened from the Search button: the search alone. */
+  .explore.search-only :global(.ex-mode) { display: none; }
+  .explore :global(.ex-results) {
+    list-style: none;
+    margin: -0.4rem 0 0;
+    padding: 0.35rem;
+    max-height: min(50dvh, 22rem);
+    overflow-y: auto;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.96);
+    box-shadow: 0 10px 34px rgba(0, 0, 0, 0.45);
+  }
+  .explore :global(.ex-results li[role='option']) {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  .explore :global(.ex-results li[role='option'] > i) { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .explore :global(.ex-results li[role='option'] > span) { display: grid; min-width: 0; }
+  .explore :global(.ex-results b) { font-weight: 600; }
+  .explore :global(.ex-why) { font-size: 0.78rem; color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .explore :global(.ex-results [aria-selected='true']), .explore :global(.ex-results li[role='option']:hover) { background: rgba(255, 255, 255, 0.07); }
+  .explore :global(.ex-near) { padding: 0.5rem 0.75rem 0.3rem; font-size: 0.8rem; color: var(--ink-dim); }
+  @media (max-width: 47.99rem), (max-height: 30rem) {
+    .explore :global(.ex-row) { --round: 50px; gap: 0.45rem; }
+    .explore :global(.ex-label) { font-size: 0.95rem; }
+    .explore :global(.ex-input), .explore :global(.ex-hint) { font-size: 1rem; }
+  }
+
+  /* The lens that turned through every layer, put by for now. */
+  #lens-btn { display: none; }
+
+  /* Clear: a bin, in red, since it takes every map off. */
+  #clear-btn { color: var(--danger); }
+  #clear-btn:hover:not(:disabled) { border-color: var(--danger); }
+
+  /* ---- Compare ------------------------------------------------------------
+     Two maps on: the focus (under) and the connection (on top). The focus
+     alone in a second map, cut to the filter's circle or left of the swipe's
+     line; the bar along the foot picks which, or the top one's opacity. */
+  .cmp { position: absolute; inset: 0; z-index: 2; pointer-events: none; --x: 50%; --y: 50%; --r: 150px; }
+  .cmp[hidden] { display: none; }
+  /* The second map, and with three or more on and the swipe out, one more
+     for each slice past the first (made by the script, hence global). */
+  .cmp :global(.cmp-map) { position: absolute; inset: 0; }
+  .cmp :global(.cmp-map[hidden]) { display: none; }
+  .cmp[data-mode='filter'] :global(.cmp-map) { clip-path: circle(var(--r) at var(--x) var(--y)); }
+  .cmp-circle, .cmp-tag { display: none; }
+  .cmp-circle {
+    position: absolute;
+    left: calc(var(--x) - var(--r));
+    top: calc(var(--y) - var(--r));
+    width: calc(2 * var(--r));
+    height: calc(2 * var(--r));
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 4px 18px rgba(0, 0, 0, 0.45);
+    pointer-events: auto;
+    touch-action: none;
+    cursor: grab;
+  }
+  .cmp-circle.dragging { cursor: grabbing; }
+  .cmp[data-mode='filter'] .cmp-circle { display: block; }
+  /* Three or more on: the rim turns to the next map, marked by a dashed band
+     that goes round with it. */
+  .cmp-multi .cmp-circle::after {
+    content: '';
+    position: absolute;
+    inset: -7px;
+    border-radius: 50%;
+    border: 3px dashed rgba(255, 255, 255, 0.55);
+    transform: rotate(var(--rot, 0deg));
+    pointer-events: none;
+  }
+  /* The dial: a track down the left third of the rim, a notch a map, and the
+     node, placed at an angle by --c and --s (its cosine and sine). */
+  .cmp-dial { display: none; position: absolute; inset: 0; pointer-events: none; }
+  .cmp-multi[data-mode='filter'] .cmp-dial { display: block; }
+  .cmp-dial-track { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .cmp-dial-track path { fill: none; stroke: rgba(255, 255, 255, 0.35); stroke-width: 6px; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+  .cmp-dial :global(.cmp-tick), .cmp-dial-node {
+    position: absolute;
+    left: calc(50% + var(--r) * var(--c));
+    top: calc(50% + var(--r) * var(--s));
+    transform: translate(-50%, -50%);
+    pointer-events: auto;
+  }
+  .cmp-dial :global(.cmp-tick) {
+    width: 12px;
+    height: 12px;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid rgba(var(--glass), 0.9);
+    background: rgba(255, 255, 255, 0.75);
+    cursor: pointer;
+  }
+  .cmp-dial :global(.cmp-tick.on) { background: var(--accent); }
+  .cmp-dial-node {
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.95);
+    background: var(--bg);
+    color: var(--ink);
+    touch-action: none;
+    cursor: grab;
+    transition: left 0.18s ease-out, top 0.18s ease-out;
+  }
+  .cmp-dial-node.dragging { cursor: grabbing; transition: none; }
+  /* The circle being resized: the node rides its edge, not easing after it
+     (the easing is for settling on a notch). */
+  .cmp-circle:has(.cmp-size.dragging) .cmp-dial-node { transition: none; }
+  .cmp-dial-node svg { width: 14px; height: 14px; }
+  .cmp-circle.turn, .cmp-circle.turning {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='%23000' stroke-width='4.5' opacity='.55'%3E%3Cpath d='M19 12a7 7 0 1 1-2.05-4.95'/%3E%3Cpath d='M17.5 3.5v4h-4'/%3E%3C/g%3E%3Cg stroke='%23fff' stroke-width='2'%3E%3Cpath d='M19 12a7 7 0 1 1-2.05-4.95'/%3E%3Cpath d='M17.5 3.5v4h-4'/%3E%3C/g%3E%3C/svg%3E") 14 14, alias;
+  }
+  /* The map in the circle, named on a solid chip over the rim (and over the
+     dashed band, which would otherwise cross it). */
+  .cmp-circle-tag {
+    position: absolute;
+    z-index: 2;
+    left: 50%;
+    bottom: -0.9rem;
+    transform: translateX(-50%);
+    max-width: 16rem;
+    padding: 0.3rem 0.75rem;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 0.74rem;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cmp-size {
+    position: absolute;
+    /* On the rim, down and to the right. */
+    left: calc(50% + 0.7071 * var(--r) - 11px);
+    top: calc(50% + 0.7071 * var(--r) - 11px);
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    background: var(--bg);
+    cursor: nwse-resize;
+    touch-action: none;
+  }
+  /* The swipe's line, drawn over the whole map: a wide clear stroke over it
+     takes the pointer. Its outer thirds turn it (the cursor says so), its
+     middle and the knob move it; bent, a tap on it adds a point. */
+  .cmp-swipe { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .cmp-path { fill: none; stroke: rgba(255, 255, 255, 0.92); stroke-width: 2; stroke-linejoin: round; filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.6)); }
+  .cmp-hit { fill: none; stroke: transparent; stroke-width: 28; stroke-linejoin: round; pointer-events: stroke; touch-action: none; cursor: grab; }
+  .cmp-hit.turn {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='%23000' stroke-width='4.5' opacity='.55'%3E%3Cpath d='M19 12a7 7 0 1 1-2.05-4.95'/%3E%3Cpath d='M17.5 3.5v4h-4'/%3E%3C/g%3E%3Cg stroke='%23fff' stroke-width='2'%3E%3Cpath d='M19 12a7 7 0 1 1-2.05-4.95'/%3E%3Cpath d='M17.5 3.5v4h-4'/%3E%3C/g%3E%3C/svg%3E") 14 14, alias;
+  }
+  .cmp-bent .cmp-hit { cursor: copy; }
+  .cmp-nodes :global(circle) { fill: var(--bg); stroke: rgba(255, 255, 255, 0.95); stroke-width: 2; pointer-events: all; touch-action: none; cursor: move; }
+  .cmp-nodes :global(circle:hover) { fill: var(--accent); }
+  .cmp-knob {
+    position: absolute;
+    left: var(--kx);
+    top: var(--ky);
+    transform: translate(-50%, -50%);
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    background: rgba(var(--glass), 0.9);
+    color: var(--ink);
+    pointer-events: auto;
+    touch-action: none;
+    cursor: grab;
+  }
+  /* The arrows across the line, whichever way it has been turned. */
+  .cmp-knob svg { width: 18px; height: 18px; transform: rotate(var(--ka)); }
+  .cmp-swipe, .cmp-knob { display: none; }
+  .cmp[data-mode='swipe'] .cmp-swipe, .cmp[data-mode='swipe'] .cmp-tag { display: block; }
+  .cmp[data-mode='swipe'] .cmp-knob { display: grid; }
+  .cmp.cmp-bent .cmp-knob { display: none; }
+  /* Three or more on, the swipe is a pizza: spokes from a hub, dragged. */
+  .cmp-hub { display: none; fill: var(--bg); stroke: rgba(255, 255, 255, 0.95); stroke-width: 2.5; pointer-events: all; touch-action: none; cursor: move; }
+  .cmp-hub:hover { fill: var(--accent); }
+  .cmp-multi[data-mode='swipe'] .cmp-hub { display: block; }
+  .cmp-multi[data-mode='swipe'] .cmp-knob, .cmp-multi[data-mode='swipe'] .cmp-tag, .cmp-multi .cmp-hit { display: none; }
+  .cmp-slices { display: none; }
+  .cmp-multi[data-mode='swipe'] .cmp-slices { display: block; }
+  .cmp-slices :global(span) {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    max-width: 11rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    background: rgba(var(--glass), 0.9);
+    font-size: 0.72rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cmp-slices :global(i) { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 0.35rem; }
+  /* Each map's name on its own side of the line, along the top where the
+     line crosses it (placed by swPlace); beside the knob when it doesn't. */
+  .cmp-tag {
+    position: absolute;
+    top: calc(var(--safe-t) + 0.9rem);
+    left: 0;
+    max-width: 14rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    background: rgba(var(--glass), 0.9);
+    font-size: 0.72rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cmp-bar {
+    position: absolute;
+    -webkit-user-select: none;
+    user-select: none;
+    z-index: 4;
+    left: 50%;
+    bottom: calc(1rem + var(--foot));
+    transform: translateX(-50%);
+    width: min(26rem, calc(100% - 2 * (0.9rem + 46px + 0.6rem)));
+    display: grid;
+    gap: 0.4rem;
+    padding: 0.5rem 0.6rem 0.55rem;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.9);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .cmp-bar[hidden] { display: none; }
+  /* Over the years bar, when a layer is going through time too. */
+  .ts-bar:not([hidden]) ~ .cmp-bar { bottom: calc(1rem + var(--foot) + 4.4rem); }
+  .cmp-names { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.74rem; color: var(--ink-dim); min-width: 0; }
+  .cmp-names :global(i) { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .cmp-names :global(span:not(.cmp-and)) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+  .cmp-names :global(.cmp-and) { flex: none; }
+  .cmp-row { display: flex; align-items: center; gap: 0.6rem; }
+  .cmp-modes { display: flex; flex: none; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+  .cmp-modes button {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--ink-dim);
+    font: inherit;
+    font-size: 0.78rem;
+    padding: 0.35rem 0.75rem;
+    cursor: pointer;
+  }
+  .cmp-modes button:hover { color: var(--ink); }
+  .cmp-modes button[aria-pressed='true'] { background: var(--accent); color: var(--bg); font-weight: 600; }
+  .cmp-opacity { flex: 1; min-width: 0; margin: 0; accent-color: var(--accent); }
+  .cmp-opacity[hidden] { display: none; }
+  .cmp-bend {
+    appearance: none;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: none;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .cmp-bend svg { width: 18px; height: 18px; }
+  .cmp-bend[aria-pressed='true'] .cmp-bend-go, .cmp-bend[aria-pressed='false'] .cmp-bend-reset { display: none; }
+  .cmp-bend:hover { border-color: var(--ink-dim); }
+  .cmp-bend[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  .cmp-bend[hidden], .cmp-hint[hidden] { display: none; }
+  /* Two lines' room whichever shows, so the bar keeps its height. */
+  .cmp-hint { flex: 1; min-width: 0; min-height: calc(2 * 1.3 * 0.72rem); display: flex; align-items: center; font-size: 0.72rem; line-height: 1.3; color: var(--ink-dim); }
+  .cmp-opacity { height: calc(2 * 1.3 * 0.72rem); }
+  /* A phone: between the Legend and Bear pills and the control column, as
+     the years bar is; too narrow for the modes and the slider side by side,
+     so the slider goes under them. */
+  @media (max-width: 30rem) {
+    .cmp-row { flex-wrap: wrap; justify-content: center; row-gap: 0.45rem; gap: 0.45rem; }
+    /* Slim enough for Swipe's bend button to sit beside them. */
+    .cmp-modes button { padding: 0.35rem 0.55rem; }
+    .cmp-opacity, .cmp-hint { flex-basis: 100%; }
+  }
+  @media (max-width: 22.5rem) {
+    .cmp-bar { padding-inline: 0.4rem; }
+    .cmp-modes button { padding: 0.35rem 0.45rem; font-size: 0.74rem; }
+  }
+
+  /* ---- The web over the map ------------------------------------------------
+     The web's circle in the top right, as the network's: the map picked on
+     it showing under it, and put away -- by a hand on the map, or its own
+     button -- shrunk into the corner, where resting on it or a tap opens it. */
+  .webmap { position: absolute; inset: 0; z-index: 3; pointer-events: none; display: grid; place-items: center; -webkit-user-select: none; user-select: none; }
+  @media (min-width: 48rem) and (min-height: 30.01rem) {
+    /* Clear of the control column down the right. */
+    .webmap { place-items: start end; padding: calc(var(--safe-t) + 40px) calc(0.9rem + 46px + 0.8rem) 0 0; }
+  }
+  #web-btn[aria-pressed='true'] { color: var(--accent); border-color: var(--accent); }
+  .webmap :global(.wm-ring) {
+    --d: min(38rem, calc(100vw - 1.25rem), calc(100dvh - var(--safe-t) - 9rem));
+    /* The disc's offsets are from here (wmCorner). */
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 0.6rem;
+    animation: net-in 0.22s ease-out;
+  }
+  .webmap :global(.wm-disc) {
+    position: relative;
+    width: var(--d);
+    height: var(--d);
+    pointer-events: auto;
+    transform-origin: 100% 0;
+    transition: transform 0.65s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .webmap :global(.wm-face) { position: absolute; inset: 0; border-radius: 50%; background: rgba(var(--glass), 0.9); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); }
+  .webmap :global(.wm-disc .web) { position: absolute; inset: 2.5%; }
+  .webmap :global(.wm-disc .web svg) { width: 100%; height: 100%; margin: 0; }
+  .webmap :global(.web-node.picked circle) { r: 6.5; stroke: var(--ink); stroke-width: 1.4; }
+  .webmap :global(.wm-bar) {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    max-width: min(var(--d), calc(100vw - 2 * (0.9rem + 46px + 0.5rem)));
+    padding: 0.35rem 0.4rem 0.35rem 0.9rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    font-size: 0.82rem;
+    pointer-events: auto;
+  }
+  .webmap :global(.wm-showing) { display: flex; align-items: center; gap: 0.55rem; min-width: 0; }
+  .webmap :global(.wm-showing > i) { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .webmap :global(.wm-showing > span) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .webmap :global(.wm-which) { display: block; font-size: 0.58rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim); }
+  .webmap :global(.wm-step) { flex: none; padding: 0.45em 0.95em; border-color: var(--accent); color: var(--accent); }
+  .webmap :global(.wm-hide) {
+    appearance: none;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+  .webmap :global(.wm-hide svg) { width: 16px; height: 16px; }
+  .webmap :global(.wm-bar), .webmap :global(.web text) { transition: opacity 0.35s; }
+  .webmap :global(.mini .wm-disc) { transform: translate(var(--mx), var(--my)) scale(var(--s)); cursor: pointer; }
+  .webmap :global(.mini .wm-disc *) { pointer-events: none; }
+  .webmap :global(.mini .web text), .webmap :global(.mini .wm-bar) { opacity: 0; }
+  .webmap :global(.mini .wm-bar) { pointer-events: none; }
+  .webmap :global(.mini .web-line) { stroke-width: 1.6; }
+  .webmap :global(.mini .wm-disc:focus-visible) { outline: none; }
+  .webmap :global(.mini .wm-disc:focus-visible .wm-face) { box-shadow: 0 0 0 8px var(--accent); }
+
+  /* The web's card (start.ts): its words, and its × in the corner. */
+  :global(.net-start) {
+    position: relative;
+    display: grid;
+    gap: 0.6rem;
+    width: min(28rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - var(--safe-t) - 2rem);
+    overflow-y: auto;
+    padding: 1.3rem 1.3rem 1.3rem;
+    border-radius: 20px;
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    animation: net-in 0.22s ease-out;
+  }
+  :global(.net-start h2) { font-size: 1.25rem; line-height: 1.25; padding-right: 2rem; }
+  :global(.net-start p:not(.eyebrow)) { margin: 0; font-size: 0.9rem; line-height: 1.5; color: var(--ink-dim); }
+  :global(.net-start-close) {
+    appearance: none;
+    position: absolute;
+    top: 0.9rem;
+    right: 0.9rem;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: none;
+    color: var(--ink-dim);
+    cursor: pointer;
+  }
+  :global(.net-start-close svg) { width: 14px; height: 14px; }
+  :global(.net-start-close:hover) { color: var(--ink); }
+  @keyframes net-in { from { opacity: 0; transform: scale(0.96); } }
+
+
+  /* The control column: bottom right, level with the Bear's pill opposite. */
+  .map-side {
+    position: absolute;
+    z-index: 4;
+    right: 0.9rem;
+    bottom: calc(1rem + var(--foot));
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  /* The emblem in the top corner, the size of a button; pointed at, it
+     grows into the logo: the emblem slides left to where it sits in the
+     logo and the words come up beside it, a soft shadow under them to read
+     against the map. */
+  .brand {
+    --h: 46px;
+    --w: calc(var(--h) * 2299 / 529);
+    position: absolute;
+    z-index: 4;
+    top: calc(var(--safe-t) + 0.9rem);
+    right: 0.9rem;
+    width: var(--h);
+    height: var(--h);
+    overflow: hidden;
+    transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.18s;
+  }
+  .brand :global(svg) {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: var(--h);
+    width: var(--w);
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55)) drop-shadow(0 2px 8px rgba(0, 0, 0, 0.35));
+  }
+  .brand :global(.logo-words) { opacity: 0; transition: opacity 0.2s; }
+  .brand:hover, .brand.open { width: calc(var(--w) + 0.9rem); }
+  .brand:hover :global(.logo-words), .brand.open :global(.logo-words) { opacity: 1; transition: opacity 0.3s 0.12s; }
+  /* Out of the way of the shrunk wheels, which sit in this corner, and of
+     the landing, which has the logo of its own. */
+  .wm-on .brand, .map-page:has(.land-dim[data-level]) .brand { opacity: 0; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { .brand, .brand :global(.logo-words) { transition: none; } }
+
+  /* The column under the Bear's pill: shortcuts, then credits. No keyboard
+     on a touch screen, so no shortcuts there. */
+  .map-page { --left-foot: calc(2 * (46px + 0.6rem)); }
+  .foot-left {
+    position: absolute;
+    z-index: 4;
+    left: 0.9rem;
+    bottom: calc(1rem + var(--foot));
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  @media (hover: none) {
+    .map-page { --left-foot: calc(46px + 0.6rem); }
+    #keys-btn { display: none; }
+  }
+  .map-page :global(.animal-btn) { bottom: calc(1rem + var(--foot) + var(--left-foot)); }
+  /* Credits and the keys: a card in the middle, the map faded behind it. */
+  .info {
+    width: min(32rem, calc(100vw - 2rem));
+    max-height: min(40rem, calc(100dvh - 2rem));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.96);
+    color: var(--ink);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  }
+  .info-body { padding: 1.6rem 1.7rem 1.4rem; }
+  .info[open] { animation: info-in 0.22s ease-out; }
+  /* Analysing an area: the panel the right third of the screen (never
+     narrower than a phone's), the map and everything on it in the rest. On a
+     phone, the panel is the screen. */
+  :global(body) { --analysis: max(380px, 33.333vw); }
+  .map-page.analysing { width: calc(100vw - var(--analysis)); }
+  .analysis { position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; width: var(--analysis); border-left: 1px solid var(--line); background: var(--bg); box-shadow: -8px 0 32px rgba(0, 0, 0, 0.35); }
+  .analysis iframe { display: block; width: 100%; height: 100%; border: 0; }
+  @media (max-width: 760px) {
+    :global(body) { --analysis: 100vw; }
+    .map-page.analysing { width: 100vw; }
+  }
+  .info::backdrop { background: rgba(5, 8, 7, 0.7); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); animation: info-fade 0.22s ease-out; }
+  @keyframes info-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+  @keyframes info-fade { from { opacity: 0; } }
+  .info-close {
+    position: absolute;
+    top: 0.9rem;
+    right: 0.9rem;
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: none;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .info-close:hover { border-color: var(--accent); }
+  .info-close:focus, .info-body:focus { outline: none; }
+  .info-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .info-close svg { width: 16px; height: 16px; }
+  .info :global(h2) { margin: 0 2.6rem 1rem 0; font-size: 1.3rem; line-height: 1.2; }
+  .info :global(h3) { margin: 1.2rem 0 0.5rem; font-size: 0.74rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); }
+  .info :global(p) { margin: 0 0 0.7rem; line-height: 1.5; font-size: 0.93rem; }
+  .info :global(a) { color: var(--ink); }
+  .info :global(.keys) { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: max-content 1fr; gap: 0.6rem 1rem; align-items: baseline; font-size: 0.93rem; line-height: 1.45; }
+  .info :global(.keys li) { display: contents; }
+  .info :global(.keys kbd) { justify-self: start; padding: 0.1rem 0.5rem; border-radius: 6px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.06); font: 600 0.8rem/1.4 inherit; white-space: nowrap; }
+  .side-fold { display: none; }
+  /* Where the web's shrunk wheel sits from the right:
+     here, clear of the control column that runs to the top. */
+  @media (max-height: 30rem) { :global(:root) { --mini-right: 76px; } }
+  /* A phone on its side: the column is taller than the screen, so it goes
+     into a second column, and every way stays a circle. */
+  @media (max-height: 30rem) {
+    .map-side {
+      display: flex;
+      flex-flow: column wrap-reverse;
+      align-content: flex-start;
+      max-height: calc(100dvh - var(--safe-t) - 2rem - var(--foot));
+      column-gap: 0.6rem;
+    }
+    .ways { display: contents; }
+    .map-side .way.wide .way-label { max-height: 0; opacity: 0; }
+    /* One column still: a little smaller and closer. */
+    .map-side { row-gap: 0.4rem; }
+    .map-side .step { width: 44px; height: 44px; }
+    .map-side .way { min-height: 44px; padding: 11px 0; }
+  }
+  .side-fold svg { transition: transform 0.25s ease; }
+  .side-fold[aria-expanded='false'] svg { transform: rotate(180deg); }
+  @media (max-width: 47.99rem), (max-height: 30rem) {
+    .side-fold { display: grid; }
+    /* Folded: the search and the chevron only. */
+    .map-side.folded > :not(.ways, .side-fold), .map-side.folded .ways > :not(#search-btn) { display: none; }
+    .map-side:not(.folded) > *, .map-side:not(.folded) .ways > * { animation: side-in 0.2s ease-out; }
+  }
+  @keyframes side-in { from { opacity: 0; transform: translateY(6px); } }
+  /* A phone's sheet covers the foot of the screen, controls and all: they go
+     rather than show through it. */
+  @media (max-width: 47.99rem), (max-height: 30rem) {
+    .map-side, .map-page :global(.animal-btn), .legend, .foot-left { transition: opacity 0.18s; }
+    .sheet-open .map-side, .sheet-open :global(.animal-btn), .sheet-open .legend, .sheet-open .foot-left { opacity: 0; pointer-events: none; }
+    /* Nor through the landing's dim, where they ran into its own row. */
+    .map-page:has(.land-dim[data-level]) .map-side { opacity: 0; pointer-events: none; }
+    /* Nor over the web's wheel, which is the screen's width here: a hand
+       on the map tucks it into the corner, and they are back. */
+    .map-page.wm-on:has(.wm-ring:not(.mini)) .map-side { opacity: 0; pointer-events: none; }
+  }
+
+  /* Saving the map: its menu out to the left of the button. A computer's
+     only -- a phone has its own screenshot. */
+  .pop-wrap { position: relative; }
+  .pop-menu {
+    position: absolute;
+    z-index: 5;
+    right: calc(100% + 0.6rem);
+    bottom: 0;
+    width: 12.5rem;
+    display: grid;
+    gap: 0.15rem;
+    padding: 0.4rem;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.94);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .pop-menu[hidden] { display: none; }
+  .pop-menu > button {
+    appearance: none;
+    display: grid;
+    gap: 0.1rem;
+    padding: 0.45rem 0.6rem;
+    border-radius: 9px;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.78rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  .pop-menu > button small { color: var(--ink-dim); font-size: 0.68rem; }
+  .pop-menu > button:hover:not(:disabled) { background: var(--bg-lift); }
+  .pop-menu > button:disabled { opacity: 0.5; cursor: progress; }
+  #save-btn[aria-expanded='true'] { border-color: var(--accent); color: var(--accent); }
+
+  /* Recording the years: a 4:3 box of what the video shows, the rest dimmed,
+     and no pins -- stories, posts, your dot -- so the screen shows what the
+     video will. Under the controls, so the years can still be scrubbed to
+     check the framing; nothing takes a click while it records. */
+  .rec { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+  .rec-box {
+    position: absolute;
+    border: 1.5px solid var(--accent);
+    border-radius: 3px;
+    box-shadow: 0 0 0 100vmax rgba(8, 12, 10, 0.55);
+  }
+  .rec-bar {
+    position: absolute;
+    left: 50%;
+    top: 1rem;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.5rem 0.45rem 1rem;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.92);
+    color: var(--ink);
+    font-size: 0.8rem;
+    pointer-events: auto;
+  }
+  .rec-bar p { margin: 0; max-width: 24rem; }
+  .rec-bar button {
+    padding: 0.4rem 0.8rem;
+    border-radius: 9px;
+    border: 1px solid var(--line);
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+  }
+  .rec-bar .rec-go { border-color: var(--accent); color: var(--accent); }
+  .rec-bar button:disabled { display: none; }
+  .map-page.rec-on :global(.maplibregl-marker) { visibility: hidden; }
+  /* T: the map on its own, without your dot, the stories, the pin or its tag. */
+  .map-page.markers-off :global(.maplibregl-marker) { visibility: hidden; }
+  .map-page.rec-busy > :not(.rec) { pointer-events: none; }
+  @media (max-width: 47.99rem), (max-height: 30rem), (hover: none) { .save-wrap { display: none; } }
+
+  .pop-title { margin: 0.2rem 0.3rem 0.35rem; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); }
+
+  /* The area for a report: its panel out to the left of its button, as
+     Save's is; its corners, once drawn, handles to drag. */
+  .pop-menu.area-menu { width: 17rem; padding: 0.6rem 0.65rem 0.65rem; }
+  /* Written by the script, so out of this page's scope. */
+  .area-menu :global(.pop-title) { margin: 0.2rem 0.3rem 0.35rem; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); }
+  .area-menu :global(.area-note) { margin: 0.1rem 0.3rem 0.4rem; font-size: 0.72rem; line-height: 1.45; color: var(--ink-dim); }
+  .area-menu :global(.area-size) { display: grid; gap: 0.1rem; margin: 0.1rem 0.3rem 0.5rem; font-size: 0.74rem; color: var(--ink-dim); }
+  .area-menu :global(.area-size b) { font-size: 1.35rem; font-weight: 700; color: var(--ink); }
+  .area-menu :global(.area-row) { display: flex; gap: 0.3rem; margin-top: 0.3rem; }
+  .area-menu :global(button) { appearance: none; padding: 0.45rem 0.6rem; border-radius: 9px; border: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 0.76rem; cursor: pointer; }
+  .area-menu :global(.area-row button) { flex: 1; }
+  .area-menu :global(button:hover:not(:disabled)) { background: var(--bg-lift); }
+  .area-menu :global(button:disabled) { opacity: 0.4; cursor: not-allowed; }
+  .area-menu :global(.area-go) { display: grid; justify-items: center; gap: 0.1rem; width: 100%; border-color: var(--accent); background: var(--accent); color: var(--brand-on-accent); font-weight: 600; }
+  .area-menu :global(.area-go:hover:not(:disabled)) { background: var(--accent); filter: brightness(1.08); }
+  .area-menu :global(.area-go small) { font-weight: 400; font-size: 0.68rem; opacity: 0.75; }
+  .area-menu :global(:is(.area-up, .area-pick)) { display: grid; gap: 0.1rem; width: 100%; margin-top: 0.3rem; text-align: left; }
+  .area-menu :global(.area-up small) { font-size: 0.68rem; color: var(--ink-dim); }
+  .area-menu :global(.area-or) { margin: 0.7rem 0.3rem 0.1rem; font-size: 0.64rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); }
+  .area-menu :global(.area-name) { margin: 0.1rem 0.3rem 0.2rem; font-size: 0.8rem; font-weight: 600; color: var(--accent); }
+  #area-btn[aria-expanded='true'] { border-color: var(--accent); color: var(--accent); }
+  :global(.area-handle) { width: 14px; height: 14px; border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 2px var(--accent); cursor: grab; }
+  :global(.area-handle:active) { cursor: grabbing; }
+  /* The ruler's points, and its length by the last. */
+  :global(.measure-handle) { width: 12px; height: 12px; border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 2px #ffd166; cursor: grab; }
+  :global(.measure-handle:active) { cursor: grabbing; }
+  :global(.measure-tag) {
+    pointer-events: none;
+    display: grid;
+    padding: 0.3rem 0.55rem;
+    border-radius: 8px;
+    background: rgba(var(--glass), 0.92);
+    border: 1px solid rgba(255, 209, 102, 0.6);
+    color: #fff;
+    font-size: 0.8rem;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  :global(.measure-tag b) { font-weight: 600; font-variant-numeric: tabular-nums; }
+  :global(.measure-x) {
+    width: 20px; height: 20px; padding: 0; border-radius: 50%;
+    display: grid; place-items: center;
+    font: 600 14px/1 system-ui, sans-serif;
+    color: var(--brand-on-accent); background: #ffd166; border: 1px solid var(--brand-on-accent); cursor: pointer;
+  }
+  :global(.measure-x:hover) { background: #fff; }
+  :global(.measure-tag span) { font-size: 0.68rem; color: var(--ink-dim, #9aa); }
+
+  /* The legend: at the foot, between the Bear's pill and the controls. */
+  .legend {
+    position: absolute;
+    z-index: 4;
+    left: calc(0.9rem + 46px + 0.6rem);
+    bottom: calc(1rem + var(--foot));
+    width: min(17rem, calc(100% - 2 * (0.9rem + 46px + 0.6rem)));
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.9);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  /* On a wider screen, top left, as wide as the layers panel, and moved down
+     out from under whatever opens in that corner -- or faded out, when there
+     is no room below it. */
+  @media (min-width: 48rem) and (min-height: 30.01rem) {
+    .legend {
+      left: 1rem;
+      top: calc(var(--safe-t) + 1rem);
+      bottom: auto;
+      width: 19rem;
+      transform: translateY(var(--below, 0px));
+      transition: transform 0.26s ease, opacity 0.18s;
+    }
+    .legend.tucked { opacity: 0; pointer-events: none; }
+  }
+  /* On a phone: a pill of its own, stood on the Bear's -- the same shape, its
+     name up the side and the colours of what is on under it -- and opened,
+     the key slides out to the right of it, clear of the controls. */
+  @media (max-width: 47.99rem), (max-height: 30rem) {
+    .legend {
+      left: 0.9rem;
+      /* The Bear's pill is measured by the script into --pill-h. */
+      bottom: calc(1rem + var(--foot) + var(--left-foot) + var(--pill-h, 112px) + 0.6rem);
+      width: 46px;
+      border: 0;
+      background: none;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    .legend .legend-head {
+      flex-direction: column;
+      gap: 0.55rem;
+      width: 46px;
+      padding: 0.95rem 0;
+      border-radius: 23px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(var(--glass), 0.5);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--ink);
+      font-size: 0.74rem;
+      letter-spacing: 0.1em;
+    }
+    .legend .legend-head > span:first-child { writing-mode: vertical-rl; transform: rotate(180deg); }
+    .legend .legend-head[aria-expanded='true'] { border-color: var(--accent); color: var(--accent); }
+    .legend .legend-dots,
+    .legend .legend-head[aria-expanded='false'] .legend-dots { display: flex; flex-direction: column; }
+    .legend .legend-head svg { display: none; }
+    .legend .legend-body {
+      position: absolute;
+      left: calc(100% + 0.6rem);
+      bottom: 0;
+      /* Up to the control column on the right, with a gap either side. */
+      width: min(17rem, calc(100vw - 2 * (0.9rem + 46px + 0.6rem)));
+      padding: 0.75rem 0.85rem;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: rgba(var(--glass), 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      animation: legend-out 0.22s ease-out;
+      /* No taller than the room above the foot of the pill: a long key
+         scrolls in it. */
+      max-height: calc(100dvh - var(--safe-t) - 2.6rem - var(--foot) - var(--left-foot) - var(--pill-h, 112px));
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+  }
+  /* A phone on its side: down to the foot, beside the Bear's pill too, for
+     the most room. */
+  @media (max-height: 30rem) {
+    .legend .legend-body {
+      bottom: calc(-1 * (var(--pill-h, 112px) + 0.6rem + var(--left-foot)));
+      max-height: calc(100dvh - var(--safe-t) - 2rem - var(--foot));
+    }
+  }
+  @keyframes legend-out { from { opacity: 0; transform: translateX(-12px); } }
+  /* A phone, the key open: it has each layer's opacity, so the bars at the
+     foot and the tag over your dot step aside for it till it is closed. */
+  @media (max-width: 47.99rem), (max-height: 30rem) {
+    .map-page:has(#legend-toggle[aria-expanded='true']) :is(.cmp-bar, .ts-bar),
+    .map-page:has(#legend-toggle[aria-expanded='true']) :global(.here-tag) { visibility: hidden; }
+  }
+  .legend-head {
+    appearance: none;
+    -webkit-appearance: none;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.6rem 0.85rem;
+    border: 0;
+    background: none;
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .legend-head:focus { outline: none; }
+  .legend-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 16px; }
+  .legend-head svg { width: 14px; height: 14px; margin-left: auto; transition: transform 0.18s; }
+  /* Up to open (it opens upward from the foot), down to fold away. */
+  .legend-head[aria-expanded='true'] svg { transform: rotate(180deg); }
+  /* Folded, the head still says which layers are on. */
+  .legend-dots { display: none; gap: 3px; }
+  .legend-head[aria-expanded='false'] .legend-dots { display: flex; }
+  .legend-dots :global(i) { width: 8px; height: 8px; border-radius: 2px; }
+  .legend-body { padding: 0 0.85rem 0.75rem; display: grid; gap: 0.75rem; }
+  .legend-body[hidden] { display: none; }
+  .legend-body :global(b) { display: block; font-size: 0.82rem; font-weight: 600; }
+  .legend-body :global(p) { margin: 0.15rem 0 0.4rem; font-size: 0.74rem; line-height: 1.4; color: var(--ink-dim); }
+  /* Classes or a continuous surface, weakest to strongest: a ramp with its
+     ends named. */
+  .legend-body :global(.lg-ramp) { display: flex; height: 9px; border-radius: 3px; overflow: hidden; }
+  .legend-body :global(.lg-ramp i) { flex: 1; }
+  .legend-body :global(.lg-fade) { display: flex; align-items: center; gap: 0.55rem; margin-top: 0.45rem; font-size: 0.66rem; color: var(--ink-dim); }
+  .legend-body :global(.lg-fade span) { flex: none; letter-spacing: 0.04em; }
+  .legend-body :global(.lg-fade input) { flex: 1; min-width: 0; height: 14px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .legend-body :global(.lg-look) { display: flex; align-items: center; gap: 0.55rem; margin-top: 0.45rem; font-size: 0.66rem; color: var(--ink-dim); }
+  .legend-body :global(.lg-look span) { flex: none; letter-spacing: 0.04em; }
+  .legend-body :global(.lg-look select) {
+    flex: 1;
+    min-width: 0;
+    padding: 0.2rem 0.4rem;
+    border-radius: 7px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.72rem;
+  }
+  .legend-body :global(.lg-ends) { display: flex; justify-content: space-between; margin-top: 0.25rem; font-size: 0.7rem; color: var(--ink-dim); }
+  /* Categories: no order between them, so a swatch list rather than a ramp. */
+  .legend-body :global(.lg-cats) { display: grid; gap: 0.35rem; margin-top: 0.15rem; }
+  .legend-body :global(.lg-one) { display: flex; align-items: center; gap: 0.45rem; font-size: 0.74rem; }
+  .legend-body :global(.lg-one i) { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+  /* A category is a button: click to show it alone; the rest dimmed. */
+  .legend-body :global(.lg-pick) { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; text-align: left; cursor: pointer; }
+  .legend-body :global(.lg-pick:hover) { color: var(--accent); }
+  .legend-body :global(.lg-pick:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+  .legend-body :global(.lg-dim) { opacity: 0.4; }
+  .legend-body :global(.lg-dim i) { filter: grayscale(1); }
+  /* A layer with years: its name and, beside it, the switch to them. */
+  .legend-body :global(.lg-name) { display: flex; align-items: center; gap: 0.5rem; }
+  .legend-body :global(.lg-name b) { flex: 1; min-width: 0; }
+  .legend-body :global(.lg-off) {
+    appearance: none;
+    flex: none;
+    margin-left: auto;
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: none;
+    color: var(--ink-dim);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .legend-body :global(.lg-off svg) { width: 12px; height: 12px; }
+  .legend-body :global(.lg-off:hover) { color: var(--ink); border-color: var(--ink-dim); }
+  .legend-body :global(.lg-off:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* A layer that is only in the lens. */
+  .legend-body :global(.lg-fewer) {
+    margin-top: 0.45rem;
+    padding: 0.2rem 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: none;
+    color: var(--ink-dim);
+    font: inherit;
+    font-size: 0.68rem;
+    cursor: pointer;
+  }
+  .legend-body :global(.lg-fewer:hover) { color: var(--ink); border-color: var(--ink-dim); }
+  .legend-body :global(.lg-fewer[aria-pressed='true']) { color: var(--accent); border-color: var(--accent); }
+  .legend-body :global(.lg-fewer:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .legend-body :global(.lg-where) { display: block; margin-bottom: 0.1rem; font-size: 0.6rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+
+  /* The years: along the foot of the map, clear of the columns either side. */
+  .ts-bar {
+    position: absolute;
+    z-index: 4;
+    left: 50%;
+    bottom: calc(1rem + var(--foot));
+    transform: translateX(-50%);
+    width: min(30rem, calc(100% - 2 * (0.9rem + 46px + 0.6rem)));
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.45rem 0.5rem;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.9);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .ts-bar[hidden] { display: none; }
+  .sun-bar {
+    position: absolute;
+    z-index: 20;
+    left: 50%;
+    top: 1rem;
+    transform: translateX(-50%);
+    width: min(24rem, calc(100% - 2rem));
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 0.2rem 0.5rem;
+    padding: 0.5rem;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.9);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .sun-bar[hidden] { display: none; }
+  .map-page :global(.sun-debug) {
+    position: absolute;
+    z-index: 20;
+    top: 1rem;
+    left: 1rem;
+    width: 20rem;
+    max-height: calc(100% - 2rem);
+    overflow-y: auto;
+    display: grid;
+    gap: 0.3rem;
+    padding: 0.7rem 0.8rem;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.94);
+    font-size: 0.68rem;
+    color: var(--ink-dim);
+  }
+  .map-page :global(.sun-debug b) { color: var(--ink); font-size: 0.8rem; }
+
+  /* ?pick: points clicked onto the map, listed to paste in as callouts. */
+  .map-page :global(.pick-panel) {
+    position: absolute;
+    z-index: 20;
+    top: calc(var(--safe-t, 0px) + 0.9rem);
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(21rem, calc(100% - 1.8rem));
+    max-height: 55dvh;
+    overflow-y: auto;
+    display: grid;
+    gap: 0.4rem;
+    padding: 0.7rem 0.8rem;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.94);
+    font-size: 0.72rem;
+    color: var(--ink-dim);
+  }
+  .map-page :global(.pick-panel b) { color: var(--ink); font-size: 0.8rem; }
+  .map-page :global(.pick-head), .map-page :global(.pick-tools) { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+  .map-page :global(.pick-head b) { flex: 1; }
+  .map-page :global(.pick-panel button) { padding: 0.3rem 0.6rem; border-radius: 8px; border: 1px solid var(--line); background: none; color: var(--ink); font: inherit; cursor: pointer; }
+  .map-page :global(.pick-panel button[aria-pressed='true']) { border-color: var(--accent); color: var(--accent); }
+  .map-page :global(.pick-row) { display: grid; grid-template-columns: 1.4rem 1fr auto; align-items: center; gap: 0.4rem; }
+  .map-page :global(.pick-row input) { min-width: 0; padding: 0.25rem 0.4rem; border-radius: 6px; border: 1px solid var(--line); background: var(--bg-lift); color: var(--ink); font: inherit; font-size: 16px; }
+  .map-page :global(.pick-row small) { grid-column: 2; font-variant-numeric: tabular-nums; }
+  .map-page :global(.pick-row button) { grid-row: 1 / span 2; grid-column: 3; padding: 0.2rem 0.45rem; }
+  .map-page :global(.pick-panel textarea) { width: 100%; box-sizing: border-box; min-height: 5rem; border-radius: 6px; border: 1px solid var(--line); background: var(--bg-lift); color: var(--ink); font: 0.68rem ui-monospace, monospace; }
+  .map-page :global(.pick-dot) {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid var(--bg);
+    background: var(--accent);
+    color: var(--brand-on-accent);
+    font: 700 11px system-ui, sans-serif;
+    cursor: grab;
+  }
+  .map-page :global(.sun-debug label) { display: grid; grid-template-columns: 6.5rem 26px 1fr 2.4rem; align-items: center; gap: 0.35rem; }
+  .map-page :global(.sun-debug input.wide) { grid-column: 2 / span 2; }
+  .map-page :global(.sun-debug input[type='range']) { width: 100%; margin: 0; accent-color: var(--accent); }
+  .map-page :global(.sun-debug input[type='color']) { width: 26px; height: 20px; padding: 0; border: 0; background: none; }
+  .map-page :global(.sun-debug output) { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+  .map-page :global(.sun-debug h4) { margin: 0.5rem 0 0.1rem; font-size: 0.66rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
+  .map-page :global(.sun-debug-now) { margin: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .map-page :global(.sun-debug-tabs) { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.2rem; }
+  .map-page :global(.sun-debug-tabs button) { flex: none; padding: 0.25rem 0.55rem; border-radius: 999px; }
+  .map-page :global(.sun-debug-live p) { margin: 0 0 0.2rem; color: var(--ink); }
+  .map-page :global(.sun-debug-val) { display: grid; grid-template-columns: 6.5rem 14px 1fr 2.4rem; align-items: center; gap: 0.35rem; }
+  .map-page :global(.sun-debug-val i) { width: 14px; height: 14px; border-radius: 3px; }
+  .map-page :global(.sun-debug-val code) { font: 0.64rem ui-monospace, monospace; color: var(--ink-dim); }
+  /* How much of each moment is in the light now: its button filled that far. */
+  .map-page :global(.sun-debug-tabs button[data-pick]) {
+    background: linear-gradient(to right, color-mix(in srgb, var(--accent) 28%, transparent) calc(var(--share, 0) * 100%), transparent 0);
+  }
+  .map-page :global(.sun-debug-tabs button[data-share]:not([data-share='']))::after { content: ' ' attr(data-share); color: var(--ink-dim); font-size: 0.6rem; }
+  .map-page :global(.sun-debug-tabs button[aria-pressed='true']) { border-color: var(--accent); color: var(--accent); }
+  .map-page :global(.sun-debug-foot) { display: flex; gap: 0.4rem; margin-top: 0.3rem; }
+  .map-page :global(.sun-debug button) { flex: 1; padding: 0.3rem; border-radius: 8px; border: 1px solid var(--line); background: none; color: var(--ink); font: inherit; cursor: pointer; }
+  .map-page :global(.sun-debug textarea) { width: 100%; box-sizing: border-box; font: 0.62rem/1.35 ui-monospace, monospace; background: rgba(0, 0, 0, 0.3); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; }
+  .sun-row { grid-column: 2; display: grid; grid-template-columns: 2.4rem 4.6rem 1fr; align-items: center; gap: 0.4rem; font-size: 0.72rem; color: var(--ink-dim); }
+  .sun-row b { font-size: 0.8rem; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .sun-row input { width: 100%; margin: 0; accent-color: var(--accent); }
+  .sun-play,
+  .sun-speed { grid-column: 1; appearance: none; display: grid; place-items: center; width: 34px; height: 24px; padding: 0; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 0.68rem; font-variant-numeric: tabular-nums; cursor: pointer; }
+  .sun-play svg { width: 14px; height: 14px; }
+  .sun-play[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+  .sun-play .ts-wait,
+  .sun-play[aria-pressed='true'] .ts-go { display: none; }
+  .sun-play[aria-pressed='true'] .ts-wait { display: block; }
+  .sun-close { grid-column: 3; grid-row: 1 / span 2; align-self: center; appearance: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; background: none; color: var(--ink-dim); cursor: pointer; }
+  .sun-close svg { width: 16px; height: 16px; }
+  .ts-mid { flex: 1; min-width: 0; }
+  .ts-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; font-size: 0.74rem; color: var(--ink-dim); }
+  .ts-year { font-size: 1rem; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; transition: opacity 0.12s; }
+  /* The thumb gone on ahead of the map: the year dimmed until it lands. */
+  .ts-pending .ts-year { opacity: 0.45; }
+  .ts-slider { width: 100%; margin: 0.2rem 0 0; accent-color: var(--accent); }
+  .ts-play,
+  .ts-close {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: none;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .ts-close { width: 30px; height: 30px; border: 0; color: var(--ink-dim); }
+  .ts-play svg { width: 18px; height: 18px; }
+  .ts-close svg { width: 16px; height: 16px; }
+  .ts-play[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+  .ts-play .ts-wait,
+  .ts-play[aria-pressed='true'] .ts-go { display: none; }
+  .ts-play[aria-pressed='true'] .ts-wait { display: block; }
+
+  /* One icon a mode. Lit while following; the icon alone stays lit when a
+     drag has paused it, so the mode it will resume is still shown. */
+  #locate svg { display: none; }
+  #locate[data-mode='off'] .loc-off,
+  #locate[data-mode='track'] .loc-track,
+  #locate[data-mode='compass'] .loc-compass { display: block; }
+  #locate:not([data-mode='off']) { color: var(--accent); }
+  #locate[data-following] { border-color: var(--accent); }
+  /* A tool rather than a control: dashed, so it does not read as part of the
+     page a visitor would see. */
+  .place-me { border-style: dashed; }
+  #inspect-btn[aria-pressed='true'], #measure-btn[aria-pressed='true'], #sat-btn[aria-pressed='true'], #light-btn[aria-pressed='true'] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+  /* The old ground held over the new as a picture while it draws (Day or night). */
+  :global(.base-fade) { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity 0.7s ease; }
+  :global(.base-fade.gone) { opacity: 0; }
+  .inspecting :global(.maplibregl-canvas) { cursor: crosshair; }
+  /* The inspector's pin: a drop in the accent, its point on the spot. */
+  :global(.probe-pin) { width: 30px; height: 40px; cursor: grab; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55)); }
+  :global(.probe-pin svg) { display: block; width: 100%; height: 100%; }
+  /* The tag reading at the pin, not at you: a pin before it says so. */
+  :global(.here-tag.at-pin) { border-color: var(--accent); }
+  :global(.here-tag .ht-pin) { display: none; width: 12px; height: 12px; flex: none; color: var(--accent); }
+  :global(.here-tag.at-pin .ht-pin) { display: block; }
+  :global(.here-tag.many.at-pin .ht-pin) { margin-bottom: 0.1rem; }
+  .place-me[aria-pressed='true'] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+  .placing :global(.maplibregl-canvas) { cursor: crosshair; }
+  /* The search: a word under the glass, so it reads as the way in. */
+  /* The ways in (search, web), as the landing's row
+     turned on end: one opened out into a pill with its name up it, the rest
+     circles; pointed at, another opens and the one before draws in. */
+  .ways { display: flex; flex-direction: column; gap: 0.6rem; }
+  /* One movement only: the icon held at the top, where it sits in the circle
+     too (12px down), and the name under it let out -- its room, its own
+     top gap included, opening at the same pace as it shows -- so the pill,
+     the icon and the words go together. */
+  .way { height: auto; min-height: 46px; padding: 12px 0; gap: 0; border-radius: 23px; align-content: start; }
+  /* Up the pill, bottom to top, as the Bear's reads. */
+  .way-label {
+    box-sizing: border-box;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    max-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    white-space: nowrap;
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    transition: max-height 0.34s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.34s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .way.wide .way-label { max-height: 9rem; opacity: 1; }
+  /* The 3D button's word in the box an icon has, so it sits in the middle
+     as they do. */
+  .way .step-text { height: 20px; display: grid; place-items: center; }
+  /* Its tilt slider (terrain.ts opens it while tilted) only while pointed at
+     -- the button or the slider -- or reached with the keyboard. */
+  .tilt-wrap:not(:hover):not(:has(:focus-visible)) :global(.tilt.open) { width: 0; padding: 0; opacity: 0; pointer-events: none; }
+  /* The gap between the icon and the name: part of the name's own run, at
+     its end -- the top, it reading upwards -- so it is let out with it. */
+  .way-label::after { content: ''; display: inline-block; inline-size: 0.5rem; }
+
+  /* Beside your dot, when the ground under you is in a layer that asks: a
+     small tag naming it, which opens the card. */
+  /* Over the compare bar's second map (z-index 2), as your dot is: seen
+     inside the filter's circle and either side of the swipe. */
+  :global(.here-tag) {
+    z-index: 3;
+    appearance: none;
+    -webkit-appearance: none;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.32rem 0.7rem 0.32rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(var(--glass), 0.88);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: var(--ink);
+    font: 600 0.74rem/1.2 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    -webkit-tap-highlight-color: transparent;
+    animation: tag-in 0.25s ease-out;
+  }
+  @keyframes tag-in { from { opacity: 0; } }
+  :global(.here-tag i) { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+  :global(.here-tag b) { font-weight: 700; }
+  :global(.here-tag i[style*='transparent']) { box-shadow: inset 0 0 0 1px var(--ink-dim); }
+  :global(.here-tag .sep) { color: var(--ink-dim); font-weight: 400; }
+  :global(.here-tag .ht-row) { display: inline-flex; align-items: center; gap: 0.4rem; }
+  :global(.here-tag.many) { flex-direction: column; align-items: flex-start; gap: 0.25rem; border-radius: 12px; padding: 0.4rem 0.7rem 0.4rem 0.55rem; }
+  :global(.here-tag.many .sep) { display: none; }
+  :global(.here-tag:focus) { outline: none; }
+  :global(.here-tag:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .toast {
+    position: absolute;
+    z-index: 5;
+    top: calc(var(--safe-t) + 0.9rem);
+    left: 1rem;
+    right: 1rem;
+    max-width: 24rem;
+    margin: 0 auto;
+    padding: 0.7rem 1rem;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    font-size: 0.85rem;
+    text-align: center;
+  }
+
+  /* ---- The sheet ---------------------------------------------------------
+     A phone: the lower part of the screen, over the controls, scrolling
+     within itself. */
+  .sheet {
+    position: absolute;
+    z-index: 6;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-height: min(62dvh, 34rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 1.3rem 1.2rem calc(1.4rem + var(--foot));
+    border-radius: 20px 20px 0 0;
+    border-top: 1px solid var(--line);
+    background: rgba(var(--glass), 0.97);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    animation: sheet-up 0.24s ease-out;
+  }
+  @keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }
+  /* A wider screen: a panel down the left quarter, clear of the controls, and
+     the map still to be seen beside it. */
+  @media (min-width: 48rem) and (min-height: 30.01rem) {
+    .sheet {
+      left: 1rem;
+      right: auto;
+      top: calc(var(--safe-t) + 1rem);
+      bottom: auto;
+      width: max(20rem, 25vw);
+      max-height: calc(100dvh - 2rem);
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      padding-bottom: 1.4rem;
+      animation-name: sheet-in;
+    }
+    @keyframes sheet-in { from { transform: translateX(-12px); opacity: 0; } }
+  }
+  .sheet-close {
+    position: sticky;
+    top: 0;
+    float: right;
+    margin: -0.4rem -0.3rem 0 0.5rem;
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: var(--bg-lift);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .sheet-close svg { width: 16px; height: 16px; }
+
+  /* The sheet's contents are written by the script, so reached globally. */
+  .sheet :global(h2) { font-size: 1.25rem; line-height: 1.2; margin: 0.35rem 0 0.7rem; }
+  .sheet :global(p) { margin: 0 0 0.8rem; line-height: 1.55; font-size: 0.95rem; }
+  .sheet :global(.sheet-img) {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: 12px;
+    margin: 0.4rem 0 0.9rem;
+    background: var(--bg-lift);
+  }
+  /* The layers are a list of switches: narrower than a story's panel. */
+  @media (min-width: 48rem) and (min-height: 30.01rem) {
+  }
+
+  /* The Bear: as its page is on the story -- the animal full bleed, a dark
+     rising from the foot, and its words laid over that. A tall sheet on a
+     phone; on a wider screen the panel runs the height of the window. */
+  .sheet.sheet-hero {
+    padding: 0;
+    overflow: hidden;
+    height: min(72dvh, 40rem);
+    max-height: none;
+    /* Until there is a picture: a little of the accent in the dark, as the
+       animal pages do. */
+    background:
+      radial-gradient(120% 70% at 50% 28%, rgba(127, 209, 166, 0.16), rgba(127, 209, 166, 0) 70%),
+      var(--bg);
+  }
+  @media (min-width: 48rem) and (min-height: 30.01rem) {
+    .sheet.sheet-hero { height: auto; bottom: calc(1rem + var(--foot)); }
+  }
+  .sheet-hero .sheet-close {
+    position: absolute;
+    z-index: 2;
+    top: 1rem;
+    right: 1rem;
+    margin: 0;
+    float: none;
+    background: rgba(var(--glass), 0.55);
+    border-color: rgba(255, 255, 255, 0.25);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  .sheet-hero .sheet-body { position: absolute; inset: 0; }
+  .sheet :global(.hero-img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .sheet :global(.hero-dim) {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to top,
+      rgba(6, 10, 9, 0.9) 0%,
+      rgba(6, 10, 9, 0.8) 24%,
+      rgba(6, 10, 9, 0.5) 46%,
+      rgba(6, 10, 9, 0.14) 70%,
+      rgba(6, 10, 9, 0) 84%
+    );
+  }
+  .sheet :global(.hero-copy) {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 0 1.4rem calc(1.5rem + var(--foot));
+  }
+  .sheet :global(.hero-copy h2) { font-size: clamp(1.9rem, 7vw, 2.4rem); line-height: 1.08; margin: 0.4rem 0 0.7rem; }
+  .sheet :global(.hero-copy p:not(.eyebrow)) { margin: 0; font-size: 1rem; line-height: 1.55; }
+  @media (min-width: 48rem) and (min-height: 30.01rem) {
+    .sheet :global(.hero-copy) { padding-bottom: 1.6rem; }
+  }
+  .sheet :global(.dim) { color: var(--ink-dim); font-size: 0.8rem; }
+  .sheet :global(.sheet-go) { margin-top: 0.3rem; }
+
+  /* Layers: a row each, the switch on the right, the rest under it while on. */
+  /* Layer groups: a theme, collapsible, holding its subthemes. Native
+     <details> for now -- plain, keyboard-workable, and easy to replace once
+     the real interface arrives. */
+  /* For a screen reader only: the layers' heading, where the pill says it. */
+  .sheet :global(.sr) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  /* The layer search: pinned under the heading while the list scrolls. */
+  .sheet :global(.legend) { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.3rem; font-size: 0.8rem; }
+  .sheet :global(.legend i) {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    margin-right: 0.5rem;
+    vertical-align: -0.1em;
+  }
+
+  /* Where you are: when you are in more than one layer, a pill switcher
+     between them, one panel each. */
+  .sheet :global(.pills) {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    margin: 0.2rem 0 0.9rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--bg-lift);
+  }
+  .sheet :global(.pills button) {
+    appearance: none;
+    -webkit-appearance: none;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.4rem 0.85rem;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--ink-dim);
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.18s, color 0.18s;
+  }
+  .sheet :global(.pills button[aria-selected='true']) { background: var(--ink); color: var(--bg); }
+  .sheet :global(.pills button:focus) { outline: none; }
+  .sheet :global(.pills button:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .sheet :global(.pills i), .sheet :global(.here-swatch) {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    flex: none;
+  }
+  .sheet :global(.here-swatch) { margin-right: 0.45rem; vertical-align: 0.05em; }
+  /* A layer's key under "where you are", the class you are in picked out. */
+  .sheet :global(.here-key) { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.6rem 0 0.8rem; }
+  .sheet :global(.here-key span) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    font-size: 0.72rem;
+    color: var(--ink-dim);
+  }
+  .sheet :global(.here-key i) { width: 9px; height: 9px; border-radius: 2px; flex: none; }
+  .sheet :global(.here-key .on) { border-color: var(--ink); color: var(--ink); font-weight: 600; }
+  .sheet :global(.here-value) { margin: 0.2rem 0 0; font-size: 1.05rem; }
+
+  .sheet :global(.here-panels) { display: grid; }
+  .sheet :global(.here-panels > div) { grid-area: 1 / 1; }
+  .sheet :global(.here-panels > [data-off]) { visibility: hidden; }
+
+  /* Things to look for: a short list under a layer's words. */
+  .sheet :global(.look-title) {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    margin: 1.1rem 0 0.5rem;
+  }
+  .sheet :global(.look) { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.45rem; }
+  .sheet :global(.look li) { position: relative; padding-left: 1.1rem; font-size: 0.9rem; line-height: 1.45; }
+  .sheet :global(.look li::before) {
+    content: '';
+    position: absolute;
+    left: 0.15rem;
+    top: 0.55em;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+
+  /* ---- Pins -------------------------------------------------------------- */
+  /* A post or a story: a navy disc with its icon in white (a signpost, an
+     open book), and a card that floats open over it when pointed at. */
+  :global(.spot) { width: 34px; height: 34px; z-index: 1; }
+  :global(.spot:hover), :global(.spot:focus-within), :global(.spot.on) { z-index: 5; }
+  :global(.spot-pin) {
+    box-sizing: border-box; width: 34px; height: 34px; display: grid; place-items: center;
+    border-radius: 50%; border: 2px solid #fff; background: var(--brand-panel); color: #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); transition: transform 0.15s, background 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :global(.spot-pin svg) { width: 18px; height: 18px; display: block; }
+  :global(.spot:hover .spot-pin), :global(.spot:focus-within .spot-pin), :global(.spot.on .spot-pin) { transform: scale(1.12); background: var(--brand-button); }
+  :global(.spot-pin:focus) { outline: none; }
+  :global(.spot-pin:focus-visible) { outline: 2px solid var(--brand-accent); outline-offset: 3px; }
+  /* The card: over the pin, its foot padded down to it so the pointer can
+     cross from one to the other without the card closing. It looks as a
+     story's card does (shared/story/story.css): Poppins, a dark glass over
+     the map with a fine edge, where-you-are in small capitals, and the
+     site's yellow pill. */
+  :global(.spot-card) {
+    position: absolute; left: 50%; bottom: 100%; width: min(300px, calc(100vw - 32px)); padding-bottom: 10px;
+    transform: translateX(calc(-50% + var(--nudge, 0px))) translateY(6px);
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: opacity 0.15s, transform 0.15s, visibility 0s 0.15s;
+  }
+  :global(.spot.below .spot-card) { bottom: auto; top: 100%; padding: 10px 0 0; transform: translateX(calc(-50% + var(--nudge, 0px))) translateY(-6px); }
+  :global(.spot:hover .spot-card), :global(.spot:focus-within .spot-card), :global(.spot.on .spot-card) {
+    opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0s;
+    transform: translateX(calc(-50% + var(--nudge, 0px)));
+  }
+  :global(.spot-in) {
+    overflow: hidden; padding: 20px 22px; border-radius: 12px; text-align: left;
+    font-family: var(--brand-font); color: var(--brand-ink);
+    background: rgba(0, 0, 0, 0.62); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    border: 0.5px solid color-mix(in srgb, var(--brand-accent) 75%, transparent);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  }
+  :global(.spot-in img) { display: block; width: calc(100% + 44px); max-width: none; margin: -20px -22px 16px; aspect-ratio: 2 / 1; object-fit: cover; }
+  :global(.spot-in .eyebrow) { margin: 0; font: 800 13px/1.2 var(--brand-font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--brand-accent); }
+  :global(.spot-in h3) { margin: 8px 0 10px; font: 700 19px/1.3 var(--brand-font); color: #fff; }
+  :global(.spot-in p:not(.eyebrow)) { margin: 0 0 14px; font-size: 14px; line-height: 1.6; color: #d6e1e7; }
+  :global(.spot-go) {
+    display: inline-flex; align-items: center; justify-content: center; padding: 8px 20px; border-radius: 30px;
+    background: var(--brand-accent); color: var(--brand-on-accent); font: 700 14px/1 var(--brand-font); text-transform: uppercase; text-decoration: none;
+  }
+  :global(.spot-go:hover) { background: var(--brand-accent-hover); }
+  @media (prefers-reduced-motion: reduce) { :global(.spot-pin), :global(.spot-card) { transition: none; } }
+  /* You. A solid dot and a slow ring, so it reads as live rather than as
+     one more pin -- and, once the phone says which way it faces, a soft cone
+     that way, about as wide as its camera sees. The marker is a wrapper round
+     the two, so the cone can sit behind the dot. */
+  /* Over the lens and the compare bar's second map (z-index 2), so you are
+     never lost under them. */
+  :global(.me-wrap) { position: relative; width: 18px; height: 18px; z-index: 3; }
+  :global(.me-cone) {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    /* Long enough to reach out past the tag above the dot. */
+    width: 176px;
+    height: 176px;
+    margin: -88px 0 0 -88px;
+    display: none;
+    pointer-events: none;
+    /* Turned by the script; the wedge is drawn pointing up (north). */
+    transform: rotate(var(--heading, 0deg));
+  }
+  :global(.me-wrap.facing .me-cone) { display: block; }
+  :global(.me) {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #6fb6ff;
+    border: 3px solid #fff;
+    /* A dark edge outside the white, so it stands off pale layers as well
+       as dark ones. */
+    box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.7), 0 1px 6px rgba(0, 0, 0, 0.5);
+    position: relative;
+  }
+  :global(.me::after) {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: 50%;
+    border: 2px solid #6fb6ff;
+    animation: me-ring 2.4s ease-out infinite;
+  }
+  @keyframes me-ring { to { transform: scale(2.8); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { :global(.me::after) { animation: none; opacity: 0; } }
+
+  /* MapLibre's own attribution, in the site's colours, out of the corner the
+     controls are in. */
+  .map :global(.maplibregl-ctrl-top-right) { top: var(--safe-t); }
+  @keyframes drop-down { from { transform: translateY(-8px); opacity: 0; } }
+</style>
+
+<script>
+  // The page's script is the modules in map/page/, started by its index (which
+  // says what each is, and why their order matters).
+  import './page/index';
+</script>

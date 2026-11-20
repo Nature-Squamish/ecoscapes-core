@@ -1,0 +1,136 @@
+{
+  "about": "Every file a portal folder can have. `need` is `required` (the build stops without it) or what needs it: a page or module, or `connections`. An optional file that is missing is replaced by `default` (a JSON value, a text, or `core:<path>`, a file of the core's own). Read by the build (shared/tools/portal-files.mjs) and by `npm run portal -- check` (shared/tools/portal.py).",
+  "files": {
+    "portal.md": {
+      "need": "required",
+      "what": "The portal's settings and the map's words: the area it opens on and is cut to, the basemap, the intro, the Bear, what you're told standing in a layer"
+    },
+    "boundaries.geojson": {
+      "need": "required",
+      "what": "The study area (the first feature): its edge is drawn on the maps and every count is made inside it"
+    },
+    "layers.json": {
+      "need": "required",
+      "what": "Every data layer. Can be an empty list, [], for a portal with no data of its own yet"
+    },
+    "layers.built.json": {
+      "need": "map",
+      "what": "What the layer build recorded about each layer (its range, histogram, area sample, file fingerprints), by id. Written only by `npm run layer`, never by hand",
+      "default": {}
+    },
+    "tiles-manifest.json": {
+      "need": "map",
+      "what": "What's on the tile host, written by `layer.py upload`",
+      "default": {}
+    },
+    "themes.json": {
+      "need": "map",
+      "what": "The headings the map lists its layers under",
+      "default": []
+    },
+    "outlines.json": {
+      "need": "map",
+      "what": "Areas drawn as their edges, and the vector files they're cut from",
+      "default": {
+        "files": {},
+        "outlines": []
+      }
+    },
+    "places.json": {
+      "need": "map",
+      "what": "Towns and landmarks, for the map's search and for naming places",
+      "default": {
+        "towns": [],
+        "landmarks": []
+      }
+    },
+    "report-areas.geojson": {
+      "need": "ecoprofile",
+      "what": "More areas a report can be made for, beyond the study area",
+      "default": {
+        "type": "FeatureCollection",
+        "features": []
+      }
+    },
+    "brand/ecoscapes-logo.svg": {
+      "need": "map",
+      "what": "The logo on the map",
+      "default": "core:shared/brand/ecoscapes-logo.svg"
+    },
+    "connections.json": {
+      "need": "connections",
+      "what": "Where the map's web of connections starts, the links between layers, and short names for them. Each layer's role (Fellow Life, Pressured By, Protected By) is worked out from the ontology, or its own `role` in layers.json (shared/layer-roles.mjs)",
+      "default": {
+        "names": {},
+        "starts": [],
+        "links": {}
+      }
+    },
+    "ontology/ontology.json": {
+      "need": "connections",
+      "what": "The ontology the roles and Home's graph come from, written by `portal/tools/extract-ontology.py`",
+      "default": {
+        "source": "",
+        "nodes": [],
+        "arcs": {}
+      }
+    },
+    "ontology/": {
+      "need": "connections",
+      "what": "The ontology workbook (SCM-EcoScapes-Ontology_*.xlsx) and the documentation (EcoScapes-documentation-v*.md) it is read from",
+      "folder": true
+    },
+    "home.md": {
+      "need": "home",
+      "what": "Home's story. Without it there's no Home, and the map is the portal's first page"
+    },
+    "header/wp-nav.html": {
+      "need": "home",
+      "what": "The WordPress site's header, written by `portal/tools/extract-wp-nav.py` (Nature Squamish only)",
+      "default": ""
+    },
+    "header/wp-nav.css": {
+      "need": "home",
+      "what": "The styles the WordPress header needs",
+      "default": ""
+    },
+    "header/wp-body-class.txt": {
+      "need": "home",
+      "what": "The <body> classes the WordPress styles expect",
+      "default": ""
+    },
+    "ecotour/": {
+      "need": "ecotour",
+      "what": "The tours: one markdown file each, a page each",
+      "folder": true
+    },
+    "ecosite/": {
+      "need": "ecosite",
+      "what": "The field posts: one markdown file each",
+      "folder": true
+    },
+    "ecosite/stories/": {
+      "need": "ecosite",
+      "what": "The stories the posts tell, named on a post's `story:` line",
+      "folder": true
+    },
+    "targets.json": {
+      "need": "ecoprofile",
+      "what": "The targets a report measures an area against",
+      "default": []
+    },
+    "reports/biodiversity-profile.md": {
+      "need": "ecoprofile",
+      "what": "The area report's template"
+    },
+    "layer-descriptions.md": {
+      "need": "ecoplan",
+      "what": "The longer text behind each layer's (i) in the Data Sandbox",
+      "default": ""
+    },
+    "media/": {
+      "need": "optional",
+      "what": "Photos, panoramas, videos and stories filmed for phones, served at /media/ (shared/tools/portal-media.mjs). The core's public/media/ has the animals every portal shares"
+    }
+  }
+}

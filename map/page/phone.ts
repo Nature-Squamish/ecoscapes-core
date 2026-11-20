@@ -1,0 +1,23 @@
+// In short: A phone's control column folded away, and the three ways behind one button on its side.
+/** The Map's page, part 19 of 19: a phone's folded controls.
+ *
+ *  One of the modules map/MapPage.astro's script is made of (map/page/index.ts
+ *  lists them, and why their order matters). Each has what it shares marked
+ *  `export`, and names what it uses of the others below. */
+// Runs after this one: keep it the first import (see ./index.ts).
+import './area';
+
+// ---- A phone's control column, folded away but for the search --------------
+// Plain version: On a phone, the controls fold away and leave just the search.
+const mapSide = document.getElementById('map-side')!;
+const sideFold = document.getElementById('side-fold')!;
+const setFolded = (folded: boolean) => {
+  mapSide.classList.toggle('folded', folded);
+  sideFold.setAttribute('aria-expanded', String(!folded));
+  const label = folded ? 'Show the controls' : 'Hide the controls';
+  sideFold.setAttribute('aria-label', label);
+  sideFold.title = label;
+};
+sideFold.addEventListener('click', () => setFolded(!mapSide.classList.contains('folded')));
+// Folded from the start with ?fold -- as a post's last panel opens it.
+if (new URLSearchParams(location.search).has('fold')) setFolded(true);

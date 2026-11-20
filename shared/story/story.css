@@ -1,0 +1,1241 @@
+/* In short: How a story page looks: its map, the cards and part titles over
+   it, the rail map down the left, the key down the right, the overview and charts under the cards, and
+   Home's own hero, graph and guide. Global, as the cards and rail are drawn
+   from the story as HTML (shared/story/render.ts), at build time on Home and
+   in the browser in the director. Loaded only by the story pages. */
+/* The type, as the EcoScapes site sets it: Poppins, h1 800 at 60px, h2 800 at
+   30px, h3 700 at 24px, h5 700 at 18px, body 400 at 16px on 1.65. */
+
+/* ---- The hero, as on the WordPress site ---------------------------------- */
+.hero { scroll-snap-align: start; position: relative; height: 100dvh; display: flex; align-items: flex-end; justify-content: center; background: #000; overflow: hidden; padding: 0 20px; }
+.hero video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.85; }
+.hero-text { position: relative; z-index: 1; width: min(100%, 1200px); padding: 0 0 70px; color: #fff; }
+.hero-text h1 { margin: 0; font-size: 60px; font-weight: 800; line-height: 1; color: #fff; }
+.hero-text h3 { margin: 0; padding-bottom: 15px; max-width: 735px; font-size: 24px; font-weight: 700; line-height: 1.3; color: #fff; }
+.hero-down { display: block; width: 46px; margin: 0 auto; }
+.hero-down img { display: block; width: 46px; height: auto; }
+@media (max-width: 767px) { .hero-text h1 { font-size: 40px; } .hero-text h3 { font-size: 18px; } }
+/* The site's wave at a section's edge: three layers, the back two fainter. */
+.wave { position: absolute; left: 0; right: 0; bottom: -1px; z-index: 1; width: 100%; height: 90px; fill: var(--deep); transform: rotate(180deg) scaleX(-1); pointer-events: none; }
+
+/* ---- The site's buttons: pills in capitals ------------------------------------ */
+/* Global, so the ones the script writes (a side path's) wear them too. */
+.button {
+  display: inline-flex; align-items: center; justify-content: center; padding: 10px 30px; border: 0; border-radius: 30px;
+  font: 700 16px/1 var(--brand-font); text-transform: uppercase; text-decoration: none; cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05); transition: filter 0.2s;
+}
+.button:hover { filter: brightness(1.1); }
+.button:focus { outline: none; }
+.button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.button.gold { background: var(--gold); color: var(--brand-on-accent); }
+.button.gold:hover { background: var(--brand-accent-hover); filter: none; }
+.button.blue { background: var(--blue); color: #fff; }
+.button.blue:hover { background: var(--brand-button-hover); filter: none; }
+.button.small { padding: 8px 20px; font-size: 14px; }
+
+/* ---- The graph, wherever it shows ------------------------------------------ */
+.graph-host { position: absolute; inset: 0; }
+.graph-host .graph-svg { display: block; width: 100%; height: 100%; overflow: visible; font-family: var(--brand-font); }
+.graph-host .halo { display: none; }
+.graph-host .g-links line { stroke: rgba(255, 255, 255, 0.12); stroke-width: 1; transition: stroke 0.3s, opacity 0.3s; }
+.graph-host .g-node { cursor: pointer; outline: none; transition: opacity 0.35s; }
+.graph-host .g-node .dot { transition: r 0.25s; }
+.graph-host .g-node .glow { display: none; }
+/* The middle: the emblem itself, navy in a gold ring. */
+.graph-host .g-node.d0 .dot { fill: var(--deep); stroke: #fff; stroke-width: 3; transform: scale(0.75); transform-box: fill-box; transform-origin: center; }
+.graph-host .g-node.d3 .dot, .graph-host .g-node.d4 .dot { opacity: 0.7; }
+.graph-host .g-node .pulse { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.graph-host .g-node text { fill: rgba(255, 255, 255, 0.88); font-size: 12px; font-weight: 400; pointer-events: none; paint-order: stroke; stroke: rgba(4, 10, 15, 0.85); stroke-width: 2.5px; stroke-linejoin: round; transition: opacity 0.3s; }
+.graph-host .g-node.d0 text { font-size: 15px; font-weight: 700; }
+.graph-host .g-node.d1 text { font-size: 12.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.graph-host .g-node.d2 text { font-size: 12.5px; font-weight: 500; fill: rgba(255, 255, 255, 0.75); }
+.graph-host .g-node.d3 text { font-size: 12px; opacity: 0; }
+.graph-host .g-node.d4 text { font-size: 12px; opacity: 0; }
+/* The first two rings breathe, gently, each on its own beat. */
+.graph-host .g-node .pulse { display: none; }
+@keyframes pulse { 0% { opacity: 0.3; transform: scale(0.6); } 70%, 100% { opacity: 0; transform: scale(1.5); } }
+.graph-host .g-node:hover .dot, .graph-host .g-node:focus-visible .dot { stroke: #fff; stroke-width: 2; }
+/* Home's first graph, in its card: just EcoScapes and the three parts named;
+   the rest by the pointer. */
+.connect .graph-host .g-node.d2 text { opacity: 0; }
+.graph-host .g-node:hover text, .graph-host .g-node:focus-visible text { opacity: 1; }
+/* One in focus: it, its arc and its line home stay; the rest fade back. */
+.graph-host .focused .g-node:not(.on) { opacity: 0.18; }
+.graph-host .focused .g-node:not(.on) text { opacity: 0; }
+.graph-host .focused .g-node.on text { opacity: 1; }
+.graph-host .focused .g-links line:not(.on) { opacity: 0.25; }
+.graph-host .g-links line.on { stroke: rgba(255, 255, 255, 0.5); stroke-width: 1.2; }
+.graph-host .g-node.here .dot { stroke: #fff; stroke-width: 2.5; }
+.graph-host .thread { fill: none; stroke-width: 1.2; stroke-linecap: round; opacity: 0.7; }
+.graph-host .thread.press { stroke: #F2A33A; }
+.graph-host .thread.help { stroke: #8AC3C7; }
+@keyframes flow { to { stroke-dashoffset: -10; } }
+@media (prefers-reduced-motion: reduce) { .graph-host .pulse, .graph-host .thread { animation: none !important; } }
+
+/* The card about the point you picked: the site's light post card. */
+.node-card {
+  position: absolute; z-index: 3; right: clamp(16px, 3vw, 40px); bottom: clamp(16px, 5vh, 56px); width: min(340px, calc(100% - 32px));
+  padding: 20px; border-radius: 12px; border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); color: var(--ink);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); animation: rise 0.3s ease-out;
+}
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+.node-card .x { position: absolute; top: 10px; right: 12px; width: 2rem; height: 2rem; border: 0; border-radius: 50%; background: none; color: var(--ink-dim); font-size: 1.4rem; cursor: pointer; }
+.node-card .role { display: inline-flex; align-items: center; gap: 0.4em; font-size: 14px; font-weight: 600; color: var(--c); }
+.node-card .role i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.node-card h3 { margin: 4px 0 2px; font-size: 20px; font-weight: 700; line-height: 1.2; color: var(--ink); }
+.node-card .trail { margin: 0 0 10px; font-size: 14px; color: var(--ink-dim); }
+.node-card h4 { margin: 12px 0 6px; font-size: 14px; font-weight: 700; color: var(--ink-dim); }
+.node-card .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.node-card .pill { padding: 4px 12px; border-radius: 30px; border: 1px solid; background: none; color: var(--ink); font: 400 13px var(--brand-font); cursor: pointer; }
+.node-card .pill.press { border-color: rgba(242, 163, 58, 0.55); }
+.node-card .pill.press:hover { background: rgba(242, 163, 58, 0.18); }
+.node-card .pill.help { border-color: rgba(138, 195, 199, 0.55); }
+.node-card .pill.help:hover { background: rgba(138, 195, 199, 0.18); }
+.node-card .go { margin-top: 16px; width: 100%; padding: 10px 20px; border: 0; border-radius: 30px; background: var(--gold); color: var(--brand-on-accent); font: 700 14px var(--brand-font); text-transform: uppercase; cursor: pointer; }
+.node-card .go:hover { filter: brightness(1.1); }
+.node-card .go.plain { margin-top: 8px; background: var(--blue); color: #fff; }
+
+/* The site's map legend: a round swatch and the name. */
+.legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 18px 0 0; padding: 0; list-style: none; font-size: 16px; color: var(--ink-dim); }
+.legend li { display: inline-flex; align-items: center; gap: 10px; }
+.legend i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+
+/* ---- The way in ------------------------------------------------------------- */
+/* Home's two screens before the story, as the story looks: its own opening
+   map behind them, turning slowly through its layers (.home-backdrop, a film
+   made by shared/tools/render-backdrop.mjs), darkened, and their words on
+   the story card's glass. */
+.home-backdrop { position: fixed; inset: 0; z-index: 0; background: #070f16; opacity: 0; visibility: hidden; transition: opacity 0.6s, visibility 0.6s; pointer-events: none; }
+.home-backdrop.on { opacity: 1; visibility: visible; }
+/* The hero keeps its own film, over this one. */
+.hero { position: relative; z-index: 2; }
+.home-backdrop video { width: 100%; height: 100%; object-fit: cover; }
+.connect {
+  position: relative; z-index: 1;
+  background: linear-gradient(90deg, rgba(7, 15, 22, 0.9) 0%, rgba(7, 15, 22, 0.74) 50%, rgba(7, 15, 22, 0.82) 100%) !important;
+}
+.home-card {
+  box-sizing: border-box; padding: 28px 30px 26px; border-radius: 12px; color: var(--ink);
+  background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  border: 0.5px solid color-mix(in srgb, var(--gold) 75%, transparent); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+/* A Connected Landscape: one card in the middle, as How we Present the Story
+   is, the same width; the words on the left, the network beside them. */
+.connect { scroll-snap-align: start; position: relative; height: 100dvh; min-height: 640px; overflow: hidden; display: flex; align-items: center; box-sizing: border-box; padding: calc(var(--nav-h, 0px) + var(--card-top)) 16px 24px; }
+.connect-row { display: flex; gap: 14px; align-items: stretch; width: 100%; max-height: 100%; justify-content: center; }
+.connect-in { flex: 0 1 1040px; min-width: 0; margin: 0; padding: 32px clamp(20px, 3vw, 40px) 30px; display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 28px; align-items: stretch; }
+.connect-in .graph-host { position: relative; inset: auto; min-height: 460px; }
+.connect-words { position: relative; overflow-y: auto; scrollbar-width: none; }
+/* A dot clicked: its card beside the main one, as tall (its own height not
+   counted, so the main card sets the row's), on the same glass, scrolling if
+   it must; the two together in the middle. */
+.connect-row > .node-card { position: static; flex: none; width: 340px; box-sizing: border-box; contain: size; overflow-y: auto; padding: 28px 30px 26px; }
+.connect-words h2 { margin: 0 0 20px; font-size: 30px; font-weight: 800; line-height: 1.3; }
+.connect-words p { margin: 0 0 16px; font-size: 16px; line-height: 1.65; color: #cfdbe2; }
+.connect-words .lead { font-size: 19.2px; }
+.connect-words .hint { margin-top: 18px; }
+.try { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 28px; }
+.try span { margin-right: 4px; font-size: 16px; }
+.try button { padding: 4px 14px; border-radius: 30px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03); color: var(--ink); font: 400 14px var(--brand-font); cursor: pointer; }
+.try button:hover { border-color: var(--accent); background: rgba(253, 210, 5, 0.08); }
+
+/* ---- How the story is built ----------------------------------------------------- */
+/* A modal over the story, the first time one is started (story-page.ts). */
+.guide-modal { position: fixed; inset: 0; z-index: 61; display: flex; align-items: center; box-sizing: border-box; padding: 24px 16px; overflow-y: auto; overscroll-behavior: contain; background: rgba(3, 10, 16, 0.72); color: var(--ink); }
+.guide-modal[hidden] { display: none; }
+html.guide-open { overflow: hidden; }
+.guide-in { position: relative; width: min(1040px, 100%); margin: auto; padding: 32px clamp(20px, 3vw, 40px) 30px; }
+.guide-x { position: absolute; top: 12px; right: 14px; padding: 4px 8px; border: 0; background: none; color: var(--ink-dim); font-size: 26px; line-height: 1; cursor: pointer; }
+.guide-x:hover { color: var(--ink); }
+.guide-modal h2 { margin: 0 0 10px; font-size: 30px; font-weight: 800; line-height: 1.3; }
+.guide-lede { max-width: 640px; margin: 0 0 32px; font-size: 17px; line-height: 1.55; color: #d6e1e7; }
+/* The three levels, each inside the one before: a number, its name, a line on
+   what it is and the first of them by name. */
+.guide-levels { margin: 0 0 28px; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 44px; }
+/* Each level a small card of its own, edged in a part's colour, as the story's are. */
+.guide-levels li { position: relative; display: flex; flex-direction: column; padding: 22px 24px 20px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); border: 0.5px solid color-mix(in srgb, var(--k, var(--gold)) 75%, transparent); }
+.guide-levels li:nth-child(2) { --k: #8FAD3D; }
+.guide-levels li:nth-child(3) { --k: #8AC3C7; }
+.guide-levels li + li::before { content: ''; position: absolute; left: -28px; top: 50%; width: 10px; height: 10px; border-top: 2px solid var(--ink-dim); border-right: 2px solid var(--ink-dim); transform: translateY(-50%) rotate(45deg); }
+.g-n { font-size: 52px; font-weight: 800; line-height: 1; color: var(--k, var(--gold)); }
+.g-kind { margin-top: 6px; font-size: 20px; font-weight: 700; }
+.guide-levels p { margin: 6px 0 18px; font-size: 15px; line-height: 1.5; color: #cfd8de; }
+.g-eg { margin-top: auto; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.12); font-size: 15px; font-weight: 600; line-height: 1.3; }
+.g-eg small { display: block; margin-bottom: 2px; font-size: 12px; font-weight: 400; color: var(--ink-dim); }
+/* What a card can offer on top: closer looks and arcs. */
+.guide-more { margin: 0 0 28px; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 44px; }
+.guide-more b { font-size: 16px; font-weight: 700; }
+.guide-more p { margin: 4px 0 0; font-size: 15px; line-height: 1.5; color: #cfd8de; }
+.guide-more em { font-style: normal; font-weight: 600; color: #fff; }
+.g-press { font-weight: 600; color: #F2A33A; }
+.g-help { font-weight: 600; color: #8AC3C7; }
+.guide-foot { margin: 0 0 18px; font-size: 14px; color: var(--ink-dim); }
+.guide-foot kbd { padding: 0 6px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.3); font: inherit; font-size: 13px; }
+
+/* ---- The story -------------------------------------------------------------- */
+.story { position: relative; }
+/* The map holds still while the words go by. */
+.stage { position: sticky; top: 0; height: 100dvh; overflow: hidden; }
+.map { position: absolute; inset: 0; background: var(--deep); }
+/* Darkened under a part's title, so its words read. */
+/* A card that's a panorama: the photo over the map, faded in once the map's
+   camera stands where it was taken; looked around by dragging. */
+.pano-stage { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.pano-stage[hidden] { display: none; }
+.pano-stage.live { pointer-events: auto; cursor: grab; }
+/* The reader's slider on a panorama: the photo, or the map behind it. Where
+   the years go, just above the map's bar. */
+.pano-mix {
+  position: absolute; z-index: 3; bottom: 60px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 999px;
+  background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.pano-mix[hidden] { display: none; }
+.pano-mix button { border: 0; border-radius: 999px; padding: 6px 12px; background: none; color: var(--ink); font: 600 14px/1 var(--brand-font); cursor: pointer; }
+.pano-mix button:hover { background: rgba(255, 255, 255, 0.1); }
+.pano-mix input { width: 160px; accent-color: var(--accent); }
+.pano-tune {
+  position: fixed; z-index: 70; right: 16px; bottom: 120px; width: 330px; box-sizing: border-box; padding: 12px 14px; border-radius: 10px;
+  background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, 0.2);
+  color: var(--ink); font: 400 12px/1.4 var(--brand-font); display: grid; gap: 6px;
+}
+.pano-tune[hidden] { display: none; }
+.pano-tune label { display: grid; grid-template-columns: 7em minmax(0, 1fr) 4.5em; align-items: center; gap: 6px; }
+.pano-tune span { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pano-tune input { min-width: 0; width: 100%; }
+.pano-tune pre { margin: 4px 0 0; font: 11px/1.4 ui-monospace, monospace; white-space: pre-wrap; user-select: all; }
+/* Behind the cards on the left, a light fade; behind a part's title, the
+   middle darkened where its words are, the edges a little more. */
+.shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(6, 15, 24, 0.55) 0%, rgba(6, 15, 24, 0.24) 34%, transparent 56%); }
+.shade.act { background: radial-gradient(ellipse 60% 55% at 50% 50%, rgba(6, 15, 24, 0.62), rgba(6, 15, 24, 0.5) 55%, rgba(6, 15, 24, 0.74)); }
+.steps { position: relative; z-index: 2; margin-top: -100dvh; pointer-events: none; }
+/* A screen each, and a scroll never skips one. */
+.beat { min-height: 100dvh; scroll-snap-align: start; scroll-snap-stop: always; display: flex; align-items: center; padding: calc(var(--nav-h, 0px) + 24px) clamp(16px, 8vw, 120px) 40px calc(var(--rail-x) + var(--rail-w) + 16px); }
+.beat > * { pointer-events: auto; }
+/* Cards sit at the top, just under the header; a part's title stays across
+   the middle. */
+.chapter, .section, .stop { align-items: flex-start; }
+
+/* A card: the site's navy, white words. */
+.card {
+  width: min(460px, 100%); padding: 28px 30px 26px; border-radius: 12px; color: var(--ink);
+  /* A dark glass over the map, edged in its part's colour. */
+  background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  opacity: 0; transform: translateY(24px); transition: opacity 0.6s, transform 0.6s ease-out;
+}
+.beat.seen .card, .beat.seen .act-words { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .card, .act-words { transition: none; opacity: 1 !important; transform: none !important; } }
+/* A section's card, and beside it a closer look's words when one is open. */
+.stack { display: flex; flex-direction: column; gap: 14px; width: min(460px, 100%); }
+.stack .card { width: 100%; }
+/* A card's chart (chart:), below it: the same glass, as wide as the card and
+   two thirds as tall. The card gives up the room, scrolling its words if it
+   must; with the charts hidden it has it back. */
+.stack { --chart-h: calc(min(460px, 100vw - 42px) * 2 / 3); }
+.stack:has(> .chart) > .card { max-height: calc(100dvh - var(--nav-h, 0px) - 48px - 14px - var(--chart-h)); }
+body.charts-off .stack:has(> .chart) > .card { max-height: calc(100dvh - var(--nav-h, 0px) - 48px - 14px - 44px); }
+/* And grows down into it, by what the chart gave up: the two together the
+   same size either way. Its own height (--card-h) is measured by the page. */
+body.charts-off .stack:has(> .chart) > .card { min-height: min(calc(var(--card-h, 0px) + var(--chart-h) - 44px), calc(100dvh - var(--nav-h, 0px) - 48px - 14px - 44px)); }
+.chart {
+  position: relative; box-sizing: border-box; height: var(--chart-h); margin: 0;
+  padding: 16px 20px 14px; border-radius: 12px; color: var(--ink);
+  background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  opacity: 0; transform: translateY(24px); transition: opacity 0.6s 0.15s, transform 0.6s 0.15s ease-out;
+}
+.beat.seen .chart { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .chart { transition: none; opacity: 1 !important; transform: none !important; } }
+.chart-body { height: 100%; display: flex; flex-direction: column; gap: 10px; }
+/* Hidden: just the button to bring it back, in a slim bar under the card. */
+body.charts-off .chart { height: 44px; padding: 0 8px; display: flex; align-items: center; }
+body.charts-off .chart-body { display: none; }
+body.charts-off .chart-toggle { position: static; }
+.chart-head { padding-right: 76px; }
+.chart-head strong { display: block; font-size: 15px; font-weight: 700; line-height: 1.3; }
+.chart-head span { display: block; font-size: 12.5px; color: var(--ink-dim); }
+.chart-bars { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-around; margin: 0; padding: 0; list-style: none; }
+/* Each bar a button: clicked, its classes picked out on the map. */
+.bar {
+  display: grid; grid-template-columns: minmax(0, 9.5em) 1fr 3.4em; align-items: center; gap: 10px; box-sizing: content-box; width: 100%;
+  margin: 0 -6px; padding: 2px 6px; border: 0; border-radius: 6px; background: none; color: inherit; font: 400 13px/1.35 var(--brand-font); text-align: left; cursor: pointer; outline: none;
+}
+.bar:hover { background: rgba(255, 255, 255, 0.05); }
+.bar[aria-pressed='true'] { background: rgba(255, 255, 255, 0.12); }
+.bar:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #d6e1e7; }
+.bar-track { height: 14px; border-radius: 0 4px 4px 0; background: rgba(255, 255, 255, 0.06); }
+/* Square at the baseline, rounded at the end; never quite nothing. */
+.bar-track i { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--k); transition: opacity 0.2s; }
+.chart.picking .bar[aria-pressed='false'] i { opacity: 0.35; }
+.bar-val { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+/* A bivariate layer's chart: its nine combinations as a grid, one score up
+   the side and the other along the bottom, each square its share. */
+.chart-bi { flex: 1; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 6px 8px; padding: 4px 0 0; }
+.chart-bi .bi-y { writing-mode: vertical-rl; transform: rotate(180deg); align-self: center; font-size: 12px; color: var(--ink-dim); white-space: nowrap; }
+.chart-bi .bi-x { grid-column: 2; justify-self: center; font-size: 12px; color: var(--ink-dim); }
+.chart-bi i { font-style: normal; }
+.chart-bi .bi-grid { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 3px; min-height: 0; }
+.chart .bar.bi-cell {
+  display: grid; grid-template-columns: 1fr; place-items: center; width: auto; margin: 0; padding: 0; border-radius: 4px; background: var(--k);
+  color: #1b2630; font: 600 13px/1 var(--brand-font); font-variant-numeric: tabular-nums; text-align: center; transition: opacity 0.2s, transform 0.15s;
+}
+.chart .bar.bi-cell.dark { color: #fff; }
+.chart .bar.bi-cell:hover { background: var(--k); transform: scale(1.04); }
+.chart .bar.bi-cell[aria-pressed='true'] { background: var(--k); box-shadow: 0 0 0 2px var(--ink); }
+.chart.picking .bar.bi-cell[aria-pressed='false'] { opacity: 0.35; }
+.chart-figure { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 4px; outline: none; }
+.chart-figure b { font-size: 48px; font-weight: 700; line-height: 1; }
+.chart-figure span { font-size: 15px; color: #d6e1e7; }
+.chart-foot { min-height: 1.4em; margin: 0; font-size: 12px; line-height: 1.4; color: var(--ink-dim); }
+.chart-wait { margin: auto; font-size: 14px; color: var(--ink-dim); }
+/* The button on a chart that shows and hides every chart. */
+.chart-toggle {
+  position: absolute; z-index: 1; top: 12px; right: 14px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 30px;
+  border: 1px solid rgba(255, 255, 255, 0.3); background: none; color: var(--ink); font: 600 12.5px var(--brand-font); cursor: pointer;
+}
+.chart-toggle:hover { border-color: rgba(255, 255, 255, 0.6); background: rgba(255, 255, 255, 0.08); }
+.chart-toggle svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.chart-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Full height, always: a card runs from under the header to the foot of the
+   screen (--card-foot: clear of whatever sits along it), scrolling its words
+   if it must. Only a chart under it takes some of that room. */
+:root { --card-foot: 24px; }
+/* How far under the header the card starts (and the arc's card, and Unhide):
+   14px under the logo (it ends 11px short of the header's foot), as the
+   other gaps round the card are; the room given to the card. */
+:root { --card-top: 24px; }
+@media (min-width: 761px) { :root { --card-top: 3px; } }
+@media (min-width: 761px) {
+  /* Clear of the dock under them too (its height and a gap). */
+  .beat:is(.chapter, .section) > .stack, div.detour > .stack { height: calc(100dvh - var(--nav-h, 0px) - var(--card-top) - var(--card-foot) - var(--dock-h) - 14px); }
+  .stack > .card { flex: 1 1 auto; min-height: 0 !important; max-height: none !important; }
+  /* A card's chart is shown in the dock instead. */
+  .stack > .chart { display: none; }
+}
+/* ---- On a computer the card stands still --------------------------------------------
+   Each card pinned in the one place, only the current one showing: a step
+   along the story changes the words in it, sliding them in, not the card.
+   Into a part's title the card slides out to the left (the overview and key
+   with it, body.on-part); out of one, back in. Set by swapCards (HomePage). */
+@media (min-width: 761px) {
+  .beat:is(.chapter, .section) > .stack {
+    position: fixed; z-index: 2; top: calc(var(--nav-h, 0px) + var(--card-top)); left: calc(var(--rail-x) + var(--rail-w) + 16px);
+    visibility: hidden;
+  }
+  /* Only once the story is on screen (body.in-story): before it (Home's
+     welcome and guide) and after it, the pinned card isn't there. */
+  body.in-story .beat.now > .stack { visibility: visible; }
+  .beat:is(.chapter, .section) .card { opacity: 1; transform: none; transition: border-color 0.4s; }
+  .stack.swap > .card > :not(.card-head) { animation: card-words-in 0.38s ease-out both; }
+  .stack.arrive { animation: stack-in 0.45s ease-out both; }
+  .stack.depart { visibility: visible; animation: stack-out 0.4s ease-in both; }
+  body.on-part.in-story .dock { opacity: 0; visibility: hidden; transform: translateX(-60px); }
+  /* Only the card showing has its Scroll pill (they'd all sit in one place). */
+  .beat:not(.now) .card-more { visibility: hidden !important; opacity: 0 !important; }
+  /* A part's title pinned in the middle too, the page not seen to scroll:
+     the one showing settles in from above. */
+  .beat:is(.act, .outro) > .act-words {
+    position: fixed; z-index: 2; inset: calc(var(--nav-h, 0px) + 24px) var(--side, 16px) var(--card-foot) var(--side, 16px);
+    margin: auto; height: fit-content; max-height: calc(100dvh - var(--nav-h, 0px) - 24px - var(--card-foot)); overflow: auto; scrollbar-width: none;
+    visibility: hidden; opacity: 0; transform: none; transition: none;
+  }
+  body.in-story .beat.now:is(.act, .outro) > .act-words { visibility: visible; opacity: 1; animation: words-settle 0.55s ease-out both; }
+  /* Hide: the card, the overview and key under it, and an arc's card all
+     slid off together, the same distance (just past the column they're in)
+     at the same pace, and back the same way. Each slid itself, not the
+     column they're in: a moved column would carry the pinned cards off
+     their place. */
+  html body.story-hidden :is(.steps, div.detour) { transform: none; }
+  /* The slide only: a card's showing and not showing (visibility) must be
+     at once, or the one before lingers over the next. */
+  :is(.steps .beat > *, div.detour > .stack) { transition: translate var(--hide-t) var(--hide-ease); }
+  /* The overview and key: their own fades in and out (a part's title) kept. */
+  .dock { transition: translate var(--hide-t) var(--hide-ease), opacity 0.4s, visibility 0.4s, transform 0.4s ease-out; }
+  body.story-hidden :is(.steps .beat > *, div.detour > .stack, .dock) { translate: var(--hide-x) 0; }
+}
+/* Settling top down: in from a little above. */
+@keyframes words-settle { from { opacity: 0; transform: translateY(-18px); } }
+@keyframes card-words-in { from { opacity: 0; transform: translateY(-12px); } }
+@keyframes stack-in { from { opacity: 0; transform: translateX(-48px); } }
+@keyframes stack-out { to { opacity: 0; transform: translateX(-64px); visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .stack:is(.swap, .arrive, .depart), .stack.swap > .card > *, .act-words { animation: none !important; } .stack.depart { visibility: hidden; } }
+/* The look picked: its words, and the line to its place. */
+.look-panel {
+  position: fixed; z-index: 31; width: min(300px, calc(100% - 32px)); max-height: 42dvh; overflow-y: auto; scrollbar-width: none;
+  padding: 14px 18px; border-radius: 12px; background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); color: var(--ink);
+  border: 0.5px solid var(--c); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+.look-panel .over { display: block; padding-right: 28px; font-size: 13px; font-weight: 700; color: var(--c); }
+.look-panel h3 { margin: 4px 0 8px; font-size: 20px; font-weight: 700; line-height: 1.25; }
+.look-panel p { margin: 0 0 10px; font-size: 14px; line-height: 1.6; color: #d6e1e7; }
+/* A photo or video in a card's words: across the card, a video 16:9 with its
+   own controls, a credit under each; a card holding one a little wider. */
+.media { margin: 2px 0 12px; }
+.media video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; background: #000; object-fit: contain; cursor: pointer; }
+.media-zoom { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.media-zoom img { display: block; width: 100%; height: auto; max-height: 320px; object-fit: cover; border-radius: 8px; }
+.media-zoom:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; border-radius: 8px; }
+.media figcaption { margin-top: 5px; font-size: 11.5px; line-height: 1.4; color: var(--ink-dim); }
+.look-panel:has(.media) { width: min(560px, calc(100% - 32px)); max-height: 86dvh; }
+.lightbox { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 4vh 4vw; background: rgba(2, 8, 14, 0.92); cursor: zoom-out; }
+.lightbox[hidden] { display: none; }
+.lightbox figure { margin: 0; max-width: 100%; max-height: 100%; display: grid; gap: 8px; justify-items: center; }
+.lightbox :is(img, video) { max-width: 92vw; max-height: 84vh; object-fit: contain; border-radius: 6px; }
+.lightbox video { width: 92vw; aspect-ratio: 16 / 9; background: #000; cursor: pointer; }
+.lightbox [hidden] { display: none; }
+.lightbox figcaption { font-size: 13px; color: var(--ink-dim); text-align: center; max-width: 70ch; }
+.lightbox .light-hint { margin: 0; font-size: 12px; letter-spacing: 0.02em; color: rgba(255, 255, 255, 0.5); text-align: center; }
+/* Captions, ((in double brackets)): under a photo or video (above its
+   credit), a small line of their own, or small words in a sentence. */
+.caption { font-size: 0.85em; line-height: 1.45; color: var(--ink-dim); }
+figcaption .caption { display: block; font-size: 13px; color: #d6e1e7; margin-bottom: 2px; }
+.lightbox figcaption .caption { font-size: 15px; color: #eef3f6; }
+p.caption { margin-top: -4px; }
+.lightbox .x { position: absolute; top: 16px; right: 20px; width: 2.5rem; height: 2.5rem; border: 0; border-radius: 50%; background: none; color: #fff; font-size: 1.8rem; cursor: pointer; }
+/* On a computer: not over everything but a card of its own, the page's
+   glass edged in the part's colour, filling the open map between the
+   story's column and the buttons down the right: the card that's talking
+   about it stays in view beside it. */
+@media (min-width: 761px) {
+  .lightbox {
+    inset: calc(var(--nav-h, 0px) + var(--card-top)) 72px var(--card-foot) calc(var(--rail-x) + var(--rail-w) + 16px + 460px + 14px);
+    z-index: 30; padding: 44px 24px 18px; border-radius: 12px; box-sizing: border-box;
+    background: var(--panel); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+  .lightbox figure { width: 100%; height: 100%; grid-template-rows: minmax(0, 1fr) auto auto; align-items: center; }
+  .lightbox :is(img, video) { max-width: 100%; max-height: 100%; min-height: 0; }
+  .lightbox video { width: 100%; height: auto; }
+  .lightbox .x { top: 8px; right: 10px; width: 2.2rem; height: 2.2rem; font-size: 1.6rem; }
+  .lightbox .x:hover { background: rgba(255, 255, 255, 0.1); }
+  .lightbox .x:focus { outline: none; }
+  .lightbox .x:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+}
+/* Through a closer look's cards: ‹ 2 of 3 ›. */
+.pin-nav { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 4px; font-size: 12px; color: var(--ink-dim); }
+.pin-nav button { width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.3); background: none; color: var(--ink); font: 600 16px/1 var(--brand-font); cursor: pointer; }
+.pin-nav button:hover:not(:disabled) { border-color: var(--c); color: var(--c); }
+.pin-nav button:disabled { opacity: 0.3; cursor: default; }
+.look-panel .x { position: absolute; top: 8px; right: 10px; width: 2rem; height: 2rem; border: 0; border-radius: 50%; background: none; color: var(--ink-dim); font-size: 1.4rem; cursor: pointer; }
+.leader { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
+/* Tucked into its place: the words and the line gone, the ring left, and
+   over it a button that brings them back. */
+.look-panel.tucked { visibility: hidden; pointer-events: none; }
+.leader.tucked path { display: none; }
+.look-dot {
+  position: fixed; z-index: 31; width: 30px; height: 30px; margin: -15px 0 0 -15px; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.look-dot:hover, .look-dot:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent), 0 0 0 6px rgba(0, 0, 0, 0.35); }
+.look-panel .x.tuck { display: grid; place-items: center; }
+.look-panel .x.tuck svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.look-panel .x.tuck:hover { color: var(--accent); }
+.leader svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.leader path { fill: none; stroke: rgba(255, 255, 255, 0.85); stroke-width: 1.5; }
+.leader .ring { fill: none; stroke: var(--c, #fff); stroke-width: 2.5; }
+.leader .pin { fill: #fff; }
+/* An area in place of a pin: the line goes to its middle, no ring there. */
+.leader.area circle { display: none; }
+
+/* ---- An area on the map (area.ts) ---------------------------------------------------- */
+.map .story-area { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; overflow: visible; opacity: 0; transition: opacity 0.5s ease; }
+.map .story-area.on { opacity: 1; }
+.map .story-area path { fill-rule: evenodd; }
+.map .story-area path { fill: color-mix(in srgb, var(--area, #fdd205) 16%, transparent); stroke: var(--area, #fdd205); stroke-width: 2.5; stroke-linejoin: round; filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.7)); }
+.map .story-area .band { fill: none; stroke: #fff; stroke-width: 1.5; stroke-dasharray: 5 4; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.8)); }
+.map .story-area-label {
+  position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; white-space: nowrap;
+  font: 600 14px/1.2 var(--brand-font); color: #fff; letter-spacing: 0.02em;
+  text-shadow: 0 0 3px rgba(0, 0, 0, 0.9), 0 1px 8px rgba(0, 0, 0, 0.7);
+}
+.map .story-area-label.heading { font-size: 34px; font-weight: 800; letter-spacing: 0; }
+.map .story-area-label[hidden] { display: none; }
+.map .story-area-label.editing { pointer-events: auto; cursor: grab; outline: 1.5px dashed rgba(255, 255, 255, 0.7); outline-offset: 4px; }
+.map .story-area-label.dragging { cursor: grabbing; }
+.map .story-area-handles { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.map .story-area-handles .corner {
+  position: absolute; left: 0; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 3px;
+  background: #fff; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.6); pointer-events: auto; cursor: grab; touch-action: none;
+}
+.map .story-area-handles .corner::before { content: ''; position: absolute; inset: -8px; }
+.map .story-area-handles .corner.dragging { cursor: grabbing; }
+/* Where it sits in the story, in the site's h5. */
+.card .over { display: flex; align-items: baseline; gap: 12px; font-size: 18px; font-weight: 700; line-height: 1.2; color: var(--c); }
+.card .over .count { margin-left: auto; font-size: 14px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--ink-dim); white-space: nowrap; }
+/* Where you are, top of every card: the part, numbered, in its colour, the
+   Hide pill across from it, and under it the chapter and section. */
+.card .over.where { align-items: center; gap: 8px; font-size: 13px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+.card .over .pn { flex: none; display: grid; place-items: center; width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid currentColor; font-size: 11px; letter-spacing: 0; }
+.card .over .pname { min-width: 0; }
+.card .place { display: block; margin-top: 4px; font-size: 13px; color: var(--ink-dim); }
+/* The chapter, and under it the section, joined by a corner line. */
+.section .card h3 { margin: 8px 0 14px; font-size: 19px; line-height: 1.3; }
+.card h3 .crumb { display: block; font-weight: 700; color: #fff; }
+.card h3 .leaf { position: relative; display: block; margin-top: 4px; padding-left: 26px; font-weight: 400; color: rgba(255, 255, 255, 0.88); }
+.card h3 .leaf::before {
+  content: ''; position: absolute; left: 6px; top: -3px; width: 12px; height: 0.8em;
+  border-left: 2px solid var(--c); border-bottom: 2px solid var(--c); border-bottom-left-radius: 3px;
+}
+/* Along its top: the tabs, and Hide at the end, kept in reach as the words scroll. */
+.card-head {
+  position: sticky; top: -28px; z-index: 2; display: flex; align-items: center; gap: 8px; margin: -28px -30px 16px; padding: 8px 18px 0 22px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px 12px 0 0; background: color-mix(in srgb, var(--deep, #0a1824) 94%, transparent);
+}
+.card-tabs { display: flex; gap: 4px; }
+.card-head .card-away { margin: 0 0 6px auto; padding: 4px 12px; font-size: 12px; }
+.card-tabs button { padding: 8px 10px 7px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ink-dim); font: 600 13px/1 var(--brand-font); letter-spacing: 0.04em; cursor: pointer; }
+.card-tabs button:hover:not(:disabled) { color: var(--ink); }
+.card-tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--c, var(--gold)); }
+.card-tabs button:disabled { opacity: 0.35; cursor: default; }
+.card-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+/* Legend or Chart: in place of the words (where the card is stays said). */
+.card[data-tab] > :not(.card-head, .over.where, .place, .card-legend, .card-chart) { display: none; }
+/* The Chart tab: what it says here (chart-desc:), then the chart itself,
+   drawn plain on the card's own glass. */
+.card-chart { margin-top: 14px; }
+.chart-desc { margin: 0 0 14px; font-size: 16px; line-height: 1.55; color: var(--ink); }
+.card-chart > .chart.in-card { height: 300px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; opacity: 1; transform: none; transition: none; }
+.card-chart .chart-head { padding-right: 0; }
+/* A single figure (one class): as tall as it is, not a bar chart's room. */
+.card-chart > .chart.in-card:has(.chart-figure) { height: auto; }
+.card-chart .chart-figure { padding: 18px 0 6px; }
+/* Under a card on a small screen, its words over the chart's. */
+.stack > .chart > .chart-desc { margin: 0 76px 8px 0; font-size: 14px; }
+.card-legend { margin-top: 14px; font-size: 15px; line-height: 1.4; }
+.card-legend strong { font-size: 20px; }
+.card h2 { margin: 8px 0 14px; font-size: 30px; font-weight: 800; line-height: 1.3; }
+.card h3 { margin: 8px 0 12px; font-size: 24px; font-weight: 700; line-height: 1.3; }
+.card > p { margin: 0 0 14px; font-size: 16px; line-height: 1.65; color: #d6e1e7; }
+.card > p a { color: var(--accent); }
+.toc { margin: 16px 0 0; padding: 0; list-style: none; counter-reset: toc; display: grid; gap: 4px; }
+.toc li { counter-increment: toc; }
+.toc a { display: flex; align-items: center; gap: 12px; padding: 6px 0; color: var(--ink); font-size: 16px; text-decoration: none; }
+.toc a::before { content: counter(toc); display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--c); color: var(--c); font-size: 14px; font-weight: 700; }
+.toc a:hover { text-decoration: underline; }
+/* The documentation's words, folded under the card's own. Opened, the card
+   scrolls within itself rather than running off the screen. */
+/* As tall as the rail card at most, the rest scrolled; no scroll bar, so
+   the words don't shift over when one would appear. */
+.card { max-height: calc(100dvh - var(--nav-h, 0px) - 48px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+/* More below: over the card's foot while its words run on past it (the page
+   sets --more-foot, where the card ends in its stack), a fade and a Scroll
+   pill that scrolls it on. Gone at the end. */
+.card-more {
+  position: absolute; z-index: 2; left: 0.5px; top: calc(var(--more-foot, 0px) - 72px); display: flex; justify-content: center; align-items: flex-end;
+  width: calc(var(--more-w, 460px) - 1px); height: 71.5px; box-sizing: border-box; padding-bottom: 12px; pointer-events: none;
+  background: linear-gradient(to bottom, transparent, rgba(6, 15, 24, 0.92) 70%); border-radius: 0 0 11.5px 11.5px;
+  opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0.25s;
+}
+.stack.has-more > .card-more { opacity: 1; visibility: visible; }
+.beat:not(.seen) .card-more { opacity: 0 !important; }
+.card-more button {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px 4px 12px; border-radius: 30px; pointer-events: auto; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(6, 15, 24, 0.85); color: var(--ink); font: 600 12px/1.2 var(--brand-font);
+}
+.card-more button:hover { border-color: #fff; }
+.card-more svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+@media (prefers-reduced-motion: reduce) { .card-more { transition: none; } }
+:is(.card, .look-panel, .arc-pop)::-webkit-scrollbar { display: none; }
+.card .doc { margin: 4px 0 14px; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 10px; }
+.card .doc summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--c); list-style: none; }
+.card .doc summary::-webkit-details-marker { display: none; }
+.card .doc summary::before { content: '+ '; }
+.card .doc[open] summary::before { content: '− '; }
+.card .doc p { margin: 10px 0 0; font-size: 14px; line-height: 1.6; color: #b9c8d2; }
+.card .doc h4 { margin: 14px 0 0; font-size: 14px; font-weight: 700; color: var(--ink); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }
+.stop .card { width: min(400px, 100%); }
+.stop .card h3 { font-size: 20px; }
+
+
+/* A part's title: the site's hero type, across the middle of the map. */
+.act, .outro { justify-content: center; text-align: center; }
+/* A part's title in the middle of the page: the same room either side, the
+   wider of the line's and the right-hand margin. */
+@media (min-width: 761px) {
+  .beat:is(.act, .outro) { --side: max(calc(var(--rail-x) + var(--rail-w) + 16px), clamp(16px, 8vw, 120px)); padding-left: var(--side); padding-right: var(--side); }
+}
+.act-words { max-width: 1100px; color: var(--ink); opacity: 0; transform: translateY(24px); transition: opacity 0.8s, transform 0.8s ease-out; }
+.act-icon { display: block; width: clamp(84px, 9vw, 128px); height: auto; margin: 0 auto 18px; opacity: 0.95; }
+.act-n { display: block; font-size: 20px; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; color: var(--c, var(--accent)); }
+/* Wide room before it wraps, so a title takes two lines, not three; split evenly. */
+.act-words h2 { margin: 8px auto 16px; font-size: clamp(44px, 5.2vw, 84px); font-weight: 800; line-height: 1.02; letter-spacing: -0.01em; text-wrap: balance; text-shadow: 0 6px 40px rgba(0, 0, 0, 0.6); }
+/* The Introduction's own title as it was: the parts' are the statements. */
+.act[data-i="0"] .act-words h2 { font-size: 60px; }
+.act-words p { margin: 0 auto; max-width: 600px; font-size: 19.2px; line-height: 1.65; color: #dde7ec; text-shadow: 0 2px 16px rgba(0, 0, 0, 0.8); }
+.outro .act-words h2 { font-size: 45px; }
+.outro-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 28px; }
+
+/* The map's key, as the site's map legends: a heading and round swatches. */
+.map-key {
+  flex: none; padding: 16px 18px; border-radius: 12px; border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); color: var(--ink);
+  font-size: 14px; line-height: 1.4;
+}
+:is(.map-key, .card-legend) strong { display: block; margin: 0 0 10px; font-size: 18px; font-weight: 700; line-height: 1.2; }
+:is(.map-key, .card-legend) ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+:is(.map-key, .card-legend) li { display: flex; align-items: center; gap: 10px; }
+:is(.map-key, .card-legend) li i { flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--k); }
+:is(.map-key, .card-legend) li i.edge { height: 0; margin: 8px 0; border-radius: 0; background: none; border-top: 2.5px solid var(--k); }
+:is(.map-key, .card-legend) .ramp { height: 10px; border-radius: 5px; }
+:is(.map-key, .card-legend) .ends { display: flex; justify-content: space-between; margin-top: 4px; font-size: 13px; }
+/* The layer on its own, in the Map, from under its key. */
+:is(.map-key, .card-legend) .key-open { display: block; margin-top: 12px; text-align: center; }
+/* Several layers: one under another, a rule between. */
+:is(.map-key, .card-legend) .key-layer + .key-layer { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.15); }
+:is(.map-key, .card-legend) .drag { margin: 12px 0 0; font-size: 13px; color: var(--ink-dim); }
+/* No map yet: said in the clear part of the map, right of the words. */
+.pending { position: absolute; z-index: 1; top: 0; bottom: 0; left: 58%; right: calc(var(--side-w) + 28px); display: grid; place-items: center; pointer-events: none; }
+.pending[hidden] { display: none; }
+/* A card's years, along the top of the map, the one shown lit. */
+.years {
+  /* In the middle, just above the map's bar along the bottom (14px up, 36px tall). */
+  position: absolute; z-index: 2; bottom: 60px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 4px; padding: 5px; border-radius: 999px;
+  background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.years[hidden] { display: none; }
+.years button {
+  border: 0; border-radius: 999px; padding: 6px 12px; background: transparent; color: rgba(255, 255, 255, 0.7);
+  font: 600 14px/1 var(--brand-font); cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.years button:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
+.years button[aria-pressed='true'] { background: var(--blue); color: #fff; }
+.years .y-play { width: 34px; padding: 6px 0; font-size: 12px; }
+.pending span { color: rgba(255, 255, 255, 0.75); font: 400 15px/1 var(--brand-font); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7); }
+.map .maplibregl-ctrl-attrib { background: var(--panel); color: var(--ink-dim); font-size: 0.68rem; }
+.map .maplibregl-ctrl-attrib a { color: var(--ink-dim); }
+.map .maplibregl-ctrl-attrib-button { filter: invert(1); background-color: transparent; }
+.map .maplibregl-ctrl-group { background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, 0.18); }
+.map .maplibregl-ctrl-group button + button { border-top-color: rgba(255, 255, 255, 0.2); }
+.map .maplibregl-ctrl-icon { filter: invert(1); }
+
+/* ---- Down the right: the key ------------------------------------------------------- */
+:root { --side-w: 17rem; }
+.side {
+  position: fixed; z-index: 29; right: clamp(16px, 2vw, 28px); top: calc(var(--nav-h, 0px) + 14px + 24px + 10px); width: var(--side-w);
+  display: flex; flex-direction: column; gap: 10px; pointer-events: none;
+  transform: translateX(calc(100% + 40px)); transition: transform 0.4s ease-out;
+}
+body.in-story .side { transform: none; }
+/* Clear of the map's buttons in the bottom right (.map-tools: their top,
+   --tools-top up from the foot): the key scrolls if there isn't the room. */
+:root { --tools-top: calc(14px + 3 * 44px + 2 * 0.6rem + 14px); }
+.side { max-height: calc(100dvh - var(--nav-h, 0px) - 14px - 24px - 10px - var(--tools-top) - var(--lab-foot, 0px)); }
+.side > * { pointer-events: auto; }
+/* A small map, north up: where the map is, and which way it looks. */
+/* ---- Under the cards: the overview and the key -------------------------------------
+   Side by side at the foot of the cards' column, each half its width; the
+   cards stop short of them. */
+/* Shorter on a short screen, leaving the card its room. */
+:root { --dock-h: clamp(140px, 26vh, 218px); }
+.dock {
+  position: fixed; z-index: 29; left: calc(var(--rail-x) + var(--rail-w) + 16px); bottom: var(--card-foot); width: 460px; height: var(--dock-h);
+  display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+  opacity: 0; visibility: hidden; transform: translateY(24px); transition: opacity 0.4s, visibility 0.4s, transform 0.4s ease-out;
+}
+body.in-story .dock { opacity: 1; visibility: visible; transform: none; }
+body.overlay-open .dock { opacity: 0; visibility: hidden; }
+/* Hidden with the story (Hide): small screens, where it doesn't slide. */
+@media (max-width: 760px) { body.story-hidden .dock { opacity: 0; visibility: hidden; } }
+.dock > * { min-width: 0; min-height: 0; box-sizing: border-box; }
+.minimap {
+  position: relative; overflow: hidden; border-radius: 12px;
+  border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); background: var(--panel);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); transition: border-color 0.4s;
+}
+/* What's here: what the map holds where it was last clicked, in its own
+   card beside the overview (the key itself is on the card's Legend tab). */
+.dock > .map-key { display: none !important; }
+.probe {
+  height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 14px 16px; border-radius: 12px; color: var(--ink);
+  border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); transition: border-color 0.4s; font-size: 13px; line-height: 1.35;
+}
+.probe strong { display: block; margin-bottom: 8px; font-size: 11.5px; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: var(--c, var(--ink)); }
+.probe-hint { margin: 0; color: var(--ink-dim); }
+.probe ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 9px; }
+.probe li { display: flex; align-items: flex-start; gap: 9px; }
+.probe li i { flex: none; width: 14px; height: 14px; margin-top: 2px; border-radius: 50%; background: var(--k); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.probe li.none i { background: none; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35); }
+.probe li b { display: block; font-size: 14px; font-weight: 600; color: #fff; }
+.probe li small { display: block; font-size: 11.5px; color: var(--ink-dim); }
+.probe-at { margin: 10px 0 0; font-size: 11.5px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.probe-open { display: inline-block; margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--accent); }
+/* The marker where the map was clicked: a small ring in the part's colour. */
+.probe-dot { width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 3px solid var(--c, #fff); background: rgba(6, 15, 24, 0.6); box-shadow: 0 0 0 1.5px rgba(6, 15, 24, 0.8), 0 2px 6px rgba(0, 0, 0, 0.5); pointer-events: none; }
+/* The key: its own card, scrolling its entries if they run long. */
+.dock > .map-key { transition: border-color 0.4s; height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 14px 16px; font-size: 13px; }
+.dock > .map-key[hidden] { display: block; visibility: hidden; }
+
+.mm-map { position: absolute; inset: 0; }
+.mm-view { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+.mm-cone { fill: color-mix(in srgb, var(--c, #fff) 30%, transparent); stroke: var(--c, #fff); stroke-width: 1.5; stroke-linejoin: round; }
+.mm-eye circle, .mm-arrow { fill: #fff; stroke: #0b100e; stroke-width: 1.5; stroke-linejoin: round; }
+/* On the place: an arrow the way the map faces. On the camera: its cone. */
+.mm-arrow { display: none; }
+.minimap:not(.on-camera) :is(.mm-cone, .mm-eye circle) { display: none; }
+.minimap:not(.on-camera) .mm-arrow { display: inline; }
+/* Put away with o, the bar under it too: the key moves up. */
+/* U: what shows is picked part by part (shared/lib/ui-menu.ts). */
+.mm-zoom { position: absolute; right: 6px; bottom: 6px; display: flex; flex-direction: column; border-radius: 6px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.18); background: var(--panel); pointer-events: auto; }
+.mm-zoom button { width: 24px; height: 22px; padding: 0; border: 0; background: none; color: var(--ink); font: 600 15px/1 var(--brand-font); cursor: pointer; }
+.mm-zoom button + button { border-top: 1px solid rgba(255, 255, 255, 0.2); }
+.mm-zoom button:hover { background: rgba(255, 255, 255, 0.1); }
+/* In it, along the bottom: Lost?, Lock north (gold while held), and the Camera
+   switch, off by default, centring the overview on the camera when on. */
+.mm-bar { position: absolute; left: 6px; bottom: 6px; display: flex; gap: 4px; }
+.mm-bar button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.18); background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); color: var(--ink); cursor: pointer; }
+.mm-bar button:hover { background: color-mix(in srgb, var(--panel) 80%, #fff); }
+.mm-bar svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mm-bar svg .fill { fill: currentColor; }
+/* Held (Lock north) or on (Camera): gold. */
+.mm-bar :is(.mm-lock[aria-pressed="true"], .mm-on[aria-checked="true"]) { background: var(--gold); border-color: var(--gold); color: #0b100e; }
+.mm-n { position: absolute; top: 6px; left: 9px; font: 700 11px/1 var(--brand-font); color: var(--ink-dim); }
+/* The map's own buttons (light map, zoom), a column in the bottom right
+   corner, round as /map's are. */
+.map-tools { position: absolute; z-index: 3; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 0.6rem; }
+.map-tools .step { width: 44px; height: 44px; }
+.map-tools .step svg { width: 20px; height: 20px; }
+.map-tools .step:disabled { opacity: 0.35; cursor: default; border-color: rgba(255, 255, 255, 0.2); }
+.map-tools #light-btn[aria-pressed="true"] { color: #0b100e; background: var(--gold); border-color: var(--gold); }
+body.overlay-open .map-tools { visibility: hidden; }
+/* Previous and Next along the bottom, in the middle. */
+.map .maplibregl-ctrl-bottom-right { bottom: 14px !important; right: auto; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 8px; }
+.map .maplibregl-ctrl-bottom-right .maplibregl-ctrl { margin: 0; }
+.map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { display: flex; }
+.map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group button + button { border-top: 0; border-left: 1px solid rgba(255, 255, 255, 0.2); }
+/* Rounded, as the Map's buttons are. */
+.map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { border-radius: 999px; overflow: hidden; }
+.map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group button:first-child { padding-left: 4px; }
+.map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group button:last-child { padding-right: 4px; }
+/* The credits, folded behind their (i), in the top right corner under the
+   site's nav; they open out to the left of the (i). */
+.map .maplibregl-ctrl-top-right { right: 14px; top: calc(var(--nav-h, 0px) + 14px); }
+.map .maplibregl-ctrl-top-right .maplibregl-ctrl { margin: 0; }
+/* The years, down the right at the top of the map's buttons, stood on end:
+   the glass of those buttons, 44px across, play at the top. */
+.years {
+  box-sizing: border-box; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(var(--glass), 0.5);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: none;
+}
+.years.in-col { position: static; transform: none; flex-direction: column; align-items: stretch; width: 44px; padding: 3px; gap: 2px; border-radius: 22px; margin-bottom: 0.4rem; }
+.years.in-col button { padding: 8px 0; font-size: 11.5px; text-align: center; }
+.years.in-col .y-play { width: auto; padding: 9px 0; }
+/* A little more room between the story's arrows and the map's own buttons. */
+.map-tools .tools-gap { height: 0.4rem; }
+/* The bar along the bottom keeps only what the director puts there: in the
+   middle of the open map, between the cards and the buttons down the right. */
+@media (min-width: 761px) {
+  .map .maplibregl-ctrl-bottom-right { left: calc((var(--rail-x) + var(--rail-w) + 16px + 460px + 14px + 100% - 72px) / 2); align-items: center; }
+}
+
+/* A section's closer looks, and one opened: its words beside the card. */
+/* In the card, a row each, every one showing: the card grows to fit them
+   (and, taller than the screen, scrolls as a whole). */
+.looks { margin: 18px 0 16px; }
+.looks-head { display: block; margin-bottom: 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--c); }
+.looks-head span { margin-left: 4px; color: var(--ink-dim); font-weight: 400; letter-spacing: 0; }
+.look-list {
+  --row: 40px; display: flex; flex-direction: column; gap: 6px;
+}
+.look-list::-webkit-scrollbar { display: none; }
+.look-item {
+  flex: none; display: flex; align-items: center; gap: 12px; height: var(--row); padding: 0 10px 0 12px; border-radius: 8px;
+  border: 0.5px solid color-mix(in srgb, var(--c) 35%, transparent); background: rgba(255, 255, 255, 0.03); color: var(--ink);
+  font: inherit; text-align: left; cursor: pointer; transition: border-color 0.2s, background 0.2s;
+}
+.look-item .n { flex: none; width: 14px; font-size: 12px; font-weight: 700; color: var(--c); }
+.look-item b { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.look-item svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--ink-dim); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.look-item:hover { border-color: var(--c); }
+.look-item.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, transparent); }
+.look-item.on svg { stroke: var(--c); }
+.look-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* A closer look's pinned cards: shorter rows, set in under it. */
+.look-item.look-pin { height: calc(var(--row) - 8px); margin-left: 22px; }
+.look-item.look-pin .n { width: 24px; font-weight: 600; }
+.look-item.look-pin b { font-size: 13px; font-weight: 500; }
+.arc-pop {
+  position: fixed; z-index: 31; width: min(360px, calc(100% - 32px));
+  max-height: 60dvh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  padding: 16px 20px 16px; border-radius: 12px; background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); color: var(--ink);
+  border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  animation: rise 0.25s ease-out;
+}
+.arc-pop .x { position: absolute; top: 8px; right: 10px; width: 2rem; height: 2rem; border: 0; border-radius: 50%; background: none; color: var(--ink-dim); font-size: 1.4rem; cursor: pointer; }
+.arc-pop .x:hover { color: var(--ink); }
+.arc-pop .over { display: block; padding-right: 28px; font-size: 14px; font-weight: 700; color: var(--c); }
+.arc-pop h3 { margin: 4px 0 8px; font-size: 20px; font-weight: 700; line-height: 1.25; }
+.arc-pop p { margin: 0 0 10px; font-size: 14px; line-height: 1.6; color: #d6e1e7; }
+
+/* ---- Off on an arc ------------------------------------------------------------------ */
+/* The story's cards stand aside for the arc's own, in the same place: at
+   the top, just under the header, as theirs are. */
+body.detour .steps { visibility: hidden; }
+div.detour {
+  position: fixed; inset: 0; z-index: 3; display: flex; align-items: flex-start; pointer-events: none;
+  padding: calc(var(--nav-h, 0px) + var(--card-top)) clamp(16px, 8vw, 120px) 40px calc(var(--rail-x) + var(--rail-w) + 16px);
+}
+div.detour .card { pointer-events: auto; opacity: 1; transform: none; }
+.d-kind { display: block; margin-top: 12px; font-size: 14px; font-weight: 700; color: var(--k, var(--c)); }
+.d-explain { margin: -4px 0 12px !important; font-size: 14px !important; color: var(--ink-dim) !important; font-style: italic; }
+.d-from { margin: 4px 0 0 !important; font-size: 13px !important; color: var(--ink-dim) !important; }
+/* The arc's shape: groups of dots, named, along one line. */
+.d-track { display: flex; align-items: flex-end; gap: 14px; margin: 12px 0 2px; padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); overflow-x: auto; scrollbar-width: none; }
+.d-track .t-group { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.d-track .t-group em { font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-dim); white-space: nowrap; }
+.d-track .t-group.press em { color: #F2A33A; }
+.d-track .t-group.help em { color: #8AC3C7; }
+.d-track .t-group > span { display: flex; gap: 5px; }
+.d-track .t-dot { width: 14px; height: 14px; padding: 0; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.45); background: none; cursor: pointer; }
+.d-track .t-dot.press { border-color: #F2A33A; }
+.d-track .t-dot.help { border-color: #8AC3C7; }
+.d-track .t-dot.done { background: rgba(255, 255, 255, 0.35); }
+.d-track .t-dot.press.done { background: color-mix(in srgb, #F2A33A 55%, transparent); }
+.d-track .t-dot.help.done { background: color-mix(in srgb, #8AC3C7 55%, transparent); }
+.d-track .t-dot.on { transform: scale(1.35); background: #fff; border-color: #fff; }
+.d-track .t-dot:hover { border-color: #fff; }
+.d-words p { margin: 0 0 12px; }
+.d-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.d-nav .arrow { width: 36px; height: 32px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.2); }
+.d-nav .arrow:hover:not(:disabled) { border-color: var(--accent); }
+.d-hint { flex: 1; min-width: 8rem; font-size: 13px; color: var(--ink-dim); }
+/* The branch on the line: split off at the card, alongside it, and round
+   again to where it left. The story's own line faded while it's out. */
+.notches .branch { position: absolute; inset: 0; overflow: visible; pointer-events: none; z-index: 2; }
+.notches .branch .b-line { fill: none; stroke-width: 4; stroke-linecap: round; }
+.notches .branch .b-stop { pointer-events: auto; cursor: pointer; }
+.notches .branch .b-stop circle { stroke: #0a1824; stroke-width: 2; transition: r 0.2s; }
+.notches .branch .b-stop.now circle { stroke: #fff; stroke-width: 2.5; }
+.notches .branch .b-stop text { fill: #cfdbe2; font: 400 15px var(--brand-font); opacity: 0; transition: opacity 0.2s; paint-order: stroke; stroke: #0a1824; stroke-width: 4px; stroke-linejoin: round; }
+.notches .branch .b-stop.now text { fill: #fff; font-weight: 700; }
+body.detour .notches > .act-bar { opacity: 0.4; }
+@media (pointer: fine) {
+  .progress:hover .branch .b-stop text { opacity: 1; }
+  /* Opened out on an arc: the arc's names, the story's faint behind them. */
+  body.detour .progress:hover :is(.nm, .tags, .tag-heads) { opacity: 0.12; }
+}
+/* Its window wider than the rail, for the names opened out; only the line itself takes the pointer. */
+.notches { position: relative; pointer-events: none; }
+.stn, .act-name { pointer-events: auto; }
+
+/* ---- Where you are: the line map down the left edge ---------------------------- */
+/* The browser's own scroll bar is hidden: this one stands in for it. */
+html { scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }
+.progress {
+  position: fixed; z-index: 30; left: calc(var(--rail-x) + 6px); top: calc(var(--nav-h, 0px) + 32px); bottom: 32px; width: 58px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  transform: translateX(-200%); transition: transform 0.4s ease-out;
+}
+body.in-story .progress { transform: none; }
+/* A card behind it, as the story's are (level with their tops, the same
+   glass, edged in the part's colour), just the line's width; opened out,
+   wide enough for every station's name. */
+/* Its card held off the screen's edge by --rail-x. */
+:root { --rail-w: 76px; --rail-x: 16px; }
+/* Out on an arc, wider for the branch beside the line. */
+body.detour { --rail-w: 106px; }
+.progress::before {
+  content: ''; position: absolute; z-index: -1; left: -6px; top: -8px; bottom: -8px; width: var(--rail-w); border-radius: 12px;
+  background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  transition: width 0.25s ease-out, border-color 0.4s;
+}
+/* Back and on: chevrons at the ends, as a scroll bar's arrows. */
+.arrow { flex: none; display: grid; place-items: center; width: 30px; height: 26px; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
+.arrow svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.arrow:hover:not(:disabled) { color: var(--accent); }
+.arrow:disabled { opacity: 0.3; cursor: default; }
+.arrow:focus { outline: none; }
+.arrow:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.progress > .arrow { margin-left: 8px; }
+/* Each part a zone, as long as it has stations: its name up a band in its
+   colour, the line beside it in the same colour. */
+/* A row a station: tall enough to read and to point at, so fewer show at
+   once and the line scrolls further. */
+:root { --row: 30px; }
+.notches {
+  flex: 1; min-height: 0; width: calc(100% + 400px); margin-right: -400px; overflow: hidden;
+  -webkit-mask-image: linear-gradient(transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(transparent, #000 7%, #000 93%, transparent);
+}
+.track { position: absolute; left: 0; right: 0; top: 0; transition: transform 0.55s cubic-bezier(0.3, 0.7, 0.3, 1); }
+.track.still { transition: none; }
+@media (prefers-reduced-motion: reduce) { .track { transition: none; } }
+.loop { display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
+.act-bar { position: relative; flex: none; height: calc(var(--n, 1) * var(--row)); display: flex; gap: 6px; }
+.act-name {
+  flex: none; width: 22px; writing-mode: vertical-rl; transform: rotate(180deg); text-align: right;
+  font-size: 14px; font-weight: 800; line-height: 22px; letter-spacing: 0.12em; text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45); text-decoration: none;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 100%;
+  border-left: 1.5px solid rgba(255, 255, 255, 0.16);
+}
+.act-name:hover, .act-bar.here .act-name { color: var(--c); border-left-color: var(--c); }
+.chapters { flex: none; width: 24px; display: flex; flex-direction: column; }
+.ch { flex: var(--n, 1); min-height: 0; display: flex; flex-direction: column; }
+/* A station: its stretch of line, then a tick off it (an interchange, a
+   white roundel); lit up to where you are, faint beyond. */
+.stn { --line: rgba(255, 255, 255, 0.16); position: relative; flex: 1; min-height: 0; display: block; color: var(--ink); text-decoration: none; }
+.stn::before { content: ''; position: absolute; left: 6.5px; top: 0; bottom: 0; width: 3px; background: var(--line); transition: background 0.3s; }
+.stn.done { --line: rgba(255, 255, 255, 0.5); }
+.act-bar.here .stn.done, .stn.now { --line: var(--c); }
+/* A chapter's sections on a spur: a line of their own curving off the
+   main line at the chapter's dot, running down beside it and curving back
+   into it after the last section, the main line carrying on past. */
+.spur { display: none; position: absolute; box-sizing: border-box; pointer-events: none; transition: border-color 0.3s, background 0.3s; }
+.forks .spur { display: block; left: 8px; top: 50%; bottom: 0; width: 17.5px; border: 3px solid var(--spur-c, rgba(255, 255, 255, 0.16)); border-left: 0; border-bottom: 0; border-top-right-radius: 12px; }
+.sec .spur { display: block; left: 22.5px; top: 0; bottom: 0; width: 3px; background: var(--line); }
+.sec.last .spur { left: 8px; width: 17.5px; background: none; border: 3px solid var(--line); border-left: 0; border-top: 0; border-bottom-right-radius: 12px; }
+/* The spur lit, from its first section on, as the line is. */
+.forks:has(+ .sec.done, + .sec.now) .spur { --spur-c: rgba(255, 255, 255, 0.5); }
+.act-bar.here .forks:has(+ .sec.done, + .sec.now) .spur { --spur-c: var(--c); }
+.sec::after { content: ''; position: absolute; left: 25.5px; top: 50%; width: 7.5px; height: 2px; margin-top: -1px; background: var(--line); transition: background 0.3s; }
+.act-dot::after { content: ''; position: absolute; left: -1px; top: 50%; width: 18px; height: 18px; margin-top: -9px; box-sizing: border-box; border-radius: 50%; background: var(--c); border: 3px solid var(--deep); box-shadow: 0 0 0 1.5px var(--c); }
+.act-dot.now::after { background: var(--deep); border: 3px solid var(--c); box-shadow: none; }
+.act-dot .nm { font-size: 12.5px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--c); }
+.ch-dot::after { content: ''; position: absolute; left: 1px; top: 50%; width: 14px; height: 14px; margin-top: -7px; box-sizing: border-box; border-radius: 50%; background: #fff; border: 2px solid var(--deep); }
+.sec.now::after { left: 16px; width: 16px; height: 16px; margin-top: -8px; border-radius: 50%; background: var(--deep); border: 3px solid #fff; box-sizing: border-box; }
+.ch-dot.now::after { left: 0; width: 16px; height: 16px; margin-top: -8px; background: var(--deep); border: 3px solid #fff; }
+.stn:hover::after { background: #fff; }
+/* Its name and tags, shown when the line is opened out. */
+.nm, .tags { position: absolute; top: 50%; transform: translateY(-50%); opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0.2s; pointer-events: none; }
+.nm { left: 26px; max-width: 290px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; line-height: 1.2; color: #cfdbe2; }
+.ch-dot .nm { font-weight: 700; color: var(--ink); }
+/* Sections indented, along their spur. */
+.sec .nm { left: 42px; max-width: 274px; }
+.stn.now .nm { color: var(--c); font-weight: 700; }
+.tags { left: 330px; display: flex; gap: 3px; }
+.tags i, .tag-heads i { width: 20px; box-sizing: border-box; font-style: normal; text-align: center; }
+.tags i { border-radius: 3px; font: 700 12px/17px var(--brand-font); color: #0a1824; }
+.tags .press { background: #F2A33A; }
+.tags .help { background: #8AC3C7; }
+/* Tags tell, they don't take you anywhere: pointed at, they list what they count. */
+.tags i { cursor: default; }
+.tags i:hover { outline: 2px solid #fff; outline-offset: 1px; }
+.tag-tip {
+  position: fixed; z-index: 40; width: 250px; padding: 12px 14px; border-radius: 10px; pointer-events: none;
+  background: rgba(6, 15, 24, 0.95); border: 0.5px solid var(--k, #fff); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  color: var(--ink); font: 400 13px/1.45 var(--brand-font);
+}
+.tag-tip[hidden] { display: none; }
+.tag-tip b { display: block; margin-bottom: 6px; color: var(--k, #fff); font-weight: 700; }
+.tag-tip ul { margin: 0; padding: 0 0 0 16px; }
+.tag-tip li { margin: 1px 0; }
+/* The columns' names over them, up the page like the parts', in the
+   columns' colours; shown with the names. Where the tags start: the part's
+   band, the line's column, then the tags' own place along the row. */
+.tag-heads {
+  position: absolute; z-index: 1; top: 0; left: calc(22px + 6px + 330px); display: flex; gap: 3px;
+  opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0.2s; pointer-events: none;
+}
+.tag-heads i { writing-mode: vertical-rl; transform: rotate(180deg); text-align: left; font: 700 10.5px/20px var(--brand-font); letter-spacing: 0.1em; text-transform: uppercase; }
+.tag-heads .press { color: #F2A33A; }
+.tag-heads .help { color: #8AC3C7; }
+/* No tags on the line (a story of its own, or the director's draft), no columns to name. */
+.progress:not(:has(.tags)) .tag-heads { display: none; }
+@media (pointer: fine) {
+  .progress:hover::before, .progress:focus-within::before { width: 440px; }
+  .progress:hover :is(.nm, .tags), .progress:focus-within :is(.nm, .tags) { opacity: 1; visibility: visible; pointer-events: auto; }
+  .progress:hover .tag-heads, .progress:focus-within .tag-heads { opacity: 1; visibility: visible; }
+  /* Opened out, the line fades out below the columns' names rather than under them. */
+  .progress:is(:hover, :focus-within) .notches {
+    -webkit-mask-image: linear-gradient(transparent 0, transparent 58px, #000 96px, #000 93%, transparent);
+    mask-image: linear-gradient(transparent 0, transparent 58px, #000 96px, #000 93%, transparent);
+  }
+}
+/* The rail map open: the card and what goes with it stand aside, out of its way. */
+/* The story as one list: the copies that make the line a loop hidden. */
+body.rail-open .loop:not([data-copy="1"]) { opacity: 0; pointer-events: none; }
+body.rail-open :is(.beat .card, .look-panel, .leader, .arc-pop, .detour) { opacity: 0 !important; pointer-events: none; transition: opacity 0.2s; }
+/* The story slid away: a Hide pill at the top of each card; the cards off to
+   the left; then an Unhide pill by the line, to bring them back. */
+.stack { position: relative; }
+.card-away {
+  display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 30px; cursor: pointer; white-space: nowrap;
+  border: 1px solid rgba(255, 255, 255, 0.3); background: none; color: var(--ink); font: 600 12.5px/1.2 var(--brand-font); letter-spacing: 0; text-transform: none;
+}
+.card-away { flex: none; margin-left: auto; }
+.card-away:hover { border-color: rgba(255, 255, 255, 0.6); background: rgba(255, 255, 255, 0.08); }
+:is(.card-away, .story-back):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+body.rail-open .card-away { opacity: 0 !important; pointer-events: none; }
+/* Unhide: a round button opened into a pill, as /map's Search, its icon at
+   the top and its name up it, at the left edge where the cards were. */
+.story-back.step {
+  position: fixed; z-index: 29; left: calc(var(--rail-x) + var(--rail-w) + 16px); top: calc(var(--nav-h, 0px) + var(--card-top));
+  /* The same button as the map's own down the right (.map-tools: light map,
+     zoom): 44px across, the glass, its thin edge, the accent on hover. */
+  display: grid; justify-items: center; align-content: start; width: 44px; height: auto; min-height: 44px; padding: 11px 0; gap: 0; border-radius: 22px; font: inherit;
+  opacity: 0; pointer-events: none; transform: translateX(-12px); transition: opacity 0.3s, transform 0.3s, border-color 0.18s, background 0.18s;
+}
+.story-back svg { width: 20px; height: 20px; }
+.story-back .way-label {
+  box-sizing: border-box; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap;
+  font-size: 0.74rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+}
+/* The gap between the icon and the name, at the name's end (it reads upwards). */
+.story-back .way-label::after { content: ''; display: inline-block; inline-size: 0.5rem; }
+/* Shown once the cards are nearly away: the wait on its coming in only
+   (opacity, transform), not on its hover (border, background). */
+body.story-hidden.in-story:not(.rail-open) .story-back { opacity: 1; pointer-events: auto; transform: none; transition-delay: calc(var(--hide-t) * 0.7), calc(var(--hide-t) * 0.7), 0s, 0s; }
+/* Hide's one movement: how far (past the cards' column), how long, how. */
+:root { --hide-x: calc(-1 * (var(--rail-x) + var(--rail-w) + 16px + 460px + 32px)); --hide-t: 0.5s; --hide-ease: cubic-bezier(0.65, 0, 0.35, 1); }
+.steps, div.detour { transition: transform var(--hide-t) var(--hide-ease); }
+body.story-hidden :is(.steps, div.detour) { transform: translateX(-100vw); }
+.shade { transition: opacity var(--hide-t) var(--hide-ease); }
+body.story-hidden .shade { opacity: 0; }
+/* A closer look's words beside the card (a small screen's) go with it; one
+   over its place on the map stays, and moves into the room left. */
+body.story-hidden .arc-pop { opacity: 0 !important; pointer-events: none; transition: opacity 0.2s; }
+@media (prefers-reduced-motion: reduce) { .steps, div.detour, .story-back { transition: none; } }
+/* A small screen: the cards along the bottom, no room for it. */
+@media (max-width: 760px) { .card-away, .story-back { display: none; } body.story-hidden :is(.steps, div.detour) { transform: none; } }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* ---- How it works -------------------------------------------------------------- */
+.tour { position: fixed; inset: 0; z-index: 60; }
+.tour::before { content: ''; position: fixed; inset: 0; background: rgba(3, 10, 16, 0.7); opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+.tour.bare::before { opacity: 1; }
+.tour-hole {
+  position: fixed; border-radius: 16px; box-shadow: 0 0 0 9999px rgba(3, 10, 16, 0.7), 0 0 0 2px var(--accent);
+  transition: left 0.35s ease-in-out, top 0.35s ease-in-out, width 0.35s ease-in-out, height 0.35s ease-in-out, opacity 0.3s; pointer-events: none;
+}
+.tour.bare .tour-hole { opacity: 0; }
+.tour-box {
+  /* Always in the same place, the middle of the foot (over the story bar
+     when it's there), so it never jumps; the light moves instead. */
+  position: fixed; z-index: 1; left: 50%; bottom: var(--tour-foot, 24px); transform: translateX(-50%);
+  width: min(480px, calc(100% - 32px)); max-height: calc(100dvh - var(--nav-h, 0px) - 48px); overflow-y: auto; box-sizing: border-box; padding: 18px 20px 16px; border-radius: 12px;
+  background: rgba(0, 0, 0, 0.8); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); color: var(--ink); border: 0.5px solid color-mix(in srgb, var(--accent) 75%, transparent);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+.tour-n { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-dim); }
+.tour-box h3 { margin: 4px 0 8px; font-size: 21px; font-weight: 700; line-height: 1.25; color: var(--accent); }
+.tour-words p { margin: 0 0 10px; font-size: 14.5px; line-height: 1.6; color: #d6e1e7; }
+.tour-words .k { display: inline-block; padding: 0 6px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.3); font-size: 12.5px; line-height: 1.5; }
+.tour-words .press, .tour-words .help { display: inline-block; padding: 0 5px; border-radius: 2px; color: #0a1824; font-size: 11px; font-weight: 700; line-height: 1.4; }
+.tour-words .press { background: #F2A33A; }
+.tour-words .help { background: #8AC3C7; }
+.tour-actions { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.tour-actions .grow { flex: 1; }
+.tour-skip { padding: 0; border: 0; background: none; color: var(--ink-dim); font: 400 13px var(--brand-font); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.tour-skip:hover { color: var(--ink); }
+.howto { margin-top: 18px; }
+
+/* ---- Director mode (x) ---------------------------------------------------------- */
+.map .director {
+  order: -1; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 14px;
+  background: rgba(6, 15, 24, 0.95); border: 1px solid var(--accent); color: var(--ink); font: 400 12px var(--brand-font); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+.map .director[hidden] { display: none; }
+.map .dir-head { display: flex; gap: 10px; align-items: baseline; }
+.map .dir-head b { color: var(--accent); text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; }
+.map .dir-where { color: var(--ink-dim); font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; }
+.map .dir-view { margin: 0; padding: 6px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); font: 13px/1.5 ui-monospace, Menlo, monospace; color: #8AC3C7; user-select: all; }
+.map .dir-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.map .dir-tools button { padding: 4px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.2); background: none; color: var(--ink); font: 600 12px var(--brand-font); cursor: pointer; }
+.map .dir-tools button:hover { border-color: var(--accent); color: var(--accent); }
+.map .dir-tools .dir-copy, .map .dir-tools .dir-copy:hover { background: var(--accent); border-color: var(--accent); color: #0a1824; }
+.map .dir-sep { width: 1px; height: 18px; margin: 0 4px; background: rgba(255, 255, 255, 0.15); }
+/* The story held: its rail and arc away, the cards on show (or not) for framing. */
+body.directing .map { cursor: grab; }
+body.directing .map .maplibregl-canvas { cursor: crosshair; }
+.map .dir-cross, .map .dir-pin { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; }
+.map .dir-cross[hidden], .map .dir-pin[hidden] { display: none; }
+.map .dir-cross::before, .map .dir-cross::after { content: ''; position: absolute; background: var(--accent); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); }
+.map .dir-cross::before { left: -16px; top: -0.75px; width: 32px; height: 1.5px; }
+.map .dir-cross::after { left: -0.75px; top: -16px; width: 1.5px; height: 32px; }
+.map .dir-pin { width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 2.5px solid #fff; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.6), inset 0 0 0 4px rgba(0, 0, 0, 0.35); }
+.map .dir-pin { pointer-events: auto; cursor: grab; touch-action: none; }
+.map .dir-pin.dragging { cursor: grabbing; }
+/* A bigger target than the ring, to grab it by. */
+.map .dir-pin::before { content: ''; position: absolute; inset: -12px; border-radius: 50%; }
+.map .dir-pin::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fff; }
+
+/* ---- The story file, for working on it (d) ------------------------------------------ */
+.debug {
+  position: fixed; z-index: 55; right: 0; top: 0; bottom: 0; width: min(620px, 48vw); display: flex; flex-direction: column;
+  background: rgba(6, 15, 24, 0.97); border-left: 1px solid rgba(255, 255, 255, 0.12); box-shadow: -20px 0 60px rgba(0, 0, 0, 0.5); color: #cfdbe2;
+}
+.debug header { flex: none; display: flex; align-items: baseline; gap: 12px; padding: 14px 52px 12px 18px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); font-size: 13px; }
+.debug header b { color: var(--ink); font-family: ui-monospace, Menlo, monospace; }
+.debug .where { color: var(--accent); font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.debug .x { position: absolute; top: 8px; right: 10px; width: 2rem; height: 2rem; border: 0; background: none; color: var(--ink-dim); font-size: 1.4rem; cursor: pointer; }
+.debug pre { flex: 1; min-height: 0; margin: 0; padding: 10px 0 40px; overflow: auto; overscroll-behavior: contain; font: 12px/1.55 ui-monospace, Menlo, monospace; tab-size: 2; }
+.debug pre span { display: block; padding: 0 16px 0 58px; text-indent: -42px; white-space: pre-wrap; word-break: break-word; }
+.debug pre span::before { content: attr(data-n); display: inline-block; width: 30px; margin-right: 12px; text-align: right; text-indent: 0; color: rgba(255, 255, 255, 0.25); }
+.debug pre .h { color: var(--ink); font-weight: 700; }
+/* L's list: the story file panel's look, a row a layer under its chapter. */
+.layer-list .ll-filter { flex: none; margin: 12px 16px 4px; padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.05); color: var(--ink); font: 400 14px var(--brand-font); }
+.layer-list .ll-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px 0 40px; }
+.layer-list h4 { margin: 16px 16px 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
+.layer-list .ll-row { display: block; width: 100%; padding: 7px 16px; border: 0; background: none; text-align: left; color: #cfdbe2; font: 400 13px/1.4 var(--brand-font); cursor: copy; }
+.layer-list .ll-row:hover, .layer-list .ll-row:focus-visible { background: rgba(255, 255, 255, 0.06); outline: none; }
+.layer-list .ll-row code { display: block; color: var(--ink); font: 600 13px ui-monospace, Menlo, monospace; }
+.layer-list .ll-row small { display: block; color: var(--ink-dim); font-size: 12px; }
+.layer-list .ll-row.copied code::after { content: '  copied'; color: var(--accent); font-weight: 400; }
+.debug pre .set { color: #8AC3C7; }
+.debug pre .c { color: rgba(255, 255, 255, 0.35); }
+.debug pre .on { background: rgba(253, 210, 5, 0.1); box-shadow: inset 3px 0 0 var(--accent); }
+.debug pre .on.h { color: var(--accent); }
+
+/* ---- The base maps (M) -------------------------------------------------------- */
+/* The ground as it was, over the new one, fading out. */
+.base-fade { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity 0.7s ease; }
+.base-fade.gone { opacity: 0; }
+/* Over the bottom right, above the credits: two short lists, the one on
+   the map marked. */
+.base-list {
+  position: fixed; z-index: 55; right: clamp(16px, 2vw, 28px); bottom: 52px; width: 240px; padding: 6px 0 10px;
+  border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.18); background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); color: var(--ink);
+  font: 400 13px/1.3 var(--brand-font); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.base-list header { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 4px 16px; font-size: 15px; }
+.base-list .x { width: 28px; height: 28px; border: 0; background: none; color: var(--ink-dim); font-size: 20px; cursor: pointer; }
+.base-list h4 { display: flex; align-items: baseline; gap: 8px; margin: 10px 16px 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-dim); }
+.base-list h4 small { font-size: 10px; letter-spacing: 0.06em; color: var(--gold); }
+.base-list h4 small[hidden] { display: none; }
+.base-list .bl-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 16px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.base-list .bl-row:hover { background: rgba(255, 255, 255, 0.07); }
+.base-list .bl-row i { flex: none; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--ink-dim); }
+.base-list .bl-row[aria-checked="true"] i { border-color: var(--gold); background: radial-gradient(var(--gold) 0 3px, transparent 3.5px); }
+/* /: the keys, in the middle of the screen. */
+.key-list {
+  position: fixed; z-index: 58; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 32px)); padding: 6px 0 14px;
+  border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.18); background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); color: var(--ink);
+  font: 400 13px/1.4 var(--brand-font); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.key-list[hidden] { display: none; }
+.key-list header { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 6px 18px; font-size: 15px; }
+.key-list .x { width: 28px; height: 28px; border: 0; background: none; color: var(--ink-dim); font-size: 20px; cursor: pointer; }
+.key-list dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; align-items: baseline; margin: 0; padding: 4px 18px 0; }
+.key-list dt { white-space: nowrap; text-align: right; }
+.key-list dd { margin: 0; color: #cfdbe2; }
+.key-list kbd { display: inline-block; min-width: 1.4em; padding: 0 6px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.3); font: 600 12px/1.6 var(--brand-font); text-align: center; color: var(--ink); }
+
+/* ---- The graph over everything --------------------------------------------- */
+/* Connections over the whole screen, in the story cards' dark glass: the
+   map faded behind it, everything else on the page stood aside. */
+.graph-overlay { position: fixed; inset: 0; z-index: 50; background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: fade 0.3s; }
+@keyframes fade { from { opacity: 0; } }
+.graph-overlay .graph-host { inset: 90px 0 0; }
+body.overlay-open :is(.steps, .progress, .side, .detour, .arc-pop, .pending, .years) { visibility: hidden; }
+body.overlay-open .map .maplibregl-ctrl-bottom-right { visibility: hidden; }
+.overlay-words { position: absolute; z-index: 2; left: clamp(16px, 4vw, 48px); top: 20px; color: var(--ink); }
+.overlay-words h2 { margin: 0; font-size: 30px; font-weight: 800; line-height: 1.3; }
+.overlay-words .legend { margin-top: 8px; }
+.overlay-x { position: absolute; z-index: 3; right: clamp(16px, 4vw, 48px); top: 26px; }
+
+/* ---- Smaller screens: the words below the middle, the map above them ---------- */
+@media (max-width: 760px) {
+  .guide-levels, .guide-more { grid-template-columns: 1fr; }
+  .guide-levels { gap: 30px; }
+  .guide-levels li + li::before { left: 50%; top: -19px; transform: translateX(-50%) rotate(135deg); }
+  .guide-modal h2 { font-size: 24px; padding-right: 28px; }
+  div.detour { align-items: flex-end; padding: 0 12px 20px 40px; }
+  .connect { height: auto; min-height: 100dvh; display: flex; flex-direction: column; }
+  .connect .graph-host { position: relative; inset: auto; height: 62vh; order: 2; }
+  .connect-words { position: relative; left: auto; top: auto; transform: none; width: auto; padding: calc(var(--nav-h, 0px) + 24px) 16px 0; order: 1; }
+  .node-card { position: fixed; left: 16px; right: 16px; bottom: 16px; width: auto; }
+  .beat { align-items: flex-end; padding: 0 12px 20px 30px; }
+  /* No room for the strip: each card's own Connections button instead. */
+  .arc-pop { left: 16px !important; right: 16px; width: auto; top: calc(var(--nav-h, 0px) + 10px) !important; max-height: 50dvh; }
+  .side { left: 30px; right: auto; bottom: auto; width: auto; top: calc(var(--nav-h, 0px) + 10px); }
+  .map .maplibregl-ctrl-bottom-right { left: auto; right: 0; transform: none; display: block; }
+  .map .maplibregl-ctrl-bottom-right .maplibregl-ctrl { margin: 0 10px 10px 0; }
+  .map .maplibregl-ctrl-top-right { right: 10px; top: calc(var(--nav-h, 0px) + 10px); }
+  .act, .outro { align-items: center; }
+  .card { width: 100%; padding: 18px 18px 16px; }
+  .chart { padding: 12px 14px 10px; gap: 6px; }
+  .bar { grid-template-columns: minmax(0, 7.5em) 1fr 3em; font-size: 12px; }
+  .bar-track { height: 10px; }
+  .chart-figure b { font-size: 36px; }
+  .look-panel, .leader { display: none !important; }
+  /* A closer look's words open where the key sits: the key stands aside. */
+  body:has(.arc-pop:not([hidden])) :is(.side, .dock) { visibility: hidden; }
+  /* The rail slimmer, without the parts' names. */
+  .progress { left: 4px; width: 18px; gap: 4px; }
+  .progress::before { display: none; }
+  .progress > .arrow { margin-left: 0; }
+  .act-name { display: none; }
+  .spur { display: none !important; }
+  .sec::after { left: 10px; }
+  .sec.now::after { left: 0; }
+  .arrow { width: 18px; }
+  .arrow svg { width: 16px; height: 16px; }
+  /* No overview on a small screen: the key alone, top left, as it was. */
+  .dock { left: 30px; right: auto; bottom: auto; top: calc(var(--nav-h, 0px) + 10px); width: auto; height: auto; display: block; }
+  .minimap { display: none; }
+  .dock > .map-key:not([hidden]) { display: block !important; height: auto; }
+  .probe { display: none; }
+  .dock > .map-key[hidden] { display: none; }
+  .map-key { padding: 8px 14px; }
+  .map-key ul, .map-key .ramp, .map-key .ends, .map-key .drag { display: none; }
+  .map-key strong { margin: 0; font-size: 15px; }
+  .map-key .key-open { margin-top: 6px; padding: 4px 12px; font-size: 12px; }
+  .pending { display: block; left: 30px; right: auto; top: calc(var(--nav-h, 0px) + 10px); bottom: auto; }
+  .pending span { display: inline-block; font-size: 13px; }
+  /* A small screen: the cards along the bottom, so at the top. */
+  .years { left: 50%; top: calc(var(--nav-h, 0px) + 10px); bottom: auto; }
+  .years button { padding: 5px 8px; font-size: 12px; }
+  .card .over { font-size: 15px; }
+  .card .over.where { font-size: 11.5px; }
+  .card h2 { font-size: 24px; }
+  .card h3 { font-size: 20px; }
+  .section .card h3 { font-size: 16px; }
+  .card > p { font-size: 15px; line-height: 1.55; }
+  .act-words h2 { font-size: 44px; }
+  .act-n { font-size: 15px; }
+  .act-words p { font-size: 16px; }
+  .graph-host .g-node.d2 text { opacity: 0; }
+  .graph-host .focused .g-node.on text { opacity: 1; }
+}
+
+/* ---- In the director's preview, and a story's own page -------------------------- */
+/* Straight into the story: no nav, welcome, graph or guide. */
+body:is(.story-preview, .story-page) :is(.wp-nav, .hero, .connect) { display: none; }
+/* A story's own page: the logo and the story's name, over the map. */
+.story-top {
+  position: fixed; z-index: 40; top: 0; left: 0; right: 0; height: 72px; box-sizing: border-box;
+  display: flex; align-items: center; gap: 18px; padding: 0 clamp(16px, 2vw, 28px);
+  background: linear-gradient(rgba(5, 12, 18, 0.85), rgba(5, 12, 18, 0)); pointer-events: none;
+}
+.story-top > * { pointer-events: auto; }
+.story-top img { display: block; width: 150px; height: auto; }
+.story-top .story-name { padding-left: 18px; border-left: 1px solid rgba(255, 255, 255, 0.3); font: 700 13px/1.2 var(--brand-font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink); }
+@media (max-width: 760px) { .story-top .story-name { display: none; } }
+/* Director mode's controls are in the director's panel, not over the map. */
+body.story-preview .map .director { display: none !important; }
+/* The rail map just once, not as a loop: a story being written, or one of
+   its own, may be short. */
+body:is(.story-preview, .story-page) .loop:not([data-copy="1"]) { visibility: hidden; }
+
+/* ---- On a phone: a note in place of the story ----------------------------------------
+   A story's maps and data are too much for a phone: the page shows this
+   instead (its script isn't loaded, portal/HomePage.astro), sending it to the
+   mobile stories (posts) and offering to email the story on to a computer.
+   The same test as the page's script makes. */
+.phone-note, .phone-deck { display: none; }
+@media (max-width: 760px), (pointer: coarse) and (max-height: 500px) {
+  :is(.phone-note, .phone-deck) ~ :not(script, style, link) { display: none !important; }
+  /* Home: its story as filmed for phones, a card to a screen, under the header. */
+  .phone-deck { display: flex; margin-top: var(--nav-h, 0px); height: calc(100dvh - var(--nav-h, 0px)); }
+  .phone-deck > .panel { height: calc(100dvh - var(--nav-h, 0px)); }
+  .phone-note {
+    display: block; box-sizing: border-box; min-height: calc(100dvh - var(--nav-h, 0px)); margin-top: var(--nav-h, 0px); padding: 40px 24px 48px;
+    color: var(--ink); font-family: var(--brand-font);
+    background: radial-gradient(ellipse 120% 70% at 50% 0%, rgba(26, 58, 92, 0.6), transparent 70%), var(--deep, #0a1824);
+  }
+  .phone-note .pn-kicker { margin: 0 0 10px; font-size: 12px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
+  .phone-note h1 { margin: 0 0 18px; font-size: 30px; font-weight: 800; line-height: 1.2; color: #fff; }
+  .phone-note p { margin: 0 0 14px; font-size: 16px; line-height: 1.6; color: #dde7ec; }
+  .phone-note .pn-actions { display: flex; flex-direction: column; gap: 12px; margin: 26px 0 18px; }
+  .phone-note .pn-actions .button { justify-content: center; text-align: center; }
+  .phone-note .pn-small { font-size: 13px; color: var(--ink-dim); }
+}

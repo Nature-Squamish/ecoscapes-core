@@ -1,0 +1,283 @@
+[
+  {
+    "id": 1,
+    "title": "Land cover: two pairs of classes share a colour",
+    "where": "/map and stories, Land Cover",
+    "details": "Snow & ice and Developed are both white, and Barren and Pasture & grass are both pale green, so towns read as snow and farmland as bare rock. The colours come from the documentation's Land Cover table. Waiting on the data's authors to give each class its own colour; no rebuild needed after that.",
+    "needs": "the data's authors",
+    "found": {
+      "date": "2026-10-28",
+      "build": null
+    },
+    "fixed": null
+  },
+  {
+    "id": 2,
+    "title": "Protected areas chart put the wrong names on its bars",
+    "where": "AGM story (What's Protected Today) and the area report",
+    "details": "Seven of the eight categories were mislabelled: Designated Parks showed as National Monuments, OECMs as Designated Parks, and so on. Picking a bar highlighted the wrong ground. Totals were right. Bars are now named by their code, not their position in the key.",
+    "found": {
+      "date": "2026-11-11",
+      "build": null
+    },
+    "fixed": {
+      "date": "2026-11-11",
+      "build": null
+    }
+  },
+  {
+    "id": 3,
+    "title": "Classes that share a colour were counted as one",
+    "where": "/map and the area report: Conservation Areas, Protected Areas",
+    "details": "Ungulate Winter Range was counted as Key Biodiversity Area everywhere. On /map, showing only OECMs showed nothing and showing only category V showed the OECMs. Classes are now told apart by code, never by colour.",
+    "found": {
+      "date": "2026-11-11",
+      "build": null
+    },
+    "fixed": {
+      "date": "2026-11-11",
+      "build": null
+    }
+  },
+  {
+    "id": 4,
+    "title": "Ecosystem services values read back up to 8% off",
+    "where": "Sandbox (tap to explain) and the area report's value chart",
+    "details": "The layer's 18 dollar values were stored as 255 even steps, so a value could come back up to 8% out. Each value is now stored exactly.",
+    "found": {
+      "date": "2026-11-11",
+      "build": null
+    },
+    "fixed": {
+      "date": "2026-11-11",
+      "build": null
+    }
+  },
+  {
+    "id": 5,
+    "title": "Overlapping shapes in an uploaded area cancelled out",
+    "where": "/map, uploaded areas and the area report",
+    "details": "Ground covered by two overlapping shapes counted as outside the area, while the area's size counted it twice.",
+    "found": {
+      "date": "2026-11-11",
+      "build": null
+    },
+    "fixed": {
+      "date": "2026-11-11",
+      "build": null
+    }
+  },
+  {
+    "id": 6,
+    "title": "Simplifying a large uploaded area dropped small shapes and holes",
+    "where": "/map, uploaded areas and the area report",
+    "details": "A file with more than 4,000 corners was thinned, and small shapes or holes could disappear whole, so the report described a different area from the one uploaded.",
+    "found": {
+      "date": "2026-11-11",
+      "build": null
+    },
+    "fixed": {
+      "date": "2026-11-11",
+      "build": null
+    }
+  },
+  {
+    "id": 7,
+    "title": "A replaced map file could be served out of date",
+    "where": "Every map layer",
+    "details": "A rebuilt layer kept its address, so for up to a day a returning visitor could get the old file read with the new settings. Each upload now gets a new address.",
+    "found": {
+      "date": "2026-11-11",
+      "build": null
+    },
+    "fixed": {
+      "date": "2026-11-11",
+      "build": null
+    }
+  },
+  {
+    "id": 8,
+    "title": "Sandbox's saved picture overstated its percentage",
+    "where": "Sandbox, Save picture",
+    "details": "The headline said \"N% of the study area\" but divided by only the ground the chosen layers cover, up to about five times too high. The panel's own wording was right.",
+    "found": {
+      "date": "2026-11-11",
+      "build": null
+    },
+    "fixed": {
+      "date": "2026-11-11",
+      "build": null
+    }
+  },
+  {
+    "id": 9,
+    "title": "Every area was 0.12% low",
+    "where": "Area counts in charts, the report and the Sandbox",
+    "details": "Areas treated the earth as a perfect sphere. Now corrected for its true shape; land cover matches the source exactly.",
+    "found": {
+      "date": "2026-11-11",
+      "build": null
+    },
+    "fixed": {
+      "date": "2026-11-11",
+      "build": null
+    }
+  },
+  {
+    "id": 10,
+    "title": "Report showed \"Met\" beside a figure below its target",
+    "where": "Area report, targets",
+    "details": "Targets were judged on whole percents but shown with decimals, so 4.6% could show as Met against 5%.",
+    "found": {
+      "date": "2026-11-11",
+      "build": null
+    },
+    "fixed": {
+      "date": "2026-11-11",
+      "build": null
+    }
+  },
+  {
+    "id": 11,
+    "title": "A failed count kept the report failing until reload",
+    "where": "Area report",
+    "details": "One dropped map tile left that count broken for the rest of the visit.",
+    "found": {
+      "date": "2026-11-11",
+      "build": null
+    },
+    "fixed": {
+      "date": "2026-11-11",
+      "build": null
+    }
+  },
+  {
+    "id": 12,
+    "title": "Tap to explain read a failed download as \"no data\"",
+    "where": "/map and Sandbox, tap to explain",
+    "details": "A map tile that failed to download was treated as ground with no data instead of being retried or reported.",
+    "found": {
+      "date": "2026-11-11",
+      "build": null
+    },
+    "fixed": {
+      "date": "2026-11-11",
+      "build": null
+    }
+  },
+  {
+    "id": 13,
+    "title": "Satellite pictures have small holes in dark areas",
+    "where": "True-colour and false-colour satellite layers",
+    "details": "The build turned the darkest pixels (deep shadow, dark water) into gaps: about 0.02% of true-colour and 0.4% of false-colour. The build tool is fixed, but the two layers on the site were made before the fix and need making and uploading again (about 670 MB).",
+    "found": {
+      "date": "2026-11-11",
+      "build": null
+    },
+    "fixed": null
+  },
+  {
+    "id": 14,
+    "title": "Wildlife collisions never shows \"Very high\"",
+    "where": "/map, Wildlife Collisions",
+    "details": "The data holds classes 1, 2, 3, 4 and 6, but the key lists six classes, so \"Very high\" (5) is never drawn and 6 shows as \"Highest\". A question for the data's authors: is 6 meant to be 5?",
+    "needs": "the data's authors",
+    "found": {
+      "date": "2026-11-11",
+      "build": null
+    },
+    "fixed": null
+  },
+  {
+    "id": 15,
+    "title": "Reports and charts went wrong in Safari, Brave and privacy-protected Firefox",
+    "where": "Area report and story charts",
+    "details": "These browsers add noise to images a page reads back, as fingerprinting protection, which changed map values. Map tiles are now decoded directly, without going through the browser's canvas.",
+    "found": {
+      "date": "2026-11-12",
+      "build": null
+    },
+    "fixed": {
+      "date": "2026-11-12",
+      "build": null
+    }
+  },
+  {
+    "id": 16,
+    "title": "Home story stopped loading after the documentation update",
+    "where": "Home (/), Species at Risk card",
+    "details": "The Species at Risk card finds its text in the documentation by its heading. The documentation calls it \"Species-at-Risk\", so no heading matched and the story wouldn't load. Caught before it went live; the card now names the heading itself.",
+    "found": {
+      "date": "2026-11-16",
+      "build": null
+    },
+    "fixed": {
+      "date": "2026-11-16",
+      "build": 170
+    }
+  },
+  {
+    "id": 17,
+    "title": "Fish-bearing Streams shows no map on its pinned card",
+    "where": "AGM story: The Technology › Modern Web Mapping Formats › 2.3 Fish-bearing Streams",
+    "details": "The card opened with no layer, though the layer works on /map. The story page only loaded maps used by its cards and closer looks, not by pinned cards, so a layer used only on a pinned card was never loaded.",
+    "found": {
+      "date": "2026-11-16",
+      "build": 170
+    },
+    "fixed": {
+      "date": "2026-11-16",
+      "build": 171
+    }
+  },
+  {
+    "id": 18,
+    "title": "Mouse wheel doesn't scroll the Stories, Posts and Bug Log pages",
+    "where": "/stories, /posts and /bugs",
+    "details": "The mouse wheel did nothing. Both the page and its body were set to scroll, the wheel went to the body, which had nothing to scroll, and the layout's setting that stops a map page bouncing kept it from passing the scroll on. Now only the page scrolls.",
+    "found": {
+      "date": "2026-11-16",
+      "build": 170
+    },
+    "fixed": {
+      "date": "2026-11-16",
+      "build": 171
+    }
+  },
+  {
+    "id": 19,
+    "title": "A story's parts can't be given their own colours",
+    "where": "Every story: the parts' cards, titles and the story rail along the bottom",
+    "details": "Each part took the next of yellow, moss and glacier in turn, so its colour depended on its position, and adding or moving a part changed the colours of the parts after it. Choosing a colour for each part was meant to be possible and got forgotten. A part now takes colour: on the line under its heading (yellow, moss, glacier, orange, white or a hex code), or the Colour menu on a part in the Director. Parts without one still take the colours in turn.",
+    "found": {
+      "date": "2026-11-16",
+      "build": 170
+    },
+    "fixed": {
+      "date": "2026-11-16",
+      "build": 171
+    }
+  },
+  {
+    "id": 20,
+    "title": "Cards on the map jump down into view after the map stops moving",
+    "where": "Stories: cards placed on the map beside a pin or area, when the spot is near the top of the screen",
+    "details": "A card whose spot sits too high on the screen is drawn partly out of view while the map flies, then jumps down to fit once the movement finishes. It should stay in view throughout, or settle without a jump.",
+    "found": {
+      "date": "2026-11-16",
+      "build": 170
+    },
+    "fixed": null
+  },
+  {
+    "id": 21,
+    "title": "Site name is still on a pre-prototype page name 'posts'",
+    "where": "Whole App: This version of the app built off of prior work on the 'Posts' element and is stuck in the project name.",
+    "details": "We just need to rename and then refactor the whole site to make sure that it works with the new name. Not urgent.",
+    "found": {
+      "date": "2026-11-16",
+      "build": 170
+    },
+    "fixed": null
+  }
+]

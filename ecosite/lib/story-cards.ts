@@ -1,0 +1,92 @@
+// In short: A story's steps as pages of a post (/ecosite/<slug>/): each card and
+// closer look in the story's order, with its words, what its colours mean and
+// the clips filmed for it (shared/tools/render-story.mjs).
+import { existsSync, readFileSync } from 'node:fs';
+import { listPostStories, listStories, POST_STORIES_DIR } from '../../shared/story/files';
+import { paras, parseStory, type Step } from '../../shared/story/parse';
+import { readOntology, readStory, STORY_FILE } from '../../portal/lib/story';
+import { shownOf } from '../../shared/story/views';
+import { mediaFile } from '../../shared/media.mjs';
+import { mapStack } from '../../shared/story/map-stack';
+import { mapLayers } from '../../shared/lib/layers';
+import { MODULES, on } from '../../shared/lib/portal';
+import { themeColour, toHex } from '../../shared/lib/value-tiles';
+import type { CardClips } from '../components/StoryCard.astro';
+
+/** The width of the clips phones are given: 720 or 1080 (both are filmed
+ *  while that's decided). */
+const WIDTH = 720;
+
+export type CardPage = {
+  id: string;
+  /** The step's own anchor in the live story. */
+  step: string;
+  name: string;
+  where?: string;
+  html: string;
+  legend: { colour: string; label: string }[];
+  clips?: CardClips;
+};
+
+type Manifest = {
+  steps: Record<string, {
+    arrive: { years?: { t: number; year: number }[] };
+    hold?: { loop: boolean; years?: { t: number; year: number }[] };
+  }>;
+};
+
+/** `live`: where the story plays over the live map: a post's own on the page
+ *  it's filmed from (/ecosite/story/<name>/), one of the site's on its own page,
+ *  Home's ("home") on Home. */
+export function storyCards(slug: string): { name: string; cards: CardPage[]; media: string[]; live: string | null } {
+  // A post's own story; or one of the site's, for trying it on a phone
+  // (src/pages/posts/agm-test.astro).
+  // "home": Home's own story (<portal>/home.md), its cards filmed from
+  // / for phones, which get them there in place of the live story.
+  const home = slug === 'home';
+  const own = home ? undefined : listPostStories().find((s) => s.slug === slug);
+  const story = home ? { name: 'EcoScapes', text: '', file: STORY_FILE } : (own ?? listStories().find((s) => s.slug === slug));
+  if (!story) throw new Error(`story: ${slug} -- there's no ${POST_STORIES_DIR}/${slug}.md`);
+  let steps: Step[];
+  if (home) steps = readStory(readOntology(), '/media/home/');
+  else {
+    const read = parseStory(story.text, undefined, { media: `/media/stories/${slug}/` });
+    if (read.problems.length) throw new Error(`${story.file}:${read.problems[0].line}: ${read.problems[0].message}`);
+    steps = read.steps;
+  }
+  const shown = shownOf(steps);
+  const layers = Object.fromEntries(mapLayers().map((l) => [l.id, l]));
+  const dir = `/media/stories/${slug}/phone`;
+  const file = mediaFile(`${dir}/clips.json`);
+  const manifest: Manifest = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { steps: {} };
+  const media: string[] = [];
+
+  const cards = steps.map((s, i): CardPage => {
+    // What the colours mean: each layer of its map but a picture from space,
+    // in the colour scheme the story gives it.
+    const legend = mapStack(shown[i].map).flatMap((x) => {
+      const l = layers[x.id];
+      if (!l || l.imagery) return [];
+      const spec = { legend: l.legend, enc: l.enc, colours: l.colours as [number, string][] | undefined };
+      return l.legend.map((k, n) => ({ label: k.label, colour: x.look ? toHex(themeColour(l.kind, spec, x.look, n, l.legend.length)) : k.colour }));
+    });
+    const m = manifest.steps[s.id];
+    const files = (name: string) => ({ hevc: `${dir}/${s.id}.${name}.${WIDTH}.hevc.mp4`, src: `${dir}/${s.id}.${name}.720.mp4` });
+    const clips: CardClips | undefined = m && {
+      arrive: { ...files('arrive'), years: m.arrive.years },
+      ...(m.hold ? { hold: { ...files('hold'), loop: m.hold.loop, years: m.hold.years } } : {}),
+      poster: `${dir}/${s.id}.poster.jpg`,
+    };
+    if (clips) media.push(clips.poster, clips.arrive.hevc, clips.arrive.src, ...(clips.hold ? [clips.hold.hevc, clips.hold.src] : []));
+    return {
+      id: `card-${i + 1}`,
+      step: s.id,
+      name: s.name,
+      where: s.kind === 'stop' ? steps[s.section]?.name : undefined,
+      html: paras(s.text),
+      legend,
+      clips,
+    };
+  });
+  return { name: story.name, cards, media, live: home ? '/' : own ? `${MODULES.ecosite.path}story/${slug}/` : on('ecotour') ? `${MODULES.ecotour.path}${slug}/` : null };
+}

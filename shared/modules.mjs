@@ -1,0 +1,29 @@
+// In short: The modules a portal can have beside the Map, where each lives,
+// and whether this portal has it. A module is on when the portal has what it
+// needs and portal.md's modules: doesn't switch it off. Every page, link, pin
+// and list asks on() (through shared/lib/portal.ts), so a module that's off
+// leaves nothing behind: no page, no link, no pin.
+import { portalHas, portalSettings } from './tools/portal-files.mjs';
+
+/** Each module: its address, and the file or folder it can't be without. */
+export const MODULES = {
+  /** The tours: the list, a page each, and the Director that writes them. */
+  ecotour: { name: 'EcoTours', path: '/ecotour/', needs: 'ecotour/' },
+  /** The sites: the field posts, a page each, and their list. */
+  ecosite: { name: 'EcoSites', path: '/ecosite/', needs: 'ecosite/' },
+  /** The area report, made from the Map's area tool. */
+  ecoprofile: { name: 'EcoProfiles', path: '/ecoprofile/', needs: 'reports/biodiversity-profile.md' },
+  /** The Data Sandbox. */
+  ecoplan: { name: 'EcoPLAN', path: '/ecoplan/', needs: null },
+};
+
+/** Whether a module is on in this portal. */
+export function on(id) {
+  const m = MODULES[id];
+  if (!m) throw new Error(`No module called ${id}: one of ${Object.keys(MODULES).join(', ')}`);
+  if (portalSettings().modules?.[id] === false) return false;
+  return !m.needs || portalHas(m.needs);
+}
+
+/** Every module that's on, by id. */
+export const modulesOn = () => Object.fromEntries(Object.keys(MODULES).map((id) => [id, on(id)]));

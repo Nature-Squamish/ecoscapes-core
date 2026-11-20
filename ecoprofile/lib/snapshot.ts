@@ -1,0 +1,205 @@
+// In short: The report's maps: each drawn once on a hidden map -- the light
+// base map, the layer in its makers' colours, everything outside the area
+// faded, the area outlined -- and kept as a picture, sharp enough to print.
+import * as maplibregl from 'maplibre-gl';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import { PMTiles, Protocol } from 'pmtiles';
+import { studyStyle } from '../../shared/lib/study-style';
+import { ownTable, valueProtocol } from '../../shared/lib/value-tiles';
+import { grey, type Shape } from '../../shared/lib/area-count';
+import { abs } from '../../shared/lib/save';
+import type { MapAsk, ReportLayer } from './render';
+
+type LngLat = [number, number];
+export type ShotOpts = { layers: Record<string, ReportLayer>; basemap: string; glyphs: string; limit: [LngLat, LngLat]; study: Shape; area: Shape };
+
+const NAVY = [11, 69, 119], GREEN = [31, 92, 52];
+const PROTECTED = 'protected-areas';
+
+/** A layer drawn over another as lines only: protected areas hatched, as the
+ *  poster has them, anything else edged. pmline://<file>#hatch|edge/z/x/y */
+function lineProtocol() {
+  const files = new Map<string, PMTiles>();
+  return async (params: { url: string }) => {
+    const m = params.url.match(/^pmline:\/\/(.+?)#(hatch|edge)\/(\d+)\/(\d+)\/(\d+)$/);
+    if (!m) throw new Error(`not a line layer: ${params.url}`);
+    const [, file, how, z, x, y] = m;
+    let pm = files.get(file);
+    if (!pm) files.set(file, (pm = new PMTiles(file)));
+    const t = await pm.getZxy(+z, +x, +y);
+    if (!t?.data?.byteLength) return { data: null };
+    const v = await grey(new Blob([t.data], { type: 'image/webp' }));
+    const S = Math.round(Math.sqrt(v.length)), px = new Uint8ClampedArray(S * S * 4);
+    const [r, g, b] = how === 'hatch' ? NAVY : GREEN;
+    for (let j = 0; j < S; j++)
+      for (let i = 0; i < S; i++) {
+        const k = j * S + i;
+        if (!v[k]) continue;
+        const edge = (i > 0 && !v[k - 1]) || (i < S - 1 && !v[k + 1]) || (j > 0 && !v[k - S]) || (j < S - 1 && !v[k + S]);
+        const line = how === 'hatch' && (i + j) % 9 < 1.5;
+        if (edge || line) px.set([r, g, b, edge ? 235 : 170], k * 4);
+      }
+    return { data: await createImageBitmap(new ImageData(px, S, S)) };
+  };
+}
+
+/** A shape's corners' box. */
+const boxOf = (s: Shape): [LngLat, LngLat] => {
+  const pts = s.flatMap((p) => p[0]);
+  return [
+    [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1]))],
+    [Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))],
+  ];
+};
+/** Twice a ring's signed area: its winding. */
+const wind = (r: LngLat[]) => r.reduce((a, p, k) => a + (r[(k + 1) % r.length][0] - p[0]) * (r[(k + 1) % r.length][1] + p[1]), 0);
+/** The world with the area cut out of it, for fading all but the area: every
+ *  part's outer ring a hole, wound the other way from the world, as a hole
+ *  must be. (A part's own holes stay faded with the world.) */
+function maskOf(area: Shape): LngLat[][] {
+  const world: LngLat[] = [[-179, -85], [179, -85], [179, 85], [-179, 85], [-179, -85]];
+  const holes = area.map((p) => p[0] as LngLat[]).map((r) => (wind(r) > 0 ? r : [...r].reverse()));
+  return [wind(world) > 0 ? [...world].reverse() : world, ...holes];
+}
+
+/** MapLibre's worker and the map files' protocol, once for every map here. */
+let protocol: Protocol | undefined;
+function setUp() {
+  if (protocol) return protocol;
+  maplibregl.setWorkerUrl(workerUrl);
+  protocol = new Protocol();
+  maplibregl.addProtocol('pmtiles', protocol.tile);
+  return protocol;
+}
+
+/** The cover's picture: the area from the air, tilted so the mountains stand
+ *  up -- the Sentinel-2 cloudless picture of the year over the 3D ground, on
+ *  the dark base map, the world round the area darkened and its edge drawn.
+ *  Upright, to fill the top of the page. */
+export const COVER_CREDIT = 'Sentinel-2 cloudless 2024 by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2024)';
+export async function coverShot(o: ShotOpts & { terrain: string }): Promise<string> {
+  setUp();
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:-10000px;top:0;width:850px;height:780px';
+  document.body.append(box);
+  const map = new maplibregl.Map({
+    container: box,
+    style: studyStyle({ basemap: o.basemap, glyphs: o.glyphs, limit: o.limit }),
+    interactive: false,
+    attributionControl: false,
+    pixelRatio: 2,
+    fadeDuration: 0,
+    maxPitch: 80,
+    canvasContextAttributes: { preserveDrawingBuffer: true },
+  });
+  try {
+    await new Promise((r) => map.once('load', r));
+    const dem = { type: 'raster-dem', url: `pmtiles://${o.terrain}`, encoding: 'terrarium', tileSize: 512 } as const;
+    map.addSource('terrain', dem);
+    map.addSource('relief', dem);
+    // The picture just over the base map's water, under its roads; the
+    // relief's shading over the picture, softly, so the slopes read.
+    const order = map.getLayersOrder();
+    const over = order[order.indexOf('water') + 1];
+    map.addSource('r-sat', { type: 'raster', tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg'], tileSize: 256, maxzoom: 14 });
+    map.addLayer({ id: 'r-sat', type: 'raster', source: 'r-sat', paint: { 'raster-brightness-min': 0.08, 'raster-contrast': 0.08, 'raster-saturation': 0.25, 'raster-fade-duration': 0 } }, over);
+    map.addLayer({ id: 'r-relief', type: 'hillshade', source: 'relief', paint: { 'hillshade-method': 'igor', 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': 'rgba(0, 0, 0, 0.5)', 'hillshade-highlight-color': 'rgba(255, 255, 255, 0.12)' } }, over);
+    map.setTerrain({ source: 'terrain', exaggeration: 1.5 });
+    map.setSky({ 'sky-color': '#0b100e', 'horizon-color': '#1f2b25', 'fog-color': '#0b100e', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.7, 'fog-ground-blend': 0.35, 'atmosphere-blend': 0 });
+    map.addSource('r-area', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: o.area } } });
+    map.addSource('r-mask', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: maskOf(o.area) } } });
+    map.addLayer({ id: 'r-mask-fill', type: 'fill', source: 'r-mask', paint: { 'fill-color': '#06090a', 'fill-opacity': 0.45 } });
+    map.addLayer({ id: 'r-edge', type: 'line', source: 'r-area', paint: { 'line-color': '#ffd200', 'line-width': 2, 'line-opacity': 0.9 } });
+    // Framed flat, then tilted and stood back a little, so the whole area
+    // stays in the picture with the land beyond it behind.
+    map.fitBounds(boxOf(o.area), { padding: 60, duration: 0, maxZoom: 13.5 });
+    map.jumpTo({ pitch: 55, bearing: -12, zoom: map.getZoom() - 0.35 });
+    await new Promise<void>((r) => {
+      const done = () => (clearTimeout(late), r());
+      const late = setTimeout(done, 30000);
+      map.once('idle', done);
+    });
+    return map.getCanvas().toDataURL('image/jpeg', 0.9);
+  } finally {
+    map.remove();
+    box.remove();
+  }
+}
+
+/** Each map asked for, drawn in turn, its picture handed to `put` as it's
+ *  ready. */
+export async function snapshots(asks: MapAsk[], o: ShotOpts, put: (k: number, url: string) => void) {
+  if (!asks.length) return;
+  const protocol = setUp();
+  const tables = new Map<string, Uint8ClampedArray>();
+  maplibregl.addProtocol('pmvalue', valueProtocol(protocol, (key) => tables.get(key)) as unknown as maplibregl.AddProtocolAction);
+  maplibregl.addProtocol('pmline', lineProtocol() as unknown as maplibregl.AddProtocolAction);
+  const valueUrl = (l: ReportLayer) => {
+    const key = `${abs(l.src)}#own`;
+    if (!tables.has(key)) tables.set(key, ownTable(l));
+    return `pmvalue://${key}`;
+  };
+
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:-10000px;top:0;width:960px;height:640px';
+  document.body.append(box);
+  const map = new maplibregl.Map({
+    container: box,
+    style: studyStyle({ basemap: o.basemap, glyphs: o.glyphs, limit: o.limit, base: 'ecoscapes-light' }),
+    interactive: false,
+    attributionControl: false,
+    pixelRatio: 2,
+    fadeDuration: 0,
+    canvasContextAttributes: { preserveDrawingBuffer: true },
+  });
+  await new Promise((r) => map.once('load', r));
+  const settle = () => new Promise<void>((r) => {
+    const done = () => (clearTimeout(late), r());
+    const late = setTimeout(done, 20000);
+    map.once('idle', done);
+  });
+
+  // The area: everything outside it faded, its edge drawn. The world as one
+  // ring, the area cut out of it (maskOf).
+  map.addSource('r-area', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: o.area } } });
+  map.addSource('r-mask', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: maskOf(o.area) } } });
+  map.addSource('r-study', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: o.study } } });
+  const drawn: string[] = [];
+  const clear = () => {
+    for (const id of drawn.splice(0)) {
+      if (map.getLayer(id)) map.removeLayer(id);
+      if (map.getSource(id)) map.removeSource(id);
+    }
+    for (const id of ['r-mask-fill', 'r-edge', 'r-study-line', 'r-area-fill']) if (map.getLayer(id)) map.removeLayer(id);
+  };
+
+  for (const [k, a] of asks.entries()) {
+    clear();
+    if (a.inset) {
+      map.addLayer({ id: 'r-study-line', type: 'line', source: 'r-study', paint: { 'line-color': '#0b4577', 'line-width': 1.2 } });
+      map.addLayer({ id: 'r-area-fill', type: 'fill', source: 'r-area', paint: { 'fill-color': '#1f75a6', 'fill-opacity': 0.55 } });
+      map.addLayer({ id: 'r-edge', type: 'line', source: 'r-area', paint: { 'line-color': '#0b4577', 'line-width': 2 } });
+      map.fitBounds(boxOf(o.study), { padding: 24, duration: 0 });
+    } else {
+      for (const id of a.layers) {
+        const l = o.layers[id], sid = `r-${id}`;
+        map.addSource(sid, { type: 'raster', url: valueUrl(l), tileSize: 256 });
+        map.addLayer({ id: sid, type: 'raster', source: sid, paint: { 'raster-resampling': 'nearest', 'raster-opacity': 0.9, 'raster-fade-duration': 0 } });
+        drawn.push(sid);
+      }
+      for (const id of a.over) {
+        const l = o.layers[id], sid = `r-over-${id}`;
+        map.addSource(sid, { type: 'raster', tiles: [`pmline://${abs(l.src)}#${id === PROTECTED ? 'hatch' : 'edge'}/{z}/{x}/{y}`], tileSize: 256, minzoom: 6, maxzoom: 12 });
+        map.addLayer({ id: sid, type: 'raster', source: sid, paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } });
+        drawn.push(sid);
+      }
+      map.addLayer({ id: 'r-mask-fill', type: 'fill', source: 'r-mask', paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.72 } });
+      map.addLayer({ id: 'r-edge', type: 'line', source: 'r-area', paint: { 'line-color': '#0b4577', 'line-width': 2.5 } });
+      map.fitBounds(boxOf(o.area), { padding: 40, duration: 0, maxZoom: 15 });
+    }
+    await settle();
+    put(k, map.getCanvas().toDataURL('image/jpeg', 0.9));
+  }
+  map.remove();
+  box.remove();
+}

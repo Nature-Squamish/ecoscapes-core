@@ -1,0 +1,450 @@
+// In short: Reads a story file (markdown) into the steps a story page scrolls
+// through: parts, chapters, sections and closer looks, each with its words and
+// what the map does. Plain text in, plain data out, so the same reading runs
+// when the site is built (Home) and in the browser (the director).
+import { BOUNDARY_NAMES } from './boundary-names';
+import { OUTLINE_LOOK } from './map-stack';
+
+/** Where the camera looks and how; whether the map turns slowly round it once
+ *  there (orbit); and, for a closer look, the spot its ring marks (pin), when
+ *  that isn't the middle of the view. */
+/** A place drawn on the map in place of a pin: its corners, and if wanted a
+ *  label (label:), placed (label-at:; left out, the middle of the area) and
+ *  set as a heading (label-style: heading; left out, a small label). */
+export type Area = { area?: [number, number][]; label?: string; labelAt?: [number, number]; labelStyle?: 'heading';
+  /** In place of corners, a boundary EcoScapes has, by name (area: biosphere-region; boundary-names.ts). */
+  boundary?: string;
+  /** That boundary's outlines, filled in for the page (views.ts). */
+  rings?: [number, number][][];
+  /** The spot inside it a closer look's line goes to. */
+  spot?: [number, number] };
+export type View = Area & { at?: [number, number, number]; pitch?: number; bearing?: number; pin?: [number, number]; orbit?: boolean;
+  /** Which way it turns (orbit: true a): -1 anticlockwise; left out, clockwise. */
+  orbitDir?: -1;
+  /** Its place framed in the middle of the page (centre: true), not of what
+   *  the card leaves clear beside it. */
+  centre?: boolean };
+/** A map: line added to the map so far: one layer a line, then if wanted its
+ *  opacity and a colour scheme (map: habitat-cores 0.85 glacier), and for a
+ *  layer with years the one it shows (map: true-colour 1995; left out, its
+ *  newest); more lines lay more layers over it, the first at the bottom. Kept
+ *  as one string, id/year@opacity~scheme joined by |, which map-stack.ts
+ *  reads; null for none (bare land); false if it can't be read. */
+const MAP_WANTS = '"map:" wants a layer id, then if wanted a year, an opacity from 0 to 1 and a colour scheme (an outline: a line colour like #5fd4d0, then if wanted fill, its colour and how solid, 0 to 1)';
+function mapLine(v: string, before: string | null | undefined): string | null | false {
+  const [id, ...rest] = v.trim().split(/\s+/);
+  const year = rest.find((x) => /^\d{4}$/.test(x)), more = rest.filter((x) => x !== year);
+  if (id === 'none') return null;
+  // An outline's look: a line colour (#5fd4d0) and/or "fill", then the fill's
+  // colour and how solid; kept whole as its look (map-stack.ts reads it).
+  const s = more.findIndex((x) => OUTLINE_LOOK.test(x));
+  const styled = s >= 0 ? more.slice(s) : [];
+  const plain = s >= 0 ? more.slice(0, s) : more;
+  if (styled.some((x) => !/^(#[0-9a-f]{6}|fill|[\d.]+)$/i.test(x)) || styled.filter((x) => x.toLowerCase() === 'fill').length > 1) return false;
+  const nums = plain.filter((x) => /^[\d.]+$/.test(x)), words = plain.filter((x) => !/^[\d.]+$/.test(x));
+  const o = nums.length ? Number(nums[0]) : undefined;
+  if (!id || nums.length > 1 || words.length > 1 || (styled.length && words.length) || (o !== undefined && !(o >= 0 && o <= 1))) return false;
+  const look = styled.length ? styled.join(' ').toLowerCase() : words[0]?.toLowerCase();
+  const one = `${id}${year ? `/${year}` : ''}${o === undefined ? '' : `@${o}`}${look ? `~${look}` : ''}`;
+  return before ? `${before}|${one}` : one;
+}
+/** An area:, label:, label-at: or label-style: line put on `to`; what's
+ *  wrong with it if it can't be read. */
+function areaSetting(to: Area, key: string, v: string): string | null {
+  if (key === 'label') return v.trim() ? ((to.label = v.trim()), null) : '"label:" wants the words to show on the map';
+  if (key === 'label-style') {
+    const o = v.trim().toLowerCase();
+    if (o === 'heading') to.labelStyle = 'heading';
+    else if (o !== 'label') return '"label-style:" wants heading (big and bold) or label (small, as left out)';
+    return null;
+  }
+  if (key === 'label-at') {
+    const p = v.split(',').map(Number);
+    return p.length === 2 && !p.some(isNaN) ? ((to.labelAt = p as [number, number]), null) : '"label-at:" wants longitude, latitude';
+  }
+  const name = v.trim().toLowerCase();
+  if (/^[a-z][\w-]*$/.test(name)) {
+    if (!BOUNDARY_NAMES[name]) return `"area:" wants corners (longitude, latitude; ...) or a boundary: ${Object.keys(BOUNDARY_NAMES).join(', ')}`;
+    delete to.area;
+    to.boundary = name;
+    return null;
+  }
+  const pts = v.split(';').map((x) => x.split(',').map(Number));
+  if (pts.length < 3 || pts.some((p) => p.length !== 2 || p.some(isNaN))) return '"area:" wants three or more corners, each longitude, latitude, with ; between them';
+  to.area = pts as [number, number][];
+  delete to.boundary;
+  return null;
+}
+const AREA_KEYS = ['area', 'label', 'label-at', 'label-style'];
+/** An orbit: line read: on or off, and which way round. "true", "false"
+ *  (yes/no, on/off), then if wanted c or a (clockwise, anticlockwise); a
+ *  way round alone is on. Clockwise: the camera going round the place
+ *  clockwise, seen from above (its bearing growing). Null if it can't be read. */
+export function readOrbit(v: string): { on: boolean; dir?: -1 } | null {
+  const w = v.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const ON = ['true', 'yes', 'on'], OFF = ['false', 'no', 'off'];
+  const CW = ['c', 'cw', 'clockwise'], ACW = ['a', 'acw', 'ccw', 'anticlockwise', 'anti-clockwise', 'counterclockwise'];
+  let on: boolean | undefined, dir: 1 | -1 | undefined;
+  for (const x of w) {
+    if (on === undefined && dir === undefined && (ON.includes(x) || OFF.includes(x))) on = ON.includes(x);
+    else if (dir === undefined && (CW.includes(x) || ACW.includes(x))) dir = CW.includes(x) ? 1 : -1;
+    else return null;
+  }
+  if (on === undefined && dir === undefined) return null;
+  return { on: on ?? true, ...(dir === -1 ? { dir: -1 as const } : {}) };
+}
+/** Whether the arrow keys take a closer look in turn (story: false leaves it to
+ *  its row alone). */
+export type Walked = { story?: boolean;
+  /** Its photos and videos shown large, one by one, as steps of their own
+   *  before the next card (lightbox: true). */
+  lightbox?: boolean;
+  /** A closer look that comes tucked into its dot on the map (tuck: true),
+   *  its words opened from the dot. */
+  tuck?: boolean };
+/** What the documentation says of a part of the story: its heading there, and
+ *  its Context and Relevance paragraphs, as HTML. */
+export type DocWords = { name: string; context: string[]; relevance: string[] };
+/** One step of the scroll: the page's words and what the map does. `map` is
+ *  its layers (map-stack.ts reads them), null for the bare land, undefined to keep
+ *  the one before. */
+export type Step = View & Walked & {
+  kind: 'act' | 'chapter' | 'section' | 'stop';
+  /** Its anchor on the page (#s-1-1-2). */
+  id: string;
+  /** The line its heading is on in the story file, from 1. */
+  line: number;
+  /** What it tells: its ontology concept where the heading names one
+   *  ({#1.1.2}), else a name made from its heading (a stop: its section's). */
+  node: string;
+  name: string;
+  map?: string | null;
+  /** Its chart (chart:): a layer's id, or "yes" for the card's own map,
+   *  then " in view" to count what's on screen rather than the study area.
+   *  Chapters and sections only. */
+  chart?: string;
+  /** What its chart says for this card (chart-desc:), a line or two shown
+   *  with the chart: **bold**, *italic* and links work. */
+  chartDesc?: string;
+  /** Its years (years:): its map played through the years its layers have,
+   *  "yes" for all of them, else the years named ("1985, 2005, 2022"). */
+  years?: string;
+  /** A panorama in place of the map (pano:): a post's 360 (its slug,
+   *  <portal>/ecosite/); the map flies to where it was taken and fades into it.
+   *  Taken from the height the post's drone: line gives, or `height` metres
+   *  above the ground where the story says. */
+  pano?: { id: string; height?: number };
+  /** Paragraphs, as HTML. */
+  text: string[];
+  /** The documentation heading it tells, when the story names one (doc:). */
+  doc?: string;
+  /** The documentation's own words for it (not for a stop). */
+  docs?: DocWords;
+  /** Which act, chapter and section it's in, by index into the steps. A
+   *  closer look's section is the card it belongs to: its section, or its
+   *  chapter when it comes before the chapter's first section. */
+  act: number;
+  chapter: number;
+  section: number;
+  /** A closer look's pinned cards, in order. */
+  pins?: Pinned[];
+  /** A part's own colour (colour:), as a hex code; left out, it takes the
+   *  next of yellow, moss and glacier in turn (shared/story/render.ts). */
+  colour?: string;
+};
+
+/** The colours a part can be given by name (colour: moss), the site's own.
+ *  Any hex code (#3572a8) works as well. */
+export const PART_COLOUR_NAMES: Record<string, string> = { yellow: '#FDD205', moss: '#8FAD3D', glacier: '#8AC3C7', orange: '#F2A33A', white: '#efe7cf' };
+/** A colour: line's value as a hex code, or null if it isn't one. */
+export function partColour(v: string): string | null {
+  const t = v.trim().toLowerCase();
+  if (PART_COLOUR_NAMES[t]) return PART_COLOUR_NAMES[t];
+  return /^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(t) ? t : null;
+}
+/** A closer look's pinned card (#####): its own words on its own spot, seen
+ *  one at a time from the closer look's camera; and if it has one, its own
+ *  map (map:, as a card's; left out, its closer look's). */
+export type Pinned = Area & { name: string; line: number; pin?: [number, number]; map?: string | null; tuck?: boolean; text: string[] };
+/** Something wrong in the file, and the line it's on, from 1. */
+export type Problem = { line: number; message: string };
+
+export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+/** The few bits of markdown the story uses, in a paragraph already escaped. */
+export const inline = (s: string) =>
+  esc(s)
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>')
+    .replace(/\(\((.+?)\)\)/g, '<span class="caption">$1</span>');
+
+/** A caption, ((in double brackets)), on a line of its own: under the photo
+ *  or video just before it (and with it in the lightbox), or else a small
+ *  line of its own. In the middle of a sentence, the words in small type. */
+const CAPTION = /^\(\((.+)\)\)$/;
+const captioned = (fig: string, cap: string) =>
+  fig.lastIndexOf('<figcaption>') > fig.lastIndexOf('<figure')
+    ? fig.replace(/<figcaption>(?!.*<figcaption>)/, `<figcaption><span class="caption">${cap}</span>`)
+    : fig.replace(/<\/figure>$/, `<figcaption><span class="caption">${cap}</span></figcaption></figure>`);
+
+/** A photo or video in a card's words: a paragraph of its own written as a
+ *  markdown image, ![what it shows](file "credit"). A file named alone is in
+ *  the story's media folder (`media`, <portal>/media/stories/<story>/); a path
+ *  from / or a web address is used as it is. An .mp4, .webm, .mov or .m4v is
+ *  a video, shown 16:9 with no controls, playing by itself (muted, on a loop)
+ *  while its card or closer look is open, a click pausing it; anything else a
+ *  photo, which
+ *  opens larger when clicked. */
+const MEDIA = /!\[([^\]]*)\]\(\s*([^)\s]+)(?:\s+"([^"]*)")?\s*\)/g;
+const VIDEO = /\.(mp4|webm|mov|m4v)([?#]|$)/i;
+export function mediaOf(p: string, base = ''): string | null {
+  if (!p.replace(MEDIA, '').trim() && p.trim()) {
+    return [...p.matchAll(MEDIA)]
+      .map(([, alt, src, credit]) => {
+        const url = esc(/^(https?:)?\/\//.test(src) || src.startsWith('/') ? src : `${base}${src}`);
+        const cap = credit ? `<figcaption>${inline(credit)}</figcaption>` : '';
+        return VIDEO.test(src)
+          ? `<figure class="media media-video"><video src="${url}" muted loop playsinline preload="auto"${alt ? ` aria-label="${esc(alt)}"` : ''}></video>${cap}</figure>`
+          : `<figure class="media media-photo"><button type="button" class="media-zoom" aria-label="Show larger${alt ? `: ${esc(alt)}` : ''}"><img src="${url}" alt="${esc(alt)}" loading="lazy" /></button>${cap}</figure>`;
+      })
+      .join('');
+  }
+  return null;
+}
+/** The cards that say display: false, and all under them, left out: their
+ *  lines blanked (the line count kept, so problems give the line in the
+ *  file), as if they weren't written. Kept in the file to come back to. */
+function undisplayed(text: string): string {
+  const lines = text.split('\n');
+  let hideLevel = 0;
+  for (let k = 0; k < lines.length; k++) {
+    const h = lines[k].match(/^(#{1,5})\s/);
+    if (h && hideLevel && h[1].length <= hideLevel) hideLevel = 0;
+    if (h && !hideLevel) {
+      // Its settings: straight under it, up to the first words.
+      for (let j = k + 1; j < lines.length && !/^#{1,5}\s/.test(lines[j]); j++) {
+        if (/^display:\s*(false|no|off)\s*$/i.test(lines[j])) { hideLevel = h[1].length; break; }
+        if (lines[j].trim() && !/^[a-z]+:/.test(lines[j])) break;
+      }
+    }
+    if (hideLevel) lines[k] = '';
+  }
+  return lines.join('\n');
+}
+
+/** A card's paragraphs as HTML: each in a <p>, a photo or video as it is. */
+export const paras = (text: string[]) => text.map((p) => (p.startsWith('<figure') || p.startsWith('<p ') ? p : `<p>${p}</p>`)).join('');
+
+const KIND = ['', 'act', 'chapter', 'section', 'stop'] as const;
+export const slug = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/** The story in `text` as steps, and anything wrong with it. With `known`,
+ *  every heading but a closer look must name a concept it knows ({#1.1.2},
+ *  {#ROOT} for the Introduction), as Home's do; without, the numbers are
+ *  optional and a heading without one tells a name made from its words.
+ *  A line in error is left out and the rest read on. */
+export function parseStory(text: string, known?: (id: string) => boolean, opts: { media?: string } = {}): { steps: Step[]; problems: Problem[] } {
+  // The notes in <!-- --> left out, but their lines kept, so problems give
+  // the line in the file.
+  text = text.replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, ''));
+  text = undisplayed(text);
+  const steps: Step[] = [];
+  const problems: Problem[] = [];
+  const used = new Set<string>();
+  let act = -1, chapter = -1, section = -1;
+  let body: string[] = [];
+  let inBody = false;
+  /** The pinned card being read, if one is: its words go to it, not its closer look. */
+  let pinned: Pinned | null = null;
+  const flush = () => {
+    const s = pinned ?? steps.at(-1);
+    // A blank line starts a new paragraph; a single line break is kept as one
+    // (a writer who breaks a line means it, as in a poem or a list of names).
+    // A caption line goes under the photo or video before it, in its
+    // paragraph or the one before; one with none above is a small line.
+    if (s) {
+      const out: string[] = [];
+      for (const p of body.join('\n').split(/\n\s*\n/)) {
+        const lines: string[] = [];
+        for (const l of p.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean)) {
+          const cap = l.match(CAPTION);
+          const fig = lines.length ? lines.at(-1)! : out.at(-1);
+          if (cap && fig?.startsWith('<figure') && fig.endsWith('</figure>') && !fig.includes('class="caption"')) {
+            if (lines.length) lines[lines.length - 1] = captioned(fig, inline(cap[1]));
+            else out[out.length - 1] = captioned(fig, inline(cap[1]));
+          } else if (cap) lines.push(`<p class="caption">${inline(cap[1])}</p>`);
+          else lines.push(mediaOf(l, opts.media) ?? inline(l));
+        }
+        if (!lines.length) continue;
+        // Photos, videos and caption lines stand alone; words between them
+        // are a paragraph, a single break kept as a <br>.
+        let words: string[] = [];
+        const end = () => { if (words.length) out.push(words.join('<br>')); words = []; };
+        for (const l of lines) {
+          if (l.startsWith('<figure') || l.startsWith('<p ')) { end(); out.push(l); }
+          else words.push(l);
+        }
+        end();
+      }
+      s.text = out;
+    }
+    if (pinned && !pinned.pin && !pinned.area && !pinned.boundary) problems.push({ line: pinned.line, message: `"${pinned.name}" is a pinned card (#####): it wants a "pin:" line (or an "area:")` });
+    body = [];
+    pinned = null;
+  };
+  for (const [n, line] of text.split('\n').entries()) {
+    const problem = (message: string) => problems.push({ line: n + 1, message });
+    // A pinned card: under a closer look, its own spot and words.
+    const p = line.match(/^#####\s+(.*?)\s*$/);
+    if (p) {
+      const look = steps.at(-1);
+      if (look?.kind !== 'stop') {
+        problem(`"${p[1]}" is a pinned card (#####): it goes under a closer look (####)`);
+        continue;
+      }
+      flush();
+      (look.pins ??= []).push((pinned = { name: p[1], line: n + 1, text: [] }));
+      inBody = false;
+      continue;
+    }
+    const h = line.match(/^(#{1,4})\s+(.*?)\s*(?:\{#([\d.]+|ROOT)\})?\s*$/);
+    if (h) {
+      const kind = KIND[h[1].length] as Step['kind'];
+      // A closer look belongs to the card above it: a section, or a chapter
+      // before its first section. Not a part, nor the Introduction's chapters,
+      // which all share one concept (ROOT) and so one list of closer looks.
+      const card = section >= 0 ? section : chapter;
+      if (kind === 'stop' && card < 0) {
+        problem(`"${h[2]}" is a closer look (####): it goes under a chapter (##) or a section (###)`);
+        continue;
+      }
+      if (kind === 'stop' && steps[card].node === 'ROOT') {
+        problem(`"${h[2]}": the Introduction's chapters can't have closer looks`);
+        continue;
+      }
+      let node = h[3] ?? (kind === 'stop' ? steps[card].node : undefined);
+      if (known && !node) {
+        problem(`"${h[2]}" needs its ontology number, like {#1.1.2}`);
+        continue;
+      }
+      if (known && !known(node!)) {
+        problem(`the ontology has no concept ${node}`);
+        continue;
+      }
+      node ??= kind === 'stop' ? `look-${slug(h[2])}` : slug(h[2]) || `step-${n + 1}`;
+      flush();
+      const i = steps.length;
+      if (kind === 'act') (act = i), (chapter = -1), (section = -1);
+      if (kind === 'chapter') (chapter = i), (section = -1);
+      if (kind === 'section') section = i;
+      const own = kind === 'stop' ? card : section;
+      // The Introduction's chapters all tell the ontology's root: named by title.
+      let id = `s-${kind === 'stop' ? `${node}-${slug(h[2])}` : node === 'ROOT' ? slug(h[2]) : node}`.replace(/\./g, '-');
+      while (used.has(id)) id += '-2';
+      used.add(id);
+      steps.push({ kind, id, node, line: n + 1, name: h[2], text: [], act, chapter, section: own });
+      inBody = false;
+      continue;
+    }
+    const s = steps.at(-1);
+    const set = !inBody && s && line.match(/^(map|chart-desc|chart|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|label|label-at|label-style|display|pano):\s*(.*)$/);
+    if (set && pinned) {
+      const [, key, v] = set;
+      const pin = v.split(',').map(Number);
+      if (key === 'map') {
+        const m = mapLine(v, pinned.map);
+        if (m === false) problem(MAP_WANTS);
+        else pinned.map = m;
+      } else if (key === 'tuck') {
+        const o = v.trim().toLowerCase();
+        if (!['true', 'false', 'yes', 'no', 'on', 'off'].includes(o)) problem('"tuck:" wants true or false');
+        else pinned.tuck = ['yes', 'on', 'true'].includes(o);
+      } else if (AREA_KEYS.includes(key)) {
+        const wrong = areaSetting(pinned, key, v);
+        if (wrong) problem(wrong);
+      } else if (key !== 'pin') problem(`"${key}:" doesn't go on a pinned card: it shares its closer look's view, and takes just "pin:" or "area:" (with "label:"), "map:" and "tuck:"`);
+      else if (pin.length !== 2 || pin.some(isNaN)) problem('"pin:" wants longitude, latitude');
+      else pinned.pin = pin as [number, number];
+      continue;
+    }
+    if (set) {
+      const [, key, v] = set;
+      if (key === 'display') {
+        // Shown (true, as when left out); display: false was left out above.
+        if (!['true', 'false', 'yes', 'no', 'on', 'off'].includes(v.trim().toLowerCase())) problem('"display:" wants true or false');
+      } else if (key === 'chart-desc') {
+        if (s.kind !== 'chapter' && s.kind !== 'section') problem('"chart-desc:" goes on a chapter (##) or a section (###), with its "chart:"');
+        else if (!v.trim()) problem('"chart-desc:" wants a line saying what the chart shows here');
+        else s.chartDesc = v.trim();
+      } else if (key === 'chart') {
+        const c = v.trim().match(/^([\w-]+)(\s+in\s+view)?$/i);
+        if (s.kind !== 'chapter' && s.kind !== 'section') problem('"chart:" goes on a chapter (##) or a section (###)');
+        else if (!c) problem('"chart:" wants a layer id (or yes, for the card\'s map), then if wanted "in view"');
+        else s.chart = `${c[1]}${c[2] ? ' in view' : ''}`;
+      } else if (key === 'years') {
+        const y = v.trim().toLowerCase();
+        if (y === 'yes' || y === 'all') s.years = 'yes';
+        else if (/^\d{4}(\s*,\s*\d{4})*$/.test(y)) s.years = y.split(',').map((x) => x.trim()).join(',');
+        else problem('"years:" wants yes (every year its map has) or years, like 1985, 2005, 2022');
+      } else if (key === 'map') {
+        const m = mapLine(v, s.map);
+        if (m === false) problem(MAP_WANTS);
+        else s.map = m;
+      } else if (key === 'doc') s.doc = v.trim();
+      else if (key === 'colour' || key === 'color') {
+        const c = partColour(v);
+        if (s.kind !== 'act') problem('"colour:" goes on a part (#)');
+        else if (!c) problem(`"colour:" wants ${Object.keys(PART_COLOUR_NAMES).join(', ')} or a hex code like #3572a8`);
+        else s.colour = c;
+      }
+      else if (key === 'at') {
+        const at = v.split(',').map(Number);
+        if (at.length !== 3 || at.some(isNaN)) problem('"at:" wants longitude, latitude, zoom');
+        else s.at = at as [number, number, number];
+      } else if (key === 'pano') {
+        const [id, h] = v.trim().split(/\s+/);
+        const height = h === undefined ? undefined : Number(h);
+        if (!id || (height !== undefined && !(height >= 0))) problem('"pano:" wants a post\'s name (its file in the portal\'s ecosite/ folder), then if wanted the height it was taken from, in metres above the ground');
+        else s.pano = { id, ...(height !== undefined ? { height } : {}) };
+      } else if (key === 'orbit') {
+        const o = readOrbit(v);
+        if (!o) problem('"orbit:" wants true or false, and if it turns, c or a for clockwise or anticlockwise (orbit: true a)');
+        else (s.orbit = o.on), o.dir && (s.orbitDir = o.dir);
+      } else if (key === 'story' || key === 'centre' || key === 'center' || key === 'lightbox' || key === 'tuck') {
+        const o = v.trim().toLowerCase();
+        // true or false (yes and no read the same, as older files have them).
+        if (!['true', 'false', 'yes', 'no', 'on', 'off'].includes(o)) problem(`"${key}:" wants true or false`);
+        else if (key === 'story' && s.kind !== 'stop') problem('"story:" is for a closer look (####)');
+        else if (key === 'tuck' && s.kind !== 'stop') problem('"tuck:" is for a closer look (####) or a pinned card (#####)');
+        else s[key === 'center' ? 'centre' : (key as 'story' | 'centre' | 'lightbox' | 'tuck')] = ['yes', 'on', 'true'].includes(o);
+      } else if (key === 'pin') {
+        const pin = v.split(',').map(Number);
+        if (pin.length !== 2 || pin.some(isNaN)) problem('"pin:" wants longitude, latitude');
+        else s.pin = pin as [number, number];
+      } else if (AREA_KEYS.includes(key)) {
+        const wrong = s.kind === 'act' ? `"${key}:" doesn't go on a part's title: an area goes on a chapter, section, closer look or pinned card` : areaSetting(s, key, v);
+        if (wrong) problem(wrong);
+      } else s[key as 'pitch' | 'bearing'] = Number(v);
+      continue;
+    }
+    if (line.trim()) inBody = true;
+    body.push(line);
+  }
+  flush();
+  return { steps, problems };
+}
+
+/** A story's name, from a `title:` line above its first heading, if it has
+ *  one (the director writes it there when the story is downloaded). */
+export function storyTitle(text: string) {
+  const top = text.replace(/<!--[\s\S]*?-->/g, '').split(/^#{1,4}\s/m)[0];
+  return top.match(/^title:\s*(.+?)\s*$/m)?.[1] ?? null;
+}
+
+/** The story with its name in a `title:` line at the top: the one it has
+ *  replaced, or a new one put first. */
+export function withTitle(text: string, name: string) {
+  const line = `title: ${name}`;
+  if (storyTitle(text) !== null) return text.replace(/^title:.*$/m, line);
+  return `${line}\n\n${text}`;
+}

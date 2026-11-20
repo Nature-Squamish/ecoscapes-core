@@ -1,0 +1,228 @@
+// In short: The inspector (what's at a place), the ruler, and ?pick for choosing pin points.
+/** The Map's page, part 15 of 19: the inspector, the ruler, picking points.
+ *
+ *  One of the modules map/MapPage.astro's script is made of (map/page/index.ts
+ *  lists them, and why their order matters). Each has what it shares marked
+ *  `export`, and names what it uses of the others below. */
+// Runs after this one: keep it the first import (see ./index.ts).
+import { here, locate, place, placing, say, spoof, spoofing, toast } from './here';
+import * as maplibregl from 'maplibre-gl';
+import { esc } from '../../shared/lib/save';
+import { measureTool } from '../lib/measure';
+import { el, type LngLat } from './setup';
+import { areaClose, measureParam, saveAddress, setMeasureParam } from './colours';
+import { map } from './address';
+import { closeSheet, sheetFor } from './legend';
+import { setFollowing } from './follow';
+import { search } from './landing';
+import { lookChanged, setLookChanged, setTag, setTagShown, tag, tagShown, updateHere } from './under-you';
+import { showSave } from './save';
+
+// ---- The inspector ---------------------------------------------------------
+// Plain version: Tap the map to drop a pin and read what's at that spot,
+// instead of where you are.
+// On, a tap on the map drops a pin -- the next tap moves it, and it can be
+// dragged -- and the tag reads what is at the pin rather than where you
+// are, marked with a pin of its own; the card it opens is "At the pin".
+// The map stops following you meanwhile. Off (the button again, or
+// Escape), the pin goes and the tag is yours again.
+export let probe: LngLat | null = null;
+let probePin: maplibregl.Marker | null = null;
+export let inspecting = false;
+const inspectBtn = document.getElementById('inspect-btn')!;
+const setProbe = (at: LngLat | null) => {
+  probe = at;
+  if (at) {
+    if (!probePin) {
+      const pinEl = document.createElement('div');
+      pinEl.className = 'probe-pin';
+      pinEl.setAttribute('aria-label', 'The pin');
+      pinEl.innerHTML =
+        `<svg viewBox="0 0 30 40" aria-hidden="true"><path d="M15 39s13-12.2 13-23.5a13 13 0 10-26 0C2 26.8 15 39 15 39z" fill="var(--accent)" stroke="var(--bg)" stroke-width="2" />` +
+        `<circle cx="15" cy="15.5" r="5" fill="var(--bg)" /></svg>`;
+      probePin = new maplibregl.Marker({ element: pinEl, anchor: 'bottom', draggable: true });
+      // Dragged, the tag keeps up; what is there is read once let go.
+      probePin.on('drag', () => {
+        const { lng, lat } = probePin!.getLngLat();
+        probe = [lng, lat];
+        tag?.setLngLat(probe);
+      });
+      probePin.on('dragend', () => {
+        const { lng, lat } = probePin!.getLngLat();
+        setProbe([lng, lat]);
+      });
+    }
+    probePin.setLngLat(at).addTo(map);
+    setFollowing(false);
+  } else probePin?.remove();
+  setLookChanged(true);
+  if (probe ?? here) updateHere();
+  else {
+    tag?.remove();
+    setTag(null);
+    setTagShown(false);
+  }
+};
+export const inspect = (on: boolean) => {
+  if (on) ruler.stop();
+  inspecting = on;
+  inspectBtn.setAttribute('aria-pressed', String(on));
+  el.classList.toggle('inspecting', on);
+  if (on) say('Tap the map to drop a pin and see what is there.');
+  else {
+    toast.hidden = true;
+    setProbe(null);
+    if (sheetFor === 'here') closeSheet();
+  }
+};
+inspectBtn.addEventListener('click', () => inspect(!inspecting));
+// ---- The ruler -------------------------------------------------------------
+// Plain version: Measure: click points on the map for the distance along
+// them (lib/measure.ts). It and the inspector, and drawing an area, each
+// put the others away, as all three take the map's clicks.
+export const ruler = measureTool(map, document.getElementById('measure-btn')!, {
+  say: (t) => (t ? say(t) : void (toast.hidden = true)),
+  changed: saveAddress,
+  opening: () => {
+    if (inspecting) inspect(false);
+    areaClose();
+    search.close();
+    showSave(false);
+  },
+});
+setMeasureParam(ruler.param);
+ruler.load(new URLSearchParams(location.hash.slice(1)).get('measure'));
+map.on('click', (e) => {
+  if (!inspecting) return;
+  toast.hidden = true;
+  setProbe([e.lngLat.lng, e.lngLat.lat]);
+});
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && inspecting) inspect(false);
+});
+
+// ---- ?pick: points for pins -----------------------------------------------
+// Plain version: A working tool for me (add ?pick). Click the map to collect
+// points for stories' pins.
+// Each click on the map (while picking is on) drops a numbered dot, which
+// can be dragged, and lists it with a name to give it; "Where I am" adds
+// your own position, for standing on the spot. The list is written out as
+// it pastes above a story's first heading (its `pin:` lines), and kept in this
+// browser, so a reload in the field loses nothing.
+if (new URLSearchParams(location.search).has('pick')) {
+  type Pick = { title: string; lat: number; lng: number };
+  const KEPT = 'map-pick';
+  let picks: Pick[] = [];
+  try {
+    picks = JSON.parse(localStorage.getItem(KEPT) ?? '[]');
+  } catch {}
+  let picking = true;
+  const dots: maplibregl.Marker[] = [];
+  const panel = document.createElement('div');
+  panel.className = 'pick-panel';
+  el.parentElement!.append(panel);
+  const r5 = (v: number) => Math.round(v * 1e5) / 1e5;
+  const keep = () => {
+    try {
+      localStorage.setItem(KEPT, JSON.stringify(picks));
+    } catch {}
+  };
+  const yaml = () =>
+    picks.length
+      ? picks.map((p, i) => `pin: ${p.lng}, ${p.lat}\npin-title: ${p.title || `Point ${i + 1}`}\npin-text: \n`).join('\n')
+      : '';
+  const writeOut = () => {
+    const out = panel.querySelector<HTMLTextAreaElement>('textarea');
+    if (out) out.value = yaml();
+    keep();
+  };
+  const render = () => {
+    for (const d of dots.splice(0)) d.remove();
+    picks.forEach((p, i) => {
+      const dot = document.createElement('div');
+      dot.className = 'pick-dot';
+      dot.textContent = String(i + 1);
+      const m = new maplibregl.Marker({ element: dot, draggable: true }).setLngLat([p.lng, p.lat]).addTo(map);
+      m.on('dragend', () => {
+        const { lng, lat } = m.getLngLat();
+        Object.assign(p, { lng: r5(lng), lat: r5(lat) });
+        render();
+      });
+      dots.push(m);
+    });
+    panel.innerHTML =
+      `<div class="pick-head"><b>Points</b><button type="button" data-a="on" aria-pressed="${picking}">${picking ? 'Picking: click the map' : 'Picking off'}</button></div>` +
+      picks
+        .map(
+          (p, i) =>
+            `<div class="pick-row" data-i="${i}"><b>${i + 1}</b><input type="text" value="${esc(p.title)}" placeholder="Point ${i + 1}" aria-label="Name of point ${i + 1}" />` +
+            `<button type="button" data-a="drop" aria-label="Remove point ${i + 1}">×</button><small>${p.lat}, ${p.lng}</small></div>`,
+        )
+        .join('') +
+      `<div class="pick-tools"><button type="button" data-a="here"${here ? '' : ' disabled'}>+ Where I am</button><button type="button" data-a="copy"${picks.length ? '' : ' disabled'}>Copy</button><button type="button" data-a="clear"${picks.length ? '' : ' disabled'}>Clear</button></div>` +
+      (picks.length ? `<textarea readonly aria-label="The points, to paste in"></textarea>` : '<span>Click the map to add a point. Drag a dot to move it.</span>');
+    writeOut();
+  };
+  const add = (lng: number, lat: number) => {
+    picks.push({ title: '', lat: r5(lat), lng: r5(lng) });
+    render();
+  };
+  map.on('click', (e) => {
+    if (!picking || placing || inspecting) return;
+    add(e.lngLat.lng, e.lngLat.lat);
+  });
+  panel.addEventListener('input', (e) => {
+    const row = (e.target as HTMLElement).closest<HTMLElement>('.pick-row');
+    if (!row) return;
+    picks[Number(row.dataset.i)].title = (e.target as HTMLInputElement).value;
+    writeOut();
+  });
+  panel.addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-a]');
+    if (!b) return;
+    const a = b.dataset.a;
+    if (a === 'on') picking = !picking;
+    else if (a === 'drop') picks.splice(Number(b.closest<HTMLElement>('.pick-row')!.dataset.i), 1);
+    else if (a === 'here' && here) add(here[0], here[1]);
+    else if (a === 'clear' && confirm('Clear all the points?')) picks = [];
+    else if (a === 'copy') {
+      const out = panel.querySelector<HTMLTextAreaElement>('textarea')!;
+      try {
+        await navigator.clipboard.writeText(out.value);
+        say('Copied.');
+      } catch {
+        out.select();
+        say('Selected: copy it from the box.');
+      }
+      return;
+    }
+    render();
+  });
+  // "Where I am" comes on once there is a fix.
+  const hereWait = setInterval(() => {
+    if (!here) return;
+    clearInterval(hereWait);
+    render();
+  }, 1000);
+  render();
+}
+
+// Asked for on arrival, since being placed on the map is the point of it --
+// unless the answer is already no, in which case the button is there.
+(async () => {
+  // Not before the rest of this script has run: placing you reaches the
+  // tag, which is set up further down. The real
+  // position is always a wait away; the ?at one is not.
+  await Promise.resolve();
+  if (spoofing) {
+    if (spoof) place(spoof);
+    return;
+  }
+  try {
+    const status = await navigator.permissions?.query({ name: 'geolocation' });
+    if (status?.state === 'denied') return;
+  } catch {
+    /* no Permissions API (older Safari): ask anyway */
+  }
+  locate();
+})();

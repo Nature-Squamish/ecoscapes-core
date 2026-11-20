@@ -1,0 +1,49 @@
+# build output
+dist/
+# generated types
+.astro/
+
+# dependencies
+node_modules/
+
+# logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+
+# environment variables
+.env
+.env.production
+
+# macOS-specific files
+.DS_Store
+
+# jetbrains setting folder
+.idea/
+
+# The TerrAdapt login the old screenshot tool kept
+posts/tools/.terradapt-auth.json
+
+# Local copies of the map files (served from R2) and working files kept here
+public/tiles/*.pmtiles
+public/tiles/dst/
+public/tiles/ecoscapes/
+public/tiles/values/
+public/tiles/outlines/
+public/tiles/layers/
+poster.afpub
+poster-gemini.pdf
+transcript.md
+
+# Scripts and files no longer used, kept locally only
+archive [pending delete]/
+
+# the data authors' working sheet of links between the layers (a copy): read by
+# the data authors' old links sheet, not published.
+map/tools/scm/*.xlsx
+
+# Python bytecode
+__pycache__/

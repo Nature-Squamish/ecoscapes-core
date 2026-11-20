@@ -1,0 +1,39 @@
+// In short: The portal this site is built for, as the pages see it. Its folder
+// is named at build time (shared/portal-dir.mjs); a file in it is imported as
+// '@portal/<file>', or read off disk with portalFile().
+import { resolve } from 'node:path';
+
+/** The portal folder, from the repo (portals/example unless PORTAL_DIR
+ *  says otherwise), set at build time by astro.config.mjs. */
+export const PORTAL_DIR: string = __PORTAL_DIR__;
+
+/** A file in the portal: as a path from the repo, for messages. */
+export const portalRel = (file: string) => `${PORTAL_DIR}/${file}`;
+/** A file in the portal: as an absolute path, for reading. */
+export const portalFile = (file: string) => resolve(PORTAL_DIR, file);
+
+export { portalHas, portalText } from '../tools/portal-files.mjs';
+import { portalHas } from '../tools/portal-files.mjs';
+
+/** Whether the portal has a Home: its own story at /, as Nature Squamish's
+ *  does. Without one the Map is the first page. */
+export const HAS_HOME = portalHas('home.md');
+
+export { MODULES, modulesOn, on } from '../modules.mjs';
+import { on } from '../modules.mjs';
+
+/** The Director, where stories are written: part of EcoTours, and there too
+ *  for a portal with a Home of its own to write. */
+export const DIRECTOR = on('ecotour') || HAS_HOME;
+
+import { asset } from './paths';
+import { MODULES } from '../modules.mjs';
+/** A module's address, or a page in it ('ecosite', 'feather-park-01/'), with
+ *  the site's base path. Ask on() first: this doesn't. */
+export const moduleHref = (id: keyof typeof MODULES, rest = '') => asset(`${MODULES[id].path}${rest}`);
+
+import { portalLogo } from '../brand/brand.mjs';
+/** The portal's own logo (portal.md's brand: logo:), or null. */
+export const OWN_LOGO: string | null = portalLogo();
+/** The logo for a dark page: the portal's, else EcoScapes's white one. */
+export const LOGO = OWN_LOGO ?? asset('/img/ecoscapes-logo-white.png');

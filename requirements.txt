@@ -1,0 +1,7 @@
+# The Python the tools in */tools/ need: pip install -r requirements.txt
+# They also need GDAL and pmtiles on the PATH: brew install gdal pmtiles
+numpy
+pillow
+rich
+openpyxl
+pyyaml

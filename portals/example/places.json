@@ -1,0 +1,20 @@
+{
+  "towns": [
+    [
+      "Squamish",
+      -123.156,
+      49.702
+    ],
+    [
+      "Brackendale",
+      -123.157,
+      49.771
+    ],
+    [
+      "Britannia Beach",
+      -123.203,
+      49.625
+    ]
+  ],
+  "landmarks": []
+}

@@ -1,0 +1,1611 @@
+---
+// In short: The director, where stories are written. The story file in an
+// editor down the right, the story itself beside it as readers will see it,
+// its words changed in place as they're typed, its maps and views redrawn
+// a moment after (or on Redraw, with auto off), kept on the card being
+// worked on.
+// Tabs for the layers and colour schemes a card's map can use. The file is
+// kept in this browser as it's written (and a few earlier versions), and
+// downloaded to go into the repo; a file can be opened to carry on.
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import Shell from '../shared/layouts/Shell.astro';
+import { asset } from '../shared/lib/paths';
+import { LAYERS, mapLayers, OUTLINES } from '../shared/lib/layers';
+import { COLOUR_SETS, PALETTES, rgb } from '../shared/lib/palettes';
+import themes from '@portal/themes.json';
+import { STORY_FILE } from '../portal/lib/story';
+import { HAS_HOME } from '../shared/lib/portal';
+import { listPostStories, listStories } from '../shared/story/files';
+
+const homeStory = HAS_HOME ? readFileSync(resolve(STORY_FILE), 'utf8') : '';
+const drawable = new Set(mapLayers().map((l) => l.id));
+/** Every layer a story can show, under its documentation chapter and section. */
+const layers = LAYERS.filter((e) => e.map && drawable.has(e.id)).map((e) => {
+  const theme = themes.find((t) => t.id === e.map!.theme);
+  return { id: e.id, name: e.name, chapter: theme?.name ?? 'Other', section: theme?.subthemes.find((x) => x.id === e.map!.subtheme)?.name ?? '', years: e.series?.at ?? [], outline: false, colour: '' };
+}).concat(
+  // The outlines (<portal>/outlines.json): edges laid over any layer.
+  OUTLINES.map((o) => ({ id: o.id, name: o.name, chapter: 'Outlines', section: themes.find((t) => t.id === o.theme)?.subthemes.find((x) => x.id === o.subtheme)?.name ?? '', years: [], outline: true, colour: o.colour })),
+);
+const chapters = [...new Set(layers.map((l) => l.chapter))];
+/** The stories the site has, to open and carry on with: Home's, each in
+ *  <portal>/ecotour/, then the posts' (<portal>/ecosite/stories/). */
+const stories = [
+  ...(HAS_HOME ? [{ name: 'Home', file: STORY_FILE, text: homeStory }] : []),
+  ...listStories().map((s) => ({ name: s.name, file: s.file, text: s.text })),
+  ...listPostStories().map((s) => ({ name: `Post: ${s.name}`, file: s.file, text: s.text })),
+];
+/** The colour schemes a layer can be drawn in, for the Build tab's lists. */
+const schemes = [...PALETTES.map((p) => ({ id: p.id, name: p.name, set: false })), ...COLOUR_SETS.map((c) => ({ id: c.id, name: c.name, set: true }))];
+const config = { hasHome: HAS_HOME, stories, preview: asset('/director/preview/'), layers: layers.map((l) => ({ id: l.id, name: l.name, chapter: l.chapter, years: l.years, ...(l.outline ? { outline: true, colour: l.colour } : {}) })), schemes };
+---
+<Shell title="Story Director" description="Write and preview EcoScapes stories." noindex bodyClass="director">
+  <div class="app" id="app" data-config={JSON.stringify(config)}>
+    <!-- The story as readers will see it: the one showing, and the next
+         drawn behind it until its map is in. -->
+    <div class="stage" id="stage"></div>
+
+    <aside class="panel" id="panel" aria-label="Story director">
+      <header class="top">
+        <input class="name" id="name" aria-label="Story name" spellcheck="false" />
+        <div class="file">
+          <button type="button" data-file="new" title="Start a new story">New</button>
+          <button type="button" data-file="open" title="Open a story file from your computer">Open…</button>
+          <select id="site-stories" aria-label="Open one of the site's stories" title="Open one of the site's stories, as it is in the repo">
+            <option value="">Site stories…</option>
+            {stories.map((st, k) => <option value={k}>{st.name} ({st.file})</option>)}
+          </select>
+          <button type="button" class="push" data-file="preview" title="Open the story on its own, full screen, in a new tab">Preview</button>
+          <button type="button" class="primary" data-file="download" title="Download the story file">Download</button>
+          <input type="file" id="open" accept=".md,text/markdown,text/plain" hidden />
+        </div>
+      </header>
+      <nav class="tabs" role="tablist" aria-label="Director">
+        <button type="button" role="tab" data-tab="build" aria-selected="true">Build <kbd>B</kbd></button>
+        <button type="button" role="tab" data-tab="story" aria-selected="false">Story file <kbd>D</kbd></button>
+        <button type="button" role="tab" data-tab="layers" aria-selected="false">Layers <kbd>L</kbd></button>
+        <button type="button" role="tab" data-tab="palettes" aria-selected="false">Palettes <kbd>P</kbd></button>
+      </nav>
+
+      <!-- The story as a list of its cards, and the one picked as a form:
+           each change made to the story file (the Story file tab), which
+           stays the one copy. -->
+      <section class="tab" data-for="build">
+        <div class="outline" id="outline" role="listbox" aria-label="The story's cards"></div>
+        <div class="adder" id="adder">
+          <span>Add</span>
+          <button type="button" data-add="part">Part</button>
+          <button type="button" data-add="chapter">Chapter</button>
+          <button type="button" data-add="section">Section</button>
+          <button type="button" data-add="look" title="Add a closer look">Closer</button>
+          <button type="button" data-add="pinned" title="Add a pinned card">Pinned</button>
+          <button type="button" class="dup" data-dup title="Add a copy of the card picked, straight after it">Duplicate</button>
+        </div>
+        <div class="form" id="card-form"></div>
+      </section>
+
+      <section class="tab" data-for="story" hidden>
+        <div class="editor" id="editor"></div>
+      </section>
+
+      <div class="under">
+        <!-- Words go into the preview as they're typed; a change to a map,
+             a view or the cards redraws it, by itself or on Redraw. -->
+        <div class="redraw" id="redraw">
+          <span class="redraw-state" aria-live="polite"></span>
+          <label title="Redraw the preview by itself after a change to a map, view or card. Off: only on Redraw."><input type="checkbox" id="auto-redraw" /> Auto</label>
+          <button type="button" data-redraw title="Redraw the preview with the story as it is now (⌘↵ or Ctrl+Enter)">Redraw <kbd>⌘↵</kbd></button>
+        </div>
+        <details class="problems" id="problems" hidden>
+          <summary></summary>
+          <ul></ul>
+        </details>
+        <!-- Director mode: the camera pointed by hand in the preview, then its
+             view put on the card it shows. -->
+        <div class="direct" id="direct" aria-label="Director mode">
+          <div class="dir-off">
+            <button type="button" data-d="on">Frame the view</button>
+            <span>Drag, tilt and turn the map, then put the view on its card.</span>
+          </div>
+          <div class="dir-on" hidden>
+            <div class="dir-top"><b>Director</b><span class="dir-where"></span></div>
+            <pre class="dir-view"></pre>
+            <div class="dir-tools">
+              <button type="button" class="primary" data-dir="use" title="Put this view on the card the preview shows">Use in story</button>
+              <button type="button" data-dir="copy" title="Copy the view's lines">Copy</button>
+              <span class="sep"></span>
+              <button type="button" data-dir="tilt-" title="Tilt less">Tilt −</button>
+              <button type="button" data-dir="tilt+" title="Tilt more">Tilt +</button>
+              <button type="button" data-dir="turn-" title="Turn left">⟲ Turn</button>
+              <button type="button" data-dir="turn+" title="Turn right">Turn ⟳</button>
+              <button type="button" data-dir="north" title="North up">N</button>
+              <span class="sep"></span>
+              <button type="button" data-dir="unpin" title="Take the pin away (click the map to pin a spot; drag the pin to move it)">Clear pin</button>
+              <button type="button" data-dir="reset" title="Back to the view the story has now">Reset</button>
+              <button type="button" data-dir="exit" title="Stop directing (X)">Done</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <section class="tab" data-for="layers" hidden>
+        <p class="hint">Click <b>Set</b> to show a layer on the card the cursor is in, or <b>Add</b> to lay it over the card's map.</p>
+        <input type="search" class="filter" id="layer-filter" placeholder="Filter by name, id or chapter" aria-label="Filter the layers" />
+        <div class="list" id="layer-list">
+          {chapters.map((ch) => (
+            <div class="group" data-group>
+              <h4>{ch}</h4>
+              {layers.filter((l) => l.chapter === ch).map((l) => (
+                <div class="row" data-find={`${l.id} ${l.name} ${l.chapter} ${l.section}`.toLowerCase()}>
+                  <div class="what"><b>{l.name}</b><code>{l.id}</code>{(l.section || l.years.length > 0) && <small>{[l.section, l.years.length ? `years ${l.years.join(', ')}` : ''].filter(Boolean).join(' · ')}</small>}</div>
+                  <button type="button" data-layer={l.id} data-mode="set">Set</button>
+                  <button type="button" data-layer={l.id} data-mode="add">Add</button>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section class="tab" data-for="palettes" hidden>
+        <p class="hint">Colours the top layer of the card the cursor is in. Ramps suit layers that score from low to high; sets suit layers of categories.</p>
+        <h4>Ramps</h4>
+        <div class="list">
+          {PALETTES.map((p) => (
+            <div class="row">
+              <span class="ramp" style={`background:linear-gradient(to right, ${p.stops.map(rgb).join(', ')})`}></span>
+              <div class="what"><b>{p.name}</b><code>{p.id}</code></div>
+              <button type="button" data-scheme={p.id}>Use</button>
+            </div>
+          ))}
+        </div>
+        <h4>Sets</h4>
+        <div class="list">
+          {COLOUR_SETS.map((c) => (
+            <div class="row">
+              <span class="dots">{c.colours.map((k) => <i style={`background:${k}`}></i>)}</span>
+              <div class="what"><b>{c.name}</b><code>{c.id}</code></div>
+              <button type="button" data-scheme={c.id}>Use</button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <footer class="status">
+        <span id="saved">Not saved yet</span>
+        <select id="versions" aria-label="Earlier versions"><option value="">Earlier versions…</option></select>
+      </footer>
+      <p class="note" id="note" role="status" hidden></p>
+    </aside>
+    <button type="button" class="show-panel" id="show-panel" hidden>Build <kbd>B</kbd></button>
+  </div>
+</Shell>
+
+<style is:global>
+  :root {
+    /* The portal's brand (--brand-*, from <portal>/portal.md); the glacier
+       and moss are the story's own, as the parts are. */
+    --d-bg: var(--brand-bg); --d-panel: var(--brand-raised); --d-line: rgba(255, 255, 255, 0.12); --d-ink: var(--brand-ink); --d-dim: var(--brand-ink-dim);
+    --d-gold: var(--brand-accent); --d-blue: #8AC3C7; --d-moss: #8FAD3D; --d-panel-w: 520px;
+  }
+  body.director { margin: 0; overflow: hidden; background: var(--d-bg); color: var(--d-ink); font: 400 14px/1.5 var(--brand-font); }
+  body.director .app { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--d-panel-w); }
+  body.director .app.bare { grid-template-columns: minmax(0, 1fr) 0; }
+  body.director .stage { position: relative; min-width: 0; background: #000; }
+  body.director .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #0b100e; }
+  body.director .stage iframe.next { visibility: hidden; }
+  body.director .panel { min-width: 0; display: flex; flex-direction: column; background: var(--d-panel); border-left: 1px solid var(--d-line); overflow: hidden; }
+  body.director .app.bare .panel { visibility: hidden; }
+  body.director .top { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 12px; border-bottom: 1px solid var(--d-line); }
+  body.director .name { width: 100%; box-sizing: border-box; padding: 4px 0; border: 0; border-bottom: 1px solid transparent; background: none; color: var(--d-ink); font: 700 20px/1.3 var(--brand-font); }
+  body.director .name:focus { outline: none; border-bottom-color: var(--d-gold); }
+  /* One line: the site stories list takes what the buttons leave. */
+  body.director .file { display: flex; gap: 6px; }
+  body.director .file button { flex: none; }
+  body.director button { font: 600 12px/1 var(--brand-font); color: var(--d-ink); cursor: pointer; }
+  body.director .file button, body.director .row button, body.director .show-panel {
+    height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.04);
+  }
+  body.director .file button:hover, body.director .row button:hover { background: rgba(255, 255, 255, 0.1); }
+  body.director .file .push { margin-left: 4px; }
+  body.director .file select { flex: 1 1 0; min-width: 0; height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.04); color: var(--d-ink); font: 600 12px var(--brand-font); cursor: pointer; }
+  body.director .file select option { background: var(--d-panel); }
+  body.director .file .primary { background: var(--d-gold); border-color: var(--d-gold); color: #0b100e; }
+  body.director button:focus-visible, body.director input:focus-visible, body.director select:focus-visible { outline: 2px solid var(--d-gold); outline-offset: 2px; }
+  body.director .tabs { display: flex; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--d-line); }
+  body.director .tabs button { display: flex; align-items: center; gap: 8px; padding: 12px 10px 10px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--d-dim); font-size: 13px; }
+  body.director .tabs button[aria-selected="true"] { color: var(--d-ink); border-bottom-color: var(--d-gold); }
+  body.director kbd { padding: 1px 5px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.2); font: 600 10px/1.4 var(--brand-font); color: var(--d-dim); }
+  body.director .tab { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  body.director .tab[hidden] { display: none; }
+  body.director .editor { flex: 1; min-height: 0; overflow: hidden; }
+  body.director .editor .cm-editor { height: 100%; }
+  body.director .problems { flex: none; max-height: 30%; overflow-y: auto; border-top: 1px solid var(--d-line); background: rgba(242, 163, 58, 0.08); }
+  body.director .problems summary { padding: 8px 16px; color: #F2A33A; font-weight: 600; cursor: pointer; }
+  body.director .problems ul { margin: 0; padding: 0 0 8px; list-style: none; }
+  body.director .problems li button { display: block; width: 100%; padding: 4px 16px; border: 0; background: none; text-align: left; font: 400 12.5px/1.45 var(--brand-font); color: var(--d-ink); }
+  body.director .problems li button:hover { background: rgba(255, 255, 255, 0.06); }
+  body.director .problems li b { color: #F2A33A; font-weight: 600; margin-right: 8px; }
+  body.director .under { flex: none; display: flex; flex-direction: column; max-height: 45%; }
+  body.director .outline { flex: 0 1 auto; max-height: 38%; min-height: 120px; overflow-y: auto; padding: 8px 8px 4px; border-bottom: 1px solid var(--d-line); scrollbar-width: thin; }
+  body.director .oc { display: flex; align-items: center; gap: 6px; width: 100%; padding: 5px 8px 5px calc(2px + var(--lvl) * 16px); border: 0; border-radius: 6px; background: none; text-align: left; color: var(--d-ink); font: 400 13px/1.3 var(--brand-font); cursor: pointer; }
+  body.director .oc.dragging { opacity: 0.4; }
+  body.director .oc.off .nm { opacity: 0.45; text-decoration: line-through; }
+  body.director .oc.drop-before { box-shadow: inset 0 2px 0 var(--d-gold); }
+  body.director .oc.drop-after { box-shadow: inset 0 -2px 0 var(--d-gold); }
+  body.director .oc.drop-no { cursor: no-drop; background: rgba(255, 80, 80, 0.08); }
+  body.director .oc:hover { background: rgba(255, 255, 255, 0.05); }
+  body.director .oc[aria-selected="true"] { background: rgba(var(--brand-accent-rgb), 0.14); box-shadow: inset 3px 0 0 var(--d-gold); }
+  body.director .oc .k { flex: none; width: 18px; font: 700 10px/1 var(--brand-font); color: var(--d-dim); text-align: center; }
+  body.director .oc.part { font-weight: 700; color: var(--d-gold); }
+  body.director .oc.chapter { font-weight: 600; }
+  body.director .oc.look .k, body.director .oc.pinned .k { color: var(--d-moss); }
+  body.director .oc .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.director .oc .chev { flex: none; display: grid; place-items: center; width: 18px; height: 18px; margin-right: -4px; border-radius: 4px; color: var(--d-dim); }
+  body.director .oc .chev[data-chev]:hover { background: rgba(255, 255, 255, 0.1); color: var(--d-ink); }
+  body.director .oc .chev svg { transition: transform 0.12s; }
+  body.director .oc .chev.open svg { transform: rotate(90deg); }
+  body.director .oc .kids { flex: none; padding: 1px 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: var(--d-dim); font: 600 10px/1.4 var(--brand-font); }
+  body.director .oc .here { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--d-blue); visibility: hidden; }
+  body.director .oc.shown .here { visibility: visible; }
+  body.director .adder { flex: none; display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--d-line); font-size: 12px; color: var(--d-dim); }
+  body.director .adder button { flex: none; height: 26px; padding: 0 8px; font-size: 11.5px; white-space: nowrap; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.04); }
+  body.director .form .btn { height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.04); }
+  body.director .adder button:hover:not(:disabled), body.director .form .btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
+  body.director .adder .dup { margin-left: auto; }
+  body.director .adder button:disabled { opacity: 0.35; cursor: default; }
+  body.director .form { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 20px; scrollbar-width: thin; }
+  body.director .form .head { display: flex; align-items: center; gap: 6px; margin: 10px 0 6px; }
+  body.director .form .head b { flex: 1; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--d-gold); }
+  body.director .form .btn.danger:hover { background: rgba(230, 80, 60, 0.25); border-color: rgba(230, 80, 60, 0.6); }
+  body.director .form label.f { display: block; margin: 12px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--d-dim); }
+  body.director .form small { display: block; margin-top: 4px; color: var(--d-dim); font-size: 11.5px; line-height: 1.4; }
+  body.director .form input[type="text"], body.director .form textarea, body.director .form select {
+    width: 100%; box-sizing: border-box; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--d-line); background: rgba(255, 255, 255, 0.04); color: var(--d-ink); font: 400 13px/1.45 var(--brand-font);
+  }
+  body.director .form select option, body.director .form select optgroup { background: var(--d-panel); }
+  body.director .form textarea { min-height: 120px; resize: vertical; }
+  body.director .form input.name { font-weight: 600; font-size: 15px; }
+  body.director .form :is(input, textarea, select):focus { outline: none; border-color: var(--d-gold); }
+  body.director .layer { display: grid; grid-template-columns: 1fr auto; gap: 6px; padding: 8px; margin-bottom: 6px; border-radius: 8px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--d-line); }
+  body.director .layer .sub { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--d-dim); }
+  body.director .layer .sub input[type="range"] { flex: 1; accent-color: var(--d-gold); }
+  body.director .layer .sub select { flex: 1.3; width: auto; }
+  body.director .layer .sub .inv { flex: none; height: 26px; padding: 0 9px; font-size: 11.5px; }
+  body.director .layer .sub .inv[aria-pressed="true"] { background: rgba(var(--brand-accent-rgb), 0.18); border-color: var(--d-gold); color: var(--d-gold); }
+  body.director .layer .sub .inv:disabled { opacity: 0.35; cursor: default; }
+  body.director .layer .sub .edge-note { flex: 1.3; margin: 0; }
+  body.director .layer .op { width: 2.4em; text-align: right; font-variant-numeric: tabular-nums; }
+  body.director .row-view { display: grid; grid-template-columns: 2fr 1fr 1fr auto; align-items: end; gap: 6px; }
+  body.director .row-view span { display: block; font-size: 11px; color: var(--d-dim); margin-bottom: 2px; }
+  body.director .name-row { display: flex; align-items: center; gap: 6px; }
+  body.director .form .btn.icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 8px; }
+  body.director .form .btn.eye[aria-pressed="false"] { color: var(--d-dim); border-style: dashed; }
+  body.director .form .btn.trash { color: #ef6a55; }
+  body.director .form .btn.trash:hover:not(:disabled) { background: rgba(230, 80, 60, 0.2); border-color: rgba(230, 80, 60, 0.6); }
+  body.director .form .btn:disabled { opacity: 0.35; cursor: default; }
+  body.director .form .btn.pin[aria-pressed="true"] { background: rgba(var(--brand-accent-rgb), 0.18); border-color: var(--d-gold); color: var(--d-gold); }
+  body.director .form .area-row .btn:not(.eye)[aria-pressed="true"] { background: rgba(var(--brand-accent-rgb), 0.18); border-color: var(--d-gold); color: var(--d-gold); }
+  body.director .form .area-row .btn.eye { margin-left: auto; }
+  body.director .form .mark-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  body.director .form .seg { display: inline-flex; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 8px; overflow: hidden; margin-top: 10px; }
+  body.director .form .seg button { padding: 4px 14px; border: 0; background: none; color: var(--d-dim); font: inherit; font-size: 12px; cursor: pointer; }
+  body.director .form .seg button[aria-pressed="true"] { background: rgba(var(--brand-accent-rgb), 0.18); color: var(--d-gold); }
+  body.director .form .f .opt { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--d-dim); }
+  body.director .form .name-row select[data-f="label-style"] { flex: none; width: auto; }
+  body.director .form .area-row select[data-f="area-boundary"] { flex: 1; min-width: 0; }
+  body.director .form .outline-style { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  body.director .form .outline-style input[type="color"] { width: 34px; height: 26px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 6px; background: none; cursor: pointer; }
+  body.director .form .outline-style .fill-on { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--d-dim); margin-left: 6px; }
+  body.director .form .outline-style input[type="range"] { flex: 1; min-width: 60px; }
+  body.director .form .btn.hot, body.director .form .btn.hot:hover:not(:disabled) { background: var(--d-gold); border-color: var(--d-gold); color: #0b100e; }
+  body.director .form .cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  body.director .form .cols .na { opacity: 0.4; }
+  body.director .form .cols .na select { cursor: default; }
+  body.director .form .toggle { display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--d-line); background: rgba(255, 255, 255, 0.04); font: 400 13px var(--brand-font); }
+  body.director .form .toggle i { flex: none; position: relative; width: 28px; height: 16px; border-radius: 8px; background: rgba(255, 255, 255, 0.2); transition: background 0.12s; }
+  body.director .form .toggle i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--d-ink); transition: transform 0.12s; }
+  body.director .form .toggle[aria-checked="true"] i { background: var(--d-gold); }
+  body.director .form .toggle[aria-checked="true"] i::after { transform: translateX(12px); background: #0b100e; }
+  body.director .form .toggle:disabled { cursor: default; }
+  body.director .form .cols span.f { display: block; margin: 12px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--d-dim); }
+  body.director .form .cols select { padding-right: 4px; text-overflow: ellipsis; }
+  body.director .form .help { margin: 6px 0 0; padding-left: 16px; color: var(--d-dim); font-size: 11.5px; line-height: 1.5; }
+  body.director .form .help li + li { margin-top: 2px; }
+  body.director .form .help code { padding: 0 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.06); color: var(--d-blue); font: 11px ui-monospace, Menlo, monospace; }
+  body.director .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  body.director .check { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; cursor: pointer; }
+  body.director .empty { padding: 24px 8px; color: var(--d-dim); font-size: 13px; }
+  body.director .redraw { flex: none; display: flex; align-items: center; gap: 12px; padding: 6px 16px; border-top: 1px solid var(--d-line); font-size: 12px; color: var(--d-dim); }
+  body.director .redraw-state { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.director .redraw.stale .redraw-state { color: var(--d-gold); }
+  body.director .redraw label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  body.director .redraw button { display: inline-flex; align-items: center; gap: 8px; height: 26px; padding: 0 11px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.04); }
+  body.director .redraw button:hover { background: rgba(255, 255, 255, 0.1); }
+  body.director .redraw.stale button { background: var(--d-gold); border-color: var(--d-gold); color: #0b100e; }
+  body.director .redraw.stale button kbd { color: #0b100e; border-color: rgba(0, 0, 0, 0.3); }
+  body.director .direct { flex: none; border-top: 1px solid var(--d-line); padding: 10px 16px 12px; background: rgba(255, 255, 255, 0.02); }
+  body.director .dir-off { display: flex; align-items: center; gap: 12px; }
+  body.director .dir-off span { color: var(--d-dim); font-size: 12px; line-height: 1.4; }
+  body.director .dir-off button, body.director .dir-tools button {
+    flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.04);
+  }
+  body.director .dir-off button:hover, body.director .dir-tools button:hover { background: rgba(255, 255, 255, 0.1); }
+  body.director .dir-on[hidden] { display: none; }
+  body.director .dir-top { display: flex; align-items: baseline; gap: 10px; font-size: 12px; }
+  body.director .dir-top b { color: var(--d-gold); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; }
+  body.director .dir-where { color: var(--d-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.director .dir-view { margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.3); font: 12px/1.55 ui-monospace, Menlo, monospace; color: var(--d-blue); white-space: pre-wrap; }
+  body.director .dir-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  body.director .dir-tools .primary { background: var(--d-gold); border-color: var(--d-gold); color: #0b100e; }
+  body.director .dir-tools .sep { width: 1px; height: 18px; background: var(--d-line); }
+  body.director .hint { margin: 12px 16px 8px; color: var(--d-dim); font-size: 12.5px; }
+  body.director .filter { margin: 0 16px 8px; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--d-line); background: rgba(255, 255, 255, 0.04); color: var(--d-ink); font: inherit; }
+  body.director .list { overflow-y: auto; padding: 0 8px 12px; scrollbar-width: none; }
+  body.director .tab[data-for="layers"] .list { flex: 1; min-height: 0; }
+  body.director .tab[data-for="palettes"] { overflow-y: auto; scrollbar-width: none; }
+  body.director h4 { margin: 14px 8px 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--d-gold); }
+  body.director .row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; }
+  body.director .row:hover { background: rgba(255, 255, 255, 0.04); }
+  body.director .row[hidden], body.director .group[hidden] { display: none; }
+  body.director .what { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  body.director .what b { font-size: 13px; font-weight: 600; }
+  body.director .what code { font: 12px ui-monospace, Menlo, monospace; color: var(--d-blue); }
+  body.director .what small { font-size: 11.5px; color: var(--d-dim); }
+  body.director .row button { flex: none; height: 26px; padding: 0 11px; }
+  body.director .ramp { flex: none; width: 84px; height: 14px; border-radius: 7px; }
+  body.director .dots { flex: none; width: 84px; display: flex; flex-wrap: wrap; gap: 3px; }
+  body.director .dots i { width: 9px; height: 9px; border-radius: 50%; }
+  body.director .status { display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-top: 1px solid var(--d-line); color: var(--d-dim); font-size: 12px; }
+  body.director .status select { margin-left: auto; max-width: 55%; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--d-line); background: var(--d-panel); color: var(--d-ink); font: 12px var(--brand-font); }
+  body.director .note { position: absolute; right: 16px; bottom: 52px; max-width: calc(var(--d-panel-w) - 32px); margin: 0; padding: 10px 14px; border-radius: 10px; background: #1b2c38; border: 1px solid var(--d-line); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); font-size: 13px; }
+  body.director .note[hidden] { display: none; }
+  body.director .show-panel { position: fixed; top: 14px; right: 14px; z-index: 5; display: flex; align-items: center; gap: 8px; background: var(--d-panel); }
+  body.director .show-panel[hidden] { display: none; }
+</style>
+
+<script>
+  import { createEditor } from './lib/editor';
+  import { setLayer, setScheme, setView, STARTER, cardAt, type Change } from './lib/edit';
+  import * as B from './lib/build';
+  import { INVERTED, splitLook } from '../shared/lib/palettes';
+  import { shownOf } from '../shared/story/views';
+  import { areaText, type AreaHow } from '../shared/story/area';
+  import { BOUNDARY_NAMES } from '../shared/story/boundary-names';
+  import { outlineLook, outlineStyle } from '../shared/story/map-stack';
+  import { DRAFT_KEY, readDraft, storyShape, type Draft, type FromPreview } from '../shared/story/preview';
+  import { parseStory, partColour, PART_COLOUR_NAMES, readOrbit, slug, storyTitle, withTitle, type Problem } from '../shared/story/parse';
+
+  const app = document.getElementById('app')!;
+  const cfg: {
+    hasHome: boolean;
+    stories: { name: string; file: string; text: string }[];
+    preview: string;
+    layers: { id: string; name: string; chapter: string; years: number[]; outline?: true; colour?: string }[];
+    schemes: { id: string; name: string; set: boolean }[];
+  } = JSON.parse(app.dataset.config!);
+  // Home's story, first in the list; or, in a portal without a Home, a new
+  // story of one card to start from.
+  const home = cfg.hasHome ? cfg.stories[0] : { name: 'A new story', file: '', text: '# A new story\n\nWrite the story here.\n' };
+  const nameEl = document.getElementById('name') as HTMLInputElement;
+  const savedEl = document.getElementById('saved')!;
+  const noteEl = document.getElementById('note')!;
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  let noteOff = 0;
+  /** A word about what just happened, or why it didn't, for a few seconds. */
+  const note = (html: string) => {
+    noteEl.innerHTML = html;
+    noteEl.hidden = false;
+    clearTimeout(noteOff);
+    noteOff = window.setTimeout(() => (noteEl.hidden = true), 4500);
+  };
+
+  // ---- Kept in this browser -----------------------------------------------------
+  // The story as it's written, a moment after each change; and a few earlier
+  // versions, one every five minutes of writing and one before a new story or
+  // file replaces it, to go back to.
+  const VERSIONS = 'ecoscapes-director-versions';
+  const store = {
+    get: <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(k) ?? 'null') ?? d; } catch { return d; } },
+    set: (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+  };
+  const time = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const day = (t: number) => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short' });
+  let draft: Draft = readDraft() ?? { name: home.name, text: home.text, saved: 0 };
+  let lastVersion = 0;
+  function save() {
+    draft = { name: nameEl.value.trim() || 'Untitled story', text: editor.text(), saved: Date.now() };
+    savedEl.textContent = store.set(DRAFT_KEY, draft) ? `Saved in this browser at ${time(draft.saved)}` : 'Couldn’t save in this browser: download to keep it';
+    if (Date.now() - lastVersion > 5 * 60_000) keepVersion();
+  }
+  function keepVersion() {
+    const all = store.get<Draft[]>(VERSIONS, []);
+    if (all[0]?.text === draft.text) return;
+    store.set(VERSIONS, [{ ...draft, saved: Date.now() }, ...all].slice(0, 20));
+    lastVersion = Date.now();
+    listVersions();
+  }
+  const versionsEl = document.getElementById('versions') as HTMLSelectElement;
+  function listVersions() {
+    const all = store.get<Draft[]>(VERSIONS, []);
+    versionsEl.innerHTML = '<option value="">Earlier versions…</option>' + all.map((v, k) => `<option value="${k}">${esc(v.name)} · ${day(v.saved)} ${time(v.saved)}</option>`).join('');
+  }
+  versionsEl.addEventListener('change', () => {
+    const v = store.get<Draft[]>(VERSIONS, [])[Number(versionsEl.value)];
+    versionsEl.value = '';
+    if (!v) return;
+    replace(v.name, v.text);
+    note(`Back to <b>${esc(v.name)}</b> as it was at ${time(v.saved)}. The version you had is kept too.`);
+  });
+
+  // ---- The editor -----------------------------------------------------------------
+  let saveSoon = 0, drawSoon = 0, wordsSoon = 0;
+  const editor = createEditor(document.getElementById('editor')!, draft.text, {
+    change() {
+      clearTimeout(saveSoon);
+      saveSoon = window.setTimeout(save, 300);
+      clearTimeout(wordsSoon);
+      wordsSoon = window.setTimeout(changed, 120);
+      build.refresh();
+    },
+    cursor(line) {
+      // The preview follows the cursor to its card, once it's still a moment.
+      clearTimeout(followSoon);
+      followSoon = window.setTimeout(() => goToLine(line), 120);
+    },
+  });
+  let followSoon = 0;
+  nameEl.value = draft.name;
+  nameEl.addEventListener('input', () => {
+    clearTimeout(saveSoon);
+    saveSoon = window.setTimeout(save, 300);
+  });
+  if (draft.saved) savedEl.textContent = `Saved in this browser at ${time(draft.saved)}`;
+  listVersions();
+
+  /** The editor's text replaced (a new story, a file, a version), the one
+   *  it had kept as a version first. */
+  function replace(name: string, text: string) {
+    keepVersion();
+    nameEl.value = name;
+    editor.setText(text);
+    save();
+    where = { at: 0, line: 1, cam: '' };
+    redraw(true);
+  }
+
+  // ---- Files ------------------------------------------------------------------------
+  const openEl = document.getElementById('open') as HTMLInputElement;
+  document.querySelector('.file')!.addEventListener('click', (e) => {
+    const what = (e.target as Element).closest<HTMLElement>('[data-file]')?.dataset.file;
+    if (what === 'new') (replace('Untitled story', STARTER), note('A new story. Your last one is under <b>Earlier versions</b>.'));
+    if (what === 'open') openEl.click();
+    if (what === 'download') download();
+    // The story on its own, from the start, as a reader comes to it.
+    if (what === 'preview') (save(), window.open(cfg.preview, '_blank'));
+  });
+  openEl.addEventListener('change', async () => {
+    const f = openEl.files?.[0];
+    openEl.value = '';
+    if (!f) return;
+    const text = await f.text();
+    replace(storyTitle(text) ?? f.name.replace(/\.(md|markdown|txt)$/i, '').replace(/[-_]+/g, ' '), text);
+    note(`Opened <b>${esc(f.name)}</b>.`);
+  });
+  const siteEl = document.getElementById('site-stories') as HTMLSelectElement;
+  siteEl.addEventListener('change', () => {
+    const st = cfg.stories[Number(siteEl.value)];
+    siteEl.value = '';
+    if (!st) return;
+    replace(st.name, st.text);
+    note(`<b>${esc(st.name)}</b>, as it is in the repo (<code>${esc(st.file)}</code>). Download it when you’re done and send it back in a pull request.`);
+  });
+  /** The file to download: named after the story, which its title: line
+   *  says inside it too (all but Home's, which is story.md and needs none). */
+  function download() {
+    save();
+    const isHome = cfg.hasHome && (draft.text === home.text || (draft.name === home.name && storyTitle(draft.text) === null));
+    const text = isHome ? draft.text : withTitle(draft.text, draft.name);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
+    a.download = isHome ? 'home.md' : `${slug(draft.name) || 'story'}.md`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    note(isHome ? `Downloaded <b>home.md</b>. It replaces <code>${__PORTAL_DIR__}/home.md</code> in a pull request.` : `Downloaded <b>${esc(a.download)}</b>. Put it in <code>${__PORTAL_DIR__}/ecotour/</code> in a pull request and it becomes <code>/ecotour/${esc(a.download.replace(/\.md$/, ''))}/</code>.`);
+  }
+
+  // ---- Redrawing ----------------------------------------------------------------------
+  // A change to the words alone goes straight into the preview showing. Any
+  // other (a map, a view, a card added or renamed) needs it drawn again,
+  // which takes a few seconds: by itself after a moment with Auto on, or on
+  // Redraw (⌘↵).
+  const redrawEl = document.getElementById('redraw')!;
+  const autoEl = document.getElementById('auto-redraw') as HTMLInputElement;
+  // Off to begin with: a redraw while writing gets in the way. (A new name,
+  // so it starts off for everyone, whatever the old one was.)
+  const AUTO = 'ecoscapes-director-auto-redraw-v2';
+  autoEl.checked = store.get(AUTO, false);
+  /** The shape of the story the preview showing (or loading) was drawn from. */
+  let drawnShape = '';
+  /** Each step's camera as the preview has it (place, tilt, turn, framing, turning). */
+  let drawnViews: string[] = [];
+  const viewsOf = (text: string) => shownOf(parseStory(text).steps).map((s) => JSON.stringify([s.at, s.pitch, s.bearing, s.centre, s.orbit, s.orbitDir]));
+  /** The words and views put into the preview showing, without drawing it
+   *  again, if nothing else changed; flown to the step showing's view if
+   *  that changed. False if it needs a redraw. */
+  function inPlace() {
+    const text = editor.text();
+    if (storyShape(text) !== drawnShape || !front || back) return false;
+    save();
+    const views = viewsOf(text);
+    if (views[where.at] !== drawnViews[where.at]) freshView = true;
+    drawnViews = views;
+    front.contentWindow?.postMessage({ type: 'words', fly: freshView }, location.origin);
+    // Flown to a card's new view: that's the view to tell a move from.
+    if (freshView) base.cam = '';
+    freshView = false;
+    stale(false);
+    return true;
+  }
+  function changed() {
+    if (inPlace()) return;
+    stale(true);
+    clearTimeout(drawSoon);
+    if (autoEl.checked) drawSoon = window.setTimeout(redraw, 600);
+  }
+  function stale(on: boolean, drawing = false) {
+    redrawEl.classList.toggle('stale', on && !drawing);
+    redrawEl.querySelector('.redraw-state')!.textContent = drawing ? 'Redrawing…' : on ? (autoEl.checked ? 'Maps or cards changed: redrawing in a moment' : 'Maps or cards changed: Redraw to see them') : 'Up to date';
+  }
+  autoEl.addEventListener('change', () => {
+    store.set(AUTO, autoEl.checked);
+    if (autoEl.checked && redrawEl.classList.contains('stale')) redraw();
+    else stale(redrawEl.classList.contains('stale'));
+  });
+  redrawEl.querySelector('[data-redraw]')!.addEventListener('click', () => redraw(true));
+  // ⌘↵ / Ctrl+Enter, caught before the editor, which would add a line.
+  addEventListener('keydown', (e: KeyboardEvent) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') (e.preventDefault(), e.stopPropagation(), redraw(true));
+  }, true);
+
+  // ---- The preview ------------------------------------------------------------------
+  // The story page in preview, drawing the story kept in this browser. Each
+  // redraw loads a fresh one behind the one showing, at the same card and
+  // camera, and swaps them once its map is in: no flash, no flying about.
+  const stage = document.getElementById('stage')!;
+  let front: HTMLIFrameElement | null = null, back: HTMLIFrameElement | null = null, again = false;
+  /** Where the reader is in the one showing: its step, that step's line in the file, the camera. */
+  let where = { at: 0, line: 1, cam: '' };
+  /** A card's view was just changed: the next redraw goes to it, not to where the camera is. */
+  let freshView = false, drawnFresh = false;
+  /** A step asked for while a redraw was loading: gone to once it's in. */
+  let queued = -1;
+  /** The step just asked for, and when: what the preview says on the way
+   *  there (a closer look's card, before the look opens) isn't taken as
+   *  where it's got to. */
+  let going: { at: number; t: number } | null = null;
+  /** Drawn again, unless only words or views changed (put in place); `force`
+   *  (Redraw, ⌘↵) draws it again anyway. */
+  function redraw(force = false) {
+    clearTimeout(drawSoon);
+    clearTimeout(wordsSoon);
+    if (back) return void (again = true);
+    if (!force && inPlace()) return;
+    save();
+    drawnShape = storyShape(draft.text);
+    drawnViews = viewsOf(draft.text);
+    stale(false, true);
+    // At the card being written in, if that's where the cursor is; the camera
+    // kept if the preview's already there.
+    const at = editor.view.hasFocus ? stepAt(editor.cursorLine()) : shown() === 'build' ? build.stepPicked() : -1;
+    // The camera kept, unless the view the card has was just changed: then
+    // the preview goes to that, not where it was.
+    const cam = freshView ? '' : where.cam;
+    drawnFresh = freshView;
+    freshView = false;
+    const resume = at >= 0 && at !== where.at ? `at=${at}` : `at=${where.at}${cam ? `&cam=${cam}` : ''}`;
+    const f = document.createElement('iframe');
+    f.title = 'The story, as readers will see it';
+    f.src = `${cfg.preview}?${resume}`;
+    if (front) f.className = 'next';
+    stage.append(f);
+    back = f;
+    // Shown anyway if its map never says it's ready.
+    window.setTimeout(() => back === f && swap(), 9000);
+  }
+  function swap() {
+    const f = back!;
+    back = null;
+    // The old one's maps shut down (their WebGL and tiles let go now, not
+    // whenever the browser gets round to it: Safari is slow to, and reloads
+    // the tab when the memory mounts), then the frame emptied and taken away.
+    const old = front;
+    if (old) {
+      old.contentWindow?.postMessage({ type: 'bye' }, location.origin);
+      window.setTimeout(() => ((old.src = 'about:blank'), old.remove()), 60);
+    }
+    front = f;
+    f.classList.remove('next');
+    if (directing) direct(true);
+    build.swapped();
+    // Drawn at a card's new view: that's the view to tell a move from.
+    if (drawnFresh) base.cam = '';
+    if (queued >= 0) {
+      const q = queued;
+      queued = -1;
+      goToStep(q, true);
+    }
+    if (again) return void ((again = false), redraw());
+    // Changed again while it was being drawn: its words put in, or with
+    // more than words changed, drawn again (or marked to be).
+    if (!inPlace()) return void (stale(true), autoEl.checked && redraw());
+    // The cursor moved on while it was being drawn: after it.
+    if (editor.view.hasFocus) goToLine(editor.cursorLine());
+  }
+  /** The steps' lines, read once for each version of the text. */
+  let stepLines = { text: '\0', lines: [] as number[] };
+  /** The step a line of the file is in, by its index; -1 above the first. */
+  function stepAt(line: number) {
+    const text = editor.text();
+    if (text !== stepLines.text) stepLines = { text, lines: parseStory(text).steps.map((s) => s.line) };
+    let at = -1;
+    stepLines.lines.forEach((l, i) => l <= line && (at = i));
+    return at;
+  }
+  /** To the card a line of the file is in, in the one showing. */
+  const goToLine = (line: number) => goToStep(stepAt(line));
+  function goToStep(at: number, again = false) {
+    if (at < 0) return;
+    // Loading: gone to once it's in.
+    if (!front || back) return void (queued = at);
+    if (at === where.at && !again) return;
+    // Its camera not known till it's there (a redraw meanwhile goes to the
+    // step's own view, not the last one's).
+    where = { ...where, at, cam: '' };
+    going = { at, t: performance.now() };
+    front.contentWindow?.postMessage({ type: 'go', at }, location.origin);
+  }
+  addEventListener('message', (e: MessageEvent<FromPreview>) => {
+    if (e.origin !== location.origin) return;
+    const m = e.data;
+    if (m.type === 'ready' && e.source === back?.contentWindow) swap();
+    if (e.source !== front?.contentWindow && !(m.type === 'problems' && e.source === back?.contentWindow)) return;
+    if (m.type === 'problems') showProblems(m.problems);
+    if (m.type === 'where') {
+      if (going && m.at !== going.at && performance.now() - going.t < 2000) return;
+      going = null;
+      follow(m);
+    }
+    if (m.type === 'key') key(m.key, true);
+    if (m.type === 'view') useView(m.line, m.text);
+    if (m.type === 'directing') showDirecting(m);
+    if (m.type === 'pin') build.pinFrom(m.at, m.done);
+    if (m.type === 'area') build.areaFrom(m);
+  });
+
+  // ---- Director mode ------------------------------------------------------------------
+  // Pointed in the preview, shown and worked from here: its view as the story
+  // writes it, and the controls, each pressed in the preview as if there.
+  // Kept on across a redraw.
+  const directEl = document.getElementById('direct')!;
+  let directing = false, viewNow = '';
+  function showDirecting(m: { on: boolean; where: string; view: string }) {
+    directing = m.on;
+    viewNow = m.view;
+    directEl.querySelector<HTMLElement>('.dir-off')!.hidden = m.on;
+    directEl.querySelector<HTMLElement>('.dir-on')!.hidden = !m.on;
+    directEl.querySelector('.dir-where')!.textContent = m.where;
+    directEl.querySelector('.dir-view')!.textContent = m.view;
+  }
+  /** Asked before the first preview is up: kept, and sent when it swaps in. */
+  const direct = (on: boolean) => (front ? front.contentWindow?.postMessage({ type: 'direct', on }, location.origin) : (directing = on));
+  directEl.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLButtonElement>('[data-d], [data-dir]');
+    if (!b) return;
+    if (b.dataset.d === 'on') return direct(true);
+    if (b.dataset.dir === 'copy') {
+      const done = () => ((b.textContent = 'Copied ✓'), setTimeout(() => (b.textContent = 'Copy'), 1400));
+      return void navigator.clipboard?.writeText(viewNow).then(done, () => note('Couldn’t copy here: select the lines above instead.'));
+    }
+    front?.contentWindow?.postMessage({ type: 'dir', what: b.dataset.dir }, location.origin);
+  });
+  /** The card the reader is on, lit in the file and brought into view there
+   *  unless it's being typed in. */
+  function follow(m: { at: number; line: number; cam: string }) {
+    where = m;
+    build.follow(m.line);
+    // Moved from where it came to this step (dragged, tilted, turned): its
+    // Current view button lit, to put it on the card.
+    // (What it says in the first moments there is taken as where it came
+    // to: it can speak once on the way, before the jump.)
+    if (m.at !== base.at || !base.cam || performance.now() - base.t < 700) base = { at: m.at, cam: m.cam, t: m.at !== base.at || !base.cam ? performance.now() : base.t };
+    build.showMoved(camMoved(base.cam, m.cam, build.orbits(m.line)) ? m.line : 0);
+    const lines = editor.lines();
+    const card = cardAt(lines, m.line);
+    if (!card) return editor.mark(null);
+    let end = lines.length;
+    for (let k = card.head + 1; k < lines.length; k++) if (/^#{1,4}\s/.test(lines[k])) { end = k; break; }
+    while (end > card.head + 1 && !lines[end - 1].trim()) end--;
+    editor.mark({ from: card.head + 1, to: end });
+    if (!editor.view.hasFocus) editor.goTo(card.head + 1, false);
+  }
+
+  /** The camera as it came to the step showing. */
+  let base = { at: -1, cam: '', t: 0 };
+  /** Whether camera b is moved from a (lng,lat,zoom,pitch,bearing): its
+   *  turn not counted on a card that turns by itself. */
+  function camMoved(a: string, b: string, orbits: boolean) {
+    const x = a.split(',').map(Number), y = b.split(',').map(Number);
+    if (x.length !== 5 || y.length !== 5) return false;
+    const turn = Math.abs(((y[4] - x[4] + 540) % 360) - 180);
+    return Math.abs(x[0] - y[0]) > 2e-4 || Math.abs(x[1] - y[1]) > 2e-4 || Math.abs(x[2] - y[2]) > 0.02 || Math.abs(x[3] - y[3]) > 0.5 || (!orbits && turn > 0.5);
+  }
+
+  // ---- Problems ---------------------------------------------------------------------
+  const problemsEl = document.getElementById('problems') as HTMLDetailsElement;
+  function showProblems(list: Problem[]) {
+    problemsEl.hidden = !list.length;
+    problemsEl.querySelector('summary')!.textContent = `${list.length} thing${list.length === 1 ? '' : 's'} to fix`;
+    problemsEl.querySelector('ul')!.innerHTML = list.map((p) => `<li><button type="button" data-line="${p.line}"><b>Line ${p.line}</b>${esc(p.message)}</button></li>`).join('');
+  }
+  problemsEl.addEventListener('click', (e) => {
+    const line = Number((e.target as Element).closest<HTMLElement>('[data-line]')?.dataset.line);
+    if (line) (editor.goTo(line), editor.focus());
+  });
+
+  // ---- Changes made for you ---------------------------------------------------------
+  /** A change to the card the cursor is in, or why it can't be made. */
+  function change(c: Change | string, done: string) {
+    if (typeof c === 'string') return note(c);
+    editor.apply(c);
+    note(done);
+  }
+  /** The preview's camera (Use in story, in director mode) onto its card. */
+  function useView(line: number, text: string) {
+    // A pinned card picked in Build, under the closer look showing: its pin.
+    const pinned = build.pinnedUnder(line);
+    const pin = text.match(/^pin:\s*(.*)$/m)?.[1];
+    if (pinned && pin) return change(B.setSetting(editor.lines(), pinned, 'pin', pin), `The pin is on <b>${esc(pinned.name)}</b>.`);
+    const c = setView(editor.lines(), line, text);
+    const name = typeof c === 'string' ? '' : cardAt(editor.lines(), line)?.name ?? '';
+    change(c, `The view is on <b>${esc(name)}</b>.`);
+    if (shown() !== 'build') show('story');
+  }
+  document.querySelector('[data-for="layers"]')!.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-layer]');
+    if (!b) return;
+    const line = editor.cursorLine(), name = cardAt(editor.lines(), line)?.name ?? '';
+    change(setLayer(editor.lines(), line, b.dataset.layer!, b.dataset.mode as 'set' | 'add'), `<b>${esc(b.dataset.layer!)}</b> ${b.dataset.mode === 'add' ? 'laid over the map' : 'is the map'} on <b>${esc(name)}</b>.`);
+  });
+  document.querySelector('[data-for="palettes"]')!.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-scheme]');
+    if (!b) return;
+    const line = editor.cursorLine(), name = cardAt(editor.lines(), line)?.name ?? '';
+    change(setScheme(editor.lines(), line, b.dataset.scheme!), `The top layer on <b>${esc(name)}</b> is drawn in <b>${esc(b.dataset.scheme!)}</b>.`);
+  });
+  const filterEl = document.getElementById('layer-filter') as HTMLInputElement;
+  filterEl.addEventListener('input', () => {
+    const q = filterEl.value.trim().toLowerCase();
+    document.querySelectorAll<HTMLElement>('#layer-list [data-group]').forEach((g) => {
+      let any = false;
+      g.querySelectorAll<HTMLElement>('.row').forEach((r) => (any = !(r.hidden = !!q && !r.dataset.find!.includes(q)) || any));
+      g.hidden = !any;
+    });
+  });
+
+  // ---- Build ----------------------------------------------------------------------------
+  // The story as its cards, in order, and the one picked as a form. Each
+  // change is made to the story file in the editor (the Story file tab):
+  // just the lines it's about, so notes and anything written by hand stay.
+  // Words go into the preview as they're typed; a map, a view or a new card
+  // redraws it once made (a name, once you leave its box).
+  const build = (() => {
+    const outlineEl = document.getElementById('outline')!;
+    const formEl = document.getElementById('card-form')!;
+    const adderEl = document.getElementById('adder')!;
+    let cards: B.Card[] = [];
+    /** The card picked, by its place in the file. */
+    let sel = -1;
+    /** The heading line (from 1) of the card the preview shows. */
+    let shownLine = 0;
+    const LETTER: Record<B.Kind, string> = { part: 'P', chapter: 'C', section: 'S', look: '◦', pinned: '·' };
+    const picked = () => cards[sel] ?? null;
+    /** A pinned card's closer look. */
+    const lookOf = (c: B.Card) => [...cards.slice(0, c.n)].reverse().find((x) => x.kind === 'look') ?? c;
+    /** The line the preview goes to for a card: a pinned card's closer look's. */
+    const stepLine = (c: B.Card) => (c.kind === 'pinned' ? lookOf(c) : c).head + 1;
+    let drawSoon2 = 0;
+    const soonRedraw = () => (clearTimeout(drawSoon2), (drawSoon2 = window.setTimeout(redraw, 250)));
+
+    const byChapter = [...new Set(cfg.layers.map((l) => l.chapter))];
+    const isOutline = (id: string) => !!cfg.layers.find((l) => l.id === id)?.outline;
+    /** An outline's line colour, and its fill if wanted: its colour and how solid. */
+    const outlineRow = (l: B.MapLayer) => {
+      const s = outlineStyle(l.look), own = cfg.layers.find((x) => x.id === l.id)?.colour || '#ffffff', line = s.colour ?? own;
+      return (
+        `<div class="sub outline-style"><span>Line</span><input type="color" data-f="outline-colour" value="${line}" aria-label="Line colour" title="The line's colour${s.colour ? '' : ' (its own)'}" />` +
+        (s.colour ? '<button type="button" class="btn" data-act="outline-own" title="Back to its own colour">Its own</button>' : '') +
+        `<label class="fill-on"><input type="checkbox" data-f="outline-fill"${s.fill ? ' checked' : ''} /> Fill</label>` +
+        (s.fill
+          ? `<input type="color" data-f="outline-fill-colour" value="${s.fill.colour ?? line}" aria-label="Fill colour" title="The fill's colour${s.fill.colour ? '' : ' (the line’s)'}" />` +
+            `<input type="range" min="0.05" max="1" step="0.05" value="${s.fill.alpha}" data-f="outline-fill-op" aria-label="How solid the fill is" title="How solid the fill is" /><span class="op">${s.fill.alpha.toFixed(2)}</span>`
+          : '') +
+        '</div>'
+      );
+    };
+    const layerOptions = (cur: string) =>
+      (cur && !cfg.layers.some((l) => l.id === cur) ? `<option value="${esc(cur)}" selected>${esc(cur)} (not a layer)</option>` : '') +
+      byChapter
+        .map((ch) => `<optgroup label="${esc(ch)}">${cfg.layers.filter((l) => l.chapter === ch).map((l) => `<option value="${l.id}"${l.id === cur ? ' selected' : ''}>${esc(l.name)}${l.years.length ? ' (has years)' : ''}</option>`).join('')}</optgroup>`)
+        .join('');
+    const schemeOptions = (look?: string) => {
+      const cur = look ? splitLook(look).id : undefined;
+      return (
+      `<option value="">Its own colours</option>` +
+      `<optgroup label="Ramps (low to high)">${cfg.schemes.filter((x) => !x.set).map((x) => `<option value="${x.id}"${x.id === cur ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>` +
+      `<optgroup label="Sets (categories)">${cfg.schemes.filter((x) => x.set).map((x) => `<option value="${x.id}"${x.id === cur ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`);
+    };
+    /** A layer with years: the whole series played (the card's years:), or
+     *  one year shown (left out, its newest). */
+    const yearRow = (l: B.MapLayer, c: B.Card) => {
+      const ys = cfg.layers.find((x) => x.id === l.id)?.years ?? [];
+      if (!ys.length) return '';
+      const newest = Math.max(...ys), series = c.set.years;
+      const cur = series ? 'series' : l.year === undefined || l.year === newest ? '' : String(l.year);
+      return (
+        `<div class="sub"><span>Year</span><select data-f="layer-year" aria-label="Year" style="flex:1">` +
+        // A pinned card shows one year (no years: line of its own).
+        (c.kind === 'pinned' ? '' : opt('series', series && series !== 'yes' ? `Series (${series})` : 'Series (every year)', cur)) +
+        ys.map((y) => (y === newest ? opt('', `${y} (newest)`, cur) : opt(String(y), String(y), cur))).join('') +
+        '</select></div>'
+      );
+    };
+    /** A switch as written, read as 'true' or 'false' (yes and no too, as older files have them). */
+    const bool = (v: string | undefined) => (v === undefined || v === '' ? v : ['true', 'yes', 'on'].includes(v.trim().toLowerCase()) ? 'true' : 'false');
+    const isOn = (v: string | undefined) => bool(v) === 'true';
+    /** The card above it that's hidden (display: false), hiding it too. */
+    const hiddenBy = (c: B.Card) => {
+      let lvl = B.KINDS.indexOf(c.kind);
+      for (let k = c.n - 1; k >= 0 && lvl > 0; k--) {
+        const up = cards[k], ul = B.KINDS.indexOf(up.kind);
+        if (ul >= lvl) continue;
+        if (bool(up.set.display) === 'false') return up;
+        lvl = ul;
+      }
+      return null;
+    };
+    const opt = (v: string, label: string, cur: string | undefined) => `<option value="${esc(v)}"${(cur ?? '') === v ? ' selected' : ''}>${esc(label)}</option>`;
+
+    // Folded cards: their children hidden in the list, by kind and name
+    // (kept in this browser, so the list stays as it was left).
+    const FOLDED = 'ecoscapes-director-folded';
+    const folded = new Set<string>(store.get<string[]>(FOLDED, []));
+    const foldKey = (c: B.Card) => `${c.kind}|${c.name}`;
+    const hasKids = (c: B.Card) => !!cards[c.n + 1] && cards[c.n + 1].head < c.treeEnd;
+    const kidsOf = (c: B.Card) => cards.filter((x) => x.head > c.head && x.head < c.treeEnd).length;
+    /** The cards showing in the list: none under a folded one. */
+    function visible() {
+      let until = -1;
+      return cards.filter((c) => {
+        if (c.head < until) return false;
+        if (folded.has(foldKey(c)) && hasKids(c)) until = c.treeEnd;
+        return true;
+      });
+    }
+    function fold(c: B.Card, on: boolean) {
+      if (on === folded.has(foldKey(c))) return;
+      on ? folded.add(foldKey(c)) : folded.delete(foldKey(c));
+      store.set(FOLDED, [...folded]);
+      drawOutline();
+    }
+    /** The cards above it unfolded, so it shows. */
+    function reveal(c: B.Card) {
+      let changed = false;
+      for (const up of cards) if (up.head < c.head && c.head < up.treeEnd && folded.delete(foldKey(up))) changed = true;
+      if (changed) store.set(FOLDED, [...folded]);
+    }
+    const CHEV = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+    function drawOutline() {
+      outlineEl.innerHTML = cards.length
+        ? visible()
+            .map((c) => {
+              const kids = hasKids(c), shut = kids && folded.has(foldKey(c));
+              return (
+                `<button type="button" role="option" draggable="true" class="oc ${c.kind}${hiddenBy(c) || bool(c.set.display) === 'false' ? ' off' : ''}${stepLine(c) === shownLine && c.kind !== 'pinned' ? ' shown' : ''}" data-n="${c.n}" aria-selected="${c.n === sel}"${kids ? ` aria-expanded="${!shut}"` : ''} style="--lvl:${B.KINDS.indexOf(c.kind)}" title="${B.KIND_NAME[c.kind]}">` +
+                (kids ? `<span class="chev${shut ? '' : ' open'}" data-chev title="${shut ? 'Show' : 'Hide'} the cards under it">${CHEV}</span>` : '<span class="chev"></span>') +
+                `<span class="k">${LETTER[c.kind]}</span><span class="nm">${esc(c.name)}</span>` +
+                (shut ? `<span class="kids">${kidsOf(c)}</span>` : '') +
+                '<span class="here" title="In the preview now"></span></button>'
+              );
+            })
+            .join('')
+        : '<p class="empty">No cards yet: add a part to start.</p>';
+      const n = editor.lines().length;
+      adderEl.querySelectorAll<HTMLButtonElement>('[data-add]').forEach((b) => {
+        const ok = B.addAt(cards, picked(), b.dataset.add as B.Kind, n) !== null;
+        b.disabled = !ok;
+        b.title = ok ? `Add a ${B.KIND_NAME[b.dataset.add as B.Kind].toLowerCase()} here` : `A ${B.KIND_NAME[b.dataset.add as B.Kind].toLowerCase()} can't go under the card picked`;
+      });
+      const dup = adderEl.querySelector<HTMLButtonElement>('[data-dup]')!;
+      dup.disabled = !picked();
+      dup.title = picked() ? `Add a copy of “${picked()!.name}” straight after it (not the cards under it)` : 'Pick a card to copy';
+      outlineEl.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+    }
+
+    const ICON = (d: string) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+    const EYE = ICON('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>');
+    const EYE_OFF = ICON('<path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.4 3.3M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="m3 3 18 18"/>');
+    const TRASH = ICON('<path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5.5M14 11v5.5"/>');
+    const PIN = ICON('<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>');
+    /** The card whose pin is being placed on the map, by its place; -1 none. */
+    let pinningN = -1;
+    /** The pin as written, for the preview to show. */
+    const pinOf = (c: B.Card) => {
+      const v = (c.set.pin ?? '').split(',').map(Number);
+      return v.length === 2 && v.every((x) => !isNaN(x)) ? (v as [number, number]) : null;
+    };
+    /** Placing a card's pin on the map, or (-1) not. */
+    function pinning(n: number) {
+      pinningN = n;
+      const c = cards[n];
+      front?.contentWindow?.postMessage({ type: 'pin', on: n >= 0, at: c ? pinOf(c) : null }, location.origin);
+    }
+    /** The card whose area is being drawn on the map, by its place (-1 none), and how. */
+    let areaN = -1, areaHow: AreaHow = null;
+    const pairOf = (v: string | undefined) => {
+      const p = (v ?? '').split(',').map(Number);
+      return p.length === 2 && p.every((x) => !isNaN(x)) ? (p as [number, number]) : undefined;
+    };
+    /** A card's area as written, for the preview to draw. */
+    const areaOfCard = (c: B.Card) => {
+      const pts = (c.set.area ?? '').split(';').map(pairOf);
+      const named = c.set.area?.trim().toLowerCase();
+      return {
+        ...(named && BOUNDARY_NAMES[named] ? { boundary: named } : {}),
+        ...(pts.length >= 3 && pts.every(Boolean) ? { area: pts as [number, number][] } : {}),
+        ...(c.set.label ? { label: c.set.label } : {}),
+        ...(pairOf(c.set['label-at']) ? { labelAt: pairOf(c.set['label-at']) } : {}),
+        ...(c.set['label-style'] === 'heading' ? { labelStyle: 'heading' as const } : {}),
+      };
+    };
+    /** Drawing a card's area on the map (how), or (-1) not. */
+    function drawing(n: number, how: AreaHow) {
+      areaN = n;
+      areaHow = n >= 0 ? how : null;
+      const c = cards[n];
+      front?.contentWindow?.postMessage({ type: 'area-edit', how: areaHow, area: c ? areaOfCard(c) : null }, location.origin);
+    }
+    const AREA_OFF = { area: null, label: null, 'label-at': null, 'label-style': null };
+    /** The Sea-to-Sky from straight above, in the middle of the page. */
+    const HOME = { at: '-123.06, 50.114, 7.5', pitch: '0', bearing: '0' };
+    /** The step the preview's camera has moved from, by its line; 0 for none. */
+    let movedLine = 0;
+    const hot = (c: B.Card) => !!movedLine && stepLine(c) === movedLine;
+    /** Whether a card turns slowly by itself: written, or as its kind does. */
+    const turns = (c: B.Card) => (c.set.orbit ? !!readOrbit(c.set.orbit)?.on : c.kind === 'part' || c.kind === 'look');
+    /** A card's orbit: line as the Turning menu has it: '', 'true', 'true a' or 'false'. */
+    const orbitVal = (v: string | undefined) => {
+      const o = v ? readOrbit(v) : null;
+      return !v ? '' : !o ? v : !o.on ? 'false' : o.dir ? 'true a' : 'true';
+    };
+
+    function drawForm() {
+      const c = picked();
+      if (!c) return void (formEl.innerHTML = '<p class="empty">Pick a card above, or add one.</p>');
+      const pinnedCard = c.kind === 'pinned';
+      const on = bool(c.set.display) !== 'false', over = hiddenBy(c);
+      let h =
+        `<div class="head"><b>${B.KIND_NAME[c.kind]}</b>` +
+        '<button type="button" class="btn" data-act="up" title="Move it up, with all under it">↑</button>' +
+        '<button type="button" class="btn" data-act="down" title="Move it down, with all under it">↓</button>' +
+        '<button type="button" class="btn danger" data-act="delete" title="Delete it, with all under it">Delete</button></div>' +
+        `<div class="name-row"><input type="text" class="name" data-f="name" value="${esc(c.name)}" aria-label="Name" spellcheck="true" />` +
+        `<button type="button" class="btn icon eye" data-act="display" aria-pressed="${on}" title="${on ? 'Shown in the story: click to leave it out (it and all under it, kept in the file)' : 'Left out of the story (kept in the file): click to show it'}">${on ? EYE : EYE_OFF}</button></div>` +
+        (over ? `<small>Hidden anyway: “${esc(over.name)}” above it is left out.</small>` : '') +
+        (c.num ? `<small>Ontology number ${esc(c.num)}, kept.</small>` : '');
+      // A part's colour: its cards, its stretch of the rail and its title.
+      // Left as "In turn", it takes the next of yellow, moss and glacier.
+      if (c.kind === 'part') {
+        const cur = c.set.colour ? (partColour(c.set.colour) ?? c.set.colour) : '';
+        const named = Object.entries(PART_COLOUR_NAMES).find(([, hex]) => hex.toLowerCase() === cur.toLowerCase());
+        h +=
+          '<label class="f">Colour</label><div class="btns">' +
+          `<select data-f="colour" aria-label="The part's colour" style="flex:1">${opt('', 'In turn (yellow, moss, glacier…)', named ? named[0] : cur ? 'own' : '')}` +
+          Object.keys(PART_COLOUR_NAMES).map((n) => opt(n, n[0].toUpperCase() + n.slice(1), named ? named[0] : '')).join('') +
+          (cur && !named ? opt('own', `Its own: ${cur}`, 'own') : '') +
+          '</select></div>';
+      }
+      {
+        h += '<label class="f">Map</label>';
+        if (c.map === 'none') h += '<small>Bare land: no layer.</small>';
+        else if (!c.map) h += `<small>${pinnedCard ? 'Keeps its closer look’s map.' : c.kind === 'look' ? 'Keeps its card’s map.' : c.kind === 'section' ? 'Keeps its chapter’s map.' : 'No map: bare land.'}</small>`;
+        else
+          h += c.map
+            .map(
+              (l, k) =>
+                `<div class="layer" data-k="${k}"><select data-f="layer-id" aria-label="Layer">${layerOptions(l.id)}</select>` +
+                '<button type="button" class="btn" data-act="layer-remove" title="Take this layer off">✕</button>' +
+                `<div class="sub"><span>Opacity</span><input type="range" min="0" max="1" step="0.05" value="${l.opacity ?? 0.85}" data-f="layer-op" aria-label="Opacity" />` +
+                `<span class="op">${(l.opacity ?? 0.85).toFixed(2)}</span>` +
+                (isOutline(l.id)
+                  ? '<small class="edge-note">An outline: drawn over the layers below it</small></div>' + outlineRow(l)
+                  : `<select data-f="layer-look" aria-label="Colours">${schemeOptions(l.look)}</select>` +
+                    `<button type="button" class="btn inv" data-act="layer-invert" aria-pressed="${l.look ? splitLook(l.look).inverted : false}"${l.look ? '' : ' disabled'} title="${l.look ? 'Run its colours the other way, high to low' : 'Pick a colour scheme to invert it'}">⇄ Invert</button></div>`) +
+                yearRow(l, c) +
+                '</div>',
+            )
+            .join('') + (c.map.length > 1 ? '<small>The first is drawn at the bottom, each next one over it.</small>' : '');
+        h +=
+          `<div class="btns"><select data-f="layer-add" aria-label="Add a layer" style="flex:1"><option value="">${Array.isArray(c.map) ? '+ Lay another layer over it…' : '+ Choose a layer…'}</option>${layerOptions('')}</select>` +
+          (c.map !== 'none' ? '<button type="button" class="btn" data-act="bare" title="Show the bare land, no layer">Bare land</button>' : '') +
+          (c.map && c.kind !== 'part' && c.kind !== 'chapter' ? `<button type="button" class="btn" data-act="inherit" title="No map of its own">Use the ${pinnedCard ? 'closer look’s' : c.kind === 'look' ? 'card’s' : 'chapter’s'}</button>` : '') +
+          '</div>';
+      }
+      if (!pinnedCard) {
+        const hasView = !!(c.set.at || c.set.pitch || c.set.bearing || c.set.centre);
+        h +=
+          '<label class="f">View</label><div class="row-view">' +
+          `<label><span>Where: longitude, latitude, zoom</span><input type="text" data-f="at" value="${esc(c.set.at ?? '')}" placeholder="the whole Sea-to-Sky" /></label>` +
+          `<label><span>Tilt (0–75)</span><input type="text" data-f="pitch" value="${esc(c.set.pitch ?? '')}" placeholder="${c.kind === 'part' ? 42 : 45}" /></label>` +
+          `<label><span>Turn (°)</span><input type="text" data-f="bearing" value="${esc(c.set.bearing ?? '')}" placeholder="${c.kind === 'part' ? -15 : 0}" /></label>` +
+          `<button type="button" class="btn icon trash" data-act="clear-view"${hasView ? '' : ' disabled'} title="Clear the view: the whole Sea-to-Sky at the usual tilt and turn">${TRASH}</button></div>` +
+          '<div class="btns">' +
+          '<button type="button" class="btn" data-act="home" title="The whole Sea-to-Sky from straight above, in the middle of the page">Home</button>' +
+          `<button type="button" class="btn${hot(c) ? ' hot' : ''}" data-act="current" title="Put the view the preview has now on this card (lit once you’ve moved the map)">Current view</button>` +
+          (c.n > 0 ? '<button type="button" class="btn" data-act="prev-view" title="The same place, tilt and turn as the step above">Previous</button>' : '') +
+          '</div>';
+      }
+      // What marks the place: a pin (a closer look or pinned card's), or an
+      // area drawn on the map (any card but a part's title).
+      const callout = c.kind === 'look' || pinnedCard;
+      const asArea = !!c.set.area || areaN === c.n;
+      const eye = !callout ? '' : isOn(c.set.tuck)
+        ? `<button type="button" class="btn icon eye" data-act="tuck" aria-pressed="false" title="Comes tucked into its dot on the map: the reader clicks the dot to open it. Click to show it open">${EYE_OFF}</button>`
+        : `<button type="button" class="btn icon eye" data-act="tuck" aria-pressed="true" title="Comes open on the map. Click to have it come tucked into its dot instead">${EYE}</button>`;
+      if (callout)
+        h += '<div class="mark-row"><label class="f">Marked by</label><div class="seg">' +
+          `<button type="button" data-act="mark-pin" aria-pressed="${!asArea}" title="A ring on one spot">Pin</button>` +
+          `<button type="button" data-act="mark-area" aria-pressed="${asArea}" title="An area drawn on the map, with a label if wanted">Area</button></div></div>`;
+      if (callout && !asArea)
+        h +=
+          `<div class="name-row"><input type="text" data-f="pin" value="${esc(c.set.pin ?? '')}" placeholder="longitude, latitude (left out: the middle of the view)" />` + eye +
+          `<button type="button" class="btn icon pin" data-act="pin-place" aria-pressed="${pinningN === c.n}" title="${pinningN === c.n ? 'Placing the pin: click the map, or drag the pin. Click here when done' : 'Place the pin: click here, then the map (drag the pin to move it)'}">${PIN}</button></div>` +
+          (pinningN === c.n ? '<small>Click the map to put the pin there; drag it to move it.</small>' : '');
+      if (c.kind !== 'part' && (asArea || !callout)) {
+        const a = areaOfCard(c), on = areaN === c.n;
+        const press = (how: AreaHow) => `aria-pressed="${on && areaHow === how}"`;
+        h +=
+          (callout ? '' : '<label class="f">Area <span class="opt">(if wanted)</span></label>') +
+          '<div class="btns area-row">' +
+          `<button type="button" class="btn" data-act="area-box" ${press('box')} title="Drag out a box on the map">Box</button>` +
+          `<button type="button" class="btn" data-act="area-shape" ${press('shape')} title="Click the map corner by corner; click the first corner (or double-click) to close it">Shape</button>` +
+          `<button type="button" class="btn" data-act="area-edit" ${press('edit')}${a.area ? '' : ' disabled'} title="Drag its corners and its label on the map">Corners</button>` +
+          `<select data-f="area-boundary" aria-label="A boundary" title="A boundary EcoScapes has, in place of one drawn">${opt('', a.boundary ? 'Draw one instead…' : 'Or a boundary…', a.boundary ?? '')}` +
+          Object.entries(BOUNDARY_NAMES).map(([id, name]) => opt(id, name, a.boundary ?? '')).join('') + '</select>' +
+          `<button type="button" class="btn icon trash" data-act="area-clear"${a.area || a.boundary || c.set.label ? '' : ' disabled'} title="Take the area and its label off">${TRASH}</button>` + eye + '</div>' +
+          `<small>${on && areaHow === 'box' ? 'Drag out a box on the map. Esc to stop.' : on && areaHow === 'shape' ? 'Click the map at each corner; click the first corner again (or double-click) to close it. Esc to stop.' : on && areaHow === 'label' ? 'Click the map where the label goes.' : on && areaHow === 'edit' ? 'Drag its corners, or its label, on the map.' : a.boundary ? `The ${esc(BOUNDARY_NAMES[a.boundary])} boundary.` : a.area ? `${a.area.length} corners.` : 'None yet: draw a box or a shape on the map, or pick a boundary.'}</small>` +
+          `<div class="name-row"><input type="text" data-f="label" value="${esc(c.set.label ?? '')}" placeholder="Label on the map (left out: none)" />` +
+          `<select data-f="label-style" aria-label="Label style">${opt('', 'Label', c.set['label-style'] === 'heading' ? 'heading' : '')}${opt('heading', 'Heading', c.set['label-style'] === 'heading' ? 'heading' : '')}</select>` +
+          `<button type="button" class="btn icon pin" data-act="label-place" ${press('label')}${a.area || a.boundary ? '' : ' disabled'} title="${c.set['label-at'] ? 'Place the label: click here, then the map (or drag it when drawing). Placed: right-click here to put it back in the middle' : 'Place the label: click here, then the map (left out: the middle of the area)'}">${PIN}</button></div>`;
+      }
+      // Chart, turning, photos and the story's order: side by side, each in
+      // its place on every card, greyed where it can't go.
+      const cols: string[] = [];
+      if (!pinnedCard) {
+        const charts = c.kind === 'chapter' || c.kind === 'section', cur = c.set.chart;
+        cols.push(
+          `<label${charts ? '' : ' class="na" title="A chart goes on a chapter or a section"'}><span class="f">Chart</span><select data-f="chart"${charts ? '' : ' disabled'}>${opt('', 'No chart', cur)}${opt('yes', 'Study area', cur)}${opt('yes in view', 'What’s in view', cur)}` +
+            (cur && !['yes', 'yes in view'].includes(cur) ? opt(cur, cur, cur) : '') +
+            '</select></label>',
+        );
+        const usual = c.kind === 'part' || c.kind === 'look';
+        const orbit = orbitVal(c.set.orbit);
+        cols.push(`<label title="Whether the map turns slowly round the view once it's there, and which way (left as it is: as its kind does, clockwise)"><span class="f">Turning</span><select data-f="orbit">${opt('', usual ? 'Turns' : 'Still', orbit)}${opt('true', 'Turns clockwise', orbit)}${opt('true a', 'Turns anticlockwise', orbit)}${opt('false', 'Holds still', orbit)}` +
+          (orbit && !['true', 'true a', 'false'].includes(orbit) ? opt(orbit, orbit, orbit) : '') + `</select></label>`);
+        const big = isOn(c.set.lightbox) ? 'true' : '';
+        cols.push(`<label title="Large: its photos and videos one at a time, a “next” each, before the story moves on"><span class="f">Photos</span><select data-f="lightbox">${opt('', 'In the card', big)}${opt('true', 'Large, one by one', big)}</select></label>`);
+        const look = c.kind === 'look', inStory = bool(c.set.story) !== 'false';
+        cols.push(
+          `<div${look ? ' title="On: the arrow keys and Next stop here. Off: only opened from its card’s list"' : ' class="na" title="Only a closer look can be left out of the story’s order"'}><span class="f">Inc. in story</span>` +
+            `<button type="button" class="toggle" role="switch" data-act="in-story" aria-checked="${look ? inStory : true}"${look ? '' : ' disabled'}><i></i>${look ? (inStory ? 'Yes' : 'No') : 'Yes'}</button></div>`,
+        );
+      }
+      if (cols.length) h += `<div class="cols">${cols.join('')}</div>`;
+      h +=
+        `<label class="f">Words</label><textarea data-f="words" spellcheck="true" rows="${Math.min(14, Math.max(5, c.words.split('\n').length + 2))}">${esc(c.words)}</textarea>` +
+        '<ul class="help">' +
+        '<li>A blank line between paragraphs; a single line break is kept.</li>' +
+        '<li><code>**bold**</code> · <code>*italic*</code> · <code>[a link](https://…)</code></li>' +
+        '<li>A photo or video, as a paragraph of its own: <code>![what it shows](file.jpg "credit")</code>, the file in the story’s media folder.</li>' +
+        '<li>A caption under it, on the next line: <code>((the words))</code></li>' +
+        '<li>Notes in <code>&lt;!-- --&gt;</code> are kept; readers don’t see them.</li>' +
+        '</ul>';
+      formEl.innerHTML = h;
+    }
+
+    /** What's being typed in the form: left alone while the file changes under it. */
+    const typing = () => {
+      const a = document.activeElement;
+      return !!a && formEl.contains(a) && (a.tagName === 'TEXTAREA' || (a as HTMLInputElement).type === 'text');
+    };
+    /** A change the form is making: the form isn't drawn again for it (the
+     *  box being left, or clicked into, would go from under the pointer). */
+    let own = false;
+    function refresh(force = false) {
+      cards = B.readCards(editor.text());
+      if (sel >= cards.length) sel = cards.length - 1;
+      if (sel < 0 && cards.length) sel = 0;
+      if (!force && shown() !== 'build') return;
+      drawOutline();
+      if (force || (!own && !typing())) drawForm();
+    }
+    /** A change from the form, made in the file: none if it changes nothing. */
+    function apply(c: Change) {
+      const lines = editor.lines();
+      if (c.to - c.from === c.insert.length && c.insert.every((l, k) => l === lines[c.from + k])) return false;
+      own = true;
+      try {
+        editor.apply(c);
+      } finally {
+        own = false;
+      }
+      return true;
+    }
+    function pick(n: number, go = true) {
+      if (pinningN >= 0 && pinningN !== n) pinning(-1);
+      if (areaN >= 0 && areaN !== n) drawing(-1, null);
+      sel = n;
+      if (cards[n]) reveal(cards[n]);
+      drawOutline();
+      drawForm();
+      const c = picked();
+      if (!c) return;
+      // The editor's cursor on it too, so the Layers and Palettes tabs act on it.
+      editor.goTo(c.head + 1, true);
+      if (go) goToLine(stepLine(c));
+    }
+    /** The preview moved to the card at `line`: picked here, unless it's
+     *  being typed in, or a pinned card under it is. */
+    function follow(line: number) {
+      shownLine = line;
+      if (shown() !== 'build') return;
+      const c = picked();
+      if (typing() || (c && stepLine(c) === line)) return drawOutline();
+      const to = cards.find((x) => x.head + 1 === line);
+      if (to) (pinningN >= 0 && pinning(-1), (sel = to.n), reveal(to), drawOutline(), drawForm());
+      else drawOutline();
+    }
+
+    /** A change made from the form, then (unless it's words or typing) the preview drawn again. */
+    function make(c: Change | string | null, opts: { redraw?: boolean; form?: boolean; done?: string } = {}) {
+      if (!c) return;
+      if (typeof c === 'string') return note(c);
+      if (!apply(c)) return;
+      cards = B.readCards(editor.text());
+      drawOutline();
+      if (opts.form) drawForm();
+      if (opts.redraw) soonRedraw();
+      if (opts.done) note(opts.done);
+    }
+    function commit(el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement) {
+      const c = picked();
+      const f = el.dataset.f;
+      if (!c || !f) return;
+      const lines = editor.lines();
+      const k = Number(el.closest<HTMLElement>('[data-k]')?.dataset.k ?? -1);
+      const layers = Array.isArray(c.map) ? c.map.map((l) => ({ ...l })) : [];
+      if (f === 'name') return make(B.rename(c, el.value));
+      if (f === 'words') return make(B.setWords(c, el.value));
+      if (f === 'at' || f === 'pitch' || f === 'bearing') freshView = true;
+      if (f === 'at' || f === 'pitch' || f === 'bearing' || f === 'pin') return make(B.setSetting(lines, c, f, el.value.trim() || null));
+      if (f === 'area-boundary') {
+        if (!el.value) return;
+        if (areaN === c.n && areaHow !== 'label') drawing(-1, null);
+        return make(B.setSettings(lines, c, { area: el.value, pin: null }), { form: true, done: `<b>${esc(c.name)}</b> shows the ${esc(BOUNDARY_NAMES[el.value])}.` });
+      }
+      if (f === 'label' || f === 'label-style') {
+        make(B.setSetting(lines, c, f, el.value.trim() || null));
+        if (areaN === c.n) drawing(areaN, areaHow);
+        return;
+      }
+      if (f === 'chart' || f === 'orbit') return make(B.setSetting(lines, c, f, el.value || null), { redraw: true, form: true });
+      if (f === 'colour') {
+        if (el.value === 'own') return;
+        return make(B.setSetting(lines, c, 'colour', el.value || null), { redraw: true, form: true });
+      }
+      if (f === 'lightbox') return make(B.setSetting(lines, c, 'lightbox', el.value || null), { redraw: true });
+      if (f === 'layer-add') {
+        if (!el.value) return;
+        return make(B.setMap(lines, c, [...layers, { id: el.value }]), { redraw: true, form: true });
+      }
+      if (k < 0) return;
+      if (f === 'layer-id') (layers[k].id = el.value), (layers[k].year = undefined);
+      if (f === 'layer-op') layers[k].opacity = Number(el.value);
+      if (f.startsWith('outline-')) {
+        // An outline's colour and fill, kept as its look on the map: line.
+        const s = outlineStyle(layers[k].look), v = el.value;
+        if (f === 'outline-colour') s.colour = v;
+        if (f === 'outline-fill') s.fill = (el as HTMLInputElement).checked ? { alpha: 0.25 } : undefined;
+        if (f === 'outline-fill-colour' && s.fill) s.fill.colour = v;
+        if (f === 'outline-fill-op' && s.fill) s.fill.alpha = Number(v);
+        layers[k].look = outlineLook(s);
+        return make(B.setMap(lines, c, layers), { redraw: true, form: f !== 'outline-fill-op' });
+      }
+      if (f === 'layer-look') layers[k].look = el.value ? el.value + (layers[k].look && splitLook(layers[k].look!).inverted ? INVERTED : '') : undefined;
+      if (f === 'layer-year') {
+        // Series: the card plays every year (its years: list kept if it has
+        // one), no layer held at one. A year: that year, and no playing.
+        const series = el.value === 'series';
+        if (series) layers.forEach((l) => (l.year = undefined));
+        else layers[k].year = el.value ? Number(el.value) : undefined;
+        return make(B.setMapAnd(lines, c, layers, 'years', series ? (c.set.years ?? 'yes') : null), { redraw: true, form: true });
+      }
+      make(B.setMap(lines, c, layers), { redraw: true, form: f !== 'layer-op' });
+    }
+
+    let typeSoon = 0;
+    formEl.addEventListener('input', (e) => {
+      const el = e.target as HTMLInputElement;
+      if (el.dataset.f === 'layer-op' || el.dataset.f === 'outline-fill-op') return void (el.parentElement!.querySelector('.op')!.textContent = Number(el.value).toFixed(2));
+      if (el.type !== 'text' && el.tagName !== 'TEXTAREA') return;
+      clearTimeout(typeSoon);
+      typeSoon = window.setTimeout(() => commit(el), 350);
+    });
+    formEl.addEventListener('change', (e) => {
+      const el = e.target as HTMLInputElement;
+      if (el.type === 'text' || el.tagName === 'TEXTAREA') {
+        // Left the box: what's in it made, and a name or a view drawn.
+        clearTimeout(typeSoon);
+        commit(el);
+        if (el.dataset.f !== 'words' && redrawEl.classList.contains('stale')) soonRedraw();
+        return;
+      }
+      commit(el);
+    });
+    formEl.addEventListener('click', (e) => {
+      const act = (e.target as Element).closest<HTMLElement>('[data-act]')?.dataset.act;
+      const c = picked();
+      if (!act || !c) return;
+      const lines = editor.lines();
+      if (act === 'up' || act === 'down') {
+        const m = B.moveCard(lines, cards, c, act === 'up' ? -1 : 1);
+        if (!m) return note(`<b>${esc(c.name)}</b> is already ${act === 'up' ? 'first' : 'last'} of its kind here.`);
+        apply(m.change);
+        cards = B.readCards(editor.text());
+        sel = cards.find((x) => x.head === m.head)?.n ?? sel;
+        drawOutline();
+        drawForm();
+        return soonRedraw();
+      }
+      if (act === 'delete') {
+        const under = cards.filter((x) => x.head > c.head && x.head < c.treeEnd).length;
+        if (!confirm(`Delete “${c.name}”${under ? ` and the ${under} card${under === 1 ? '' : 's'} under it` : ''}?\n\nAn earlier version is kept under Earlier versions.`)) return;
+        keepVersion();
+        apply(B.removeCard(c));
+        cards = B.readCards(editor.text());
+        sel = Math.max(0, Math.min(c.n - 1, cards.length - 1));
+        pick(sel);
+        return soonRedraw();
+      }
+      if (act === 'bare') return make(B.setMap(lines, c, 'none'), { redraw: true, form: true });
+      if (act === 'inherit') return make(B.setMap(lines, c, null), { redraw: true, form: true });
+      if (act === 'layer-remove') {
+        const k = Number((e.target as Element).closest<HTMLElement>('[data-k]')!.dataset.k);
+        const layers = (c.map as B.MapLayer[]).filter((_, j) => j !== k);
+        return make(B.setMap(lines, c, layers.length ? layers : null), { redraw: true, form: true });
+      }
+      if (act === 'outline-own') {
+        const k = Number((e.target as Element).closest<HTMLElement>('[data-k]')!.dataset.k);
+        const layers = (c.map as B.MapLayer[]).map((l) => ({ ...l }));
+        const s = outlineStyle(layers[k].look);
+        delete s.colour;
+        layers[k].look = outlineLook(s);
+        return make(B.setMap(lines, c, layers), { redraw: true, form: true });
+      }
+      if (act === 'layer-invert') {
+        const k = Number((e.target as Element).closest<HTMLElement>('[data-k]')!.dataset.k);
+        const layers = (c.map as B.MapLayer[]).map((l) => ({ ...l }));
+        const look = layers[k].look;
+        if (!look) return;
+        const { id, inverted } = splitLook(look);
+        layers[k].look = inverted ? id : id + INVERTED;
+        return make(B.setMap(lines, c, layers), { redraw: true, form: true });
+      }
+      if (act === 'pin-place') {
+        if (areaN >= 0) drawing(-1, null);
+        if (pinningN === c.n) pinning(-1);
+        else {
+          goToLine(stepLine(c));
+          pinning(c.n);
+        }
+        return drawForm();
+      }
+      if (act === 'in-story') return make(B.setSetting(lines, c, 'story', bool(c.set.story) === 'false' ? null : 'false'), { redraw: true, form: true });
+      if (act === 'mark-pin') {
+        if (areaN === c.n) drawing(-1, null);
+        if (c.set.area || c.set.label) make(B.setSettings(lines, c, AREA_OFF));
+        return drawForm();
+      }
+      if (act === 'mark-area' || act === 'area-box' || act === 'area-shape' || act === 'area-edit' || act === 'label-place') {
+        const how: AreaHow = act === 'area-box' ? 'box' : act === 'area-shape' ? 'shape' : act === 'label-place' ? 'label' : act === 'area-edit' ? 'edit' : c.set.area ? 'edit' : 'box';
+        // Pressed again: done drawing.
+        if (act !== 'mark-area' && areaN === c.n && areaHow === how) drawing(-1, null);
+        else {
+          if (pinningN >= 0) pinning(-1);
+          goToLine(stepLine(c));
+          drawing(c.n, how);
+        }
+        return drawForm();
+      }
+      if (act === 'area-clear') {
+        if (areaN === c.n) drawing(-1, null);
+        make(B.setSettings(lines, c, AREA_OFF), { form: true, done: `The area is off <b>${esc(c.name)}</b>.` });
+        return;
+      }
+      if (act === 'tuck') return make(B.setSetting(lines, c, 'tuck', isOn(c.set.tuck) ? null : 'true'), { redraw: true, form: true, done: isOn(c.set.tuck) ? `<b>${esc(c.name)}</b> comes open.` : `<b>${esc(c.name)}</b> comes tucked into its dot.` });
+      if (act === 'display') return make(B.setSetting(lines, c, 'display', bool(c.set.display) === 'false' ? null : 'false'), { redraw: true, form: true });
+      if (act === 'clear-view') {
+        freshView = true;
+        return make(B.setSettings(lines, c, { at: null, pitch: null, bearing: null, centre: null }), { redraw: true, form: true });
+      }
+      if (act === 'home') {
+        freshView = true;
+        return make(B.setSettings(lines, c, { ...HOME, centre: c.kind === 'part' ? null : 'true' }), { redraw: true, form: true, done: `<b>${esc(c.name)}</b> shows the whole Sea-to-Sky.` });
+      }
+      if (act === 'current') {
+        // The camera as the preview last told it (lng,lat,zoom,pitch,bearing),
+        // written as framing writes it. The pin is left as it is.
+        const v = where.cam.split(',').map(Number);
+        if (v.length !== 5 || v.some(isNaN)) return note('The preview hasn’t said where it is yet: move the map a little and try again.');
+        const r = (x: number, d: number) => String(Number(x.toFixed(d)));
+        const view = { at: `${r(v[0], 4)}, ${r(v[1], 4)}, ${r(v[2], 2)}`, pitch: String(Math.round(v[3])), bearing: String(Math.round(((v[4] + 540) % 360) - 180)), pin: c.set.pin };
+        base = { at: where.at, cam: where.cam, t: 0 };
+        movedLine = 0;
+        return make(B.setView(lines, c, view), { form: true, done: `The current view is on <b>${esc(c.name)}</b>.` });
+      }
+      if (act === 'prev-view') {
+        // The step above (not a pinned card, which shares its look's view),
+        // its view as the preview shows it: its place (none: the whole
+        // region), tilt and turn, its usual ones where it leaves them out --
+        // a closer look without a place of its own shows its card's. Written
+        // out in full on this card, its pin kept.
+        const above = cards.slice(0, c.n).reverse();
+        const from = above.find((x) => x.kind !== 'pinned');
+        if (!from) return note('There’s no step above this one.');
+        const src = from.kind === 'look' && !from.set.at ? (above.slice(above.indexOf(from) + 1).find((x) => x.kind !== 'look' && x.kind !== 'pinned') ?? from) : from;
+        // Framed as it is too: in the middle of the page (a part always is).
+        const view = {
+          at: src.set.at ?? null, pitch: src.set.pitch ?? String(src.kind === 'part' ? 42 : 45), bearing: src.set.bearing ?? String(src.kind === 'part' ? -15 : 0),
+          centre: c.kind === 'part' ? null : src.kind === 'part' || isOn(src.set.centre) ? 'true' : null,
+        };
+        freshView = true;
+        return make(B.setSettings(lines, c, view), { redraw: true, form: true, done: `<b>${esc(c.name)}</b> has the same view as <b>${esc(from.name)}</b>.` });
+      }
+    });
+    // Right-click the label's pin button: the label back in the middle of its area.
+    formEl.addEventListener('contextmenu', (e) => {
+      const c = picked();
+      if (!c || !(e.target as Element).closest('[data-act="label-place"]') || !c.set['label-at']) return;
+      e.preventDefault();
+      make(B.setSetting(editor.lines(), c, 'label-at', null), { form: true, done: 'The label is back in the middle of its area.' });
+      if (areaN === c.n) drawing(areaN, areaHow);
+    });
+    outlineEl.addEventListener('click', (e) => {
+      const n = (e.target as Element).closest<HTMLElement>('[data-n]')?.dataset.n;
+      if (n === undefined) return;
+      const c = cards[Number(n)];
+      // The chevron folds it (alt: every card of its kind), the row picks it.
+      if ((e.target as Element).closest('[data-chev]')) {
+        const shut = !folded.has(foldKey(c));
+        if ((e as MouseEvent).altKey) {
+          for (const x of cards) if (x.kind === c.kind && hasKids(x)) shut ? folded.add(foldKey(x)) : folded.delete(foldKey(x));
+          store.set(FOLDED, [...folded]);
+          return drawOutline();
+        }
+        return fold(c, shut);
+      }
+      pick(c.n);
+    });
+    // Dragged to a new place in the list: the card and all under it moved
+    // there, before or after the card it's dropped on (whichever half),
+    // where the story can still be read.
+    let dragged: B.Card | null = null;
+    const dropOf = (e: DragEvent) => {
+      const el = (e.target as Element).closest<HTMLElement>('[data-n]');
+      const target = el && cards[Number(el.dataset.n)];
+      if (!el || !target || !dragged) return null;
+      const r = el.getBoundingClientRect();
+      const where = e.clientY < r.top + r.height / 2 ? 'before' : 'after';
+      const move = B.dropCard(editor.lines(), dragged, target, where);
+      return { el, where, move };
+    };
+    const unmark = () => outlineEl.querySelectorAll('.drop-before, .drop-after, .drop-no').forEach((x) => x.classList.remove('drop-before', 'drop-after', 'drop-no'));
+    outlineEl.addEventListener('dragstart', (e) => {
+      const n = (e.target as Element).closest<HTMLElement>('[data-n]')?.dataset.n;
+      dragged = n === undefined ? null : cards[Number(n)];
+      if (!dragged) return;
+      e.dataTransfer!.effectAllowed = 'move';
+      e.dataTransfer!.setData('text/plain', dragged.name);
+      // It and all under it shown as going together.
+      outlineEl.querySelectorAll<HTMLElement>('[data-n]').forEach((x) => {
+        const c = cards[Number(x.dataset.n)];
+        if (c.head >= dragged!.head && c.head < dragged!.treeEnd) x.classList.add('dragging');
+      });
+    });
+    outlineEl.addEventListener('dragover', (e) => {
+      const d = dropOf(e);
+      unmark();
+      if (!d) return;
+      e.preventDefault();
+      e.dataTransfer!.dropEffect = d.move ? 'move' : 'none';
+      d.el.classList.add(d.move ? `drop-${d.where}` : 'drop-no');
+    });
+    outlineEl.addEventListener('dragleave', (e) => {
+      if (!outlineEl.contains(e.relatedTarget as Node)) unmark();
+    });
+    outlineEl.addEventListener('drop', (e) => {
+      const d = dropOf(e);
+      unmark();
+      if (!d) return;
+      e.preventDefault();
+      if (!d.move) return note(`“${esc(dragged!.name)}” can’t go there: a ${B.KIND_NAME[dragged!.kind].toLowerCase()} wants ${dragged!.kind === 'pinned' ? 'a closer look' : dragged!.kind === 'look' ? 'a chapter or a section' : dragged!.kind === 'section' ? 'a chapter' : dragged!.kind === 'chapter' ? 'a part' : 'the top level'} above it.`);
+      apply(d.move.change);
+      cards = B.readCards(editor.text());
+      const made = cards.find((x) => x.head === d.move!.head);
+      if (made) pick(made.n, false);
+      soonRedraw();
+    });
+    outlineEl.addEventListener('dragend', () => {
+      dragged = null;
+      unmark();
+      outlineEl.querySelectorAll('.dragging').forEach((x) => x.classList.remove('dragging'));
+    });
+    // ↑ ↓ through the cards showing; → unfolds, ← folds (or goes up to its parent).
+    outlineEl.addEventListener('keydown', (e) => {
+      const c = picked();
+      if (!c || !['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+      e.preventDefault();
+      const shut = folded.has(foldKey(c)) && hasKids(c);
+      if (e.key === 'ArrowRight') return void (shut && fold(c, false), outlineEl.querySelector<HTMLElement>(`[data-n="${c.n}"]`)?.focus());
+      let n = c.n;
+      if (e.key === 'ArrowLeft') {
+        if (hasKids(c) && !shut) return void (fold(c, true), outlineEl.querySelector<HTMLElement>(`[data-n="${c.n}"]`)?.focus());
+        n = [...cards.slice(0, c.n)].reverse().find((x) => x.treeEnd > c.head)?.n ?? c.n;
+      } else {
+        const vis = visible(), k = vis.findIndex((x) => x.n === c.n);
+        n = vis[Math.max(0, Math.min(vis.length - 1, k + (e.key === 'ArrowDown' ? 1 : -1)))]?.n ?? c.n;
+      }
+      if (n === c.n) return;
+      pick(n);
+      outlineEl.querySelector<HTMLElement>(`[data-n="${n}"]`)?.focus();
+    });
+    adderEl.addEventListener('click', (e) => {
+      if ((e.target as Element).closest('[data-dup]')) {
+        const c = picked();
+        if (!c) return note('Pick a card to copy first.');
+        const { change, head } = B.duplicateCard(editor.lines(), c);
+        apply(change);
+        cards = B.readCards(editor.text());
+        const made = cards.find((x) => x.head === head);
+        if (made) pick(made.n, false);
+        soonRedraw();
+        const name = formEl.querySelector<HTMLInputElement>('[data-f="name"]');
+        name?.focus();
+        name?.select();
+        return;
+      }
+      const kind = (e.target as Element).closest<HTMLElement>('[data-add]')?.dataset.add as B.Kind | undefined;
+      if (!kind) return;
+      const lines = editor.lines();
+      const at = B.addAt(cards, picked(), kind, lines.length);
+      if (at === null) return note(`A ${B.KIND_NAME[kind].toLowerCase()} can’t go there: pick ${kind === 'pinned' ? 'a closer look' : kind === 'look' ? 'a chapter or a section' : 'another card'} first.`);
+      apply(B.addCard(lines, at, kind));
+      cards = B.readCards(editor.text());
+      const made = cards.find((x) => x.head >= at);
+      if (made) pick(made.n, false);
+      soonRedraw();
+      // Its name ready to type over.
+      const name = formEl.querySelector<HTMLInputElement>('[data-f="name"]');
+      name?.focus();
+      name?.select();
+    });
+
+    return {
+      refresh,
+      follow,
+      /** The Current view button lit while the preview's camera has moved off the step at `line` (0: not). */
+      showMoved(line: number) {
+        if (line === movedLine) return;
+        movedLine = line;
+        const c = picked();
+        formEl.querySelector('[data-act="current"]')?.classList.toggle('hot', !!c && hot(c));
+      },
+      /** The pin placed on the map: in its box as it's dragged, in the file once let go. */
+      pinFrom(at: [number, number], done: boolean) {
+        const c = cards[pinningN];
+        if (!c) return;
+        const text = `${at[0]}, ${at[1]}`;
+        if (c.n === sel) {
+          const box = formEl.querySelector<HTMLInputElement>('[data-f="pin"]');
+          if (box) box.value = text;
+        }
+        if (done) make(B.setSetting(editor.lines(), c, 'pin', text));
+      },
+      /** The area drawn on the map: in the file once it's drawn or let go,
+       *  the pin it takes the place of taken off. */
+      areaFrom(m: { area?: [number, number][]; labelAt?: [number, number]; done: boolean }) {
+        const c = cards[areaN];
+        if (!c || !m.done) return;
+        const lines = editor.lines();
+        if (m.area) make(B.setSettings(lines, c, { area: areaText(m.area), pin: null }));
+        if (m.labelAt) make(B.setSetting(editor.lines(), c, 'label-at', `${m.labelAt[0]}, ${m.labelAt[1]}`));
+        // Drawn: its corners and label to drag now.
+        areaHow = 'edit';
+        if (c.n === sel) drawForm();
+      },
+      /** A fresh preview in: told the pin's being placed, or the area drawn, if it is. */
+      swapped: () => (pinningN >= 0 && pinning(pinningN), areaN >= 0 && drawing(areaN, areaHow)),
+      /** Whether the card at `line` turns slowly by itself. */
+      orbits: (line: number) => {
+        const c = cards.find((x) => x.head + 1 === line);
+        return !!c && turns(c);
+      },
+      /** The pinned card picked, if it's under the closer look at `line`. */
+      pinnedUnder: (line: number) => {
+        const c = picked();
+        return c?.kind === 'pinned' && stepLine(c) === line ? c : null;
+      },
+      /** The step the picked card is shown at, for a redraw to come back to. */
+      stepPicked: () => (picked() ? stepAt(stepLine(picked()!)) : -1),
+    };
+  })();
+
+  // ---- Tabs and keys ------------------------------------------------------------------
+  // D the story, L the layers, P the palettes; each again (or D on the story)
+  // tucks the panel away. X directs the camera in the preview, the story open.
+  const showPanel = document.getElementById('show-panel')!;
+  function show(tab: string) {
+    app.classList.remove('bare');
+    showPanel.hidden = true;
+    document.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+    document.querySelectorAll<HTMLElement>('.tab').forEach((t) => (t.hidden = t.dataset.for !== tab));
+    if (tab === 'layers') filterEl.focus();
+    if (tab === 'build') build.refresh(true);
+    // The editor's drawn again once it's shown, having been hidden.
+    if (tab === 'story') editor.view.requestMeasure();
+  }
+  const shown = () => (app.classList.contains('bare') ? '' : document.querySelector<HTMLElement>('[data-tab][aria-selected="true"]')!.dataset.tab!);
+  function tuck() {
+    app.classList.add('bare');
+    showPanel.hidden = false;
+  }
+  function key(k: string, fromPreview = false) {
+    const tab = { b: 'build', d: 'story', l: 'layers', p: 'palettes' }[k];
+    if (tab) return shown() === tab ? tuck() : show(tab);
+    if (k === 'x') {
+      if (!fromPreview) direct(!directing);
+      if (shown() !== 'build') show('story');
+    }
+  }
+  document.querySelector('.tabs')!.addEventListener('click', (e) => {
+    const tab = (e.target as Element).closest<HTMLElement>('[data-tab]')?.dataset.tab;
+    if (tab) show(tab);
+  });
+  showPanel.addEventListener('click', () => show('build'));
+  addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) {
+      if ((e.metaKey || e.ctrlKey) && e.key === 's') (e.preventDefault(), save(), note('Saved in this browser. <b>Download</b> to keep a copy.'));
+      return;
+    }
+    if ((e.target as Element).closest('input, textarea, select, [contenteditable], .cm-editor')) return;
+    if (/^[bdlpx]$/i.test(e.key)) (e.preventDefault(), key(e.key.toLowerCase()));
+  });
+  // Leaving with changes since the last download isn't lost (they're kept
+  // here), so no "are you sure".
+
+  if (!readDraft()) save();
+  show('build');
+  redraw();
+</script>

@@ -1,0 +1,11 @@
+---
+// /ecosite/: every field post, a card each (EcoSites). Only when the portal
+// has EcoSites on (shared/modules.mjs). The page itself is
+// ecosite/PostsPage.astro. The old /posts/ redirects here (astro.config.mjs).
+import PostsPage from '../../../ecosite/PostsPage.astro';
+import { on } from '../../../shared/lib/portal';
+
+export const getStaticPaths = () => (on('ecosite') ? [{ params: { ecosite: 'ecosite' } }] : []);
+---
+
+<PostsPage />

@@ -1,0 +1,16 @@
+---
+// /ecotour/<name>/, each tour in <portal>/ecotour/ on its own page: the story
+// told over its map as Home's is, with just the logo above it. The page is
+// portal/HomePage.astro, given the story file (shared/story/files.ts). None
+// when EcoTours is off.
+import HomePage from '../../../portal/HomePage.astro';
+import { on } from '../../../shared/lib/portal';
+import { listStories, type StoryFile } from '../../../shared/story/files';
+
+export function getStaticPaths() {
+  if (!on('ecotour')) return [];
+  return listStories().map((story) => ({ params: { ecotour: 'ecotour', slug: story.slug }, props: { story } }));
+}
+const { story } = Astro.props as { story: StoryFile };
+---
+<HomePage story={story} />

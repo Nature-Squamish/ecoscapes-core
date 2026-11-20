@@ -1,0 +1,17 @@
+---
+// /ecosite/story/<name>/, each post's story (<portal>/ecosite/stories/) over
+// the live map: the page its cards are filmed from for phones
+// (shared/tools/render-story.mjs), and where a card's "Explore the full story"
+// goes. Not on any list. The page is portal/HomePage.astro, given the story
+// file. None when EcoSites is off.
+import HomePage from '../../../../portal/HomePage.astro';
+import { on } from '../../../../shared/lib/portal';
+import { listPostStories, type StoryFile } from '../../../../shared/story/files';
+
+export function getStaticPaths() {
+  if (!on('ecosite')) return [];
+  return listPostStories().map((story) => ({ params: { ecosite: 'ecosite', slug: story.slug }, props: { story } }));
+}
+const { story } = Astro.props as { story: StoryFile };
+---
+<HomePage story={story} />

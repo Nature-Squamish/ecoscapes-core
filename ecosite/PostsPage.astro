@@ -1,0 +1,126 @@
+---
+// In short: The list of field posts, a card each: /ecosite/, laid out and
+// dressed as the list of stories is (portal/StoriesPage.astro). It is also the page
+// an installed app opens on (still at `/` too, until that address is decided).
+import { livePosts } from '../shared/lib/posts';
+import Shell from '../shared/layouts/Shell.astro';
+import SiteFooter from '../shared/components/SiteFooter.astro';
+import ScreenNudge from '../shared/components/ScreenNudge.astro';
+import { asset } from '../shared/lib/paths';
+import { HAS_HOME, LOGO, moduleHref, on } from '../shared/lib/portal';
+import './story-theme.css';
+
+// This page, not a location, is the PWA start_url: an installed app has exactly
+// one, and a single post's page would be the wrong home for someone who scans a
+// second post somewhere else.
+const locations = (await livePosts()).sort((a, b) => a.data.title.localeCompare(b.data.title));
+/** Each card edged as a story's parts are (shared/story/render.ts), in turn. */
+const EDGES = ['#FDD205', '#8FAD3D', '#8AC3C7'];
+---
+<Shell title="Posts · EcoScapes" bodyClass="like-story">
+  <main class="posts">
+    <header>
+      <a class="logo" href={asset('/')} aria-label="EcoScapes Home"><img src={LOGO} alt="EcoScapes" width="800" height="184" /></a>
+      <p class="eyebrow">Sea-to-Sky · Howe Sound Biosphere Region</p>
+      <h1>Posts</h1>
+      <p class="lede">
+        Every post carries a QR code. Scan it and you get the view from where you
+        are standing, the same ground seen from orbit since 1984, and a way to add
+        your own photograph to the record.
+      </p>
+    </header>
+
+    <ul class="list">
+      {locations.map((loc, i) => (
+        <li style={`--c:${EDGES[i % EDGES.length]}`}>
+          <a class="card" href={moduleHref('ecosite', `${loc.id}/`)}>
+            <img src={asset(loc.data.pano.card ?? loc.data.pano.src)} alt="" loading="lazy" decoding="async" />
+            <div class="card-copy">
+              <span class="over">{loc.data.place}</span>
+              <h2>{loc.data.title}</h2>
+              <p class="card-note">{loc.data.intro}</p>
+              <span class="go">Open the post</span>
+            </div>
+          </a>
+        </li>
+      ))}
+    </ul>
+
+    <p class="install" id="install" hidden>
+      Add this to your home screen and it opens full-screen, and keeps working
+      without a signal.
+    </p>
+
+    <nav class="more" aria-label="The rest of EcoScapes">
+      <a class="pill gold" href={asset('/map/')}>Open the Map</a>
+      {HAS_HOME && <a class="pill blue" href={asset('/')}>Home</a>}
+      {on('ecotour') && <a class="pill blue" href={moduleHref('ecotour')}>Stories</a>}
+    </nav>
+  </main>
+  <SiteFooter />
+  {on('ecotour') && <ScreenNudge for="desktop" href="/ecotour/" label="Go to the stories" optional key="posts-desktop"
+    text="Posts are made for phones, out on the trail. On a large screen, our stories show the landscape at its best." />}
+</Shell>
+
+<style>
+  /* As the list of stories looks (portal/StoriesPage.astro): flat navy cards,
+     Poppins, a yellow pill for the way in. The layout pins the body to the
+     screen for the decks and maps; this is an ordinary page that scrolls. */
+  /* The page scrolls, not the body: a body that scrolls too catches the
+     wheel, has nothing to scroll, and its overscroll-behavior (none, from
+     the layout) stops it passing the scroll on to the page. */
+  :global(html) { height: auto; overflow: auto; }
+  :global(body) { height: auto; overflow: visible; }
+  :global(body) { font-size: 16px; line-height: 1.65; }
+  .posts { max-width: 60rem; margin: 0 auto; padding: calc(var(--safe-t) + 28px) 16px calc(var(--safe-b) + 56px); }
+  .logo img { display: block; width: 170px; height: auto; }
+  header .eyebrow { margin-top: 44px; }
+  h1 { margin: 6px 0 10px; font-size: clamp(40px, 7vw, 60px); line-height: 1; color: #fff; }
+  .lede { margin: 0 0 32px; max-width: 38rem; color: #c3ced6; }
+
+  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+  @media (min-width: 44rem) { .list { grid-template-columns: 1fr 1fr; } }
+  .list li { display: flex; }
+  /* Each one a story's card (shared/story/story.css): a dark glass edged in
+     its colour, the post's view across its top, where it is in small
+     capitals, the name, a few lines. */
+  .card {
+    flex: 1; display: flex; flex-direction: column; overflow: hidden;
+    border-radius: 12px; color: var(--brand-ink); text-decoration: none;
+    background: rgba(0, 0, 0, 0.62);
+    border: 0.5px solid color-mix(in srgb, var(--c) 75%, transparent);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    transition: border-color 0.2s, transform 0.2s;
+  }
+  .card:hover { border-color: var(--c); transform: translateY(-2px); }
+  .card:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+  .card img { width: 100%; aspect-ratio: 2 / 1; object-fit: cover; display: block; }
+  .card-copy { flex: 1; display: flex; flex-direction: column; align-items: flex-start; padding: 24px 30px 26px; }
+  .over { font-size: 13px; font-weight: 800; letter-spacing: 0.1em; line-height: 1.2; text-transform: uppercase; color: var(--c); }
+  h2 { margin: 8px 0 14px; font-size: 30px; font-weight: 800; line-height: 1.3; color: #fff; text-wrap: balance; }
+  .card-note {
+    margin: 0 0 20px; font-size: 16px; line-height: 1.65; color: #d6e1e7;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden;
+  }
+  .go, .pill {
+    display: inline-flex; align-items: center; justify-content: center; border-radius: 30px;
+    font: 700 14px/1 var(--brand-font); text-transform: uppercase; text-decoration: none;
+  }
+  .go { margin-top: auto; padding: 9px 22px; background: var(--brand-accent); color: var(--brand-on-accent); }
+
+  .install { margin: 32px 0 0; padding: 14px 18px; border-radius: 12px; background: var(--brand-raised); font-size: 14px; color: #c3ced6; }
+  .more { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 40px; }
+  .pill { padding: 11px 26px; }
+  .pill.gold { background: var(--brand-accent); color: var(--brand-on-accent); }
+  .pill.gold:hover { background: var(--brand-accent-hover); }
+  .pill.blue { background: var(--brand-button); color: #fff; }
+  .pill.blue:hover { background: var(--brand-button-hover); }
+</style>
+
+<script>
+  // Only worth suggesting to people who have not already installed it.
+  const el = document.getElementById('install');
+  const standalone =
+    matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true;
+  if (el && !standalone) el.hidden = false;
+</script>

@@ -1,0 +1,12 @@
+---
+// /ecoprofile/, the area report (EcoProfiles), opened from the Map's area
+// tool. The page itself is ecoprofile/ReportPage.astro. Only when the portal has
+// EcoProfiles on, which needs a report template (shared/modules.mjs). The
+// old /ecoprofile/ redirects here (astro.config.mjs).
+import ReportPage from '../../ecoprofile/ReportPage.astro';
+import { on } from '../../shared/lib/portal';
+
+export const getStaticPaths = () => (on('ecoprofile') ? [{ params: { ecoprofile: 'ecoprofile' } }] : []);
+---
+
+<ReportPage />
