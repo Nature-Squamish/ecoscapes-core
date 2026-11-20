@@ -54,7 +54,7 @@ function about(id) {
     header: has('header') ? 'WordPress header' : '',
     modules, tours: md('ecotour'), sites: md('ecosite'),
     own, borrowed,
-    tiles: s.tiles?.host ? `${s.tiles.host.replace(/^https?:\/\//, '')}/${s.tiles.folder || ''}` : 'public/tiles',
+    tiles: s.tiles?.host ? `${s.tiles.host.replace(/^https?:\/\//, '')}/${s.tiles.folder || ''}` : s.tiles?.bucket ? `R2 ${s.tiles.bucket}, served by the site` : 'public/tiles',
     files: readdirSync(dir).filter((n) => !n.startsWith('.')).length,
     current: path.resolve(dir) === PORTAL_ABS,
   };

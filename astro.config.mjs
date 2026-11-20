@@ -14,7 +14,8 @@ import storyReload from './shared/tools/story-reload.mjs';
 import { PORTAL_DIR, portalPath } from './shared/portal-dir.mjs';
 import portalFiles, { portalHas, portalText } from './shared/tools/portal-files.mjs';
 import { on } from './shared/modules.mjs';
-import { portalTiles } from './shared/tiles.mjs';
+import { portalTiles, tilesBase } from './shared/tiles.mjs';
+import tilesWorker from './shared/tools/tiles-worker.mjs';
 import { lendersOf } from './shared/layers-file.mjs';
 import path from 'node:path';
 import cloudflareRedirects from './shared/tools/cloudflare-redirects.mjs';
@@ -26,11 +27,14 @@ import portalMedia from './shared/tools/portal-media.mjs';
 // supply the real values. Everything that builds a URL goes through
 // shared/lib/paths.ts.
 const base = process.env.PUBLIC_BASE_PATH || '/';
-// The map files: in a build, from the tile host portal.md's tiles: names
-// (shared/tiles.mjs) unless PUBLIC_TILES_BASE says another; in dev, from
-// public/tiles, so a layer just built shows before it's uploaded.
+// The map files: in a build, from where portal.md's tiles: says
+// (shared/tiles.mjs): its host, a custom domain on the R2 bucket; or, with no
+// host, from the site itself at /map-files/, which a worker added to the
+// build answers from the bucket (shared/tools/tiles-worker.mjs).
+// PUBLIC_TILES_BASE overrides both. In dev, from public/tiles, so a layer
+// just built shows before it's uploaded.
 const tiles = portalTiles();
-if (process.argv.includes('build') && !process.env.PUBLIC_TILES_BASE && tiles.host) process.env.PUBLIC_TILES_BASE = tiles.host;
+if (process.argv.includes('build') && !process.env.PUBLIC_TILES_BASE && tilesBase(tiles, base)) process.env.PUBLIC_TILES_BASE = tilesBase(tiles, base);
 const site = process.env.PUBLIC_SITE_URL || 'http://localhost:4321';
 
 // Which upload of the map files this build goes with: the manifest
@@ -56,8 +60,8 @@ const tilesVersion = createHash('sha256')
 // both is all this build can do yet: say so, rather than ask the wrong one.
 for (const d of lendersOf()) {
   const theirs = portalTiles(d);
-  if (theirs.host !== tiles.host || theirs.folder !== tiles.folder)
-    throw new Error(`layers.json borrows from ${path.basename(d)}, whose map files are at ${theirs.host || 'public/tiles'} ${theirs.folder}; this portal's tiles: says ${tiles.host || 'public/tiles'} ${tiles.folder}. Give it the same tiles: host and folder.`);
+  if (theirs.host !== tiles.host || theirs.bucket !== tiles.bucket || theirs.folder !== tiles.folder)
+    throw new Error(`layers.json borrows from ${path.basename(d)}, whose map files are at ${theirs.host || theirs.bucket || 'public/tiles'} ${theirs.folder}; this portal's tiles: says ${tiles.host || tiles.bucket || 'public/tiles'} ${tiles.folder}. Give it the same tiles: host, bucket and folder.`);
 }
 
 // The commit this build was made from, for the version line at the top of every
@@ -90,7 +94,7 @@ export default defineConfig({
   // A saved story file (<portal>/ecotour/, <portal>/ecosite/stories/, <portal>/home.md) redraws its page in dev
   // (tools/story-reload.mjs). The portal's media/ folder is served at /media/
   // (shared/tools/portal-media.mjs), before unpublished() trims it.
-  integrations: [heroes(), portalMedia(base), unpublished(), swVersion(), storyReload(), cloudflareRedirects(redirects, base)],
+  integrations: [heroes(), portalMedia(base), unpublished(), swVersion(), storyReload(), cloudflareRedirects(redirects, base), tilesWorker()],
   build: { format: 'directory' },
   redirects,
 

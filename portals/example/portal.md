@@ -20,9 +20,12 @@ bear:
   body: >-
     Bears know their ground up close. Find where you are standing, and see
     what the land around you holds.
-# Its layers are copies of Nature Squamish's entries (layers.json), read from
-# its tile host as they are there: this portal builds and uploads none.
-# So it names the same host and folder, and no bucket.
+# Where the map files are (shared/tiles.mjs): the R2 bucket upload writes
+# them to (bucket:) and the folder in it (folder:). With no host:, the site
+# serves them itself at /map-files/ (the bucket bound to its Pages project as
+# TILES); host: names a custom domain on the bucket instead. This demo's
+# layers are copies of Nature Squamish's entries (layers.json), read from its
+# tile domain as they are there: it builds and uploads none.
 tiles:
   host: https://tiles.example.org
   folder: v2/

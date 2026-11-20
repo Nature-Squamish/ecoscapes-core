@@ -17,9 +17,11 @@
 // literals here are what dev and an unstamped build fall back to.
 const VERSION = 'v1';
 const TILES_VERSION = 't1';
-// Where the map files are when not on this site (the R2 bucket), or '' --
-// stamped from PUBLIC_TILES_BASE with the versions.
-const TILES_ORIGIN = '';
+// Where the map files are read from, or '' (in the site's own /tiles/):
+// a custom domain on the R2 bucket, or a path on this site the bucket is
+// served at (/map-files) -- stamped from PUBLIC_TILES_BASE with the versions.
+const TILES_AT = '';
+const TILES_PREFIX = TILES_AT ? new URL(`${TILES_AT.replace(/\/$/, '')}/`, self.location.origin).href : '';
 const SHELL = `ecoscapes-shell-${VERSION}`;
 const MEDIA = `ecoscapes-media-${VERSION}`;
 const TILES = `ecoscapes-tiles-${TILES_VERSION}`;
@@ -249,7 +251,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   // The map files from the tile host: kept like the site's own.
-  if (TILES_ORIGIN && url.origin === TILES_ORIGIN) {
+  if (TILES_PREFIX && url.href.startsWith(TILES_PREFIX)) {
     event.respondWith(tile(request, event));
     return;
   }

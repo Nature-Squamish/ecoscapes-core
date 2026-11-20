@@ -85,7 +85,7 @@ export default function swVersion() {
         const stamped = source
           .replace(/const VERSION = '[^']*';/, `const VERSION = '${version}';`)
           .replace(/const TILES_VERSION = '[^']*';/, `const TILES_VERSION = 't${tiles.hex}';`)
-          .replace(/const TILES_ORIGIN = '[^']*';/, `const TILES_ORIGIN = '${tilesBase ? new URL(tilesBase).origin : ''}';`);
+          .replace(/const TILES_AT = '[^']*';/, `const TILES_AT = '${tilesBase}';`);
         if (stamped === source) {
           logger.warn('could not find VERSION in sw.js; cache version not stamped');
           return;

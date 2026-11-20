@@ -123,7 +123,7 @@ TILES = ROOT / "public/tiles"
 TILES_AT = portal_tiles()
 ON_HOST = {"values/": f"{TILES_AT['folder']}values/", "outlines/": f"{TILES_AT['folder']}outlines/"}
 BUCKET = os.environ.get("BUCKET") or TILES_AT["bucket"]
-HOST = TILES_AT["host"] or "the tile host"
+HOST = TILES_AT["host"] or ("the site's own /map-files/" if TILES_AT["bucket"] else "the tile host")
 OUTLINE_CONFIG = PORTAL / "outlines.json"
 
 

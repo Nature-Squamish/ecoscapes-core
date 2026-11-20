@@ -26,13 +26,13 @@ export PORTAL_DIR=portals/<id>
 | 3 | The folder | `portals/<id>/`, copied from the example |
 | 4 | The area | `boundaries.geojson`, plus `bounds` and `limit` in `portal.md` |
 | 5 | The settings and look | `portal.md`: words, brand, logo, organisation, app names, modules |
-| 6 | The tile host | An R2 bucket at `tiles.<their domain>`, CORS rules, an API token |
+| 6 | The tile host | An R2 bucket and an API token (a domain for it is optional) |
 | 7 | The base map | Basemap and terrain cut to the area, uploaded |
 | 8 | The layers | `layers.json` and `themes.json`, built, checked and uploaded |
 | 9 | The map's extras | Places, outlines, connections (all optional) |
 | 10 | The content | Tours, sites, Home, reports (each optional) |
 | 11 | Check it | Every check passes, and it looks right in dev and in a build |
-| 12 | Deploy | A Cloudflare Pages project, and their domain |
+| 12 | Deploy | A Cloudflare Pages project from the portal repo, with the bucket bound as `TILES` |
 
 ---
 
@@ -54,10 +54,11 @@ else to install.
    for them: GitHub allows one free personal account per person.
 2. **Cloudflare:** the client makes an account and invites you
    (*Manage Account*, then *Members*, as Administrator).
-3. **Their domain:** for `tiles.theirdomain.org` and the site's own address,
-   the domain's DNS has to be on that Cloudflare account. In Cloudflare, use
-   *Add a domain*, then change the nameservers at their registrar. If they can't
-   move the DNS, see the note in step 6.
+3. **Their domain (optional):** a portal runs on `<project>.pages.dev` with
+   no domain at all, map files included. For the site's own address, or a
+   tile domain (step 6), the domain's DNS has to be on that Cloudflare
+   account: in Cloudflare, *Add a domain*, then change the nameservers at
+   their registrar.
 
 ## 3. The folder
 
@@ -160,32 +161,60 @@ source ~/.config/ecoscapes/<id>.env      # wrangler then works on their account,
 npx wrangler whoami                       # says which account it's on: check it
 ```
 
-**The bucket, its address and its CORS rules:**
+**The bucket:**
 
 ```sh
 npx wrangler r2 bucket create <id>-tiles
-npx wrangler r2 bucket cors set <id>-tiles --file shared/tools/r2-cors.json
 ```
-
-Then in the dashboard, open *R2*, then the bucket, then *Settings*, then
-*Custom Domains*, then *Connect Domain*, and give it `tiles.theirdomain.org`.
-The certificate takes a few minutes.
-
-> No DNS on Cloudflare? Turn on the bucket's *Public Development URL*
-> (`https://pub-….r2.dev`) and use that as the host for testing. Cloudflare
-> rate-limits it, so it isn't for a live site.
 
 **Then in `portal.md`:**
 
 ```yaml
 tiles:
-  host: https://tiles.theirdomain.org    # where the site reads the files
-  bucket: <id>-tiles                     # where upload writes them
-  folder: v2/                            # the folder the layers sit in on the host
+  bucket: <id>-tiles       # where upload writes the map files, and the site reads them
+  folder: v2/              # the folder the layers sit in, in the bucket
+  # host: https://tiles.theirdomain.org   # optional: see "A domain for the tiles" below
 ```
 
-That's the only place the address lives. The site, the checks and the uploader
-all read it.
+That's the only place it's said. The site, the checks and the uploader all
+read it.
+
+**How the site reads them.** With no `host:`, the site serves its map files
+itself, at `/map-files/` on its own address (`<project>.pages.dev` or its
+domain). The build adds a small worker that reads them from the bucket
+(`shared/tools/tiles-worker.mjs`); every other page and file is served as
+before. So a portal needs **no domain** to start. It needs one thing in the
+Pages project (step 12): the bucket bound as `TILES`.
+
+> The worker runs once for each piece of map a visitor's browser asks for.
+> Cloudflare's free plan allows 100,000 a day per account. Measured on
+> 20 Nov 2026: about 20 requests to open the map, 150 to 300 for a visit
+> that turns layers on and moves around, about 140 for a 25-card tour, none
+> for a post page. So a few hundred real map visits a day. Past the limit,
+> the map files fail until midnight UTC (nothing is charged). If a portal
+> gets near it (Pages project, Metrics), move to Workers Paid ($5 a month,
+> 10 million a month) or give the tiles a domain.
+
+### A domain for the tiles (optional, for busy portals)
+
+A custom domain on the bucket serves the map files straight from R2, cached at
+Cloudflare's edge, with no worker and no daily limit. The domain's DNS has to be
+on the same Cloudflare account.
+
+1. In the dashboard: *R2*, the bucket, *Settings*, *Custom Domains*,
+   *Connect Domain*: `tiles.theirdomain.org`. The certificate takes a few
+   minutes.
+2. Its CORS rules, so the site may read it from another address:
+   ```sh
+   npx wrangler r2 bucket cors set <id>-tiles --file shared/tools/r2-cors.json
+   ```
+   (`r2-cors.json` lets any site read it. To keep it to the portal's own, list
+   its addresses under `origins` instead of `*`.)
+3. In `portal.md`, add `host: https://tiles.theirdomain.org` under `tiles:`.
+   Commit: the next build reads from it, and leaves the worker out.
+
+Nothing is uploaded again: the same bucket, read another way. To go back,
+take the `host:` line out.
 
 ## 7. The base map (basemap and terrain)
 
@@ -368,28 +397,46 @@ Stop the preview when you're done: `npx astro preview stop`.
 
 ## 12. Deploy (Cloudflare Pages)
 
-While the portal is a folder in the core, its Pages project builds from the core
-repo. In their Cloudflare account, open *Workers & Pages*, then *Create*, then
-*Pages*, then *Connect to Git*. Pick the core repo (give their GitHub
-organisation access to it, or let their Cloudflare's GitHub app reach it), then:
+The portal's repo has no code: its `build.sh` fetches the core that
+`core.json` names and builds it with the portal. Cloudflare runs that.
+
+**A token to read the core** (only while the core is private). On GitHub, from
+your own account: *Settings*, *Developer settings*, *Personal access tokens*,
+*Fine-grained tokens*, *Generate new token*. Resource owner: the organisation
+the core is in; *Only select repositories*: the core; *Repository permissions*,
+*Contents*: Read-only. Nothing else.
+
+**The Pages project.** In their Cloudflare: *Workers & Pages*, *Create*. The
+page offers Workers first: below them, *Looking to deploy Pages? Get started*,
+then *Import an existing Git repository*. Connect GitHub, give Cloudflare's
+app the portal repo only (not the core), then:
 
 | Setting | Value |
 | --- | --- |
-| Production branch | `main` |
-| Build command | `npm run check:data && npm run build` |
-| Build output directory | `dist` (check the first deploy: a blank one publishes the repo instead) |
-| `PORTAL_DIR` | `portals/<id>` |
-| `PUBLIC_SITE_URL` | `https://theirdomain.org` (or the subdomain the portal is on) |
+| Production branch | `main` (other branches get preview addresses) |
+| Framework preset | None |
+| Build command | `bash build.sh` |
+| Build output directory | `.core/dist` |
+| Root directory | empty |
+
+Environment variables:
+
+| Name | Value |
+| --- | --- |
 | `NODE_VERSION` | `22` |
+| `CORE_TOKEN` | the token (*Encrypt*) |
+| `PUBLIC_SITE_URL` | `https://<project>.pages.dev`, later its own domain |
 
-You don't need `PUBLIC_TILES_BASE`: the build reads the host from `portal.md`.
+**The bucket, bound as `TILES`.** After the first deploy: the project's
+*Settings*, *Bindings*, *Add*, *R2 bucket*. Variable name `TILES`, the bucket
+from step 6. Then *Deployments*, *Retry deployment* on the latest, so it runs
+with the binding. (Not needed with a `host:` for the tiles, but harmless.)
 
-Then open *Custom domains*, then *Set up a domain*, and give it the portal's
-address. The build writes `_redirects` itself.
+The build log says which core it used (`Core: … at main`, `Core commit: …`)
+and, with no `host:`, `map files served by the site at /map-files/`.
 
-A merge of dev into main then deploys every portal built from main at once. So
-until the portal is ready, give its Pages project a production branch of its
-own, or leave the project unmade.
+**Its own address**, when it's ready: *Custom domains*, *Set up a custom
+domain*. The build writes `_redirects` itself.
 
 ## Afterwards: keeping it up to date
 
