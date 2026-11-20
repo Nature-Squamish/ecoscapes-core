@@ -23,13 +23,10 @@ Start with **How it works**, then go to the guide for what you're doing.
 | `shared/portal-files.json` | Every file a portal can have, what needs it, and its default |
 | `portals/example/portal.md` | Every `portal.md` setting, explained in comments |
 
-## History and plans
+## History
 
 | Doc | What it is |
 | --- | --- |
-| [PORTAL-PLAN.md](PORTAL-PLAN.md) | The 17 Nov 2026 plan that made the portal system (phases 0–8), and the reasons behind it |
-| [PORTAL-DEPLOY.md](PORTAL-DEPLOY.md) | The 17 Nov 2026 proposal for deploying and updating portals. Mostly built as it says; ARCHITECTURE and RELEASES describe what was built |
-| [SIMPLIFY-LAYERS.md](SIMPLIFY-LAYERS.md) | The plan that simplified the layer files |
 | [REVIEW-2026-11-11.md](REVIEW-2026-11-11.md) | The 11 Nov 2026 review of data, calculations and performance |
 | `CHANGELOG.md` (top level) | Every release of the core |
 

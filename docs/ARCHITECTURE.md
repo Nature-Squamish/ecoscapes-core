@@ -222,8 +222,7 @@ stills, `render:story`, `render:backdrop`, `prepare-pano.sh`) write into
 `<portal>/media/`. A post marked `published: false` has its folder taken out
 of the build.
 
-Media is in git for now. When it outgrows that, it moves to R2 too (the
-plan in [PORTAL-PLAN.md](PORTAL-PLAN.md)).
+Media is in git for now. When it outgrows that, it moves to R2 too.
 
 ## Versions and releases
 
