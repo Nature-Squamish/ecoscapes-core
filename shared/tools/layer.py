@@ -103,7 +103,9 @@ BUILT = PORTAL / "layers.built.json"
 OUT = ROOT / "public/tiles/values"
 # The folder the GeoTIFFs are in: --data, $ECOSCAPES_DATA, or the source
 # portal.md's data: names, from ~/.config/ecoscapes/sources.json (portal.py).
-DATA = data_folder() or ""
+# Not strict: the data check runs where there are no GeoTIFFs (a deploy);
+# the commands that read them say so when there's no folder.
+DATA = data_folder(strict=False) or ""
 
 MAXZ, MINZ, TILE = 12, 6, 256
 HALF = 20037508.342789244

@@ -51,10 +51,11 @@ def settings(portal: Path = PORTAL) -> dict:
 SOURCES = Path(os.path.expanduser("~/.config/ecoscapes/sources.json"))
 
 
-def data_folder(portal: Path = PORTAL):
+def data_folder(portal: Path = PORTAL, strict: bool = True):
     """The folder the portal's GeoTIFFs are in: $ECOSCAPES_DATA, else the
     source portal.md names, looked up in ~/.config/ecoscapes/sources.json.
-    None if neither says."""
+    None if neither says. A source this machine doesn't know stops with how
+    to add it, unless not strict (a build machine with no GeoTIFFs: None)."""
     if os.environ.get("ECOSCAPES_DATA"):
         return os.environ["ECOSCAPES_DATA"]
     name = (settings(portal).get("data") or {}).get("source")
@@ -62,6 +63,8 @@ def data_folder(portal: Path = PORTAL):
         return None
     known = json.loads(SOURCES.read_text()) if SOURCES.exists() else {}
     if name not in known:
+        if not strict:
+            return None
         sys.exit(f"portal.md's data: source: is {name!r}, which {SOURCES} doesn't list.\n"
                  f"Add where it is on this machine:  {{\"{name}\": \"~/path/to/{name}\"}}")
     return os.path.expanduser(known[name])
