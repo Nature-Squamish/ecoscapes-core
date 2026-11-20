@@ -1,0 +1,142 @@
+# Running a portal
+
+Day-to-day work on a portal once it's live, and what to do when something goes
+wrong. Setting one up is [NEW-PORTAL.md](NEW-PORTAL.md); how the pieces fit is
+[ARCHITECTURE.md](ARCHITECTURE.md).
+
+Throughout, commands run in the core's folder, with the portal named once per
+Terminal window:
+
+```sh
+cd ~/Programming/EcoScapes/ecoscapes-core
+git checkout main && git pull         # the core as released (or stable: git checkout stable)
+export PORTAL_DIR=../ecoscapes-portal-<id>
+```
+
+## The everyday loop
+
+1. In the portal repo, on `dev`: make the change.
+2. Look at it: `npm run dev` (in the core's folder), http://localhost:4321.
+3. Check it: `npm run check:data`.
+4. Commit and push `dev`. Cloudflare builds a preview at
+   `dev.ecoscapes-portal-<id>.pages.dev`: look at it there too.
+5. Merge into `main` and push: that's live in two or three minutes.
+
+```sh
+cd ../ecoscapes-portal-<id>
+git checkout dev && git add -A && git commit -m "What changed" && git push
+git checkout main && git merge dev && git push && git checkout dev
+```
+
+## What to do for each kind of change
+
+| Change | Do | Goes live when |
+| --- | --- | --- |
+| Words in `portal.md`, a tour, a site, `home.md` | Edit, look in dev, commit | The portal's `main` is pushed |
+| A layer's name, colours, words (`layers.json`) | Edit, commit. Nothing to build | `main` is pushed |
+| A new or changed GeoTIFF | `npm run layer -- changes`, then what it says for each (`new`, `build`, `upload`); commit `layers.json`, `layers.built.json`, `tiles-manifest.json` together | Uploaded files: at once in the bucket; the site asks for them once the manifest is committed and `main` pushed |
+| Photos, a panorama, a video | Into `$PORTAL_DIR/media/` (each under 25 MB); a panorama through `ecosite/tools/prepare-pano.sh` | `main` is pushed |
+| A story's phone films | `npm run dev` in one Terminal, `npm run render:story -- <story>` in another; commit the clips | `main` is pushed |
+| The logo, colours, font | `portal.md` `brand:` and `brand/` | `main` is pushed |
+| Switch a module off or on | `portal.md` `modules:` | `main` is pushed |
+| A new version of the core | Nothing: portals on `stable` rebuild by themselves ([RELEASES.md](RELEASES.md)) | The release |
+
+Always, before an upload:
+
+```sh
+source ~/.config/ecoscapes/<id>.env
+npx wrangler r2 bucket list           # their buckets: you're on the right account
+```
+
+## Keeping an eye on it
+
+| What | Where | When |
+| --- | --- | --- |
+| Deploys, and their logs | Cloudflare, the Pages project, *Deployments* | After each push or release |
+| Map requests (the worker) | The Pages project, *Metrics* (Functions requests) | Weekly at first, if the tiles have no domain: the free plan stops at 100,000 a day |
+| Bucket size | *R2*, the bucket, *Metrics* | Now and then: the free plan has 10 GB |
+| `CORE_TOKEN` expiry | Your diary; GitHub, *Settings*, *Developer settings*, *Fine-grained tokens* | A week before it expires |
+| Who can get in | Their GitHub organisation's *People*; Cloudflare *Manage Account*, *Members* | Twice a year |
+
+**If map requests get near 100,000 a day:** give the tiles a domain (step 14
+of [NEW-PORTAL.md](NEW-PORTAL.md)), or move their Cloudflare to Workers Paid
+($5 a month, 10 million a month).
+
+## Renewing tokens
+
+**`CORE_TOKEN`** (GitHub, reads the core): GitHub, *Settings*, *Developer
+settings*, *Fine-grained tokens*, the token, *Regenerate token*. Then in every
+Pages project that uses it: *Settings*, *Variables and secrets*, `CORE_TOKEN`,
+*Edit*, paste, *Save*. Deploys made with the old one keep working; the next
+build uses the new one.
+
+**Cloudflare API token** (your Mac's uploads): roll it in Cloudflare
+(*Account API Tokens*, the token, *Roll*), then put the new one in
+`~/.config/ecoscapes/<id>.env`.
+
+## When something goes wrong
+
+**The deploy failed.** The Pages project, *Deployments*, the failed one,
+*View details*: the log says which step.
+
+| The log says | Why | Do |
+| --- | --- | --- |
+| `Authentication failed` or `Repository not found` at `Core:` | `CORE_TOKEN` expired, mistyped, or can't read the core | Renew it (above) and *Retry deployment* |
+| `Remote branch stable not found` | The core has no release yet, or `core.json` names a tag that doesn't exist | Fix `core.json`, or make a release |
+| `FAIL` lines from the data check | Something in the portal's files is wrong; each line says what | Fix it in the portal repo, check with `npm run check:data`, push |
+| `… is missing, and every portal must have it` | A required file is gone | Put it back |
+| An error from `portal.md` with a setting's name | A typo or wrong kind of value in `portal.md` | Fix that setting |
+| `WARNING: couldn't install the data check's Python packages` | The check was skipped; the deploy went on | Nothing urgent; it should pass next time |
+
+**The map is empty, or a layer won't show.** Open the browser's developer
+tools (*Network*, filter `map-files` or `tiles`) and reload:
+
+| You see | Why | Do |
+| --- | --- | --- |
+| `500` with "bucket is not bound" | The Pages project has no `TILES` binding | Bind it (step 12) and *Retry deployment* |
+| `404` for every map file | The binding names the wrong bucket, or the files aren't uploaded | Check the binding; `npm run check:data` says which files the bucket hasn't got |
+| `404` for one layer | That layer isn't uploaded, or its manifest wasn't committed | `npm run layer -- upload <layer>`, commit `tiles-manifest.json`, push |
+| `429` or `1027` errors | The worker's daily 100,000 is used up | Wait for midnight UTC, then give the tiles a domain or go to Workers Paid |
+| CORS errors (with a `host:`) | The bucket's CORS rule is missing | `npx wrangler r2 bucket cors set <bucket> --file shared/tools/r2-cors.json` |
+| An old version of a layer | The manifest wasn't committed after the upload, or a cache | Commit `tiles-manifest.json`, push; a hard reload |
+
+**In dev, the map is empty.** The dev server says where it reads map files
+from when it starts. "public/tiles only" means `portal.md` has no `site:` (or
+`host:`): add the deployed address. Files you've built locally win over the
+bucket's; to see the bucket's again, delete them from the core's
+`public/tiles/`.
+
+**A page shows the wrong portal in dev.** `PORTAL_DIR` isn't set in that
+Terminal, so the core's example is shown. Or an old dev server is still
+running: `npx astro dev stop`.
+
+**The site is down after a release.** [RELEASES.md](RELEASES.md#something-wrong-with-a-release):
+roll back in Cloudflare (*Deployments*, the last good one, *Rollback*), or pin
+the portal to the last version.
+
+## Moving the site to a new address
+
+Add the new domain in the Pages project (*Custom domains*), change `site:` in
+`portal.md`, push. Keep the old address on the project too, so old links and
+QR codes still work. The map files follow the site's address (or the tile
+domain, if there is one).
+
+## Moving a tile domain on or off
+
+On: step 14 of [NEW-PORTAL.md](NEW-PORTAL.md). Off: take `host:` out of
+`portal.md` and push; the worker serves them again (the `TILES` binding must
+be there). Nothing is uploaded either way.
+
+## Moving a portal to another account
+
+**GitHub:** the repo's *Settings*, *Transfer*, to the new organisation (old
+links redirect). Reconnect it in Cloudflare (the Pages project, *Settings*,
+*Builds*, the repository) if the app isn't installed on the new organisation.
+
+**Cloudflare:** a Pages project and a bucket can't be moved between accounts.
+Make a new bucket on the new account and copy the files across (every file
+`tiles-manifest.json` lists, downloaded from the site's `/map-files/` and put
+with `npx wrangler r2 object put <bucket>/<key> --remote --file ...`, checking
+sizes); then a new Pages project from the same repo (step 12), its own deploy
+hook (step 13), and the domain moved last. The old site keeps running until
+the domain moves.

@@ -41,7 +41,7 @@ Everything goes in the shared EcoScapes Google drive in the **EcoScapes-Zenodo**
   a theme folder (`3.3`). A file in `3.3_…` has a theme but no sub-theme, so it has
   no place in the menu yet.
 - **A new theme or sub-theme** has to be added to the map's menu
-  (`portals/nature-squamish/themes.json`) before layers in it have a place.
+  (`<portal>/themes.json`) before layers in it have a place.
 
 The menu today:
 

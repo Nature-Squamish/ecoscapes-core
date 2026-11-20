@@ -1,19 +1,24 @@
 # Every file, and what it does
 
 The plain-words version. For how to run things see `README.md`; each part's own
-README (`posts/`, `map/`, `sandbox/`, `shared/`) goes into more detail.
+README (`ecosite/`, `map/`, `ecoplan/`, `shared/`) goes into more detail. How the
+core and the portal repos fit together is [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## The layout
 
 ```
-README.md            what the site is and how to run it
-docs/                the rest of the writing: this file, CONTENT.md, reviews
+README.md            what the core is and how to run it
+CHANGELOG.md         every release (written by npm run release)
+docs/                the rest of the writing: docs/README.md lists it
 src/pages/           one short file a web address, each loading its part's page
-posts/  map/  home/  director/  sandbox/      one folder a part of the site
-shared/              what more than one part uses
-portals/nature-squamish/   everything that belongs to Nature Squamish's portal
-                     (settings, words, stories, posts, layers, brand)
-public/              files served as they are (media, icons, the service worker)
+map/  portal/  ecosite/  ecoprofile/  ecoplan/  director/   one folder a part of the site
+shared/              what more than one part uses, and the tools
+portals/example/     the demo portal's copy: the core's own checks, and npm run dev's default
+public/              files served as they are (shared pictures, icons, fonts, the service worker)
+.github/workflows/   release.yml: what a release does on GitHub
+
+A portal lives in a repo of its own (ecoscapes-portal-<id>), beside the core;
+PORTAL_DIR names its folder. Below, <portal>/ means that folder.
 ```
 
 Inside every part's folder, the same few names:
@@ -27,7 +32,7 @@ Inside every part's folder, the same few names:
 | `tools/` | Scripts run from the command line: builders, checkers, browser tests. |
 
 The words and settings edited by hand, and the files written from them, are not
-in the parts: they are the portal's, in `portals/nature-squamish/` (last section but one).
+in the parts: they are the portal's, in `<portal>/` (last section but one).
 
 **How a page is built here.** Astro turns each file in `src/pages/` into a web
 address. Those files are one-liners that load the real page from a part's folder
@@ -45,10 +50,10 @@ its page or not: it makes none when the module is off (`shared/modules.mjs`).
 | `/` | `index.astro` | `portal/HomePage.astro` where the portal has a Home (`home.md`), else `map/MapPage.astro` |
 | `/map/` | `map.astro` | `map/MapPage.astro` (EcoScapes Map) |
 | `/ecotour/` | `[ecotour]/index.astro` | `portal/StoriesPage.astro`: the list of tours, a card each (not one that says `listed: no` above its first heading) |
-| `/ecotour/<name>/` | `[ecotour]/[slug].astro` | `portal/HomePage.astro`, given `portals/nature-squamish/ecotour/<name>.md`: a tour on its own page |
+| `/ecotour/<name>/` | `[ecotour]/[slug].astro` | `portal/HomePage.astro`, given `<portal>/ecotour/<name>.md`: a tour on its own page |
 | `/ecosite/` | `[ecosite]/index.astro` | `ecosite/PostsPage.astro`: the list of field posts, a card each |
-| `/ecosite/<slug>/` | `[ecosite]/[slug].astro` | `ecosite/PostPage.astro`: one page per file in `portals/nature-squamish/ecosite/` |
-| `/ecosite/story/<name>/` | `[ecosite]/story/[slug].astro` | `portal/HomePage.astro`, given `portals/nature-squamish/ecosite/stories/<name>.md`: a post's story over the live map, where its cards are filmed from. Not on any list. |
+| `/ecosite/<slug>/` | `[ecosite]/[slug].astro` | `ecosite/PostPage.astro`: one page per file in `<portal>/ecosite/` |
+| `/ecosite/story/<name>/` | `[ecosite]/story/[slug].astro` | `portal/HomePage.astro`, given `<portal>/ecosite/stories/<name>.md`: a post's story over the live map, where its cards are filmed from. Not on any list. |
 | `/ecoprofile/` | `[ecoprofile].astro` | `ecoprofile/ReportPage.astro` (the report on an area drawn on the map) |
 | `/ecoplan/` | `[ecoplan].astro` | `ecoplan/SandboxPage.astro` (the Data Sandbox) |
 | `/director/` | `[director]/index.astro` | `director/DirectorPage.astro` (the Story Director) |
@@ -63,20 +68,23 @@ redirect to these (`astro.config.mjs`).
 
 | File | What it does |
 | --- | --- |
-| `astro.config.mjs` | Astro's settings: where the site lives, and the three build helpers it runs (hero pictures, unpublished posts, service-worker version). |
+| `astro.config.mjs` | Astro's settings: where the site lives, where the map files are read from, the old addresses redirected, and the build helpers it runs (hero pictures, portal media, unpublished posts, service-worker version, `_redirects`, the `/map-files/` worker, dev's map files). |
 | `package.json` | The project's name, its list of libraries, and the `npm run …` shortcuts. |
 | `package-lock.json` | The exact library versions installed. Written by npm; don't edit. |
 | `tsconfig.json` | Settings for TypeScript's checking. |
 | `requirements.txt` | The Python libraries the `tools/` scripts need. |
 | `README.md` | What the site is, how to run it, where things are. |
+| `CHANGELOG.md` | Every release of the core, newest first. Written by `npm run release`. |
+| `.github/workflows/release.yml` | What a release tag does on GitHub: a GitHub Release with its notes, and every portal's deploy hook called (`DEPLOY_HOOK_` secrets). See `docs/RELEASES.md`. |
+| `docs/README.md` | The list of the docs, and which to read for what. |
+| `docs/ARCHITECTURE.md`, `NEW-PORTAL.md`, `RUNNING-A-PORTAL.md`, `RELEASES.md`, `DEVELOPING.md` | How the portal system works; setting up a portal start to finish; running one; releases; working on the core. |
 | `docs/FILES.md` | This file. |
 | `docs/COMMANDS.md` | Every `npm run` command, what it does and when to run it. |
 | `docs/CONTENT.md` | Which files control the content (ontology, documentation, layers, story), the scripts to run after changing them, and each file's format. |
-| `portals/nature-squamish/` | Nature Squamish's portal: its settings, words, stories, posts, layers and brand (its own section below). |
+| `portals/example/` | The demo portal's copy (the `ecoscapes-portal-demo` repo is the template new portals start from). |
 | `docs/REVIEW-2026-11-11.md` | The review of 11 Nov 2026: the bugs found in the data and counting, what was fixed, and how each was checked. |
 | `.gitignore` | What git leaves out (big map files, caches, the archive). |
 | `.vscode/` | Editor settings: suggested extensions and the debug launcher. |
-| `archive/` | Old material, kept on this machine only (not in git). |
 | `dist/` | What `npm run build` produces: the finished site. Rebuilt every time; not in git; don't edit. |
 | `public/` | Files served exactly as they are (see the last table). |
 
@@ -84,10 +92,10 @@ redirect to these (`astro.config.mjs`).
 
 | File | What it does |
 | --- | --- |
-| `src/content.config.ts` | Describes every field a post file and the portal's file (`portals/nature-squamish/portal.md`) can have, so a typo or a missing field stops the build instead of breaking a page. |
+| `src/content.config.ts` | Describes every field a post file and the portal's file (`<portal>/portal.md`) can have, so a typo or a missing field stops the build instead of breaking a page. |
 | `src/pages/*.astro` | The address stubs in the first table. |
 
-## `posts/`: EcoScapes Explore, the field posts (`/ecosite/<slug>/`)
+## `ecosite/`: EcoScapes Explore, the field posts (`/ecosite/<slug>/`)
 
 A QR code in the landscape opens one of these: the panorama, a short story
 about the place, a place to add a photograph.
@@ -147,7 +155,7 @@ about the place, a place to add a photograph.
 | `map/tools/test-map.mjs` | Presses each of the Map's buttons in a real browser and writes down what the page then says and shows; with `--against` an earlier run, says what changed. For checking a change to the page's code didn't change the page. |
 | `map/tools/check-page-order.mjs` | Checks the modules in `map/page/` still run in the order `index.ts` lists (`npm run check`, and the deploy's `check:data`). |
 
-## `sandbox/`: the Data Sandbox (`/ecoplan/`)
+## `ecoplan/`: the Data Sandbox (`/ecoplan/`)
 
 Pick layers, say how much each matters, and the map colours every place by how
 well it fits.
@@ -159,7 +167,7 @@ well it fits.
 | `ecoplan/tools/test-sandbox.mjs` | Drives the page in a real browser and checks everything works (`npm run test:sandbox`). |
 | `ecoplan/tools/bench-sandbox.mjs` | Times the page the same way each run, to compare one build with the next (`npm run bench:sandbox`). |
 
-## `home/`: EcoScapes Home (`/home/`)
+## `portal/`: Home and the story pages (`/`, `/ecotour/<name>/`)
 
 The WordPress site's header over a full-screen hero, then a living graph of the data authors' ontology to
 step in by, then the story told as you scroll, one map behind it all changing and
@@ -195,7 +203,7 @@ written; downloaded to go into the repo in a pull request.
 | `shared/layouts/Shell.astro` | The frame around every page: `<head>`, fonts, install-as-app tags, shared styles. |
 | `shared/components/AnimalButton.astro` | The tall pill in the corner that opens an animal's page. |
 | `shared/components/PhoneGate.astro` | What a phone sees instead of a desktop-only page: a way to email yourself the link. |
-| `shared/portal-dir.mjs` | Which portal the build is for: the folder `PORTAL_DIR` names, `portals/nature-squamish` unless it says otherwise. Astro gets it through `astro.config.mjs` (`__PORTAL_DIR__`, and `@portal/` imports through `shared/tools/portal-files.mjs`); the Node tools read it directly. |
+| `shared/portal-dir.mjs` | Which portal the build is for: the folder `PORTAL_DIR` names, `portals/example` unless it says otherwise. Astro gets it through `astro.config.mjs` (`__PORTAL_DIR__`, and `@portal/` imports through `shared/tools/portal-files.mjs`); the Node tools read it directly. |
 | `shared/portal-files.json` | The required list: every file a portal can have, whether it's required or which part of the site needs it, and the empty default used when an optional one is missing. |
 | `shared/tools/portal-files.mjs` | How `@portal/<file>` is found: the portal's own file, else its default from `portal-files.json`. Stops the build when a required file is missing. Also picks the portal's first page, Home (with `home.md`) or the Map. |
 | `shared/brand/ecoscapes-logo.svg` | The EcoScapes logo on the map, unless a portal has its own `brand/ecoscapes-logo.svg`. |
@@ -235,39 +243,50 @@ written; downloaded to go into the repo in a pull request.
 | `shared/lib/mercator.ts` | Where a longitude and latitude fall on the web map's grid, and back: the one copy every page and worker uses. |
 | `shared/lib/grey.ts` | Reads a map file's picture back as its values, and checks they're the values that were built. |
 | `shared/tools/render-backdrop.mjs` | Films the slow sweep behind Home's first two screens (`npm run render:backdrop`): Home's opening map, fading through a few layers every 5 seconds, a minute that loops. Writes `<portal>/media/home/backdrop.{hevc.mp4,mp4,jpg}`. Needs the dev server running; film again after the map's look or the layers change. |
-| `shared/tools/portal.py` | The same rule as `portal-dir.mjs`, for the Python tools: `PORTAL_DIR`, or Nature Squamish's folder. As a command (`npm run portal -- check`), checks a portal folder against `shared/portal-files.json`. |
+| `shared/tools/portal.py` | The same rule as `portal-dir.mjs`, for the Python tools: `PORTAL_DIR`, or the example's folder. Also where the GeoTIFFs are (`data_folder`, from `~/.config/ecoscapes/sources.json`). As a command (`npm run portal -- check`), checks a portal folder against `shared/portal-files.json`. |
 | `shared/tools/build-outlines.py` | Builds the outline files (areas drawn as their edges) from the vector data, as the portal's `outlines.json` lists them. |
-| `shared/tools/r2-cors.json` | The tile host's access rules, kept for reference. |
+| `shared/tools/r2-cors.json` | The CORS rule a bucket needs when it has a tile domain (`npx wrangler r2 bucket cors set <bucket> --file ...`). |
+| `shared/tiles.mjs` | Where a portal's map files are, from `portal.md`'s `tiles:`: its bucket, folder and optional `host:`; and what a build reads them from (the host, or the site's own `/map-files/`). |
+| `shared/media.mjs` | Where a `/media/...` file is: the portal's `media/` folder, else the core's `public/` (the animals). |
+| `shared/tools/portal-media.mjs` | Serves the portal's `media/` at `/media/` in dev (with byte ranges, for video) and copies it into the build. |
+| `shared/tools/tiles-worker.mjs` | With no tile `host:`, writes the build's `_worker.js` (the map files at `/map-files/`, read from the R2 bucket bound as `TILES`) and `_routes.json` (only `/map-files/*` runs it). |
+| `shared/tools/dev-tiles.mjs` | In dev, a map file not in `public/tiles/` is fetched from the portal's bucket (its `host:`, or its `site:`'s `/map-files/`), a byte range at a time. |
+| `shared/tools/dev-portals.mjs` | `/dev/portals/` in dev only: every portal in `portals/`, what each has, and Open, which starts it on its own dev server. |
+| `shared/tools/cloudflare-redirects.mjs` | Writes the old addresses' redirects as Cloudflare's `_redirects` (real 301s). |
+| `shared/tools/release.py` | `npm run release -- minor` (or `patch`, `major`): checks and builds the example, raises `version.json`, writes `CHANGELOG.md`, tags `vX.Y.Z` and moves `stable` to it (`docs/RELEASES.md`). |
+| `shared/tools/layers-app/` | The layers app (`npm run layers`): the layer tool in the browser, every line it says shown as it says it. |
 | `shared/tools/check-data.mjs` | Checks every layer id agrees across files, and files exist on the host, before a build (`npm run check:data`). |
 | `shared/tools/sw-version.mjs` | Stamps the service worker with a version so changed pictures reach people who've visited. |
 
-## `portals/nature-squamish/`: Nature Squamish's portal
+## `<portal>/`: a portal's files (Nature Squamish's, as the example)
 
-Everything that belongs to Nature Squamish's portal: its settings, words,
-stories, sites, layers and brand. The build reads the folder `PORTAL_DIR`
-names (this one unless it says otherwise); the code never names it, and reads
-a file here as `@portal/<file>`. Its own `README.md` lists the same files.
+A portal is a repo of its own (`ecoscapes-portal-<id>`), beside the core. The
+build reads the folder `PORTAL_DIR` names; the code never names a portal, and
+reads a file in it as `@portal/<file>`. Every file a portal can have is in
+`shared/portal-files.json`. A portal repo also has `core.json` (which core
+builds it), `build.sh` (what Cloudflare runs) and `media/`. The table is
+Nature Squamish's portal, the fullest one; its own `README.md` lists the same.
 
 | File | What it does |
 | --- | --- |
-| `portals/nature-squamish/portal.md` | The study area, basemap limits and words all three map pages read: the map's opening text, the Bear, the "you're standing in…" cards, pins (the `portal` collection in `src/content.config.ts`). |
-| `portals/nature-squamish/layers.json` | **The list of every data layer** (the new ones, as they come in): its name, colours, years, meaning, and file details. One entry per layer; the Map, Home and Sandbox all read it. |
-| `portals/nature-squamish/outlines.json` | The outlines the maps draw (areas as their edges), and the vector files they come from (`build-outlines.py`). A file marked `in_portal` is in this folder, the rest in the data folder. |
-| `portals/nature-squamish/boundaries.geojson` | The study area, the biosphere region and species-model outlines, from the old Felt portal. Every count is made inside the study area. |
-| `portals/nature-squamish/report-areas.geojson` | More areas a report can be picked for: the Squamish Estuary and the District of Squamish. |
-| `portals/nature-squamish/targets.json` | The framework's targets and their words, which the area report quotes. |
-| `portals/nature-squamish/tiles-manifest.json` | List of what is on the tile host. Used by the data check; rewritten by `layer.py upload` (commit it). |
-| `portals/nature-squamish/connections.json` | Which maps link to which, and the three groups. |
-| `portals/nature-squamish/themes.json` | The headings the map lists its layers under: the documentation's chapters and sections. Written by `map/tools/themes-from-docs.py`. |
-| `portals/nature-squamish/places.json` | Towns, and the main mountains and lakes, with their positions: for naming places and for the map's search (read by `shared/lib/towns.ts`). |
-| `portals/nature-squamish/layer-descriptions.md` | The longer text behind each layer's (i) button in the Sandbox, from the documentation's Context. Edit this to change it. |
-| `portals/nature-squamish/reports/biodiversity-profile.md` | The Biodiversity Profile Report the map makes for any area, after the data authors' EuroMAB poster: its words, the measure behind each target, and `{{tags}}` for every number, map and chart (listed at its foot). A first draft. |
-| `portals/nature-squamish/home.md` | Home's story: its words, which map each part shows and the places the map flies to. It opens with the site's own four slides as an Introduction. How to write it is at the top of the file. |
-| `portals/nature-squamish/ontology/SCM-EcoScapes-Ontology_v0p4.xlsx` | the data authors' ontology: every concept, and what each is under pressure from and helped by. |
-| `portals/nature-squamish/ontology/ontology.json` | The ontology as the page reads it. Written by `portal/tools/extract-ontology.py`. |
-| `portals/nature-squamish/ontology/concept-icons.csv` | Which icon goes with each ontology concept, and where it came from. For reference; no page reads it. |
-| `portals/nature-squamish/ontology/EcoScapes-documentation-v0p2.md` | The EcoScapes documentation: Home's "Learn more" words, the Map's layer headings and the report's quotes come from it. Edit it and the pages follow on the next build. |
-| `portals/nature-squamish/header/wp-nav.html`, `wp-nav.css`, `wp-body-class.txt` | The WordPress site's header, just the theme styles it needs, and the `<body>` classes those expect. Written by `portal/tools/extract-wp-nav.py`. |
+| `<portal>/portal.md` | The study area, basemap limits and words all three map pages read: the map's opening text, the Bear, the "you're standing in…" cards, pins (the `portal` collection in `src/content.config.ts`). |
+| `<portal>/layers.json` | **The list of every data layer** (the new ones, as they come in): its name, colours, years, meaning, and file details. One entry per layer; the Map, Home and Sandbox all read it. |
+| `<portal>/outlines.json` | The outlines the maps draw (areas as their edges), and the vector files they come from (`build-outlines.py`). A file marked `in_portal` is in this folder, the rest in the data folder. |
+| `<portal>/boundaries.geojson` | The study area, the biosphere region and species-model outlines, from the old Felt portal. Every count is made inside the study area. |
+| `<portal>/report-areas.geojson` | More areas a report can be picked for: the Squamish Estuary and the District of Squamish. |
+| `<portal>/targets.json` | The framework's targets and their words, which the area report quotes. |
+| `<portal>/tiles-manifest.json` | List of what is on the tile host. Used by the data check; rewritten by `layer.py upload` (commit it). |
+| `<portal>/connections.json` | Which maps link to which, and the three groups. |
+| `<portal>/themes.json` | The headings the map lists its layers under: the documentation's chapters and sections. Written by `map/tools/themes-from-docs.py`. |
+| `<portal>/places.json` | Towns, and the main mountains and lakes, with their positions: for naming places and for the map's search (read by `shared/lib/towns.ts`). |
+| `<portal>/layer-descriptions.md` | The longer text behind each layer's (i) button in the Sandbox, from the documentation's Context. Edit this to change it. |
+| `<portal>/reports/biodiversity-profile.md` | The Biodiversity Profile Report the map makes for any area, after the data authors' EuroMAB poster: its words, the measure behind each target, and `{{tags}}` for every number, map and chart (listed at its foot). A first draft. |
+| `<portal>/home.md` | Home's story: its words, which map each part shows and the places the map flies to. It opens with the site's own four slides as an Introduction. How to write it is at the top of the file. |
+| `<portal>/ontology/SCM-EcoScapes-Ontology_v0p4.xlsx` | the data authors' ontology: every concept, and what each is under pressure from and helped by. |
+| `<portal>/ontology/ontology.json` | The ontology as the page reads it. Written by `portal/tools/extract-ontology.py`. |
+| `<portal>/ontology/concept-icons.csv` | Which icon goes with each ontology concept, and where it came from. For reference; no page reads it. |
+| `<portal>/ontology/EcoScapes-documentation-v0p2.md` | The EcoScapes documentation: Home's "Learn more" words, the Map's layer headings and the report's quotes come from it. Edit it and the pages follow on the next build. |
+| `<portal>/header/wp-nav.html`, `wp-nav.css`, `wp-body-class.txt` | The WordPress site's header, just the theme styles it needs, and the `<body>` classes those expect. Written by `portal/tools/extract-wp-nav.py`. |
 
 ### `ecotour/`: stories with pages of their own (`/ecotour/<name>/`)
 
@@ -277,10 +296,10 @@ left out.
 
 | File | What it does |
 | --- | --- |
-| `portals/nature-squamish/ecotour/wildlife-corridors.md` | An example: Home's Wildlife Corridors maps and closer looks as a short story of their own. |
-| `portals/nature-squamish/ecotour/agm-2026.md` | Where EcoScapes came from and what it shows: the story told at the 2026 AGM. |
-| `portals/nature-squamish/ecotour/urban-forest.md` | Squamish's urban forest: where to look for the trees that matter most around town. A draft. |
-| `portals/nature-squamish/ecotour/pano-test.md` | A test of cards that turn into panoramas. Not listed. |
+| `<portal>/ecotour/wildlife-corridors.md` | An example: Home's Wildlife Corridors maps and closer looks as a short story of their own. |
+| `<portal>/ecotour/agm-2026.md` | Where EcoScapes came from and what it shows: the story told at the 2026 AGM. |
+| `<portal>/ecotour/urban-forest.md` | Squamish's urban forest: where to look for the trees that matter most around town. A draft. |
+| `<portal>/ecotour/pano-test.md` | A test of cards that turn into panoramas. Not listed. |
 
 ### `ecosite/`: the field posts, and the stories they tell
 
@@ -296,10 +315,10 @@ with one in `ecotour/`.
 
 | File | What it does |
 | --- | --- |
-| `portals/nature-squamish/ecosite/feather-park-01.md` | The Sp'akw'us Feather Park post. |
-| `portals/nature-squamish/ecosite/tantalus-range-01.md` | The Tantalus Range post. |
-| `portals/nature-squamish/ecosite/stories/feather-park.md` | The Feather Park post's story: forty years of land cover with the wildlife corridors over it. |
-| `portals/nature-squamish/ecosite/stories/tantalus-range.md` | The Tantalus Range post's story: forty years of land cover, and its snow and ice. |
+| `<portal>/ecosite/feather-park-01.md` | The Sp'akw'us Feather Park post. |
+| `<portal>/ecosite/tantalus-range-01.md` | The Tantalus Range post. |
+| `<portal>/ecosite/stories/feather-park.md` | The Feather Park post's story: forty years of land cover with the wildlife corridors over it. |
+| `<portal>/ecosite/stories/tantalus-range.md` | The Tantalus Range post's story: forty years of land cover, and its snow and ice. |
 
 ## `public/`: served as it is
 
@@ -311,4 +330,4 @@ with one in `ecotour/`.
 | `public/favicon.svg`, `public/icons/`, `public/img/` | The site icon, install icons, and logos. |
 | `<portal>/media/<post>/` | Each post's panorama, hero still, year pictures, videos and photo wall (the portal's, served at `/media/`). |
 | `public/media/animals/` | The eagle, raven and bear pictures, shared by every portal. |
-| `public/tiles/` | The map files (basemap, terrain, `values/`, fonts). Big; on the tile host in production. |
+| `public/tiles/` | The fonts (in git), and map files built on this Mac (basemap, terrain, `values/`, `outlines/`; not in git), which dev shows before they're uploaded. Built sites read the map files from the portal's bucket. |

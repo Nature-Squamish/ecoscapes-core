@@ -13,8 +13,8 @@ PORTAL_DIR=../ecoscapes-portal-nature-squamish npm run dev     # a portal repo c
 ```
 
 Then `http://localhost:4321/dev/portals/` lists the portals in `portals/` and
-opens each on its own dev server. New portals: [docs/NEW-PORTAL.md](docs/NEW-PORTAL.md).
-How portals are kept and deployed: [docs/PORTAL-DEPLOY.md](docs/PORTAL-DEPLOY.md).
+opens each on its own dev server. Start with [docs/README.md](docs/README.md):
+how it works, setting up a portal start to finish, running one, releases.
 
 Private until the licence is settled.
 
@@ -36,7 +36,7 @@ Six parts, one static Astro site (no database, no server, no backend):
   EcoScapes documentation and its maps as you scroll, under the WordPress
   site's header. Meant to become the EcoScapes website's home page.
 - **Stories**, `/ecotour/` (the list) and `/ecotour/<name>/`: a story of its
-  own from `portals/nature-squamish/ecotour/`, told over its map as Home's is, with just the logo
+  own from `<portal>/ecotour/`, told over its map as Home's is, with just the logo
   above it.
 - **The Story Director**, `/director/`: where stories are written,
   the file beside the story as readers will see it. Downloads go into the
@@ -57,7 +57,7 @@ cores and their permeability, the corridors, and wildlife collisions. The Map li
 The Framework page (`/framework/`, the four goals as a wheel) and the old
 addresses that sent people on (`/explore/`, `/ecoscapes/`, `/ecoscapes-home/`,
 `/ecoscapes-home-v2/`) were taken out on 11 Nov 2026: stories tell that now.
-The targets' words the area report reads are in `portals/nature-squamish/targets.json`.
+The targets' words the area report reads are in `<portal>/targets.json`.
 
 The Map, Home and the Sandbox sit behind a Cloudflare Access login
 (set up in the Zero Trust dashboard, not the repo) and are kept out of search
@@ -83,26 +83,29 @@ reads them from `public/tiles/`.
 
 ## Where things are
 
+All the docs, and which to read for what: [`docs/README.md`](docs/README.md).
+How the core and portals fit together: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+Setting up a new portal, start to finish: [`docs/NEW-PORTAL.md`](docs/NEW-PORTAL.md).
 Every file and what it does, in plain words: [`docs/FILES.md`](docs/FILES.md).
-Setting up a new portal, step by step: [`docs/NEW-PORTAL.md`](docs/NEW-PORTAL.md).
 
 One folder for each part of the site:
 
 | Folder | Part |
 | --- | --- |
-| `posts/` | EcoScapes Explore: the field post pages, `/ecosite/<slug>/` |
-| `map/` | EcoScapes Map, `/map/`, and its area report, `/ecoprofile/` |
-| `home/` | EcoScapes Home, `/home/`, and the page every story is drawn by |
+| `ecosite/` | EcoSites (EcoScapes Explore): the field post pages, `/ecosite/<slug>/` |
+| `map/` | EcoScapes Map, `/` or `/map/` |
+| `ecoprofile/` | EcoProfiles: the area report, `/ecoprofile/` |
+| `portal/` | Home (`/`, where a portal has `home.md`) and the page every story is drawn by (`/ecotour/<name>/`) |
 | `director/` | The Story Director, `/director/` |
-| `sandbox/` | The Data Sandbox, `/ecoplan/` |
+| `ecoplan/` | EcoPLAN, the Data Sandbox, `/ecoplan/` |
 | `shared/` | What more than one part uses, including `lib/portal.ts` (where the portal's files are found) and `content/` (the bug log and the version line) |
-| `portals/nature-squamish/` | Everything that belongs to Nature Squamish's portal: its settings and words (`portal.md`), every data layer (`layers.json`), Home's story (`home.md`), the stories (`ecotour/`), the posts and their stories (`ecosite/`), the ontology and documentation, and its brand. The build reads the folder `PORTAL_DIR` names (this one unless it says otherwise); its own README lists every file |
+| `portals/example/` | The demo portal's copy, and what `npm run dev` shows unless `PORTAL_DIR` names another. A real portal is its own repo (`ecoscapes-portal-<id>`) beside the core, holding its settings and words (`portal.md`), every data layer (`layers.json`), Home's story (`home.md`), its tours (`ecotour/`), sites (`ecosite/`), media, brand, and the ontology and documentation where it has them. See `docs/ARCHITECTURE.md` |
 | `docs/` | The writing: every file explained, where content is edited, known issues |
 
 In each part: `<Name>Page.astro` is the page (its settings, HTML and styles),
 `lib/` its code in pieces that each do one thing, `tools/` its command-line
 scripts. The words and settings to edit by hand are in the portal folder,
-`portals/nature-squamish/`, not in the parts; code reads a file there as
+`<portal>/`, not in the parts; code reads a file there as
 `@portal/<file>`. The Map's own script is big enough to have a folder,
 `map/page/`: a module a part of the page, listed in `map/page/index.ts`.
 
@@ -145,7 +148,7 @@ tiles.example.org. Each step is also an npm script.
    `$ECOSCAPES_DATA` overrides it. Layers name their GeoTIFF by file name, found
    anywhere in that folder: one file of values a layer, and one a year for a layer with
    years. How it gets from GeoTIFF to PMTiles is at the top of the script.
-4. `npm run upload` (`shared/tools/layer.py upload --all`) -- upload every layer and outline that changed (it lists them and asks); commit `portals/nature-squamish/tiles-manifest.json`. The basemap and terrain go up by name: `npm run layer -- upload --file terrain.pmtiles`
+4. `npm run upload` (`shared/tools/layer.py upload --all`) -- upload every layer and outline that changed (it lists them and asks); commit `<portal>/tiles-manifest.json`. The basemap and terrain go up by name: `npm run layer -- upload --file terrain.pmtiles`
 
 ### One layer, from GeoTIFF to the map
 
@@ -169,7 +172,7 @@ npm run layer -- new some.tif --id my-layer --name "My layer" --like land-cover 
 
 `inspect` also takes a GeoTIFF's path, for a file that isn't a layer yet.
 `verify` exits with an error when a check fails, and `make` won't upload
-after one. After an upload, commit `portals/nature-squamish/layers.json`,
+after one. After an upload, commit `<portal>/layers.json`,
 `layers.built.json` and `tiles-manifest.json` together and deploy: `npm run check:data`
 (the deploy runs it) stops a build whose layers aren't the ones on the tile
 host, and each build asks for the map files at a new address, so nobody is
@@ -180,11 +183,11 @@ left reading an old copy.
 One markdown file plus one media folder. No admin UI needed.
 
 ```
-portals/nature-squamish/ecosite/<slug>.md          # the content
-portals/nature-squamish/media/<slug>/pano.jpg      # 4096x2048 equirectangular
-portals/nature-squamish/media/<slug>/pano-card.jpg # 1200x600 crop for the index
-portals/nature-squamish/ecosite/stories/<story>.md # the story the post tells (its `story:` line)
-portals/nature-squamish/media/stories/<story>/phone/ # that story filmed for phones (npm run render:story -- <story>)
+<portal>/ecosite/<slug>.md          # the content
+<portal>/media/<slug>/pano.jpg      # 4096x2048 equirectangular
+<portal>/media/<slug>/pano-card.jpg # 1200x600 crop for the index
+<portal>/ecosite/stories/<story>.md # the story the post tells (its `story:` line)
+<portal>/media/stories/<story>/phone/ # that story filmed for phones (npm run render:story -- <story>)
 ```
 
 The page is then at `/ecosite/<slug>/`, which is what the QR code encodes. The schema
@@ -303,7 +306,7 @@ It is Node throughout (sharp + js-yaml), so CI needs no Python. About 0.4s for a
 ### The post's story
 
 Between the panorama and the photograph a post tells a short story about its
-place: a file in `portals/nature-squamish/ecosite/stories/`, named on the post's `story:` line, written
+place: a file in `<portal>/ecosite/stories/`, named on the post's `story:` line, written
 as any story is (the Story Director, `/director/`, lists them as
 "Post: …"). Its cards are filmed
 for phones, so a post plays video rather than a live map:

@@ -1,0 +1,158 @@
+# Releases: getting core changes to every portal
+
+How a change to the core reaches the portals, safely and all at once. How the
+pieces fit is in [ARCHITECTURE.md](ARCHITECTURE.md); working on the core is
+[DEVELOPING.md](DEVELOPING.md).
+
+## In short
+
+```
+core:   dev ──merge──► main ──npm run release──► tag v2.3.0 + stable ──► GitHub Action
+                                                                          ├─ GitHub Release (the notes)
+                                                                          └─ every DEPLOY_HOOK_ secret called
+portals:  core.json "stable"   → rebuilds now, with v2.3.0
+          core.json "v2.2.0"   → rebuilds, still on v2.2.0 (moves when its core.json is changed)
+          core.json "main"     → rebuilds with whatever main has
+          previews ("preview": "main") → every branch but main, on main's core
+```
+
+## Channels: what a portal follows
+
+`core.json`'s `core` says which core a portal's **live site** is built with:
+
+| `core` | Builds with | For |
+| --- | --- | --- |
+| `stable` | The latest release (the `stable` branch, moved by each release) | Every portal, normally |
+| `v2.3.0` | That release, until `core.json` is changed | A portal that has to hold back (a big event, a change it isn't ready for) |
+| `main` | Everything merged, released or not | Only while setting a portal up, or the demo if it's meant to show what's coming |
+
+`preview` (optional) is the core for **preview builds**: every branch of the
+portal repo but `main`. `"preview": "main"` lets a portal try what's coming on
+its `dev` branch's preview address before it's released.
+
+## Making a release
+
+From the core's folder, with what you want released merged into `main`:
+
+```sh
+git checkout main && git pull
+git merge dev                         # if it isn't already
+npm run release -- minor --dry-run    # see what it would do, change nothing
+npm run release -- minor              # do it (asks before pushing)
+```
+
+Which part goes up:
+
+| Part | When | Example |
+| --- | --- | --- |
+| `patch` | Fixes only; nothing a portal would notice but the fix | 2.3.0 → 2.3.1 |
+| `minor` | New things; no portal has to change anything | 2.3.0 → 2.4.0 |
+| `major` | A portal has to change something to keep working (a renamed setting, a moved file). Say what, in the notes | 2.3.0 → 3.0.0 |
+
+What `npm run release` (`shared/tools/release.py`) does, in order:
+
+1. Checks it's on `main`, nothing uncommitted, up to date with GitHub, and
+   that there's something since the last release.
+2. Checks the example portal (`portal check`, `layer check`) and builds it.
+   Anything failing stops it; nothing has changed yet.
+3. Shows the new version (and `build`, up by one) and the notes: every
+   commit since the last release, by its first line. `--dry-run` stops here.
+4. Asks. Then writes `shared/content/version.json` and the top of
+   `CHANGELOG.md`, commits `Release vX.Y.Z`, tags `vX.Y.Z`, and pushes `main`,
+   the tag, and `stable` moved up to it.
+
+Then on GitHub, the tag starts `.github/workflows/release.yml`
+(*Actions*, *Release*):
+
+1. A **GitHub Release** for the tag, with its notes from `CHANGELOG.md`
+   (*Releases*, on the repo's page).
+2. Every repository secret whose name starts `DEPLOY_HOOK_` is called: each
+   is one portal's Cloudflare deploy hook, so each portal rebuilds. The
+   Action's log lists each with its answer (`HTTP 200`). One that fails
+   marks the run failed, after trying the rest.
+
+Afterwards, check each portal's new deploy in Cloudflare (its log says
+`version 2.4.0`), and the version line at the top of its pages.
+
+### Write commits for the notes
+
+The notes are the commits' first lines, so make each one say what changed for
+someone running a portal: "The map's search finds landmarks too", not "fix
+search". Before a release, `git log --oneline v2.3.0..main` shows what's
+going out.
+
+## Adding a portal to releases
+
+Once, per portal (step 13 of [NEW-PORTAL.md](NEW-PORTAL.md)):
+
+1. The portal's Pages project: *Settings*, *Builds*, *Deploy hooks*, *Add
+   deploy hook*: name `core release`, branch `main`. Copy the URL.
+2. The core repo: *Settings*, *Secrets and variables*, *Actions*, *New
+   repository secret*: `DEPLOY_HOOK_<ID>` (`DEPLOY_HOOK_NATURE_SQUAMISH`,
+   `DEPLOY_HOOK_DEMO`), the URL as its value. Or:
+   `gh secret set DEPLOY_HOOK_<ID> -R Nature-Squamish/ecoscapes-core`.
+
+A portal on its own Cloudflare account works the same: the hook is just an
+address. A deploy hook can start a build by anyone who has it, so keep it
+only in that secret. If one leaks, delete it in the Pages project and add a
+new one.
+
+To take a portal out of releases, delete its secret.
+
+## Holding a portal back, and moving it on
+
+To hold one portal on a version while the others move on, pin it, in its
+`core.json`:
+
+```json
+{ "repo": "Nature-Squamish/ecoscapes-core", "core": "v2.3.0", "preview": "stable" }
+```
+
+`"preview": "stable"` lets its `dev` preview show the latest release, to try
+before moving. When it's ready, change `core` back to `stable` (or to the new
+tag), push its `main`, and it rebuilds.
+
+## Something wrong with a release
+
+**A portal broke after a release.** Quickest: pin that portal to the
+previous version (`"core": "v2.3.0"`) and push its `main`; it rebuilds on the
+old core in two or three minutes. Or roll the site back in Cloudflare without
+building: its Pages project, *Deployments*, the last good one, *Rollback to
+this deployment*.
+
+**Every portal broke.** Roll each back in Cloudflare as above, then fix
+forward: the fix on `dev`, merged into `main`, and `npm run release --
+patch`. Don't move or delete a tag that's been released: portals may be
+pinned to it.
+
+**The Action failed.** *Actions*, *Release*, the run: each step's log says
+why. A deploy hook answering 404 has been deleted in its Pages project: make
+a new one and update the secret. To run it again without a new release: the
+run's *Re-run jobs*.
+
+**The release stopped half way on your Mac.** If it stopped before asking,
+nothing changed. If a push failed after the commit and tag were made:
+`git push origin main vX.Y.Z` and `git push origin vX.Y.Z^{commit}:refs/heads/stable`.
+
+## Hotfix: a fix for the live portals now
+
+A fix that can't wait for what's on `main`:
+
+```sh
+git checkout -b hotfix stable          # from the last release, not main
+# … the fix, committed …
+git checkout main && git merge hotfix  # main gets it too
+npm run release -- patch               # released from main
+```
+
+If `main` has things that mustn't go out yet, don't release from it: make the
+fix on `hotfix`, release by hand from there (`version.json`, `CHANGELOG.md`,
+commit, `git tag -a vX.Y.Z`, push the tag and `HEAD:refs/heads/stable`), then
+merge `hotfix` into `main`.
+
+## What's not done yet
+
+- A release doesn't open a pull request on portals pinned to an older
+  version: move them by hand.
+- No checks run on GitHub before a merge into `main`: run `npm run check`
+  and `npm run release -- patch --dry-run` first.

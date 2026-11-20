@@ -1,0 +1,269 @@
+# How EcoScapes portals work
+
+How the core, the portals, Cloudflare and GitHub fit together, and why. Read
+this first. The step-by-step guide to making a portal is
+[NEW-PORTAL.md](NEW-PORTAL.md); releases are [RELEASES.md](RELEASES.md);
+day-to-day running is [RUNNING-A-PORTAL.md](RUNNING-A-PORTAL.md).
+
+Written 20 November 2026, when the two-repo setup first went live.
+
+## In short
+
+- **The core** is one repo with all the code: the map, the story engine,
+  the modules, the layer tools. It holds no organisation's content.
+- **A portal** is one organisation's EcoScapes: its area, words, layers,
+  stories, sites, brand and media. Each portal is **its own repo**, with **no
+  code** in it.
+- **A portal's site** is built by Cloudflare Pages from the portal repo. Its
+  `build.sh` fetches the core at the version the portal names (`core.json`),
+  and builds it with the portal's folder.
+- **The map files** (big PMTiles files) live in an **R2 bucket**. The site
+  serves them itself, at `/map-files/`, or from a domain on the bucket.
+- **A release of the core** rebuilds every portal on the `stable` channel.
+
+```
+GitHub: Nature-Squamish                         Cloudflare (each portal's own account)
+───────────────────────                         ──────────────────────────────────────
+ecoscapes-core      (code; private for now)
+  dev ──► main ──► tag v2.3.0 ──► stable ─┐
+                                          │ release Action: each portal's deploy hook
+ecoscapes-portal-nature-squamish  ────────┼──► Pages project ──► ecoscapes-portal-nature-squamish.pages.dev
+  core.json: stable                       │         │  bash build.sh: clone core, check, build
+ecoscapes-portal-demo (template) ─────────┴──► Pages project ──► ecoscapes-portal-demo.pages.dev
+  core.json: stable                                 │
+                                                    ▼ /map-files/ (worker)  or  tiles.<domain>
+                                                R2 bucket: the map files
+```
+
+## The repos
+
+| Repo | What's in it | Who changes it |
+| --- | --- | --- |
+| `ecoscapes-core` | All the code, the docs, and `portals/example/` (a copy of the demo portal, for the core's own checks and as `npm run dev`'s default) | Developers. `dev` for work, `main` when it's ready, a tag when it's released |
+| `ecoscapes-portal-<id>` | One organisation's portal: `portal.md`, layers, stories, sites, brand, media, plus `core.json` and `build.sh` | That organisation, and whoever helps them |
+| `ecoscapes-portal-demo` | A small working portal, marked as a GitHub **template**: every new portal starts from it | Developers, alongside `portals/example/` |
+
+The rule that holds this together: **a portal changes only its own repo.**
+Anything else is a change to the core, which every portal then gets in a
+release. That's what keeps updates clean: there's no code in a portal to
+merge.
+
+### Where repos and accounts live
+
+- Nature Squamish's GitHub organisation, **Nature-Squamish**, holds the core,
+  the demo, and Nature Squamish's own portal.
+- **Each client** gets their own GitHub organisation and their own Cloudflare
+  account, owned by them, with whoever builds it invited as an owner or
+  administrator. Their portal repo, Pages project and R2 bucket live there.
+  That gives them their own free allowances, their own bills, and nothing to
+  untangle if they move on.
+- A GitHub organisation is owned by **people's own accounts**: nobody logs
+  into it. Give every organisation at least two owners. Don't make shared
+  logins (a GitHub account for `info@...`): GitHub's terms say one person an
+  account, and two-factor sign-in can't be shared.
+- A Cloudflare account is a login. An organisation's Cloudflare is best
+  registered to its general address (`info@...`), with people invited as
+  members.
+
+## A portal repo
+
+```
+ecoscapes-portal-<id>/
+  core.json            which core builds it: { "repo", "core", "preview" }
+  build.sh             what Cloudflare runs: fetch the core, check, build
+  portal.md            settings: the area, words, brand, modules, tiles:, site:, data:
+  boundaries.geojson   the study area
+  layers.json          every data layer (what people write)
+  layers.built.json    what the layer tool worked out (never edit by hand)
+  tiles-manifest.json  every map file in the bucket, with its hash
+  themes.json          the map's menu headings
+  places.json          towns and landmarks, for search            (optional)
+  ecotour/             one .md a tour                              (optional: EcoTours)
+  ecosite/             one .md a site, ecosite/stories/            (optional: EcoSites)
+  reports/, targets.json                                           (optional: EcoProfiles)
+  layer-descriptions.md                                            (optional: EcoPLAN)
+  home.md              a Home story at /; without it / is the Map  (optional)
+  brand/               logo, map emblem                            (optional)
+  media/               photos, panoramas, videos, filmed stories   (optional)
+  ontology/, connections.json, outlines.json, ...                  (optional)
+  layer-runs/          a record of every layer tool run that changed a layer
+```
+
+Only `portal.md`, `boundaries.geojson` and `layers.json` are required. The
+core's `shared/portal-files.json` lists every file a portal can have, what it's
+for and its default; `npm run portal -- check` checks a folder against it.
+A module is on when the portal has what it needs, unless `portal.md`'s
+`modules:` switches it off.
+
+### `core.json`
+
+```json
+{
+  "repo": "Nature-Squamish/ecoscapes-core",
+  "core": "stable",
+  "preview": "main"
+}
+```
+
+| Key | What it says |
+| --- | --- |
+| `repo` | The core's GitHub repo |
+| `core` | The core the **live site** is built with: `stable` (the latest release: the usual), a tag such as `v2.3.0` (to hold back on a version), or `main` (everything merged, released or not) |
+| `preview` | Optional. The core for **preview builds** (every branch but `main`), such as `main`, to try what's coming before it's released |
+
+### `build.sh`
+
+What Cloudflare Pages runs, and what you can run on your Mac:
+
+1. Picks the core: `CORE_DIR` (a core on your Mac), else `CORE_REF`, else
+   `core.json` (`preview` on a branch other than `main`).
+2. Clones it (shallow, a few seconds) into `.core/`, with `CORE_TOKEN` while
+   the core is private, and runs `npm ci`.
+3. Runs the data check (`npm run check:data`) with the portal. On Cloudflare
+   it installs the check's Python packages first. **An error stops the
+   deploy.** If the packages won't install, it warns and skips the check
+   rather than hold up the site.
+4. Builds the site with `PORTAL_DIR` set to the portal's folder, into
+   `.core/dist/`.
+
+The log says which core it used: `Core: Nature-Squamish/ecoscapes-core at
+stable (core.json core)` and `Core commit: …, version 2.3.0`.
+
+## The core
+
+```
+ecoscapes-core/
+  src/pages/           the site's addresses (Astro)
+  map/                 the Map                       (/ or /map/)
+  portal/              Home, the story page, the bugs page
+  ecotour/ ecosite/ ecoprofile/ ecoplan/     the modules
+  shared/              everything they share: layouts, story engine, brand, tools
+  shared/tools/        layer.py (the layer tool), portal.py, release.py, the build helpers
+  public/              files served as they are: the shared animal pictures, icons, fonts, the service worker
+  portals/example/     the demo portal's copy
+  docs/                these docs
+  .github/workflows/   release.yml
+```
+
+Every piece of code that reads a portal's files finds them through
+`PORTAL_DIR` (`shared/portal-dir.mjs` for JavaScript, `shared/tools/portal.py`
+for Python). Code imports a portal file as `@portal/<file>`; a file a portal
+hasn't got gets its default (`shared/tools/portal-files.mjs`).
+
+## Where each kind of thing lives
+
+| Thing | Lives in | Served from | Why there |
+| --- | --- | --- | --- |
+| Code | `ecoscapes-core` | the built site | One copy for every portal |
+| Words, settings, stories, layer descriptions | the portal repo | the built site | Markdown and JSON people can edit and review |
+| Photos, panoramas, videos | `<portal>/media/` | the built site, at `/media/` (`shared/tools/portal-media.mjs`) | Small enough for git for now; each file must be under 25 MB (a Cloudflare Pages limit) |
+| Shared pictures (the animals) | `ecoscapes-core/public/media/animals/` | the built site | The same for every portal |
+| Map files (PMTiles, sample pictures) | an R2 bucket | `/map-files/` or a tile domain | Gigabytes: too big for git or Pages |
+| GeoTIFFs (the source data) | the organisation's own storage (a Drive folder) | nowhere | The layer tool reads them on your Mac; `~/.config/ecoscapes/sources.json` says where |
+| Secrets (tokens) | your Mac (`~/.config/ecoscapes/<id>.env`), Cloudflare and GitHub settings | nowhere | Never in a repo |
+
+## The map files
+
+The map reads small byte ranges out of a few large PMTiles files: the
+basemap, the terrain, and one or more files a layer. They're made by the
+layer tool (`npm run layer`) into the core's `public/tiles/`, then uploaded to
+the portal's R2 bucket. `tiles-manifest.json` records each uploaded file's
+hash; every address the site asks for carries a version made from it
+(`?v=…`), so a new upload is never confused with an old one in a cache.
+
+`portal.md` says where they are:
+
+```yaml
+tiles:
+  bucket: ecoscapes        # the R2 bucket: upload writes here, the site reads here
+  folder: v2/              # the folder in it this version's layers sit in
+  # host: https://tiles.example.org     # optional: a custom domain on the bucket
+site: https://ecoscapes-portal-demo.pages.dev   # the portal's own address
+```
+
+### Two ways the site reads them
+
+| | No `host:` (the default) | With `host:` |
+| --- | --- | --- |
+| Address | `<site>/map-files/<key>` | `https://tiles.<domain>/<key>` |
+| How | A small worker added to the build (`_worker.js`, `shared/tools/tiles-worker.mjs`) reads the bucket, bound to the Pages project as `TILES`. Only `/map-files/*` runs it (`_routes.json`); every page and photo is served without it | R2 serves the bucket at the domain itself, cached at Cloudflare's edge |
+| Needs | The binding. No domain | The domain's DNS on **the same Cloudflare account** as the bucket, a CORS rule |
+| Limit | Cloudflare's free plan: 100,000 worker requests a day per account | None that matters |
+| Good for | Starting, demos, small and medium portals | Busy portals |
+
+Switching is one line in `portal.md` (add or remove `host:`) and a rebuild.
+Nothing is uploaded again: the same bucket, read another way.
+
+**How many requests a visit makes** (measured 20 Nov 2026 on Nature
+Squamish's portal): about 20 to open the map; 150–300 for a visit that turns
+layers on and moves around; about 140 to step through a 25-card tour; none
+for a post page. So the free 100,000 is a few hundred real map visits a day.
+Past it, the map files fail until midnight UTC; nothing is charged. Workers
+Paid ($5 a month) raises it to 10 million a month. The service worker keeps
+tiles a visitor has already fetched, so repeat visits ask for fewer.
+
+### In development
+
+`npm run dev` asks for `/tiles/...`. A file in the core's `public/tiles/` is
+served from there, so a layer you've just built shows before it's uploaded.
+Anything else is fetched, a byte range at a time, from the portal's `host:`,
+or else from its `site:`'s `/map-files/` (`shared/tools/dev-tiles.mjs`). So a
+fresh clone shows the whole map with nothing downloaded first, as long as the
+portal is deployed. The dev server says where it's reading from when it
+starts.
+
+## Media
+
+A portal's photos, panoramas, videos and filmed stories are in its `media/`
+folder, at the same addresses as before (`/media/<post>/pano.jpg`,
+`/media/stories/<story>/phone/...`). In dev they're served straight from the
+folder; a build copies them into the site. The tools that make media (hero
+stills, `render:story`, `render:backdrop`, `prepare-pano.sh`) write into
+`<portal>/media/`. A post marked `published: false` has its folder taken out
+of the build.
+
+Media is in git for now. When it outgrows that, it moves to R2 too (the
+plan in [PORTAL-PLAN.md](PORTAL-PLAN.md)).
+
+## Versions and releases
+
+The core's version is in `shared/content/version.json` (`version` and
+`build`), shown in the line at the top of every page. `npm run release` makes
+a release: it checks and builds, raises the version, writes `CHANGELOG.md`,
+tags `vX.Y.Z` and moves the `stable` branch to it. The tag's GitHub Action
+makes a GitHub Release and calls every portal's Cloudflare deploy hook, so
+every portal on `stable` rebuilds with it. [RELEASES.md](RELEASES.md) has all
+of it.
+
+| A change to | Reaches the live site when |
+| --- | --- |
+| A portal's own files | That portal's repo's `main` is pushed (Cloudflare builds it at once) |
+| The core | It's released (portals on `stable`), or `core.json` is moved to it (portals pinned to a tag), or the next build (portals on `main`) |
+| A map file | It's uploaded (the bucket), then the portal's `tiles-manifest.json` is committed, so the site asks for the new version |
+
+## Secrets and who can see what
+
+| Secret | Where it's kept | What it can do |
+| --- | --- | --- |
+| `CORE_TOKEN` | Each portal's Pages project (encrypted variable) | Read the core (while it's private). A GitHub fine-grained token: only `ecoscapes-core`, Contents read-only. It expires: renew it before then |
+| Cloudflare API token | `~/.config/ecoscapes/<id>.env` on your Mac (`chmod 600`) | Upload to that account's R2, change its Pages projects. An account token, owned by the organisation |
+| Deploy hooks | `DEPLOY_HOOK_<ID>` secrets in the core repo | Start a build of one portal. Anyone with the URL can, so keep it secret |
+| `sources.json` | `~/.config/ecoscapes/` on your Mac | Not a secret, but machine paths (a Drive folder's path has an email address in it), so never in a repo |
+
+Both repos are private until the licence is settled. Then the core goes
+public and `CORE_TOKEN` is no longer needed; each portal decides about its
+own repo.
+
+## What's not done yet
+
+- **A release doesn't open pull requests on pinned portals.** A portal pinned
+  to a tag is moved by editing its `core.json` by hand.
+- **`public/tiles/` is shared by every portal on one Mac.** Layers are kept
+  under their id, and the terrain file's name is fixed, so cutting terrain for
+  one portal replaces another's in dev. A build always reads the bucket.
+- **Borrowing layers** (`"from": "<portal>"` in `layers.json`) needs the
+  lending portal's folder beside this one and the same `tiles:` bucket and
+  folder. Across accounts, build your own copy of the layer.
+- **Media in git.** Fine at today's sizes; R2 later.
+- **No CI on the core** beyond releases: run the checks before merging to
+  `main`.

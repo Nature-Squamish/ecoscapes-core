@@ -4,16 +4,16 @@ Every command in `package.json`, what it does, and when you'd run it. Run them
 from the project folder. Anything after `--` is passed to the tool:
 `npm run layer -- build land-cover`.
 
-Every command works on one portal's files: `portals/nature-squamish/`, unless
-`PORTAL_DIR` names another folder (`PORTAL_DIR=portals/other npm run build`). A
-file named on its own below (`layers.json`, `connections.json`) is in that
-folder.
+Every command works on one portal's files: the core's `portals/example/`,
+unless `PORTAL_DIR` names another folder. A real portal is a repo beside the
+core: `PORTAL_DIR=../ecoscapes-portal-nature-squamish npm run dev`. A file
+named on its own below (`layers.json`, `connections.json`) is in that folder.
 
 ## Working on the site
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Run dev server at http://localhost:4321. Updates live as changes are made. Most of the tools below need it running. |
+| `npm run dev` | Run dev server at http://localhost:4321. Updates live as changes are made. Most of the tools below need it running. Map files not built on this Mac come from the portal's bucket (its `site:`'s `/map-files/`, or its tile `host:`); the server says which when it starts. http://localhost:4321/dev/portals/ lists every portal in `portals/` and opens each on its own dev server. |
 | `npm run build` | Builds the site for the web, into `dist/`. |
 | `npm run preview` | Serves the built site (`dist/`), to check it as it'll go out. Build first. |
 | `npm run astro -- <command>` | Astro's own command line, for anything not covered here. |
@@ -78,6 +78,12 @@ port (4322, …) and says which.
 | `npm run test:sandbox` | Plays through the Data Sandbox in a real browser (every example, sharing, downloads) and reports anything that breaks (`ecoplan/tools/test-sandbox.mjs`). Needs `npm run build && npm run preview` running in another terminal. Add `-- --browser webkit` to try Safari's engine. |
 | `npm run bench:sandbox` | Times the Sandbox through the same steps every run, to tell whether a change made it faster or slower (`ecoplan/tools/bench-sandbox.mjs`). Needs the preview running, as above. |
 
+## Releases
+
+| Command | What it does |
+| --- | --- |
+| `npm run release -- minor` | Makes a release of the core (`shared/tools/release.py`), from `main`: checks and builds the example portal, raises `shared/content/version.json` (`patch` for fixes, `minor` for new things, `major` when a portal must change something), writes the notes at the top of `CHANGELOG.md`, asks, then tags `vX.Y.Z` and pushes `main`, the tag and `stable`. GitHub's release Action then rebuilds every portal on `stable`. `--dry-run` does everything but change anything. See `docs/RELEASES.md`. |
+
 ## Map layers and data
 
 | Command | What it does |
@@ -93,7 +99,7 @@ port (4322, …) and says which.
 ### The layer maker, step by step
 
 `npm run layer -- <command>` and `python3 shared/tools/layer.py <command>` are
-the same thing. A `<layer>` is a layer's id in `portals/nature-squamish/layers.json`
+the same thing. A `<layer>` is a layer's id in `<portal>/layers.json`
 (`land-cover`). The GeoTIFFs come from the shared drive's EcoScapes-Zenodo
 folder: `portal.md`'s `data: source:` names it, and
 `~/.config/ecoscapes/sources.json` says where it is on this machine
@@ -177,7 +183,7 @@ files themselves aren't in git: they live on the tile host.
 `new` takes everything it can from the GeoTIFF and the Drive (its kind, values,
 style, lookup, years and its place in the menu from its folder), then from the
 ontology and documentation (`fill`: its concept, name, about and credit), and
-lists the rest as "For you to write". In each new entry in `portals/nature-squamish/layers.json`:
+lists the rest as "For you to write". In each new entry in `<portal>/layers.json`:
 
 | Field | What to write | Needed? |
 | --- | --- | --- |
@@ -185,7 +191,7 @@ lists the rest as "For you to write". In each new entry in `portals/nature-squam
 | `credit` | Whose data it is ("Nature Squamish"). From the documentation's Metadata *Source* for its concept when that's filled in; `--like <layer>` copies one from another layer. | Yes, if still TODO |
 | `map.about` | One line on what it shows, for the map's menu. The first sentence of the documentation's *Context* for its concept: for a species, that describes the animal, not the map, so it's a draft. | Check it |
 | `series.about` | For a layer with years: the line for each year, `{year}` where the year goes. Starts as "<name>, {year}." | Check it |
-| `map.theme`, `map.subtheme` | Where it sits in the menu: ids from `portals/nature-squamish/themes.json`. Filled in from its folder's number (3.1.2_… → `3-1-2-…`), and "TODO" when the folder isn't numbered like a theme. | When "TODO" |
+| `map.theme`, `map.subtheme` | Where it sits in the menu: ids from `<portal>/themes.json`. Filled in from its folder's number (3.1.2_… → `3-1-2-…`), and "TODO" when the folder isn't numbered like a theme. | When "TODO" |
 | `labels` | For classes and categories: a name for each value. "Class 3" where the Drive has no name for it. | When "Class N" |
 | `colours`, `legend` | From the Drive's style. Placeholder greens when the Drive has none: pick real ones, or ask the data's authors for the style. | When placeholders |
 | `map.opacity` | 0.85 unless you change it. | No |
@@ -211,19 +217,19 @@ is a list to simplify from: each row is a file, a step or a check that someone
 | 1 | The GeoTIFF, named plainly, in a folder numbered for its sub-theme | The Drive, EcoScapes-Zenodo | Data people ([DATASET-SPEC.md](DATASET-SPEC.md)) | `changes` doesn't list it; no place in the menu |
 | 2 | Its style, named exactly as the GeoTIFF, with real colours | The Drive | Data people | Placeholder greens (and "Class N" labels for classes) |
 | 3 | Class names, if not in the style: attribute table or `LUTs/` CSV | The Drive | Data people | "Class N" labels |
-| 4 | Its sub-theme is in the map's menu | `portals/nature-squamish/themes.json`, from the documentation by `map/tools/themes-from-docs.py` | Run by hand when the documentation's outline changes | `map.theme`/`subtheme` "TODO": no place in the menu |
-| 5 | Its concept is in the ontology, with a role | `portals/nature-squamish/ontology/ontology.json`, from the data authors' workbook by `portal/tools/extract-ontology.py` | the data's authors; run by hand on a new workbook | `new` can't give it a role (step 7), name or about (step 6) |
-| 6 | Its entry | `portals/nature-squamish/layers.json` | `new` (kind, values, look, years, menu place; concept, name, about and credit from the ontology and documentation via `fill`), then by hand: whatever's still TODO, any "Class N" or placeholder colours | Only entries in `layers.json` are built. A TODO credit or about shows on the site as written |
+| 4 | Its sub-theme is in the map's menu | `<portal>/themes.json`, from the documentation by `map/tools/themes-from-docs.py` | Run by hand when the documentation's outline changes | `map.theme`/`subtheme` "TODO": no place in the menu |
+| 5 | Its concept is in the ontology, with a role | `<portal>/ontology/ontology.json`, from the data authors' workbook by `portal/tools/extract-ontology.py` | the data's authors; run by hand on a new workbook | `new` can't give it a role (step 7), name or about (step 6) |
+| 6 | Its entry | `<portal>/layers.json` | `new` (kind, values, look, years, menu place; concept, name, about and credit from the ontology and documentation via `fill`), then by hand: whatever's still TODO, any "Class N" or placeholder colours | Only entries in `layers.json` are built. A TODO credit or about shows on the site as written |
 | 7 | Its role (Fellow Life, Pressured By, Protected By) | Worked out from its `concept` and the ontology; a `role` in `layers.json` where it differs | Nothing to do (19 Nov) | Left off the web; `check:data` says so |
 | 8 | Its links to other layers: the lines in the web on Home and /map | `connections.json` `links` | By hand (not yet from the ontology: see below) | No lines to or from it in the web |
 | 9 | Search words; a place in the Data Sandbox | `layers.json` `words`, `sandbox` | By hand | Nothing: optional |
-| 10 | What someone standing in it is told | `portals/nature-squamish/portal.md` `here:` | By hand | Nothing: optional |
+| 10 | What someone standing in it is told | `<portal>/portal.md` `here:` | By hand | Nothing: optional |
 | 11 | Build: its map files, and what was built recorded in its entry (`built`) | `public/tiles/values/<id>.pmtiles`, `<id>.sample.webp`, `<id>/<year>.pmtiles` (not in git) | `build` / `build:layers` / `make` | `check:data` stops: "not built" |
 | 12 | Check it: against the GeoTIFF, and by eye | Terminal; /map in `npm run dev` (dev reads the local files) | `verify`, `accuracy`, `preview` | Wrong values go out unnoticed |
-| 13 | Upload to the tile host, and record what's there | The tile host (`v2/values/`); `portals/nature-squamish/tiles-manifest.json` | `upload` / `npm run upload` / `make` | `check:data` stops: "not on the tile host" |
+| 13 | Upload to the tile host, and record what's there | The tile host (`v2/values/`); `<portal>/tiles-manifest.json` | `upload` / `npm run upload` / `make` | `check:data` stops: "not on the tile host" |
 | 14 | The /map page's own checks, at build time | `map/MapPage.astro` | Automatic | The page won't build: a layer with no role (7), no lens group (its theme must start with `1-`, `2-` or `3-`), or a link or `here:` to a layer that isn't there |
 | 15 | The deploy check | `npm run check:data` | By hand, before a deploy | Missing legends or colours, layers not built or not uploaded, or built again since uploading, go live |
-| 16 | Stories that use it, and their films | `portals/nature-squamish/ecotour/*.md`, `portals/nature-squamish/ecosite/stories/*.md`, `portals/nature-squamish/home.md`; `npm run render:story` / `render:backdrop` | By hand, if a story should show it | Nothing, until a story wants it |
+| 16 | Stories that use it, and their films | `<portal>/ecotour/*.md`, `<portal>/ecosite/stories/*.md`, `<portal>/home.md`; `npm run render:story` / `render:backdrop` | By hand, if a story should show it | Nothing, until a story wants it |
 | 17 | Commit | `layers.json`, `connections.json`, `tiles-manifest.json` (and the docs, stories) | By hand | The live site's list and the tile host disagree |
 
 #### Snags met so far
@@ -277,6 +283,6 @@ the dev server reloads the page and the run stops partway.
 
 | Command | What it does |
 | --- | --- |
-| `npm run render:story -- <story>` | Films a story's cards for phones (`shared/tools/render-story.mjs`): each card's flight in and its hold (years or slow turn), into `<portal>/media/stories/<story>/phone/`. `<story>` is a file's name in `portals/nature-squamish/ecosite/stories/` or `portals/nature-squamish/ecotour/`, or `home` for Home's own story, which phones are shown on `/home/`. Cards unchanged since they were last filmed are left alone; `--only 1,2,5` films just those steps, `--force` films everything again. |
+| `npm run render:story -- <story>` | Films a story's cards for phones (`shared/tools/render-story.mjs`): each card's flight in and its hold (years or slow turn), into `<portal>/media/stories/<story>/phone/`. `<story>` is a file's name in `<portal>/ecosite/stories/` or `<portal>/ecotour/`, or `home` for Home's own story, which phones are shown on `/home/`. Cards unchanged since they were last filmed are left alone; `--only 1,2,5` films just those steps, `--force` films everything again. |
 | `npm run render:backdrop` | Films the slow turn behind Home's first two screens (`shared/tools/render-backdrop.mjs`): Home's opening map turning once round, fading to the next layer every 5 seconds, a loop. Into `<portal>/media/home/backdrop.*`. Options: `--layers a,b,c`, `--hold 5` (seconds a layer), `--speed 2` (degrees a second; slower makes a longer, bigger film). Film it again after the map's look or the layers change. |
 | `npm run hero` | Makes each post's opening picture by cutting a flat photo out of its 360° panorama at the angle the post asks for (`ecosite/tools/hero.mjs`). `-- <slug>` for one post. It also runs by itself in dev when a post's file changes. |

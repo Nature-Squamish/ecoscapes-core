@@ -5,25 +5,25 @@ format each one has to be in. For every file in the repo see `FILES.md`; for
 running the site see `README.md`.
 
 All of these but the GeoTIFFs and the post media are the portal's, in
-`portals/nature-squamish/` (or the folder `PORTAL_DIR` names). A file named on its own
+`<portal>/` (or the folder `PORTAL_DIR` names). A file named on its own
 below (`layers.json`, `home.md`) is in that folder.
 
 ## 1. The files
 
 | What | File | Read by | Written by |
 | --- | --- | --- | --- |
-| The ontology | `portals/nature-squamish/ontology/SCM-EcoScapes-Ontology_v0pX.xlsx` → `portals/nature-squamish/ontology/ontology.json` | Home (graph, story arcs, card tags) | the data's authors; `portal/tools/extract-ontology.py` makes the JSON |
-| The documentation | `portals/nature-squamish/ontology/EcoScapes-documentation-v0pX.md` | Home ("Learn more" on every card); Map (its layer headings, via `themes.json`) | the data's authors; edit by hand |
-| The Map's layer headings | `portals/nature-squamish/themes.json` | Map | `map/tools/themes-from-docs.py`, from the documentation. Don't edit by hand |
+| The ontology | `<portal>/ontology/SCM-EcoScapes-Ontology_v0pX.xlsx` → `<portal>/ontology/ontology.json` | Home (graph, story arcs, card tags) | the data's authors; `portal/tools/extract-ontology.py` makes the JSON |
+| The documentation | `<portal>/ontology/EcoScapes-documentation-v0pX.md` | Home ("Learn more" on every card); Map (its layer headings, via `themes.json`) | the data's authors; edit by hand |
+| The Map's layer headings | `<portal>/themes.json` | Map | `map/tools/themes-from-docs.py`, from the documentation. Don't edit by hand |
 | The map layers (GeoTIFFs) | EcoScapes-Zenodo on the Drive (`$ECOSCAPES_DATA` to point elsewhere) → `public/tiles/values/*.pmtiles` → tiles.example.org | Every map page | the data's authors; `shared/tools/layer.py` and `layer.py upload` |
-| The layer list | `portals/nature-squamish/layers.json` | Map, Home, Data Sandbox | By hand, except each layer's `built` (written by `layer.py`) |
-| The story | `portals/nature-squamish/home.md` | Home | By hand, or in the Story Director (`/director/`) |
-| The area report | `portals/nature-squamish/reports/biodiversity-profile.md` | `/ecoprofile/` (Area, then Make the report, on the Map) | By hand (the data authors' words; the guide is at its foot) |
-| Other stories | `portals/nature-squamish/ecotour/<name>.md` | Each its own page, `/ecotour/<name>/` | In the Story Director, then a pull request |
-| Map connections | `portals/nature-squamish/connections.json` | Map (the web, and short names in the search) | By hand |
-| Sandbox (i) text | `portals/nature-squamish/layer-descriptions.md` | Data Sandbox | By hand |
-| Study area and "you are here" words | `portals/nature-squamish/portal.md` | Map, Sandbox, `layer.py` | By hand |
-| Field posts | `portals/nature-squamish/ecosite/<slug>.md` and `portals/nature-squamish/media/<slug>/` | Explore | By hand (see `README.md`, "Adding a location") |
+| The layer list | `<portal>/layers.json` | Map, Home, Data Sandbox | By hand, except each layer's `built` (written by `layer.py`) |
+| The story | `<portal>/home.md` | Home | By hand, or in the Story Director (`/director/`) |
+| The area report | `<portal>/reports/biodiversity-profile.md` | `/ecoprofile/` (Area, then Make the report, on the Map) | By hand (the data authors' words; the guide is at its foot) |
+| Other stories | `<portal>/ecotour/<name>.md` | Each its own page, `/ecotour/<name>/` | In the Story Director, then a pull request |
+| Map connections | `<portal>/connections.json` | Map (the web, and short names in the search) | By hand |
+| Sandbox (i) text | `<portal>/layer-descriptions.md` | Data Sandbox | By hand |
+| Study area and "you are here" words | `<portal>/portal.md` | Map, Sandbox, `layer.py` | By hand |
+| Field posts | `<portal>/ecosite/<slug>.md` and `<portal>/media/<slug>/` | Explore | By hand (see `README.md`, "Adding a location") |
 
 ## 2. How to update each
 
@@ -33,21 +33,21 @@ Run everything from the repo root. You'll need `brew install gdal pmtiles` and
 
 ### A new ontology
 
-1. Put the workbook in `portals/nature-squamish/ontology/` as `SCM-EcoScapes-Ontology_v0pX.xlsx`. Remove the
+1. Put the workbook in `<portal>/ontology/` as `SCM-EcoScapes-Ontology_v0pX.xlsx`. Remove the
    old one or leave it: the script takes whichever name sorts last.
 2. `python3 portal/tools/extract-ontology.py` (or pass the workbook's path). It
-   rewrites `portals/nature-squamish/ontology/ontology.json` and prints how many concepts and arcs it found.
+   rewrites `<portal>/ontology/ontology.json` and prints how many concepts and arcs it found.
 3. `npm run build`. If a `{#…}` number in `home.md` is no longer in the
    ontology, the build stops and names the line: fix the number in `home.md`.
 4. Commit the workbook and `ontology.json`.
 
 ### A new documentation version
 
-1. Put it in `portals/nature-squamish/ontology/` as `EcoScapes-documentation-v0pX.md`.
+1. Put it in `<portal>/ontology/` as `EcoScapes-documentation-v0pX.md`.
 2. **Change `DOCS_FILE` in `portal/lib/docs.ts`** to the new name. Home reads
    that exact name, so a new file isn't picked up until you do.
 3. `python3 map/tools/themes-from-docs.py` rewrites
-   `portals/nature-squamish/themes.json`. It takes whichever documentation file
+   `<portal>/themes.json`. It takes whichever documentation file
    sorts last.
 4. If a chapter or section was renamed or renumbered, check that each layer's
    `map.theme` / `map.subtheme` in `layers.json` still matches an id in the new
@@ -56,7 +56,7 @@ Run everything from the repo root. You'll need `brew install gdal pmtiles` and
    the build stops and names it: add a `doc: <heading>` line under that card in
    `home.md`.
 6. If you want them to follow the new text, update the Sandbox (i) paragraphs
-   in `portals/nature-squamish/layer-descriptions.md` too. They are copies and don't update
+   in `<portal>/layer-descriptions.md` too. They are copies and don't update
    themselves.
 7. Delete the old documentation file once nothing points to it.
 
@@ -64,7 +64,7 @@ Run everything from the repo root. You'll need `brew install gdal pmtiles` and
 
 1. the data's authors puts the GeoTIFF in EcoScapes-Zenodo on the Drive. Nothing is ever
    written to that folder.
-2. Add the layer to `portals/nature-squamish/layers.json`, or change its `build.source`
+2. Add the layer to `<portal>/layers.json`, or change its `build.source`
    (format in section 3).
 3. `npm run build:layers -- <id>` builds just that layer (it always rebuilds).
    With no id, it builds every layer that isn't built yet. `-- --all` rebuilds
@@ -98,11 +98,11 @@ lines onto it (click the map first to add a `pin:`). The Layers (`l`) and
 Palettes (`p`) tabs put a layer, or a colour scheme, on the card the cursor is
 in. Work is kept in the browser as it's written; Download gives the file.
 
-- **Home's story** is `portals/nature-squamish/home.md`. Open it from Site stories, and the
+- **Home's story** is `<portal>/home.md`. Open it from Site stories, and the
   download (`home.md`) replaces it in a pull request. Home adds what the
   ontology and documentation give it (arcs, tags, Learn more), which the
   director's preview leaves out.
-- **Any other story** is a file in `portals/nature-squamish/ecotour/`, which becomes its own page,
+- **Any other story** is a file in `<portal>/ecotour/`, which becomes its own page,
   `/ecotour/<file name>/`: the story over its map with just the logo above
   it, no ontology needed. Its name is the `title:` line at the top, which the
   director writes on download. `ecotour/wildlife-corridors.md` is an example.
@@ -112,7 +112,7 @@ in. Work is kept in the browser as it's written; Download gives the file.
   first heading: `pin: -123.16, 49.72` (where, as a card's `at:`),
   `pin-title: Its heading` (else the story's name) and `pin-text: A line or
   two.` Posts get the same pin, with their own icon, from where they stand.
-- **A post's story** is a file in `portals/nature-squamish/ecosite/stories/`, named on the post's
+- **A post's story** is a file in `<portal>/ecosite/stories/`, named on the post's
   `story:` line (`ecosite/<post>.md`). Written the same way, but shown
   only as that post's cards, filmed for phones (`npm run render:story --
   <name>`); it has no page under `/ecotour/`.
@@ -191,7 +191,7 @@ dropped from the theme's name.
   year (`landcover_1984.tif`, `landcover_2024.tif`, …).
 - Only the part inside the study area (`limit:` in `portal.md`) is kept.
 
-### `portals/nature-squamish/layers.json`
+### `<portal>/layers.json`
 
 A list with one object per layer. The full types, with notes, are in
 `shared/lib/layers.ts` (`LayerEntry`).
@@ -253,7 +253,7 @@ every layer is, `mode` on as for classes, and the palette becomes the layer's
 built, has a `legend` and `colours` if it's on the Map, and has a file for
 every year in its series.
 
-### `portals/nature-squamish/reports/biodiversity-profile.md`
+### `<portal>/reports/biodiversity-profile.md`
 
 The report the Map makes for an area drawn on it. A settings block at the top
 (`---`): its `title`, the layers still to come (`pending`, which show "data
@@ -358,7 +358,7 @@ place for one is a closer look pinned to the spot it shows.
   Pages won't serve a file over 25 MiB: a longer clip goes on the tile host
   and is linked by its address.
 
-### `portals/nature-squamish/connections.json`
+### `<portal>/connections.json`
 
 ```jsonc
 {
@@ -371,14 +371,14 @@ place for one is a closer look pinned to the spot it shows.
 
 Every id must be a layer with `map` in `layers.json`.
 
-### `portals/nature-squamish/layer-descriptions.md`
+### `<portal>/layer-descriptions.md`
 
 A `##` heading per layer, written exactly as the Sandbox names it
 (`sandbox.name`, or else `name`). Then plain paragraphs, and last a
 `Source:` line. A heading that matches no layer stops the build. A layer
 left out just has no (i).
 
-### `portals/nature-squamish/portal.md`
+### `<portal>/portal.md`
 
 YAML front matter. `limit: [[w, s], [e, n]]` is the study area, which the
 basemap and `layer.py` are cut to. `here:` takes a layer id, with a

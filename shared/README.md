@@ -4,9 +4,9 @@
 | --- | --- |
 | `content/` | The core's own files: the bug log (`bugs.json`, shown at /bugs/) and the version line at the top of every page (`version.json`). Everything else the pages read belongs to the portal. |
 | `portal-files.json`, `tools/portal-files.mjs` | What a portal must and may have, and the defaults for what it hasn't (see `docs/FILES.md`). |
-| `portal-dir.mjs`, `lib/portal.ts`, `tools/portal.py` | Which portal the build is for: the folder `PORTAL_DIR` names (`portals/nature-squamish` unless it says otherwise). Code imports a file there as `@portal/<file>`; the Node and Python tools find it through these. |
-| `../portals/nature-squamish/portal.md` | The area, basemap and words the map and the Data Sandbox read (the `portal` collection in `src/content.config.ts`). |
-| `../portals/nature-squamish/layers.json` | Every data layer, one entry each, and everything a page needs to show it: its name and kind; what its values mean (`labels`); its makers' colours (`colours`, [value, colour] stops) and the map's key (`legend`); fewer colours (`groups`) and search words (`words`); its place on the map (`map`) and in the Data Sandbox (`sandbox`); its years (`series`); where its values come from (`build`); and, written by the build, what its file holds (`built`). Read through `lib/layers.ts`. |
+| `portal-dir.mjs`, `lib/portal.ts`, `tools/portal.py` | Which portal the build is for: the folder `PORTAL_DIR` names (`portals/example` unless it says otherwise). Code imports a file there as `@portal/<file>`; the Node and Python tools find it through these. |
+| `<portal>/portal.md` | The area, basemap and words the map and the Data Sandbox read (the `portal` collection in `src/content.config.ts`). |
+| `<portal>/layers.json` | Every data layer, one entry each, and everything a page needs to show it: its name and kind; what its values mean (`labels`); its makers' colours (`colours`, [value, colour] stops) and the map's key (`legend`); fewer colours (`groups`) and search words (`words`); its place on the map (`map`) and in the Data Sandbox (`sandbox`); its years (`series`); where its values come from (`build`); and, written by the build, what its file holds (`built`). Read through `lib/layers.ts`. |
 | `layouts/Shell.astro` | The page shell every page sits in. |
 | `components/AnimalButton.astro` | The animal button, on the posts and the map. |
 | `lib/paths.ts` | Every URL the site builds, including where map files come from. |
