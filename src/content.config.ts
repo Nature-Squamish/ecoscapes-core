@@ -264,6 +264,23 @@ const portal = defineCollection({
       .optional(),
     /** The line on whose the words and pictures are, under the footer. */
     licence: z.string().optional(),
+    /** The portal's own address, once it's deployed: the site's canonical
+     *  address (PUBLIC_SITE_URL overrides it), and where `npm run dev` reads
+     *  map files from when there's no tiles: host (shared/tools/dev-tiles.mjs). */
+    site: z.string().regex(/^https?:\/\/[^/]+\/?$/, 'an address with no path, e.g. https://my-portal.pages.dev').optional(),
+    /** Where the map files are (shared/tiles.mjs): the R2 bucket, the folder
+     *  in it, and optionally a custom domain on the bucket. */
+    tiles: z
+      .object({
+        bucket: z.string().optional(),
+        folder: z.string().optional(),
+        host: z.string().regex(/^https:\/\//, 'a web address, starting https://').optional(),
+      })
+      .strict()
+      .optional(),
+    /** Where the layers' GeoTIFFs are: a name, looked up on each machine in
+     *  ~/.config/ecoscapes/sources.json (shared/tools/portal.py). */
+    data: z.object({ source: z.string() }).strict().optional(),
     /** The app's names on a phone's home screen (the manifest). */
     app: z
       .object({

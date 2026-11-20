@@ -12,10 +12,11 @@ import swVersion from './shared/tools/sw-version.mjs';
 import unpublished from './ecosite/tools/unpublished.mjs';
 import storyReload from './shared/tools/story-reload.mjs';
 import { PORTAL_DIR, portalPath } from './shared/portal-dir.mjs';
-import portalFiles, { portalHas, portalText } from './shared/tools/portal-files.mjs';
+import portalFiles, { portalHas, portalSettings, portalText } from './shared/tools/portal-files.mjs';
 import { on } from './shared/modules.mjs';
 import { portalTiles, tilesBase } from './shared/tiles.mjs';
 import tilesWorker from './shared/tools/tiles-worker.mjs';
+import devTiles from './shared/tools/dev-tiles.mjs';
 import { lendersOf } from './shared/layers-file.mjs';
 import path from 'node:path';
 import cloudflareRedirects from './shared/tools/cloudflare-redirects.mjs';
@@ -35,7 +36,8 @@ const base = process.env.PUBLIC_BASE_PATH || '/';
 // just built shows before it's uploaded.
 const tiles = portalTiles();
 if (process.argv.includes('build') && !process.env.PUBLIC_TILES_BASE && tilesBase(tiles, base)) process.env.PUBLIC_TILES_BASE = tilesBase(tiles, base);
-const site = process.env.PUBLIC_SITE_URL || 'http://localhost:4321';
+// The site's own address: PUBLIC_SITE_URL, else portal.md's site:.
+const site = process.env.PUBLIC_SITE_URL || portalSettings().site || 'http://localhost:4321';
 
 // Which upload of the map files this build goes with: the manifest
 // shared/tools/layer.py upload writes, hashed. Added to every address on the
@@ -92,9 +94,10 @@ export default defineConfig({
   // save in dev. See tools/hero.mjs. A post marked `published: false` has its
   // media taken back out of the build (tools/unpublished.mjs).
   // A saved story file (<portal>/ecotour/, <portal>/ecosite/stories/, <portal>/home.md) redraws its page in dev
-  // (tools/story-reload.mjs). The portal's media/ folder is served at /media/
+  // (tools/story-reload.mjs). In dev, map files not built locally come from
+  // the portal's bucket (shared/tools/dev-tiles.mjs). The portal's media/ folder is served at /media/
   // (shared/tools/portal-media.mjs), before unpublished() trims it.
-  integrations: [heroes(), portalMedia(base), unpublished(), swVersion(), storyReload(), cloudflareRedirects(redirects, base), tilesWorker()],
+  integrations: [heroes(), portalMedia(base), unpublished(), swVersion(), storyReload(), cloudflareRedirects(redirects, base), tilesWorker(), devTiles(base)],
   build: { format: 'directory' },
   redirects,
 
