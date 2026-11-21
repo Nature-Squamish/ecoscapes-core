@@ -5,6 +5,11 @@
 """
   npm run layers                    # opens it in the browser
   python3 shared/tools/layers-app/server.py --port 4410 --no-open
+  python3 shared/tools/layers-app/server.py --portal ../ecoscapes-portal-demo
+
+It finds the portals in the core's portals/ folder and the portal repos
+beside the core (../ecoscapes-portal-<id>), and opens on the one --portal
+(or $PORTAL_DIR) names. A portal repo's own layers.sh starts it that way.
 
 It does nothing of its own: every button runs shared/tools/layer.py, the same
 as typing it in a terminal (the command is shown above its output), with
@@ -44,24 +49,54 @@ runs = {}  # run id -> {"lines": [...], "done": code or None, "cmd": [...], "eve
 runs_lock = threading.Lock()
 
 
+# A portal named when the app was started (--portal, or $PORTAL_DIR): found
+# wherever it is, and opened first.
+FIRST = None
+
+
+def found():
+    """Every portal this app can see, by id: the core's portals/, the portal
+    repos beside the core (ecoscapes-portal-<id>), and the one it was started
+    for. The id is the folder's name less ecoscapes-portal-, which is also
+    the name of its Cloudflare token's file (~/.config/ecoscapes/<id>.env)."""
+    dirs = []
+    if (ROOT / "portals").is_dir():
+        dirs += sorted((ROOT / "portals").iterdir())
+    dirs += sorted(ROOT.parent.glob("ecoscapes-portal-*"))
+    if FIRST:
+        dirs.append(FIRST)
+    out = {}
+    for d in dirs:
+        d = d.resolve()
+        pid = d.name.removeprefix("ecoscapes-portal-")
+        if (d / "portal.md").exists() and ID.match(pid) and d not in out.values():
+            out.setdefault(pid, d)
+    return out
+
+
+def shown_dir(d):
+    """A portal's folder as PORTAL_DIR would be typed in the core's folder."""
+    return os.path.relpath(d, ROOT)
+
+
 def portals():
     out = []
-    for d in sorted((ROOT / "portals").iterdir()):
-        if (d / "portal.md").exists():
-            s = settings(d)
-            out.append({"id": d.name, "title": s.get("title", d.name), "tiles": tiles(d),
-                        "data": (s.get("data") or {}).get("source")})
+    for pid, d in found().items():
+        s = settings(d)
+        out.append({"id": pid, "title": s.get("title", pid), "dir": shown_dir(d), "tiles": tiles(d),
+                    "data": (s.get("data") or {}).get("source"), "first": bool(FIRST) and d == FIRST})
     return out
 
 
 def portal_dir(pid):
-    if not pid or not ID.match(pid) or not (ROOT / "portals" / pid / "portal.md").exists():
+    d = found().get(pid or "")
+    if not d:
         raise ValueError(f"no portal {pid!r}")
-    return ROOT / "portals" / pid
+    return d
 
 
 def env_for(pid):
-    env = dict(os.environ, PORTAL_DIR=f"portals/{pid}", ECOSCAPES_APP="1", PYTHONUNBUFFERED="1", NO_COLOR="1")
+    env = dict(os.environ, PORTAL_DIR=str(portal_dir(pid)), ECOSCAPES_APP="1", PYTHONUNBUFFERED="1", NO_COLOR="1")
     # A portal's own Cloudflare (docs/NEW-PORTAL.md, step 6): its token, kept
     # on this Mac, so an upload goes to its account and no other.
     cf = Path(os.path.expanduser(f"~/.config/ecoscapes/{pid}.env"))
@@ -179,11 +214,11 @@ def start(pid, step, ids, flags):
         raise ValueError("a layer id is letters, numbers and dashes")
     if any(f not in FLAGS for f in flags):
         raise ValueError("unknown option")
-    portal_dir(pid)
+    d = portal_dir(pid)
     cmd = [sys.executable, str(LAYER), step, *ids, *flags]
     if step == "preview" and "--no-open" not in flags:
         cmd.append("--no-open")
-    shown = f"PORTAL_DIR=portals/{pid} python3 shared/tools/layer.py " + " ".join([step, *ids, *flags])
+    shown = f"PORTAL_DIR={shown_dir(d)} python3 shared/tools/layer.py " + " ".join([step, *ids, *flags])
     rid = f"{int(time.time() * 1000)}"
     run = {"lines": [], "done": None, "cmd": shown, "cond": threading.Condition(), "ask": None, "step": step, "ids": ids}
     with runs_lock:
@@ -309,8 +344,14 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=PORT)
     ap.add_argument("--no-open", action="store_true")
+    ap.add_argument("--portal", help="a portal's folder to open on (default: $PORTAL_DIR)")
     a = ap.parse_args()
     PORT = a.port
+    first = a.portal or os.environ.get("PORTAL_DIR")
+    if first:
+        FIRST = Path(first).expanduser().resolve()
+        if not (FIRST / "portal.md").exists():
+            sys.exit(f"{FIRST} has no portal.md: not a portal folder")
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     url = f"http://localhost:{PORT}/"
     print(f"The layers app: {url}   (Ctrl-C to stop)")

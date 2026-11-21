@@ -126,7 +126,8 @@ async function get(url) { const r = await fetch(url); if (!r.ok) throw new Error
 
 async function start() {
   const ps = await get('/api/portals');
-  const want = new URLSearchParams(location.search).get('portal') || localStorageGet('portal') || 'nature-squamish';
+  state.portals = ps;
+  const want = new URLSearchParams(location.search).get('portal') || ps.find((p) => p.first)?.id || localStorageGet('portal') || ps[0]?.id;
   $('#portal').innerHTML = ps.map((p) => `<option value="${esc(p.id)}">${esc(p.title)} (${esc(p.id)})</option>`).join('');
   $('#portal').value = ps.some((p) => p.id === want) ? want : ps[0]?.id;
   $('#portal').onchange = () => { localStorageSet('portal', $('#portal').value); state.sel = null; load(); };
@@ -265,7 +266,7 @@ function drawTab(l) {
     get('/api/history?portal=' + encodeURIComponent(state.portal)).then((rs) => {
       const box = $('.records', t);
       const mine = rs.filter((r) => r.name.includes(l.id) || / all\.txt$| (new|fill)/.test(r.name));
-      box.innerHTML = `<p style="color:var(--dim);font-size:12px;margin:0 0 8px">Every run that changed something, from the app or the terminal, is written down in portals/${esc(state.portal)}/layer-runs/: when, by whom, from which commit, and every line it said.</p>`
+      box.innerHTML = `<p style="color:var(--dim);font-size:12px;margin:0 0 8px">Every run that changed something, from the app or the terminal, is written down in ${esc((state.portals || []).find((p) => p.id === state.portal)?.dir || state.portal)}/layer-runs/: when, by whom, from which commit, and every line it said.</p>`
         + (mine.length ? mine.map((r) => `<div class="rec" data-name="${esc(r.name)}">${esc(r.name.replace(/\.txt$/, ''))}</div>`).join('') : '<div class="empty">No runs recorded for this layer yet.</div>')
         + '<div class="console" id="rectext" style="display:none;margin-top:10px"></div>';
       for (const r of box.querySelectorAll('.rec')) r.onclick = async () => {

@@ -372,10 +372,22 @@ Or all together: `npm run layer -- make my-layer` (each step in turn, asking
 as it goes), `npm run build:layers` (every layer not built), `npm run upload`
 (every layer not uploaded).
 
-**Or in the browser:** `npm run layers` opens the layers app at
-http://localhost:4410: pick the portal and a layer, and take it through each
-step with every line the tool says shown as it says it. Every run that
-changes a layer is written down in `$PORTAL_DIR/layer-runs/`.
+**Or in the browser: the layers app.** From the portal's own folder:
+
+```sh
+cd ../ecoscapes-portal-<id>
+bash layers.sh          # opens http://localhost:4410 on this portal
+```
+
+Pick a layer and take it through each step, with every line the tool says
+shown as it says it; it also picks the GeoTIFF folder (the line at the top)
+and shows what's changed. `layers.sh` uses the core beside the portal
+(`../ecoscapes-core`) or, if there isn't one, fetches its own into `.core/`,
+and says what's missing from your Mac (GDAL, pmtiles, the Python packages)
+before it starts. From the core's folder, `npm run layers` opens the same
+app, with every portal it can see in its list. Uploads use the token in
+`~/.config/ecoscapes/<id>.env`. Every run that changes a layer is written down
+in the portal's `layer-runs/`.
 
 `build` writes what it worked out (value range, histogram, file hashes) to
 `layers.built.json`: never edit that by hand. Commit `layers.json`,

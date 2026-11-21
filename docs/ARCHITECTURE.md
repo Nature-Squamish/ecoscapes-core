@@ -71,6 +71,7 @@ merge.
 ecoscapes-portal-<id>/
   core.json            which core builds it: { "repo", "core", "preview" }
   build.sh             what Cloudflare runs: fetch the core, check, build
+  layers.sh            opens the core's layers app on this portal, to make its layers
   portal.md            settings: the area, words, brand, modules, tiles:, site:, data:
   boundaries.geojson   the study area
   layers.json          every data layer (what people write)
