@@ -379,22 +379,12 @@ Everything degrades: if registration fails, every view still works online.
 
 ## Deploying
 
-Cloudflare Pages (project `ecoscapes-posts`, at `ecoscapes-posts.pages.dev`)
-builds and deploys on push to `main`. Its settings live in the dashboard, not
-the repo:
-
-- Day-to-day work goes on the `dev` branch. Merging `dev` into `main` and
-  pushing is what deploys. Bump `build` in `shared/content/version.json` with
-  each deploy.
-
-- Build command `npm run check:data && npm run build`, output `dist`.
-- Variables: `PUBLIC_TILES_BASE=https://tiles.example.org` (optional now: a build
-  reads the host from `portal.md`'s `tiles:`),
-  `PUBLIC_BASE_PATH=/`, `PUBLIC_SITE_URL` (the site's address),
-  `NODE_VERSION=22`.
-
-If the output directory is ever blank, Pages publishes the repo itself rather
-than the site, so check a new project's first deploy.
+The core isn't deployed itself: each portal is, from its own repo, by its own
+Cloudflare Pages project, which fetches the core at the version its
+`core.json` names. A release of the core (`npm run release`) rebuilds every
+portal on `stable`. How it all fits: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md);
+a portal's Pages project: [docs/NEW-PORTAL.md](docs/NEW-PORTAL.md), step 12;
+releases: [docs/RELEASES.md](docs/RELEASES.md).
 
 Two things to know:
 

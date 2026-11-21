@@ -124,6 +124,8 @@ export default defineConfig({
     optimizeDeps: { include: ['qrcode-generator', 'mediabunny', '@photo-sphere-viewer/core'], exclude: ['@jsquash/webp'] },
     define: { 'import.meta.env.PUBLIC_TILES_VERSION': JSON.stringify(tilesVersion),
       'import.meta.env.PUBLIC_LIVE_COMMIT': JSON.stringify(liveCommit),
+      // The day this site was built, for the version line's "Updated".
+      'import.meta.env.PUBLIC_BUILT_ON': JSON.stringify(new Date().toISOString()),
       // Not import.meta.env: Astro fills that from the real env in server code.
       __PORTAL_DIR__: JSON.stringify(PORTAL_DIR),
       // The folder on the tile host this version's layers sit in (v2/).

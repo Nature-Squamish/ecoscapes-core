@@ -3,12 +3,13 @@
 // tags and the shared styles.
 import { asset } from '../lib/paths';
 import { brandVars, brandProblems, fontHref, portalApp, portalBrand } from '../brand/brand.mjs';
-// The version line at the top of every page. Version and build are kept by
-// hand in shared/content/version.json (bump the build on every push to main);
-// the commit is stamped at build time (astro.config.mjs).
+// The version line at the foot of every page: the core's version and build
+// (shared/content/version.json, raised by npm run release) and the day this
+// site was built, so a reader can tell how fresh it is. The commit it was built
+// from rides along unseen (data-commit), for tracing a problem.
 import release from '../content/version.json';
-// Upper case throughout but the commit, which stays as git prints it.
-const versionLine = `${[release.name, `Version ${release.version}`, `Build ${release.build}`, 'Live commit'].join(' | ').toUpperCase()} ${import.meta.env.PUBLIC_LIVE_COMMIT}`;
+const builtOn = new Date(import.meta.env.PUBLIC_BUILT_ON).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const versionLine = [`Version ${release.version}`, `Build ${release.build}`, `Updated ${builtOn}`].join(' · ');
 
 interface Props {
   title: string;
@@ -82,9 +83,9 @@ if (!g.__brandWarned) {
         else (root.requestFullscreen || root.webkitRequestFullscreen)?.call(root)?.catch?.(() => {});
       });
     </script>
-    <div class="version-line" aria-hidden="true">{versionLine}</div>
+    <div class="version-line" aria-hidden="true" data-commit={import.meta.env.PUBLIC_LIVE_COMMIT}>{versionLine}</div>
     <!-- Only the outermost page shows it: a page framed inside another (the
-         Director's preview) would otherwise draw a second line under the first. -->
+         Director's preview) would otherwise draw a second line over the first. -->
     <script is:inline>
       if (window.self !== window.top) document.currentScript.previousElementSibling.remove();
     </script>
@@ -143,16 +144,16 @@ if (!g.__brandWarned) {
       }
     </script>
     <style is:global>
-      /* Sits over the top edge of whatever the page draws, takes no room and no
-         taps, so no page's own layout has to make way for it. Left off a printed
-         report. */
+      /* Small in the bottom right-hand corner, over whatever the page draws:
+         it takes no room and no taps, so no page's own layout has to make way
+         for it. Left off a printed report. */
       .version-line {
-        position: fixed; z-index: 2147483647; top: 0; left: 0; right: 0;
-        padding: calc(env(safe-area-inset-top, 0px) + 2px) 8px 2px;
-        text-align: center; pointer-events: none;
-        font: 600 9px/1.2 system-ui, sans-serif; letter-spacing: 0.08em;
-        color: rgba(255, 255, 255, 0.85); background: rgba(0, 0, 0, 0.45);
-        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        position: fixed; z-index: 2147483647; right: 0; bottom: 0;
+        padding: 2px 8px calc(env(safe-area-inset-bottom, 0px) + 2px);
+        pointer-events: none;
+        font: 500 9px/1.2 system-ui, sans-serif; letter-spacing: 0.03em;
+        color: rgba(255, 255, 255, 0.6); text-shadow: 0 0 3px rgba(0, 0, 0, 0.8);
+        white-space: nowrap;
       }
       @media print { .version-line { display: none; } }
       :root {
