@@ -2,6 +2,11 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.2.2 (2026-11-20)
+
+- Layers app opens any portal folder: the core's portals/, the portal repos beside the core, or --portal (a portal repo's layers.sh); docs for making layers from a portal repo
+- Docs: COMPATIBILITY (what portals rely on, what's breaking, changing things in two steps, checks before and after a release), linked from README, ARCHITECTURE, RELEASES and DEVELOPING
+
 ## v2.2.1 (2026-11-20)
 
 - Docs: every new portal needs its deploy hook; making it and its secret in one go from Terminal
