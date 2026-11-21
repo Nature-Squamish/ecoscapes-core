@@ -29,6 +29,37 @@ PORTAL_DIR=../ecoscapes-portal-demo npm run portal -- check
 cd ../ecoscapes-portal-demo && CORE_DIR=../ecoscapes-core bash build.sh   # the real build
 ```
 
+## Making your own layers
+
+A layer is one map of data, made from a GeoTIFF. The core's layers app takes
+each one from GeoTIFF to the map a step at a time (inspect, build, verify,
+preview, upload), showing everything it does as it does it:
+
+```sh
+bash layers.sh          # opens http://localhost:4410 on this portal
+```
+
+It uses the EcoScapes core beside this folder (`../ecoscapes-core`), or fetches
+its own copy into `.core/`, and tells you what your Mac is missing before it
+starts. Once, before your first layer:
+
+1. **The tools:** `brew install node@22 gdal pmtiles`, then the core's Python
+   packages (`layers.sh` says the command).
+2. **Your GeoTIFFs:** name their folder in `portal.md` (`data: source: My-Data`);
+   the app's folder line says where it is on your Mac.
+3. **Your bucket and token:** an R2 bucket on your Cloudflare, named in
+   `portal.md`'s `tiles: bucket:`, and an API token in
+   `~/.config/ecoscapes/<id>.env`, so uploads go to your account.
+4. **The menu:** `themes.json`, the headings your layers are listed under.
+
+Then add a layer (*What's changed?* lists GeoTIFFs that aren't layers yet),
+finish its words and colours in `layers.json`, build it, look at it, upload
+it, and commit `layers.json`, `layers.built.json` and `tiles-manifest.json`.
+
+The whole of it, step by step, is in the core's guide:
+[docs/NEW-PORTAL.md](https://github.com/Nature-Squamish/ecoscapes-core/blob/main/docs/NEW-PORTAL.md),
+steps 6 to 8.
+
 ## What's in it
 
 | File | What it is |
@@ -46,6 +77,7 @@ cd ../ecoscapes-portal-demo && CORE_DIR=../ecoscapes-core bash build.sh   # the 
 | `media/` | The post's panorama, pictures and phone clips, served at `/media/` |
 | `core.json` | Which core builds it: `stable` (the latest release) for the live site, `main` for previews |
 | `build.sh` | What Cloudflare Pages runs: fetches the core and builds this portal into `.core/dist` |
+| `layers.sh` | Opens the core's layers app on this portal, to make its layers |
 
 Without `home.md`, `/` is the Map. Without `reports/` there are no
 EcoProfiles. EcoPLAN is switched off in `portal.md`. `connections.json` and
