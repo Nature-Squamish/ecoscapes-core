@@ -71,3 +71,22 @@ what the map's key and reports show.
 to this spec: a GeoTIFF without a style, a style it can't read, classes
 without labels, a name used twice, a missing Title, Abstract or Rights.
 `python3 shared/tools/qlr.py <folder>` checks the styles alone.
+
+## An ontology (optional)
+
+A portal can also have an ontology (a workbook of concepts and how they link)
+and a documentation (Markdown, a chapter for each heading), as Nature
+Squamish's has. Switch it on in portal.md:
+
+```yaml
+ontology:
+  workbook: ontology/SCM-EcoScapes-Ontology_v2.0.xlsx
+  documentation: ontology/EcoScapes_documentation_v2.0.md
+```
+
+and run `npm run ontology` whenever either changes. It writes
+`ontology/ontology.json` (Home's graph, the web of connections, each layer's
+role) and `themes.json` (each map heading's description, from the
+documentation's chapter of the same number), and checks every layer's concept
+is in the ontology. A layer's concept is its .qlr's `concept:` keyword, or its
+sub-theme's number. Without `ontology:`, none of this applies.

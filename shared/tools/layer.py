@@ -2711,6 +2711,10 @@ def cmd_check(layers, accept=False):
             if cid in seen and seen[cid] != nodes[cid]:
                 warnings.append(f"{f}: \"{head}\" {{#{cid}}} was {seen[cid]} and is now {nodes[cid]} in the ontology: still the card's concept?"
                                 + " (check --accept once it is)")
+        # And every layer's concept (a synced portal's .qlr keyword, or its sub-theme).
+        for e in layers:
+            if e.get("concept") and e["concept"] not in nodes:
+                warnings.append(f"{e['id']}: its concept {e['concept']} isn't in the ontology")
         if accept or not STORY_CONCEPTS.exists():
             STORY_CONCEPTS.write_text(json.dumps(dict(sorted(now.items())), indent=2, ensure_ascii=False) + "\n")
             say(f"  ok    the stories' concepts recorded in {rel(STORY_CONCEPTS)}")

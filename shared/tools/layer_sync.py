@@ -106,7 +106,7 @@ def themes(layers):
 
 # ---- A layer as the pages read it --------------------------------------------
 
-def entry(L, style, data):
+def entry(L, style, data, ontology=False):
     """A layer's entry (shared/lib/layers.ts LayerEntry) from its files and
     style: everything but what the build records."""
     years = sorted(y for y in L["tifs"] if y is not None)
@@ -122,6 +122,9 @@ def entry(L, style, data):
     e = {"id": L["id"], "name": name, "kind": kind, "credit": style["credit"]}
     if style["keywords"].get("concept"):
         e["concept"] = style["keywords"]["concept"]
+    elif ontology:
+        # A portal with an ontology (portal.md ontology:): its sub-theme's concept.
+        e["concept"] = sn
     e["build"] = {"source": main}
     if kind in ("categories", "classes", "imagery"):
         e["build"]["mode"] = True
@@ -170,6 +173,8 @@ def run(L, a):
     before = {e["id"]: e for e in old.get("layers", [])}
     hosted = dict(old.get("files", {}))
 
+    from portal import settings
+    ontology = bool(settings(L.PORTAL).get("ontology"))
     L.heading("Reading the data folder", f"   {data}")
     found, problems = scan(data)
     rows, out, warnings = [], [], []
@@ -184,7 +189,7 @@ def run(L, a):
                 problems.append((F["style"], f"can't be read: {err}"))
                 continue
             style["hash"] = L.hashlib.sha256(raw.encode()).hexdigest()[:16]
-        e = entry(F, style, data)
+        e = entry(F, style, data, ontology)
         if e["kind"] is None:
             problems.append((F["dir"] + "/" + lid, "no style (" + lid + ".qlr beside it)"))
             continue
