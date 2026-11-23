@@ -58,7 +58,8 @@ def scan(data):
             for f in tifs:
                 problems.append((os.path.join(rel, f), "not in a numbered part / theme / sub-theme folder (1 Part/1.1 Theme/1.1.1 Sub-theme)"))
             continue
-        nums = [(m.group(1), m.group(2).strip()) for m in folders[:3]]
+        # Drive for desktop shows two folders of one name as "Name (1)": not part of the name.
+        nums = [(m.group(1), re.sub(r"\s+\(\d+\)$", "", m.group(2).strip())) for m in folders[:3]]
         for f in tifs:
             stem = re.sub(r"\.tiff?$", "", f, flags=re.I)
             m = SERIES.match(stem)
@@ -112,12 +113,14 @@ def entry(L, style, data, ontology=False):
     years = sorted(y for y in L["tifs"] if y is not None)
     main = L["tifs"][years[-1]] if years else L["tifs"][None]
     (_, _), (tn, tname), (sn, sname) = L["folders"]
-    nb, dtype = bands(os.path.join(data, main))
     if style is None:
+        # Only a picture needs no style: three bands. (Opened only here: in a
+        # Drive folder, opening a GeoTIFF fetches it.)
+        nb, _ = bands(os.path.join(data, main))
         kind = "imagery" if nb >= 3 else None
         style = {"name": "", "about": "", "credit": "", "keywords": {}, "opacity": 1.0, "draw": "picture" if nb >= 3 else None, "items": [], "problems": []}
     else:
-        kind = Q.kind_of(style, None, dtype.startswith(("Byte", "Int", "UInt")))
+        kind = Q.kind_of(style, None, False)
     name = style["name"] or L["id"].replace("-", " ").capitalize()
     e = {"id": L["id"], "name": name, "kind": kind, "credit": style["credit"]}
     if style["keywords"].get("concept"):
