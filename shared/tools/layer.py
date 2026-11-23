@@ -396,6 +396,7 @@ def _build_file(tif, out, opts, lo, hi, sample, status):
             smp[np.ix_(ri, ci)] = quantise(v[np.ix_(rows[ri], cols[ci])])
             stats["sample"] = {"x0": gx0, "y0": gy0, "w": gw, "h": gh, "step": SAMPLE, "z": MAXZ}
             stats["bytes"] = np.bincount(smp.ravel(), minlength=256)[1:].tolist()
+            Path(out).parent.mkdir(parents=True, exist_ok=True)
             Image.fromarray(smp, "L").save(str(out).replace(".pmtiles", ".sample.webp"), "WEBP", lossless=True, method=6)
             say(dim(f"  sample    a point every {SAMPLE} z{MAXZ} pixels over the study area: {gw} x {gh}, {int((smp > 0).sum()):,} with data (what areas are counted from)"))
 
@@ -2732,7 +2733,12 @@ def main():
     global DATA, _tifs
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data", help="the folder the GeoTIFFs are in (default: $ECOSCAPES_DATA, or the source portal.md's data: names, in ~/.config/ecoscapes/sources.json)")
-    sub = ap.add_subparsers(dest="cmd", required=True, metavar="status | check | changes | inspect | style | fill | build | verify | accuracy | preview | upload | make | new")
+    sub = ap.add_subparsers(dest="cmd", required=True, metavar="sync | status | check | changes | inspect | style | fill | build | verify | accuracy | preview | upload | make | new")
+    p = sub.add_parser("sync", help="the data folder to the map: build and upload what's new or changed, write layers.index.json (docs/LAYER-SPEC.md)")
+    p.add_argument("--dry-run", action="store_true", help="say what's there and what would happen; change nothing")
+    p.add_argument("--no-upload", action="store_true", help="build and write the index, but upload nothing")
+    p.add_argument("--rebuild", action="append", metavar="LAYER", help="build this layer again even if nothing changed")
+    p.add_argument("--yes", action="store_true", help="upload without asking")
     p = sub.add_parser("status", help="every layer: its GeoTIFF, what's built, what's uploaded")
     p.add_argument("--json", action="store_true", help="as JSON, on stdout (the layers app reads it)")
     p = sub.add_parser("check", help="every check before a deploy: the layers, their words, the menu, the stories' concepts, the modules")
@@ -2779,6 +2785,9 @@ def main():
     if a.data:
         DATA = a.data
         _tifs = None
+    if a.cmd == "sync":
+        import layer_sync
+        return layer_sync.run(sys.modules[__name__], a)
     layers = load_layers()
     by_id = {e["id"]: e for e in layers}
     save = lambda: save_layers(layers)
