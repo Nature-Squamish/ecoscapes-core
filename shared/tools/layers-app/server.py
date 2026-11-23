@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # In short: The layers app. A page on this Mac (http://localhost:4410) that
-# shows every portal's layers and takes each one from GeoTIFF to the tile host
-# a step at a time, showing everything the layer tool says as it says it.
+# shows a portal's layers and syncs its data folder to the map (npm run layer
+# -- sync), showing everything the layer tool says as it says it.
 """
   npm run layers                    # opens it in the browser
   python3 shared/tools/layers-app/server.py --port 4410 --no-open
@@ -13,8 +13,8 @@ beside the core (../ecoscapes-portal-<id>), and opens on the one --portal
 
 It does nothing of its own: every button runs shared/tools/layer.py, the same
 as typing it in a terminal (the command is shown above its output), with
-PORTAL_DIR set to the portal picked. So what the app does, the terminal can,
-and the run records in <portal>/layer-runs/ are the same from either.
+PORTAL_DIR set to the portal picked. So what the app does, the terminal can.
+Its layers are the portal's layers.index.json, which sync writes.
 
 The GeoTIFF folder is picked here too (the folder line at the top): the
 app writes it to ~/.config/ecoscapes/sources.json under the name the
@@ -39,9 +39,8 @@ from portal import SOURCES, settings, tiles  # noqa: E402
 LAYER = ROOT / "shared/tools/layer.py"
 PREVIEWS = Path(os.path.expanduser("~/.cache/ecoscapes-layers/previews"))
 # What the page may ask layer.py to do, and whether each takes layer ids.
-STEPS = {"status": False, "changes": False, "check": False, "inspect": True, "build": True, "verify": True,
-         "preview": True, "upload": True, "style": True, "fill": True, "accuracy": True}
-FLAGS = {"--yes", "--dry-run", "--no-open", "--all", "--force"}
+STEPS = {"sync": False, "check": False, "preview": True, "accuracy": True}
+FLAGS = {"--yes", "--dry-run", "--no-upload", "--no-open"}
 ID = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 ANSI = re.compile(r"\033\[[0-9;]*m")
 
@@ -107,35 +106,30 @@ def env_for(pid):
 
 
 def layers(pid):
-    """layers.json and layers.built.json joined, with layer.py status's facts."""
+    """The portal's layers as its last sync wrote them (layers.index.json),
+    each with whether its files are in the bucket."""
     d = portal_dir(pid)
-    entries = json.loads((d / "layers.json").read_text())
-    built = json.loads((d / "layers.built.json").read_text()) if (d / "layers.built.json").exists() else {}
-    r = subprocess.run([sys.executable, str(LAYER), "status", "--json"], env=env_for(pid), cwd=ROOT,
-                       capture_output=True, text=True, timeout=120)
-    try:
-        status = json.loads(r.stdout)
-    except json.JSONDecodeError:
-        status = {"layers": [], "error": (r.stderr or r.stdout).strip()[-2000:]}
-    facts = {x["id"]: x for x in status.get("layers", [])}
-    own, borrowed = [], []
-    for e in entries:
-        if "from" in e:
-            borrowed.append(e)
-            continue
-        b = (built.get(e["id"]) or {}).get("built") or {}
-        own.append({
+    t = tiles(d)
+    f = d / "layers.index.json"
+    index = json.loads(f.read_text()) if f.exists() else None
+    out = []
+    for e in (index or {}).get("layers", []):
+        years = (e.get("series") or {}).get("at") or []
+        keys = [f"{t['folder']}values/{e['id']}.pmtiles", f"{t['folder']}values/{e['id']}.sample.webp"]
+        keys += [f"{t['folder']}values/{e['id']}/{y}.pmtiles" for y in years]
+        b = e.get("built") or {}
+        out.append({
             "id": e["id"], "name": e.get("name"), "kind": e.get("kind"), "credit": e.get("credit"),
-            "source": (e.get("build") or {}).get("source"), "build": e.get("build"),
-            "years": (e.get("series") or {}).get("at"), "map": e.get("map"), "role": e.get("role"),
+            "source": (e.get("build") or {}).get("source"), "years": years or None, "map": e.get("map"),
             "concept": e.get("concept"), "legend": e.get("legend"), "labels": e.get("labels"),
-            "built": {k: b.get(k) for k in ("lo", "hi", "index") if k in b} if b else None,
-            "status": facts.get(e["id"]),
+            "built": {k: b.get(k) for k in ("lo", "hi") if k in b} or None,
+            "uploaded": all(k in index.get("files", {}) for k in keys),
             "preview": (PREVIEWS / f"{e['id']}.png").exists(),
         })
-    status.pop("layers", None)
-    return {"portal": pid, "settings": {k: v for k, v in settings(d).items() if k in ("title", "data", "tiles", "limit")},
-            "status": status, "layers": own, "borrowed": borrowed}
+    return {"portal": pid, "synced": (index or {}).get("synced"), "tiles": t,
+            "host": t["host"] or ("the site's own /map-files/" if t["bucket"] else "public/tiles"),
+            "themes": {x["id"]: x["name"] for th in (index or {}).get("themes", []) for x in [th, *th.get("subthemes", [])]},
+            "layers": out}
 
 
 def known_sources():
@@ -201,12 +195,6 @@ def choose_folder(start_at=None):
     return r.stdout.strip().rstrip("/") or None if r.returncode == 0 else None
 
 
-def history(pid):
-    d = portal_dir(pid) / "layer-runs"
-    files = sorted(d.glob("*.txt"), reverse=True) if d.exists() else []
-    return [{"name": f.name, "size": f.stat().st_size} for f in files[:200]]
-
-
 def start(pid, step, ids, flags):
     if step not in STEPS:
         raise ValueError(f"no step {step!r}")
@@ -268,14 +256,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, layers(q.get("portal")))
             if u.path == "/api/data":
                 return self.send(200, data(q.get("portal")))
-            if u.path == "/api/history":
-                return self.send(200, history(q.get("portal")))
-            if u.path == "/api/history/file":
-                name = q.get("name", "")
-                f = portal_dir(q.get("portal")) / "layer-runs" / name
-                if "/" in name or not f.exists():
-                    return self.send(404, {"error": "no such record"})
-                return self.send(200, f.read_text(encoding="utf-8"), "text/plain; charset=utf-8")
             if u.path.startswith("/api/preview/"):
                 i = u.path.rsplit("/", 1)[1].removesuffix(".png")
                 f = PREVIEWS / f"{i}.png"
