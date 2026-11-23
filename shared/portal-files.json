@@ -9,9 +9,15 @@
       "need": "required",
       "what": "The study area (the first feature): its edge is drawn on the maps and every count is made inside it"
     },
+    "layers.index.json": {
+      "need": "map",
+      "what": "Every data layer and the map's headings, written by `npm run layer -- sync` from the portal's data folder (docs/LAYER-SPEC.md). Never edited by hand",
+      "default": {"layers": [], "themes": [], "files": {}}
+    },
     "layers.json": {
-      "need": "required",
-      "what": "Every data layer. Can be an empty list, [], for a portal with no data of its own yet"
+      "need": "map",
+      "what": "With layers.index.json: changes to its layers by id (sandbox, words, groups, role, hide, order). Without one (portals from before sync): every data layer",
+      "default": []
     },
     "layers.built.json": {
       "need": "map",
@@ -25,7 +31,7 @@
     },
     "themes.json": {
       "need": "map",
-      "what": "The headings the map lists its layers under",
+      "what": "The headings the map lists its layers under. With layers.index.json: only each heading's description (or another name), by id",
       "default": []
     },
     "outlines.json": {

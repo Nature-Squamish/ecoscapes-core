@@ -24,7 +24,7 @@ import { readFile, writeFile, readdir, rm } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { allManifests, lendersOf } from '../layers-file.mjs';
+import { allManifests, lendersOf, manifestText } from '../layers-file.mjs';
 import { portalText } from './portal-files.mjs';
 
 /** Every file under a directory, depth-first, as absolute paths. */
@@ -73,7 +73,7 @@ export default function swVersion() {
         // what shared/tools/layer.py upload last wrote down in its manifest.
         const tilesBase = (process.env.PUBLIC_TILES_BASE ?? '').replace(/\/$/, '');
         const tiles = tilesBase
-          ? await Promise.resolve(lendersOf().length ? JSON.stringify(allManifests()) : portalText('tiles-manifest.json')).then((b) => ({
+          ? await Promise.resolve(manifestText() ?? (lendersOf().length ? JSON.stringify(allManifests()) : portalText('tiles-manifest.json'))).then((b) => ({
               // This portal's files, and any it borrows (shared/layers-file.mjs).
               files: Object.keys(JSON.parse(b)),
               hex: createHash('sha256').update(b).digest('hex').slice(0, 12),

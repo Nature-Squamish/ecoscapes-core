@@ -8,6 +8,7 @@ import { parse } from 'yaml';
 import path from 'node:path';
 import { PORTAL_DIR, portalPath } from '../portal-dir.mjs';
 import list from '../portal-files.json' with { type: 'json' };
+import { hasIndex, readThemes } from '../layers-file.mjs';
 
 /** The core: where the build runs from, as for PORTAL_DIR. Not this file's
  *  own folder, which moves when the build bundles it. */
@@ -54,6 +55,7 @@ const missing = (file) => {
 // The default's own address: the file's name in hex, and the import's query,
 // so no plugin that goes by file endings (JSON, CSS, markdown) takes it.
 const DEFAULT = '\0portal-default:';
+const THEMES = '\0portal-themes';
 const hex = (s) => Buffer.from(s).toString('hex');
 const unhex = (s) => Buffer.from(s, 'hex').toString();
 
@@ -75,11 +77,18 @@ export default function portalFiles() {
       if (source === '@portal-first-page') return path.resolve(portalHas('home.md') ? 'portal/HomePage.astro' : 'map/MapPage.astro');
       if (!source.startsWith('@portal/')) return null;
       const [file, query] = source.slice('@portal/'.length).split('?');
+      // A synced portal's headings come from its index (shared/layers-file.mjs).
+      if (file === 'themes.json' && !query && hasIndex()) return THEMES;
       if (portalHas(file)) return portalPath(file) + (query ? `?${query}` : '');
       if (portalDefault(file) === undefined) this.error(missing(file));
       return `${DEFAULT}${hex(file)}:${query ?? ''}`;
     },
     load(id) {
+      if (id === THEMES) {
+        this.addWatchFile(portalPath('layers.index.json'));
+        if (portalHas('themes.json')) this.addWatchFile(portalPath('themes.json'));
+        return `export default ${JSON.stringify(readThemes())};`;
+      }
       if (!id.startsWith(DEFAULT)) return null;
       const [name, query] = id.slice(DEFAULT.length).split(':');
       const file = unhex(name);

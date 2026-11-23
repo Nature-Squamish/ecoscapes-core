@@ -165,12 +165,38 @@ def to_json(v, ind=0):
 _borrowed = []
 
 
+# A synced portal (layer sync, docs/LAYER-SPEC.md): its layers.index.json is the
+# list, and its layers.json only changes to it by id, as the pages join them
+# (shared/layers-file.mjs).
+INDEX = PORTAL / "layers.index.json"
+SYNCED = INDEX.exists()
+
+
+def index_layers():
+    """A synced portal's layers, with its layers.json's changes, as the pages read them."""
+    index = json.loads(INDEX.read_text())
+    changes = json.loads(CONFIG.read_text()) if CONFIG.exists() else []
+    by = {o["id"]: o for o in changes}
+    out = []
+    for i, e in enumerate(index["layers"]):
+        o = by.get(e["id"])
+        if o and o.get("hide"):
+            continue
+        if o:
+            e = {**e, **o, **{k: {**e[k], **o[k]} for k in ("map", "series") if e.get(k) and o.get(k)}}
+            e.pop("order", None)
+        out.append((o.get("order", i) if o else i, i, e))
+    return [e for _, _, e in sorted(out, key=lambda x: (x[0], x[1]))]
+
+
 def load_layers():
     """This portal's own layers, each with what its build recorded
     (layers.built.json) put back in, as `built` and its series' `built`. An
     entry that still has its own `built` (as layers.json did before 19 Nov)
     keeps it, and the next save moves it out."""
     global _borrowed
+    if SYNCED:
+        return index_layers()
     entries = json.loads(CONFIG.read_text())
     _borrowed = [(i, e) for i, e in enumerate(entries) if "from" in e]
     own = [e for e in entries if "from" not in e]
@@ -2657,8 +2683,8 @@ def cmd_check(layers, accept=False):
                 warnings.append(f"{e['id']}: its {what} is still TODO")
 
     # Every menu place a layer names exists.
-    themes_file = PORTAL / "themes.json"
-    themes = json.loads(themes_file.read_text()) if themes_file.exists() else []
+    themes_file = INDEX if SYNCED else PORTAL / "themes.json"
+    themes = json.loads(INDEX.read_text())["themes"] if SYNCED else json.loads(themes_file.read_text()) if themes_file.exists() else []
     known = {t["id"] for t in themes} | {st["id"] for t in themes for st in t.get("subthemes") or []}
     # Borrowed layers too: their menu places must be in this portal's themes.
     lent = []
@@ -2788,6 +2814,8 @@ def main():
     if a.cmd == "sync":
         import layer_sync
         return layer_sync.run(sys.modules[__name__], a)
+    if SYNCED and a.cmd in ("build", "make", "new", "fill", "style", "upload", "changes", "status"):
+        sys.exit(f"{rel(PORTAL)} syncs its layers from its data folder: npm run layer -- sync (--dry-run to look first)")
     layers = load_layers()
     by_id = {e["id"]: e for e in layers}
     save = lambda: save_layers(layers)

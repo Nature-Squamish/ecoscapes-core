@@ -35,7 +35,8 @@ function about(id) {
   const s = (m && parse(m[1])) || {};
   let own = 0, borrowed = [];
   try {
-    for (const e of JSON.parse(readFileSync(path.join(dir, 'layers.json'), 'utf8'))) {
+    if (has('layers.index.json')) own = JSON.parse(readFileSync(path.join(dir, 'layers.index.json'), 'utf8')).layers.length;
+    else for (const e of JSON.parse(readFileSync(path.join(dir, 'layers.json'), 'utf8'))) {
       if (e.from) borrowed.push(`${(e.pick || []).length || 'all'} from ${e.from}`);
       else own++;
     }

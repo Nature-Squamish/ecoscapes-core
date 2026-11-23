@@ -17,7 +17,7 @@ import { on } from './shared/modules.mjs';
 import { portalTiles, tilesBase } from './shared/tiles.mjs';
 import tilesWorker from './shared/tools/tiles-worker.mjs';
 import devTiles from './shared/tools/dev-tiles.mjs';
-import { lendersOf } from './shared/layers-file.mjs';
+import { lendersOf, manifestText } from './shared/layers-file.mjs';
 import path from 'node:path';
 import cloudflareRedirects from './shared/tools/cloudflare-redirects.mjs';
 import devPortals from './shared/tools/dev-portals.mjs';
@@ -55,7 +55,7 @@ const movedEach = (folder, from, to) =>
 // With any layers borrowed from another portal (shared/layers-file.mjs), its
 // manifest too: their files are on its host, and change when it uploads.
 const tilesVersion = createHash('sha256')
-  .update(portalText('tiles-manifest.json'))
+  .update(manifestText() ?? portalText('tiles-manifest.json'))
   .update(lendersOf().map((d) => readFileSync(path.join(d, 'tiles-manifest.json'), 'utf8')).join('\n'))
   .digest('hex').slice(0, 10);
 // Borrowed layers are read from their own portal's tile host. One host for

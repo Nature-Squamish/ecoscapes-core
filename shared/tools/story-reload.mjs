@@ -15,7 +15,7 @@ const STORIES = [portalPath('ecotour'), portalPath('ecosite/stories'), portalPat
 const READERS = ['shared/story/files.ts', 'portal/lib/story.ts'];
 // The layers, read off disk too (shared/layers-file.mjs): a layer's words or
 // colours saved, or a layer built, redraws the pages that show it.
-const LAYER_FILES = [portalPath('layers.json'), portalPath('layers.built.json')];
+const LAYER_FILES = [portalPath('layers.json'), portalPath('layers.built.json'), portalPath('layers.index.json'), portalPath('themes.json')];
 const LAYER_READERS = ['shared/lib/layers.ts'];
 
 export default function storyReload() {
