@@ -16,22 +16,12 @@
     },
     "layers.json": {
       "need": "map",
-      "what": "With layers.index.json: changes to its layers by id (sandbox, words, groups, role, hide, order). Without one (portals from before sync): every data layer",
+      "what": "Changes to layers.index.json's layers by id (sandbox, words, groups, role, hide, order)",
       "default": []
-    },
-    "layers.built.json": {
-      "need": "map",
-      "what": "What the layer build recorded about each layer (its range, histogram, area sample, file fingerprints), by id. Written only by `npm run layer`, never by hand",
-      "default": {}
-    },
-    "tiles-manifest.json": {
-      "need": "map",
-      "what": "What's on the tile host, written by `layer.py upload`",
-      "default": {}
     },
     "themes.json": {
       "need": "map",
-      "what": "The headings the map lists its layers under. With layers.index.json: only each heading's description (or another name), by id",
+      "what": "Each of the map's headings' description (or another name), by id",
       "default": []
     },
     "outlines.json": {

@@ -11,7 +11,7 @@ file and layer they draw, and how.
   shared/tools/build-outlines.py          # every file
   shared/tools/build-outlines.py NAME     # just this one
 
-Then shared/tools/layer.py upload sends them to the tile host, at
+Then `npm run layer -- upload outlines/<file>.pmtiles` sends them to the tile host, at
 v2/outlines/<file>.pmtiles (shared/lib/paths.ts asks for them there).
 
 Needs GDAL 3.8 or later (its PMTiles driver writes vector tiles itself).

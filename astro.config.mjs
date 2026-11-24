@@ -4,7 +4,7 @@
 // cache version; and, in dev, reloading a story's page when its file is saved.
 import { defineConfig } from 'astro/config';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 
 import heroes from './ecosite/tools/hero-integration.mjs';
@@ -12,12 +12,12 @@ import swVersion from './shared/tools/sw-version.mjs';
 import unpublished from './ecosite/tools/unpublished.mjs';
 import storyReload from './shared/tools/story-reload.mjs';
 import { PORTAL_DIR, portalPath } from './shared/portal-dir.mjs';
-import portalFiles, { portalHas, portalSettings, portalText } from './shared/tools/portal-files.mjs';
+import portalFiles, { portalHas, portalSettings } from './shared/tools/portal-files.mjs';
 import { on } from './shared/modules.mjs';
 import { portalTiles, tilesBase } from './shared/tiles.mjs';
 import tilesWorker from './shared/tools/tiles-worker.mjs';
 import devTiles from './shared/tools/dev-tiles.mjs';
-import { lendersOf, manifestText } from './shared/layers-file.mjs';
+import { hostedFiles } from './shared/layers-file.mjs';
 import path from 'node:path';
 import cloudflareRedirects from './shared/tools/cloudflare-redirects.mjs';
 import devPortals from './shared/tools/dev-portals.mjs';
@@ -39,10 +39,6 @@ if (process.argv.includes('build') && !process.env.PUBLIC_TILES_BASE && tilesBas
 // The site's own address: PUBLIC_SITE_URL, else portal.md's site:.
 const site = process.env.PUBLIC_SITE_URL || portalSettings().site || 'http://localhost:4321';
 
-// Which upload of the map files this build goes with: the manifest
-// shared/tools/layer.py upload writes, hashed. Added to every address on the
-// tile host (shared/lib/paths.ts), so a file replaced there is asked for
-// afresh rather than read from a day-old cached copy.
 /** The old address of each page made from a folder's files, sent to its new
  *  one: one by one, as Astro can't redirect to a route whose own folder is a
  *  parameter (src/pages/[ecotour]/).
@@ -52,19 +48,11 @@ const movedEach = (folder, from, to) =>
     readdirSync(portalPath(folder)).filter((f) => f.endsWith('.md')).map((f) => f.replace(/\.md$/, ''))
       .map((slug) => [`${from}${slug}`, `${to}${slug}`]),
   );
-// With any layers borrowed from another portal (shared/layers-file.mjs), its
-// manifest too: their files are on its host, and change when it uploads.
-const tilesVersion = createHash('sha256')
-  .update(manifestText() ?? portalText('tiles-manifest.json'))
-  .update(lendersOf().map((d) => readFileSync(path.join(d, 'tiles-manifest.json'), 'utf8')).join('\n'))
-  .digest('hex').slice(0, 10);
-// Borrowed layers are read from their own portal's tile host. One host for
-// both is all this build can do yet: say so, rather than ask the wrong one.
-for (const d of lendersOf()) {
-  const theirs = portalTiles(d);
-  if (theirs.host !== tiles.host || theirs.bucket !== tiles.bucket || theirs.folder !== tiles.folder)
-    throw new Error(`layers.json borrows from ${path.basename(d)}, whose map files are at ${theirs.host || theirs.bucket || 'public/tiles'} ${theirs.folder}; this portal's tiles: says ${tiles.host || tiles.bucket || 'public/tiles'} ${tiles.folder}. Give it the same tiles: host, bucket and folder.`);
-}
+// Which upload of the map files this build goes with: what's in the bucket, as
+// layers.index.json records it, hashed. Added to every address on the tile
+// host (shared/lib/paths.ts), so a file replaced there is asked for afresh
+// rather than read from a day-old cached copy.
+const tilesVersion = createHash('sha256').update(JSON.stringify(hostedFiles())).digest('hex').slice(0, 10);
 
 // The commit this build was made from, for the version line at the top of every
 // page (shared/layouts/Shell.astro). Cloudflare Pages names it in the env; a

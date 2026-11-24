@@ -13,7 +13,7 @@
  * the layer build (shared/README.md) into /tiles/values/<id>.pmtiles (and
  * <id>.sample.webp for the Data Sandbox, <id>/<year>.pmtiles for its years).
  * <portal>/connections.json points into it. Every file a page reads must
- * be on the tile host (<portal>/tiles-manifest.json).
+ * be in the bucket (<portal>/layers.index.json).
  */
 import { readFileSync } from 'node:fs';
 import { portalPath } from '../portal-dir.mjs';
@@ -22,7 +22,7 @@ import { webRoles } from '../layer-roles.mjs';
 import { portalTiles } from '../tiles.mjs';
 
 const tiles = portalTiles();
-import { allManifests, readLayers } from '../layers-file.mjs';
+import { hostedFiles, readLayers } from '../layers-file.mjs';
 
 const json = (p) => JSON.parse(readFileSync(p, 'utf8'));
 const problems = [];
@@ -103,9 +103,8 @@ for (const [id, thirds] of Object.entries(net.links)) {
 }
 
 // On the tile host.
-// This portal's, and those of any portal it borrows layers from.
-const manifest = allManifests();
-const onHost = (key) => key in manifest || say(FILE, `/tiles/${key} is not on the tile host: run shared/tools/layer.py upload`);
+const manifest = hostedFiles();
+const onHost = (key) => key in manifest || say(FILE, `/tiles/${key} is not in the bucket: run npm run layer -- sync`);
 for (const l of layers) {
   if (!l.built) continue;
   onHost(`${tiles.folder}values/${l.id}.pmtiles`);
@@ -117,7 +116,7 @@ for (const l of layers) {
   // it was written from. A layer built again and not uploaded would be read
   // on the live site with the wrong settings.
   const stale = Object.entries(l.built.files ?? {}).filter(([f, hash]) => `${tiles.folder}${f}` in manifest && manifest[`${tiles.folder}${f}`] !== hash);
-  if (stale.length) say(FILE, `"${l.id}" was built again since it was uploaded (${stale.length} file${stale.length > 1 ? 's' : ''}): run shared/tools/layer.py upload ${l.id}`);
+  if (stale.length) say(FILE, `"${l.id}" was built again since it was uploaded (${stale.length} file${stale.length > 1 ? 's' : ''}): run npm run layer -- sync`);
 }
 
 if (problems.length) {

@@ -15,7 +15,7 @@
  *  grid shrinks northward: by cos² of its latitude, and a little less for
  *  the earth not being a sphere (groundScale). Counts come back in
  *  hectares, so they're true areas, not pixel counts: checked against the
- *  layers' own GeoTIFFs (shared/tools/layer.py verify).
+ *  layers' own GeoTIFFs (npm run layer -- accuracy).
  *
  *  An area is any number of shapes (GeoJSON MultiPolygon coordinates, in
  *  longitude and latitude); a point counts where it lies inside all of them

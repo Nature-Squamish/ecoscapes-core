@@ -60,7 +60,7 @@ for (const t of r.tags) {
 }
 const walkIfs = (bs: Block[]): string[] => bs.flatMap((b) => (b.kind === 'if' ? [...b.layers, ...walkIfs(b.blocks)] : []));
 walkIfs(r.blocks).forEach(use);
-for (const id of used) if (!all[id].sample) fail({ line: 1, message: `${id} has no area sample to count from (shared/tools/layer.py build ${id})` });
+for (const id of used) if (!all[id].sample) fail({ line: 1, message: `${id} has no area sample to count from (npm run layer -- sync)` });
 
 const entry = await getEntry('portal', 'portal');
 if (!entry) throw new Error('portal.md is missing');

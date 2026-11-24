@@ -24,8 +24,7 @@ import { readFile, writeFile, readdir, rm } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { allManifests, lendersOf, manifestText } from '../layers-file.mjs';
-import { portalText } from './portal-files.mjs';
+import { hostedFiles } from '../layers-file.mjs';
 
 /** Every file under a directory, depth-first, as absolute paths. */
 async function walk(dir) {
@@ -70,11 +69,10 @@ export default function swVersion() {
         // The map's tiles on their own: a new basemap should not cost anyone
         // their cached photographs and clips, nor a new clip their map.
         // With the map files on R2 (PUBLIC_TILES_BASE), what is up there is
-        // what shared/tools/layer.py upload last wrote down in its manifest.
+        // what the portal's layers.index.json records (shared/layers-file.mjs).
         const tilesBase = (process.env.PUBLIC_TILES_BASE ?? '').replace(/\/$/, '');
         const tiles = tilesBase
-          ? await Promise.resolve(manifestText() ?? (lendersOf().length ? JSON.stringify(allManifests()) : portalText('tiles-manifest.json'))).then((b) => ({
-              // This portal's files, and any it borrows (shared/layers-file.mjs).
+          ? await Promise.resolve(JSON.stringify(hostedFiles())).then((b) => ({
               files: Object.keys(JSON.parse(b)),
               hex: createHash('sha256').update(b).digest('hex').slice(0, 12),
             }))

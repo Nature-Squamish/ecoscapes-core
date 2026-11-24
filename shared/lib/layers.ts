@@ -1,18 +1,16 @@
-// In short: Reads the layer list (layers.json) and gives each page the layers it
+// In short: Reads the layer list (layers.index.json) and gives each page the layers it
 // needs.
-/** Every data layer, as <portal>/layers.json has it: one entry a layer,
+/** Every data layer, as <portal>/layers.index.json has it: one entry a layer,
  *  everything a page needs to show it -- what its values mean, how its makers
  *  coloured it, where it sits on the map and in the Data Sandbox, its years --
- *  and, written by the layer build (shared/README.md) into layers.built.json,
- *  what its file holds.
+ *  and what its file holds.
  *
  *  A layer's file is values, one byte a pixel (0 no data), not colours:
  *  /tiles/values/<id>.pmtiles, and /tiles/values/<id>/<year>.pmtiles for its
  *  years. Each page colours them its own way. A satellite picture (kind
  *  "imagery") is values too: each pixel its place in the layer's palette. */
-// Read off disk, joined with what the build recorded and with any borrowed
-// from another portal (shared/layers-file.mjs); in dev, saving either file
-// redraws the page (shared/tools/story-reload.mjs).
+// Read off disk with layers.json's changes (shared/layers-file.mjs); in dev,
+// saving either file redraws the page (shared/tools/story-reload.mjs).
 import { readLayers } from '../layers-file.mjs';
 import outlinesRaw from '@portal/outlines.json';
 import { sampleCheck } from './grey';
@@ -29,7 +27,7 @@ export type LayerEntry = {
   /** Who made it, as the map credits it. */
   credit?: string;
   /** The ontology concept it shows (<portal>/ontology/ontology.json: 3.3.1.1 is
-   *  Grizzly Bear). Written by shared/tools/layer.py fill; its role on the map
+   *  Grizzly Bear). From its style's keyword or its folder (layer sync); its role on the map
    *  and its words in the documentation come from it. */
   concept?: string;
   /** Its role on the web, where it isn't its concept's (shared/layer-roles.mjs). */

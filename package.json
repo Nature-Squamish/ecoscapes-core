@@ -19,8 +19,6 @@
     "build:terrain": "python3 shared/tools/extract-terrain.py",
     "portal": "python3 shared/tools/portal.py",
     "layer": "python3 shared/tools/layer.py",
-    "build:layers": "python3 shared/tools/layer.py build",
-    "upload": "python3 shared/tools/layer.py upload --all",
     "layers": "python3 shared/tools/layers-app/server.py",
     "ontology": "python3 shared/tools/ontology.py",
     "test:sandbox": "node ecoplan/tools/test-sandbox.mjs",

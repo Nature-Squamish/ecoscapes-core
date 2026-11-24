@@ -1,5 +1,5 @@
 // In short: In dev, saving a story file (<portal>/ecotour/*.md, <portal>/ecosite/stories/*.md, <portal>/home.md), or
-// the layers (layers.json, layers.built.json), redraws its pages, as saving code does.
+// the layers (layers.index.json, layers.json), redraws its pages, as saving code does.
 /**
  * The story files are read off disk when a page is made (shared/story/files.ts,
  * portal/lib/story.ts), not imported, so Vite doesn't know a page depends on
@@ -15,7 +15,7 @@ const STORIES = [portalPath('ecotour'), portalPath('ecosite/stories'), portalPat
 const READERS = ['shared/story/files.ts', 'portal/lib/story.ts'];
 // The layers, read off disk too (shared/layers-file.mjs): a layer's words or
 // colours saved, or a layer built, redraws the pages that show it.
-const LAYER_FILES = [portalPath('layers.json'), portalPath('layers.built.json'), portalPath('layers.index.json'), portalPath('themes.json')];
+const LAYER_FILES = [portalPath('layers.json'), portalPath('layers.index.json'), portalPath('themes.json')];
 const LAYER_READERS = ['shared/lib/layers.ts'];
 
 export default function storyReload() {

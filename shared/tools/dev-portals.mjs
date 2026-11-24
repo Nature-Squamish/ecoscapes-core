@@ -33,14 +33,7 @@ function about(id) {
   const md = (f) => (has(f) ? readdirSync(path.join(dir, f)).filter((n) => n.endsWith('.md')).length : 0);
   const m = readFileSync(path.join(dir, 'portal.md'), 'utf8').match(/^---\r?\n([\s\S]*?)\r?\n---/);
   const s = (m && parse(m[1])) || {};
-  let own = 0, borrowed = [];
-  try {
-    if (has('layers.index.json')) own = JSON.parse(readFileSync(path.join(dir, 'layers.index.json'), 'utf8')).layers.length;
-    else for (const e of JSON.parse(readFileSync(path.join(dir, 'layers.json'), 'utf8'))) {
-      if (e.from) borrowed.push(`${(e.pick || []).length || 'all'} from ${e.from}`);
-      else own++;
-    }
-  } catch { /* no layers.json: the build says so */ }
+  const layers = has('layers.index.json') ? JSON.parse(readFileSync(path.join(dir, 'layers.index.json'), 'utf8')).layers.length : 0;
   const modules = Object.entries(MODULES)
     .filter(([key, mod]) => s.modules?.[key] !== false && (!mod.needs || has(mod.needs)))
     .map(([, mod]) => mod.name);
@@ -54,7 +47,7 @@ function about(id) {
     opens: has('home.md') ? 'Home' : 'the Map',
     header: has('header') ? 'WordPress header' : '',
     modules, tours: md('ecotour'), sites: md('ecosite'),
-    own, borrowed,
+    layers,
     tiles: s.tiles?.host ? `${s.tiles.host.replace(/^https?:\/\//, '')}/${s.tiles.folder || ''}` : s.tiles?.bucket ? `R2 ${s.tiles.bucket}, served by the site` : 'public/tiles',
     files: readdirSync(dir).filter((n) => !n.startsWith('.')).length,
     current: path.resolve(dir) === PORTAL_ABS,
@@ -104,7 +97,7 @@ function page(list) {
   const card = (p) => {
     const sw = ['bg', 'panel', 'button', 'accent', 'ink'].filter((k) => p.colours[k])
       .map((k) => `<span title="${k} ${esc(p.colours[k])}" style="background:${esc(p.colours[k])}"></span>`).join('');
-    const layers = [p.own && `${p.own} own`, ...p.borrowed].filter(Boolean).join(', ') || 'none';
+    const layers = p.layers || 'none';
     return `<article class="${p.current ? 'current' : ''}" style="--bg:${esc(p.colours.bg || '#1b2533')};--accent:${esc(p.colours.accent || '#ffc72c')};--ink:${esc(p.colours.ink || '#fff')}">
   <header><h2>${esc(p.title)}</h2><code>${esc(p.dir)}/</code></header>
   <p class="org">${esc(p.org || '—')}${p.area ? ` · ${esc(p.area)}` : ''}</p>

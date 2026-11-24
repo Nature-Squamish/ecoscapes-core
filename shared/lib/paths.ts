@@ -8,7 +8,7 @@ export const asset = (p: string) => `${root}/${p.replace(/^\//, '')}`;
 
 const tilesBase = (import.meta.env.PUBLIC_TILES_BASE ?? '').replace(/\/$/, '');
 /** Which upload of the map files this build goes with: a hash of
- *  <portal>/tiles-manifest.json (astro.config.mjs), added to every
+ *  what <portal>/layers.index.json says is in the bucket (astro.config.mjs), added to every
  *  address on the tile host. A file replaced there keeps its name, and is
  *  cached for a day by browsers and the host's edge; with this, a build made
  *  after an upload asks for it at an address nothing has cached, so a page
@@ -19,14 +19,14 @@ const onHost = (path: string) => `${tilesBase}/${path}${tilesVersion ? `?v=${til
 /** Where this version's layer files sit on the tile host: their own folder
  *  (portal.md's tiles: folder, v2/; v1's, at values/, were taken off on 31
  *  Oct 2026). The basemap, terrain
- *  and fonts sit at the top. Keep in step with shared/tools/layer.py upload. */
+ *  and fonts sit at the top. Keep in step with npm run layer -- upload. */
 export const VALUES_ON_HOST = `${__TILES_FOLDER__}values/`;
 /** The outline files (shared/tools/build-outlines.py), beside them. */
 export const OUTLINES_ON_HOST = `${__TILES_FOLDER__}outlines/`;
 
 /** A map file (a /tiles/... .pmtiles, or a Data Sandbox layer's .sample.webp): from the tile host when
  *  PUBLIC_TILES_BASE is set -- the R2 bucket, at the same path less /tiles,
- *  layers under VALUES_ON_HOST (shared/tools/layer.py upload) -- or from
+ *  layers under VALUES_ON_HOST (npm run layer -- upload) -- or from
  *  public/tiles on this site when not, as in dev. Too big for GitHub Pages;
  *  the fonts stay on the site. */
 export const tile = (p: string) => {
