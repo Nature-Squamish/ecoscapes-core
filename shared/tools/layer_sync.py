@@ -173,6 +173,24 @@ def look(e, style):
 
 # ---- Sync ---------------------------------------------------------------------
 
+TO_BUILD = ("new", "GeoTIFF changed", "to build again")
+
+
+def built_files(L, e):
+    """Each of a layer's map files, and its hash as this portal built it."""
+    rec = (e.get("built") or {}).get("files") or {}
+    return {f: rec.get(f) or (L.digest(L.TILES / f) if (L.TILES / f).exists() else None) for f in L.layer_files(e)}
+
+
+def ready(L, e, hosted):
+    """Whether every map file of a layer the bucket hasn't got is here to send,
+    as this portal built it. public/tiles/ is every portal's: the file there
+    may be another portal's layer of the same name, cut to its own area, or
+    (on another Mac) not there at all."""
+    return all(hosted.get(L.host_key(f)) == h or (h and (L.TILES / f).exists() and L.digest(L.TILES / f) == h)
+               for f, h in built_files(L, e).items())
+
+
 def send(L, go, hosted, save):
     """Files to the bucket, a few at once, each tried three times and put in
     `hosted` as it lands, the index saved with it (so a run cut short records
@@ -247,6 +265,8 @@ def run(L, a):
             state = "style changed"
         else:
             state = "same"
+        if state in ("same", "style changed") and not a.no_upload and not ready(L, prev, hosted):
+            state = "to build again"
         e["build"]["style"] = (style or {}).get("hash")
         missing = [p for p in (style or {}).get("problems", []) if p.startswith("no ")]
         rows.append([lid, F["folders"][2][0] + " " + F["folders"][2][1], f"{min(F['tifs'] or [0]) or ''}–{max(F['tifs'] or [0]) or ''}" if None not in F["tifs"] else "",
@@ -264,7 +284,7 @@ def run(L, a):
             L.say(f"  !     {where}: {what}")
     if gone:
         L.say(f"\n  Gone from the folder: {', '.join(gone)} (taken off the map; their files stay in the bucket)")
-    build = [x for x in out if x[3] in ("new", "GeoTIFF changed")]
+    build = [x for x in out if x[3] in TO_BUILD]
     restyle = [x for x in out if x[3] == "style changed"]
     L.say(f"\n  {len(out)} layers: {len(build)} to build, {len(restyle)} with a new style, {len(out) - len(build) - len(restyle)} unchanged.")
     if a.dry_run:
@@ -290,7 +310,7 @@ def run(L, a):
 
     done = []
     for e, style, prev, state in out:
-        if state in ("new", "GeoTIFF changed"):
+        if state in TO_BUILD:
             with L.working(f"Fetching {e['id']}'s GeoTIFF{'s' if e.get('series') else ''}"):
                 fetched(e)
             L.build_layer(e)
@@ -312,7 +332,8 @@ def run(L, a):
         done.append(e)
 
     files = [f for e, *_ in out for f in L.layer_files(e)]
-    go = [f for f in files if hosted.get(L.host_key(f)) != L.digest(L.TILES / f)] if not a.no_upload else []
+    made = {f: h for e, *_ in out for f, h in built_files(L, e).items()}
+    go = [f for f in files if hosted.get(L.host_key(f)) != made[f]] if not a.no_upload else []
     if go:
         L.heading(f"Uploading {len(go)} file{'s' if len(go) != 1 else ''}", f"   to the bucket {L.BUCKET}, {L.TILES_AT['folder']}")
         if L.ask(f"  Upload {sum((L.TILES / f).stat().st_size for f in go) / 1e6:.0f} MB to {L.BUCKET}?", a.yes):
