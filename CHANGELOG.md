@@ -2,6 +2,14 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.4.0 (2026-11-23)
+
+- Layers are made one way: sync, from a data folder of GeoTIFFs and QGIS styles. The older layer commands (`new`, `build`, `style`, `fill` and the rest), `layers.built.json`, `tiles-manifest.json` and borrowing layers are gone. Every portal in use is on sync and needs no change; a portal from before it needs one sync first (docs/LAYER-SPEC.md).
+- `npm run layer -- upload` sends a base map, terrain or outlines file on any portal, and records it in `layers.index.json`.
+- The bug list is now this repo's issues. `/bugs` goes to the first page.
+- `npm run check:docs` checks the documentation against the code, and that nothing personal is committed. Every release runs it, and GitHub does on every push.
+- The guides are rewritten for sync; `docs/FILES.md` is written from the code; CONTRIBUTING.md says how to make a change.
+
 ## v2.3.1 (2026-11-23)
 
 - The example portal's satellite credit
