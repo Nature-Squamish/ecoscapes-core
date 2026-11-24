@@ -1,4 +1,4 @@
-# posts/ -- the field post pages, `/ecosite/<slug>/`
+# ecosite/ -- the field post pages, `/ecosite/<slug>/`
 
 | Where | What |
 | --- | --- |

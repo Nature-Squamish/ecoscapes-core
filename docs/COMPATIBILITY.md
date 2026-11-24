@@ -22,7 +22,7 @@ core is [DEVELOPING.md](DEVELOPING.md).
 | --- | --- | --- |
 | **Its files** | `shared/portal-files.json` | Which files a portal can have, which are required, and the default for each optional one |
 | **`portal.md`'s settings** | `src/content.config.ts` (the `portal` schema), explained in `portals/example/portal.md` | Each setting's name, what it takes, and its default |
-| **File formats** | `layers.json` and `layers.built.json` (`shared/layers-file.mjs`, `shared/tools/layer.py`), `themes.json`, `places.json`, `connections.json`, `outlines.json`, `tiles-manifest.json`, `targets.json`, `reports/*.md` | The keys each file has and what they mean |
+| **File formats** | `layers.index.json` and `layers.json` (`shared/layers-file.mjs`, `shared/tools/layer_sync.py`), `themes.json`, `places.json`, `connections.json`, `outlines.json`, `targets.json`, `reports/*.md` | The keys each file has and what they mean |
 | **Story, tour and site files** | [CONTENT.md](CONTENT.md), `shared/story/parse.ts`, the `locations` schema in `src/content.config.ts` | The markdown format: headings, card settings, `{#id}` tags, frontmatter fields |
 | **Media** | `shared/media.mjs` | `<portal>/media/` served at `/media/`, at the same paths |
 | **Map files** | `shared/tiles.mjs`, `shared/lib/paths.ts`, `shared/tools/layer.py upload` | Where each file sits in the bucket (`<folder>/values/`, `<folder>/outlines/`, basemap and terrain at the top), `/map-files/`, the `TILES` binding |
@@ -68,8 +68,8 @@ module names (`/stories/`, `/posts/`, `/sandbox/`, `/map/report/`, `/home/`)
 are the example: `astro.config.mjs` and `shared/tools/cloudflare-redirects.mjs`.
 
 For a file format: have the code read both shapes for a release, and have the
-tool that writes the file (`layer.py`, say) write the new shape, so portals
-move as their files are next written.
+tool that writes the file (sync, say) write the new shape, so portals move as
+their files are next written.
 
 ## A breaking release
 

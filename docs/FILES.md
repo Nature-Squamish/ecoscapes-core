@@ -1,334 +1,242 @@
 # Every file, and what it does
 
-The plain-words version. For how to run things see `README.md`; each part's own
-README (`ecosite/`, `map/`, `ecoplan/`, `shared/`) goes into more detail. How the
-core and the portal repos fit together is [ARCHITECTURE.md](ARCHITECTURE.md).
+Written by `npm run docs:files`, from the line at the top of each file. Don't edit
+it: change the line in the file. How the parts fit together is
+[ARCHITECTURE.md](ARCHITECTURE.md).
 
-## The layout
+## Web addresses (`src/`)
 
-```
-README.md            what the core is and how to run it
-CHANGELOG.md         every release (written by npm run release)
-docs/                the rest of the writing: docs/README.md lists it
-src/pages/           one short file a web address, each loading its part's page
-map/  portal/  ecosite/  ecoprofile/  ecoplan/  director/   one folder a part of the site
-shared/              what more than one part uses, and the tools
-portals/example/     the demo portal's copy: the core's own checks, and npm run dev's default
-public/              files served as they are (shared pictures, icons, fonts, the service worker)
-.github/workflows/   release.yml: what a release does on GitHub
-
-A portal lives in a repo of its own (ecoscapes-portal-<id>), beside the core;
-PORTAL_DIR names its folder. Below, <portal>/ means that folder.
-```
-
-Inside every part's folder, the same few names:
-
-| Name | What's in it |
-| --- | --- |
-| `<Name>Page.astro` | The page: its settings worked out at build time, its HTML and its styles. |
-| `lib/` | Its code, in pieces that each do one thing and know nothing of the page around them. |
-| `page/` | (The Map only.) The page's own script, a module a part of the page; `page/index.ts` lists them. |
-| `components/` | (Posts only.) Its panels, each an Astro component. |
-| `tools/` | Scripts run from the command line: builders, checkers, browser tests. |
-
-The words and settings edited by hand, and the files written from them, are not
-in the parts: they are the portal's, in `<portal>/` (last section but one).
-
-**How a page is built here.** Astro turns each file in `src/pages/` into a web
-address. Those files are one-liners that load the real page from a part's folder
-(`map/MapPage.astro` and so on). The top of an `.astro` file (between the `---`
-lines) runs once when the site is built; only its results end up in the page. A
-`<script>` further down is the code the visitor's browser actually runs.
-
-## Web addresses → the file that makes them
-
-Each module's stub is named for it in brackets (`[ecosite]/`), so it can make
-its page or not: it makes none when the module is off (`shared/modules.mjs`).
-
-| Address | Stub in `src/pages/` | The real page |
-| --- | --- | --- |
-| `/` | `index.astro` | `portal/HomePage.astro` where the portal has a Home (`home.md`), else `map/MapPage.astro` |
-| `/map/` | `map.astro` | `map/MapPage.astro` (EcoScapes Map) |
-| `/ecotour/` | `[ecotour]/index.astro` | `portal/StoriesPage.astro`: the list of tours, a card each (not one that says `listed: no` above its first heading) |
-| `/ecotour/<name>/` | `[ecotour]/[slug].astro` | `portal/HomePage.astro`, given `<portal>/ecotour/<name>.md`: a tour on its own page |
-| `/ecosite/` | `[ecosite]/index.astro` | `ecosite/PostsPage.astro`: the list of field posts, a card each |
-| `/ecosite/<slug>/` | `[ecosite]/[slug].astro` | `ecosite/PostPage.astro`: one page per file in `<portal>/ecosite/` |
-| `/ecosite/story/<name>/` | `[ecosite]/story/[slug].astro` | `portal/HomePage.astro`, given `<portal>/ecosite/stories/<name>.md`: a post's story over the live map, where its cards are filmed from. Not on any list. |
-| `/ecoprofile/` | `[ecoprofile].astro` | `ecoprofile/ReportPage.astro` (the report on an area drawn on the map) |
-| `/ecoplan/` | `[ecoplan].astro` | `ecoplan/SandboxPage.astro` (the Data Sandbox) |
-| `/director/` | `[director]/index.astro` | `director/DirectorPage.astro` (the Story Director) |
-| `/director/preview/` | `[director]/preview.astro` | `portal/HomePage.astro` in preview, drawing the story the director is writing |
-| `/bugs/` | `bugs.astro` | `portal/BugsPage.astro` (the bug log) |
-| `/manifest.webmanifest` | `manifest.webmanifest.ts` | made from `portal.md` |
-
-The old addresses (`/stories/`, `/posts/`, `/map/report/`, `/sandbox/`, `/home/`)
-redirect to these (`astro.config.mjs`).
-
-## Root
+One short file for each, loading its part's page. Square brackets mean a module that can be off.
 
 | File | What it does |
 | --- | --- |
-| `astro.config.mjs` | Astro's settings: where the site lives, where the map files are read from, the old addresses redirected, and the build helpers it runs (hero pictures, portal media, unpublished posts, service-worker version, `_redirects`, the `/map-files/` worker, dev's map files). |
-| `package.json` | The project's name, its list of libraries, and the `npm run …` shortcuts. |
-| `package-lock.json` | The exact library versions installed. Written by npm; don't edit. |
-| `tsconfig.json` | Settings for TypeScript's checking. |
-| `requirements.txt` | The Python libraries the `tools/` scripts need. |
-| `README.md` | What the site is, how to run it, where things are. |
-| `CHANGELOG.md` | Every release of the core, newest first. Written by `npm run release`. |
-| `.github/workflows/release.yml` | What a release tag does on GitHub: a GitHub Release with its notes, and every portal's deploy hook called (`DEPLOY_HOOK_` secrets). See `docs/RELEASES.md`. |
-| `docs/README.md` | The list of the docs, and which to read for what. |
-| `docs/ARCHITECTURE.md`, `NEW-PORTAL.md`, `RUNNING-A-PORTAL.md`, `RELEASES.md`, `DEVELOPING.md` | How the portal system works; setting up a portal start to finish; running one; releases; working on the core. |
-| `docs/FILES.md` | This file. |
-| `docs/COMMANDS.md` | Every `npm run` command, what it does and when to run it. |
-| `docs/CONTENT.md` | Which files control the content (ontology, documentation, layers, story), the scripts to run after changing them, and each file's format. |
-| `portals/example/` | The demo portal's copy (the `ecoscapes-portal-demo` repo is the template new portals start from). |
-| `docs/REVIEW-2026-11-11.md` | The review of 11 Nov 2026: the bugs found in the data and counting, what was fixed, and how each was checked. |
-| `.gitignore` | What git leaves out (big map files, caches, the archive). |
-| `.vscode/` | Editor settings: suggested extensions and the debug launcher. |
-| `dist/` | What `npm run build` produces: the finished site. Rebuilt every time; not in git; don't edit. |
-| `public/` | Files served exactly as they are (see the last table). |
+| `src/content.config.ts` | The rulebook for the words files. |
+| `src/env.d.ts` | Types for the values the build puts into the code (the portal folder, its tiles folder, its protected areas layer). |
+| `src/pages/[director]/index.astro` | /director/: the Story Director (director/DirectorPage.astro). |
+| `src/pages/[director]/preview.astro` | /director/preview/: the story being written, drawn by portal/HomePage.astro. |
+| `src/pages/[ecoplan].astro` | /ecoplan/: the Data Sandbox (ecoplan/SandboxPage.astro). |
+| `src/pages/[ecoprofile].astro` | /ecoprofile/: the report on an area (ecoprofile/ReportPage.astro). |
+| `src/pages/[ecosite]/[agmtest].astro` | /ecosite/agm-test/: the AGM story told as a post's cards, for trying on a phone. |
+| `src/pages/[ecosite]/[slug].astro` | Makes one page for every post file, then hands each to ecosite/PostPage.astro. |
+| `src/pages/[ecosite]/index.astro` | /ecosite/: the list of field sites (ecosite/PostsPage.astro). |
+| `src/pages/[ecosite]/story/[slug].astro` | /ecosite/story/&lt;name>/: a site's story over the live map, where its cards are filmed from. |
+| `src/pages/[ecotour]/[slug].astro` | /ecotour/&lt;name>/: a tour on its own page (portal/HomePage.astro). |
+| `src/pages/[ecotour]/index.astro` | /ecotour/: the list of tours (portal/StoriesPage.astro). |
+| `src/pages/index.astro` | /: Home where the portal has home.md, else the Map. |
+| `src/pages/manifest.webmanifest.ts` | The install-as-app manifest, made at build from the portal: its names (portal.md's app:) and the colour behind the splash screen and in the phone's bar (the brand's bg). |
+| `src/pages/map.astro` | /map/: the Map (map/MapPage.astro). |
 
-## `src/`
+## The Map (`map/`)
 
 | File | What it does |
 | --- | --- |
-| `src/content.config.ts` | Describes every field a post file and the portal's file (`<portal>/portal.md`) can have, so a typo or a missing field stops the build instead of breaking a page. |
-| `src/pages/*.astro` | The address stubs in the first table. |
-
-## `ecosite/`: EcoScapes Explore, the field posts (`/ecosite/<slug>/`)
-
-A QR code in the landscape opens one of these: the panorama, a short story
-about the place, a place to add a photograph.
-
-| File | What it does |
-| --- | --- |
-| `ecosite/PostsPage.astro` | The list of posts (`/ecosite/`), a card each. |
-| `ecosite/story-theme.css` | The post pages dressed as the stories are: the site's navy, Poppins, yellow and blue pills. Worn by the post and the list. |
-| `ecosite/PostPage.astro` | Builds one post's page, stacking its panels in order: panorama, its story's cards (`story:`, as filmed for phones), photo and closing. |
-| `ecosite/components/StoryCard.astro` | One card of a post's story: the map filmed for phones playing behind the card's words. |
-| `ecosite/components/Panorama.astro` | The 360° view you turn around in, with the markers on it and the phone compass. |
-| `ecosite/components/Capture.astro` | The panel where a visitor adds their own photograph of the place. |
-| `ecosite/components/Closing.astro` | The last panel: the wall of other people's photographs, and "install this". |
-| `ecosite/components/Animal.astro` | One animal's full-screen page (eagle, raven or bear). |
-| `ecosite/components/Odometer.astro` | A number whose digits roll like a counter (used for the year). |
-| `ecosite/components/PanelNav.astro` | The pair of back/next arrows at the foot of every panel. |
-| `ecosite/tools/hero.mjs` | Makes the opening still picture from the panorama at the angle the post asks for. |
-| `ecosite/tools/hero-integration.mjs` | Runs `hero.mjs` automatically on build and on save. |
-| `ecosite/tools/unpublished.mjs` | Takes an unpublished post's pictures out of the built site. |
-| `ecosite/tools/prepare-pano.sh` | Shrinks a stitched panorama to a size a phone can load. |
-| `ecosite/tools/make-story-wall.py` | Crops a folder of repeat photographs into the closing panel's wall, named by date taken. |
-
-## `map/`: EcoScapes Map (`/map/`)
-
-| File | What it does |
-| --- | --- |
-| `map/MapPage.astro` | The map page: its settings, its HTML and its styles. Its script is the modules in `map/page/`. |
-| `map/page/index.ts` | Starts the page's script, lists its modules in the order they run, and says why that order matters and how it's kept. Read this first. |
-| `map/page/setup.ts` | The Map page's settings as the build wrote them, and the small things every part of the page uses. |
-| `map/page/colours.ts` | How each layer is coloured: its own colours, a theme, fewer colours, or one class alone. |
+| `map/MapPage.astro` | The whole /map/ page. |
+| `map/lib/area-file.ts` | Reads an area from a file someone uploads -- GeoJSON, KML or KMZ, or a zipped shapefile -- into the shape the area reports count inside, in longitude and latitude whatever projection it came in, thinned if it has more corners than a link can carry. |
+| `map/lib/area.ts` | Drawing an area on the map -- a site, a watershed, anywhere -- for a report on what EcoScapes knows about it; or uploading one from a file, or picking a boundary EcoScapes has (the biosphere region, the Squamish Estuary, the District of Squamish). |
+| `map/lib/explore.ts` | The map's front door: one question and a forgiving search box, plus the two other ways in. |
+| `map/lib/lens.ts` | The old lens: a circle dragged over the map that shows another layer through it. |
+| `map/lib/measure.ts` | Measuring a distance on the map: click points along a route, and the length of the line through them is shown at its end. |
+| `map/lib/web.ts` | The web view. |
 | `map/page/address.ts` | Reads the page's address (which layers, what view), makes the map, and writes the address back as things change. |
-| `map/page/layers.ts` | Turning layers on and off, their order and how strongly each shows. |
-| `map/page/light.ts` | The map's light and relief, its 3D ground, the satellite picture and night. |
-| `map/page/lens.ts` | The lens: a circle of another layer over the map, moved and turned. |
-| `map/page/time.ts` | Playing a layer through its years. |
-| `map/page/legend.ts` | The legend for the layers that are on, the sheet a place's words open in, and the credits and keyboard keys. |
-| `map/page/follow.ts` | Keeping the map on where you are as you move. |
-| `map/page/start.ts` | The web of every map, opened from the landing or its button, and the colours and places the ways in share. |
+| `map/page/area.ts` | Drawing or uploading an area and opening its report beside the map. |
+| `map/page/colours.ts` | How each layer is coloured: its own colours, a theme, fewer colours, or one class alone. |
 | `map/page/compare.ts` | Comparing layers side by side: the swipe line, the pizza of three or more, the filter's dial and rim, and the opacity sweep. |
-| `map/page/web.ts` | The web of connections drawn over the map. |
+| `map/page/follow.ts` | Keeping the map on where you are as you move. |
+| `map/page/here.ts` | The map's pins, and finding and showing where you are. |
+| `map/page/index.ts` | The Map page's script, in order: this file starts it. |
 | `map/page/landing.ts` | The landing's search, the side's search button, the Bear's pill and Clear. |
-| `map/page/here.ts` | The map's pins (the posts and the stories that ask for one, each with a card that floats open), and finding and showing where you are. |
+| `map/page/layers.ts` | Turning layers on and off, their order and how strongly each shows. |
+| `map/page/legend.ts` | The legend for the layers that are on, the sheet a place's words open in, and the credits and keyboard keys. |
+| `map/page/lens.ts` | The lens: a circle of another layer over the map, moved and turned. |
+| `map/page/light.ts` | The map's light and relief, its 3D ground, the satellite picture and night. |
+| `map/page/phone.ts` | A phone's control column folded away, and the three ways behind one button on its side. |
+| `map/page/save.ts` | Saving the map as a picture, and a layer's years as a video for a post. |
+| `map/page/setup.ts` | The Map page's settings as the build wrote them, and the small things every part of the page uses. |
+| `map/page/start.ts` | The web of every map, opened from the landing or its button, and the colours and places the ways in share. |
+| `map/page/time.ts` | Playing a layer through its years. |
 | `map/page/tools.ts` | The inspector (what's at a place), the ruler, and ?pick for choosing pin points. |
 | `map/page/under-you.ts` | What the layers say about the ground you're standing on, and the compass. |
-| `map/page/save.ts` | Saving the map as a picture, and a layer's years as a video for a post. |
-| `map/page/area.ts` | Drawing or uploading an area and opening its report beside the map. |
-| `map/page/phone.ts` | A phone's control column folded away, and the three ways behind one button on its side. |
-| `map/lib/explore.ts` | The starting screen: the search box (forgiving of typos and everyday words) and the two other ways in. |
-| `map/lib/web.ts` | The web view: every map in one circle with lines between the linked ones. |
-| `ecoprofile/ReportPage.astro` | The report for an area, `/ecoprofile/#area=…`: reads and checks the template when the site is built, fills it in for the area in the browser, and prints or saves as a PDF. |
-| `ecoprofile/lib/template.ts` | Reads a report template into its settings and blocks, and checks every tag, layer, measure and heading it names. |
-| `ecoprofile/lib/render.ts` | Counts the area for each layer the report names (and the study area, to compare), and writes its words, numbers and charts: gauges, radar, table, bars, 3x3 grids, value by land cover. |
-| `ecoprofile/lib/snapshot.ts` | The report's maps: each drawn on a hidden map, the area outlined and the rest faded, protected areas hatched, kept as a picture to print. |
-| `map/lib/area.ts` | Drawing an area for a report: corners clicked onto the map, dragged to adjust, its size and how much is in the study area shown beside its button, and kept in the link. |
-| `map/lib/lens.ts` | The circular lens that looks through to another layer, and the fades layers come and go with. |
-| `map/tools/themes-from-docs.py` | Writes the portal's `themes.json` from the documentation's chapters and sections. |
-| `map/tools/test-map.mjs` | Presses each of the Map's buttons in a real browser and writes down what the page then says and shows; with `--against` an earlier run, says what changed. For checking a change to the page's code didn't change the page. |
-| `map/tools/check-page-order.mjs` | Checks the modules in `map/page/` still run in the order `index.ts` lists (`npm run check`, and the deploy's `check:data`). |
+| `map/page/web.ts` | The web of connections drawn over the map. |
+| `map/tools/check-page-order.mjs` | Checks the Map page's modules still run in the order they must (map/page/index.ts explains it). |
+| `map/tools/test-map.mjs` | Opens the Map in a real browser, presses each of its buttons in turn, and writes down what the page then says and shows -- so a change to the page's code can be checked against how it behaved before. |
 
-## `ecoplan/`: the Data Sandbox (`/ecoplan/`)
-
-Pick layers, say how much each matters, and the map colours every place by how
-well it fits.
+## Home, and the page every story is told by (`portal/`)
 
 | File | What it does |
 | --- | --- |
-| `ecoplan/SandboxPage.astro` | The Sandbox page: layer list, sliders, the scored map, results, sharing, downloads. |
-| `ecoplan/lib/stats-worker.ts` | Counts the area scoring above a cut-off, in the background so the page stays smooth. |
-| `ecoplan/tools/test-sandbox.mjs` | Drives the page in a real browser and checks everything works (`npm run test:sandbox`). |
-| `ecoplan/tools/bench-sandbox.mjs` | Times the page the same way each run, to compare one build with the next (`npm run bench:sandbox`). |
+| `portal/HomePage.astro` | The Home page: the organisation's own site header, the hero, then a living graph of the portal's ontology to step into the story, then the story itself told as you scroll -- one map behind it all, changing and flying about as each part comes up. |
+| `portal/StoriesPage.astro` | The list of stories, a card each: /ecotour/. |
+| `portal/lib/docs.ts` | Reads the EcoScapes documentation (the markdown file in the project root) into the levels the home page shows: sections, their topics, each topic's parts, and the data layers under each part. |
+| `portal/lib/graph.ts` | The ontology as a living constellation: every concept a dot, laid out as a radial tree (the root in the middle, the three acts round it, their parts further out), drifting gently. |
+| `portal/lib/nav.ts` | Swaps the WordPress header's Biodiversity and Connectivity menus for the story's three acts (Landscapes, Biology, Connectivity), each opening onto its chapters, folds Learning into Resources and drops Share. |
+| `portal/lib/story.ts` | Reads the story (&lt;portal>/home.md) and the portal's ontology (&lt;portal>/ontology/ontology.json) into the steps the home page scrolls through: acts, chapters, sections and stops, each tied to a concept in the ontology and given the documentation's words. |
+| `portal/story-page.ts` | Everything a story page does in the browser: its map, the cards and the bar, the overview, charts, closer looks, arcs and the tour. |
+| `portal/tools/extract-ontology.py` | Reads the portal's ontology workbook (.xlsx) into &lt;portal>/ontology/ontology.json, the nodes and links the home page's graph draws. |
+| `portal/tools/extract-wp-nav.py` | lifts the WordPress site's header (logo and both menus) out of a saved copy of its home page, with just the Astra theme rules that style it, so /home/ can wear the same nav. |
 
-## `portal/`: Home and the story pages (`/`, `/ecotour/<name>/`)
-
-The WordPress site's header over a full-screen hero, then a living graph of the data authors' ontology to
-step in by, then the story told as you scroll, one map behind it all changing and
-flying about as each part comes up. Edit the portal's `home.md` and the page follows.
-
-| File | What it does |
-| --- | --- |
-| `portal/HomePage.astro` | The page: the WordPress header, the hero, the graph to step in by, the story over its map, the rail showing where you are, the graph again over everything, and the strip along the foot showing the story arc of the card you're on (its threats and mitigation, points you can open without leaving the card) and its closer looks. Also every story page: given a file from `ecotour/`, that story on its own (`/ecotour/<name>/`); in preview, the story the director is writing. |
-| `portal/story-page.ts` | Everything a story page does in the browser: the map, the cards and their tabs, the bar, the overview and What's here, charts, closer looks, arcs and the tour. Loaded by `HomePage.astro` on a computer (and in the director) only; a phone gets a note instead, pointing to the mobile stories (the posts) and offering to email the story's link, as a story's maps and data are too much for a phone. |
-| `portal/lib/story.ts` | Reads Home's `home.md` (with `shared/story/parse.ts`), ties each heading to a concept in `ontology.json`, and gives each part, chapter and section the documentation's own words for it. A heading tied to a concept the ontology doesn't have, or one the documentation has no heading for, stops the build. |
-| `portal/lib/docs.ts` | Reads the documentation file into its sections, topics and parts. |
-| `portal/lib/graph.ts` | The living graph: every concept a dot on a radial tree, drifting; touch one and its arc lights up. Runs in the browser. |
-| `portal/lib/nav.ts` | Changes the copied WordPress header so its menus lead to the story's parts and chapters on this page. |
-| `portal/tools/extract-ontology.py` | Turns the ontology workbook into the portal's `ontology/ontology.json`. Run it again when the data's authors sends a new one. |
-| `portal/tools/extract-wp-nav.py` | Copies the header and its styles out of a saved copy of the WordPress home page, into the portal's `header/`. |
-
-## `director/`: the Story Director (`/director/`)
-
-Where stories are written: the story file in an editor down the right, the story itself beside
-it as readers will see it, redrawn a moment after each change. Kept in the browser as it's
-written; downloaded to go into the repo in a pull request.
+## The Story Director (`director/`)
 
 | File | What it does |
 | --- | --- |
-| `director/DirectorPage.astro` | The page: the preview, the panel (Story, Layers and Palettes tabs; D, L, P), New, Open, the site's stories, Preview and Download, director mode (X) in a box under the editor, the browser's copy and earlier versions, and following the reader between the file and the story. |
-| `director/lib/editor.ts` | The story file's editor (CodeMirror): headings, settings and notes picked out, the card on show lit. |
-| `director/lib/edit.ts` | The changes the director makes to a card for you: its camera (Use in story), a layer, a colour scheme. And the starter for a new story. |
+| `director/DirectorPage.astro` | The director, where stories are written. |
+| `director/lib/build.ts` | The story file as the Build tab sees it -- its cards in order, each with its settings and words -- and the changes the tab makes to it: rename, set a setting, set the map's layers, set the words, add, move and delete a card. |
+| `director/lib/edit.ts` | The changes the director makes to a story file for you: a card's camera from the preview (Use in story), a layer onto its map, a colour scheme onto that layer. |
+| `director/lib/editor.ts` | The story file's editor in the director (CodeMirror): markdown with the headings, settings and notes picked out, the card the preview shows lit, and the few calls the page needs -- the text, changes to it, the line the cursor's on, going to a line. |
 
-## `shared/`: what more than one part uses
-
-| File | What it does |
-| --- | --- |
-| `shared/layouts/Shell.astro` | The frame around every page: `<head>`, fonts, install-as-app tags, shared styles. |
-| `shared/components/AnimalButton.astro` | The tall pill in the corner that opens an animal's page. |
-| `shared/components/PhoneGate.astro` | What a phone sees instead of a desktop-only page: a way to email yourself the link. |
-| `shared/portal-dir.mjs` | Which portal the build is for: the folder `PORTAL_DIR` names, `portals/example` unless it says otherwise. Astro gets it through `astro.config.mjs` (`__PORTAL_DIR__`, and `@portal/` imports through `shared/tools/portal-files.mjs`); the Node tools read it directly. |
-| `shared/portal-files.json` | The required list: every file a portal can have, whether it's required or which part of the site needs it, and the empty default used when an optional one is missing. |
-| `shared/tools/portal-files.mjs` | How `@portal/<file>` is found: the portal's own file, else its default from `portal-files.json`. Stops the build when a required file is missing. Also picks the portal's first page, Home (with `home.md`) or the Map. |
-| `shared/brand/ecoscapes-logo.svg` | The EcoScapes logo on the map, unless a portal has its own `brand/ecoscapes-logo.svg`. |
-| `shared/lib/portal.ts` | The portal folder as the pages see it, and a file in it as a path, for messages and for reading off disk. |
-| `shared/content/bugs.json` | The bug log, shown at /bugs/ (`portal/BugsPage.astro`): open bugs, and fixed ones with the build that fixed them. |
-| `shared/content/version.json` | The version and build number in the line at the top of every page (`shared/layouts/Shell.astro`). |
-| `shared/lib/layers.ts` | Reads `layers.json` and hands each page the layers it needs. |
-| `shared/lib/paths.ts` | Builds every file address, so the site works at a root or under a path, and map files come from the tile host. |
-| `shared/lib/posts.ts` | Which posts to show: all in dev, only published ones in a build. |
-| `shared/lib/model.ts` | The Sandbox's scoring rules in one place, so the map, the area counts and tap-to-explain can't disagree. |
-| `shared/lib/score-layer.ts` | Draws the scored map on the graphics card. |
-| `shared/lib/tile-worker.ts` | Fetches and decodes value tiles in the background. |
-| `shared/lib/paint-worker.ts` | Colours value tiles in the background. |
-| `shared/lib/value-tiles.ts` | Sets up colouring for any page that draws a layer's own file. |
-| `shared/lib/study-area.ts` | The study area's outline (thinned) and the grid every layer's sample is on, for the pages that count inside an area. |
-| `shared/lib/area-count.ts` | Counts how much ground each of a layer's values covers inside an area (the study area, what's on screen, a drawn shape), in hectares, from the layer's area sample. The story's charts use it. |
-| `shared/lib/palettes.ts` | The colour ramps the Sandbox can draw a score in. |
-| `shared/lib/share.ts` | Packs a Sandbox model into a short link (and reads it back). |
-| `shared/lib/save.ts` | What the map and Sandbox share when saving a picture of the map. |
-| `shared/lib/study-style.ts` | The basemap looks: the dark, green-tinged one both maps use, a light one, and Protomaps' own, with the swap between them. |
-| `shared/story/parse.ts` | Reads any story file (markdown) into its parts, chapters, sections and closer looks, listing anything wrong by line. The same code runs at build time and in the browser. |
-| `shared/story/files.ts` | Lists the portal's story files in `ecotour/` and the posts' in `ecosite/stories/`, each with its address and name, at build time. |
-| `shared/story/views.ts` | What a story's map does at each step (each card's layers and camera, filled in from the card above) and its closer looks: the page script's config, at build time and in the browser. |
-| `shared/story/chart.ts` | A card's chart (`chart:`): each class's share of the area as bars in the map key's colours, or one figure for a layer of one class. |
-| `shared/story/map-stack.ts` | Reads a step's map (one layer or several, with opacities and colour schemes) from the one string it travels as. |
-| `shared/story/preview.ts` | A story page in the director's preview: the story kept in the browser drawn in place of the page's own, and the messages between the page and the director. |
-| `shared/story/render.ts` | Draws a story's part titles, cards and rail map as HTML; Home's extras (icons, Learn more, arcs, tags, Connections) come in as options. |
-| `shared/story/story.css` | How a story page looks: map, cards, rail map, minimap and key, and Home's hero, graph and guide. |
-| `shared/lib/terrain.ts` | Shaded relief, and raising the ground in 3D when the map is tilted. |
-| `shared/lib/towns.ts` | Towns and mountains, for naming places and for search: the portal's `places.json`, as the pages read it. |
-| `shared/lib/compass.ts` | The phone compass, handled the same way on iPhone and Android. |
-| `shared/lib/phone.ts` | The test for "is this a phone". |
-| `shared/lib/leave.ts` | The "Are you sure you want to leave the map?" question. |
-| `shared/tools/extract-basemap.py` | Cuts the study area's basemap out of the Protomaps planet file. |
-| `shared/tools/extract-terrain.py` | Cuts the study area's elevation out of Mapterhorn. |
-| `shared/tools/layer.py` | The layer maker: takes an EcoScapes GeoTIFF to a layer on the map, a step at a time (`npm run layer -- status`, `inspect`, `build`, `verify`, `preview`, `upload`, `make`, `new`), showing its conversion table and checking what it built against the GeoTIFF. `npm run build:layers` is its `build`. |
-| `shared/lib/mercator.ts` | Where a longitude and latitude fall on the web map's grid, and back: the one copy every page and worker uses. |
-| `shared/lib/grey.ts` | Reads a map file's picture back as its values, and checks they're the values that were built. |
-| `shared/tools/render-backdrop.mjs` | Films the slow sweep behind Home's first two screens (`npm run render:backdrop`): Home's opening map, fading through a few layers every 5 seconds, a minute that loops. Writes `<portal>/media/home/backdrop.{hevc.mp4,mp4,jpg}`. Needs the dev server running; film again after the map's look or the layers change. |
-| `shared/tools/portal.py` | The same rule as `portal-dir.mjs`, for the Python tools: `PORTAL_DIR`, or the example's folder. Also where the GeoTIFFs are (`data_folder`, from `~/.config/ecoscapes/sources.json`). As a command (`npm run portal -- check`), checks a portal folder against `shared/portal-files.json`. |
-| `shared/tools/build-outlines.py` | Builds the outline files (areas drawn as their edges) from the vector data, as the portal's `outlines.json` lists them. |
-| `shared/tools/r2-cors.json` | The CORS rule a bucket needs when it has a tile domain (`npx wrangler r2 bucket cors set <bucket> --file ...`). |
-| `shared/tiles.mjs` | Where a portal's map files are, from `portal.md`'s `tiles:`: its bucket, folder and optional `host:`; and what a build reads them from (the host, or the site's own `/map-files/`). |
-| `shared/media.mjs` | Where a `/media/...` file is: the portal's `media/` folder, else the core's `public/` (the animals). |
-| `shared/tools/portal-media.mjs` | Serves the portal's `media/` at `/media/` in dev (with byte ranges, for video) and copies it into the build. |
-| `shared/tools/tiles-worker.mjs` | With no tile `host:`, writes the build's `_worker.js` (the map files at `/map-files/`, read from the R2 bucket bound as `TILES`) and `_routes.json` (only `/map-files/*` runs it). |
-| `shared/tools/dev-tiles.mjs` | In dev, a map file not in `public/tiles/` is fetched from the portal's bucket (its `host:`, or its `site:`'s `/map-files/`), a byte range at a time. |
-| `shared/tools/dev-portals.mjs` | `/dev/portals/` in dev only: every portal in `portals/`, what each has, and Open, which starts it on its own dev server. |
-| `shared/tools/cloudflare-redirects.mjs` | Writes the old addresses' redirects as Cloudflare's `_redirects` (real 301s). |
-| `shared/tools/release.py` | `npm run release -- minor` (or `patch`, `major`): checks and builds the example, raises `version.json`, writes `CHANGELOG.md`, tags `vX.Y.Z` and moves `stable` to it (`docs/RELEASES.md`). |
-| `shared/tools/layers-app/` | The layers app (`npm run layers`): the layer tool in the browser, every line it says shown as it says it. |
-| `shared/tools/check-data.mjs` | Checks every layer id agrees across files, and files exist on the host, before a build (`npm run check:data`). |
-| `shared/tools/sw-version.mjs` | Stamps the service worker with a version so changed pictures reach people who've visited. |
-
-## `<portal>/`: a portal's files (Nature Squamish's, as the example)
-
-A portal is a repo of its own (`ecoscapes-portal-<id>`), beside the core. The
-build reads the folder `PORTAL_DIR` names; the code never names a portal, and
-reads a file in it as `@portal/<file>`. Every file a portal can have is in
-`shared/portal-files.json`. A portal repo also has `core.json` (which core
-builds it), `build.sh` (what Cloudflare runs) and `media/`. The table is
-Nature Squamish's portal, the fullest one; its own `README.md` lists the same.
+## EcoSites (`ecosite/`)
 
 | File | What it does |
 | --- | --- |
-| `<portal>/portal.md` | The study area, basemap limits and words all three map pages read: the map's opening text, the Bear, the "you're standing in…" cards, pins (the `portal` collection in `src/content.config.ts`). |
-| `<portal>/layers.json` | **The list of every data layer** (the new ones, as they come in): its name, colours, years, meaning, and file details. One entry per layer; the Map, Home and Sandbox all read it. |
-| `<portal>/outlines.json` | The outlines the maps draw (areas as their edges), and the vector files they come from (`build-outlines.py`). A file marked `in_portal` is in this folder, the rest in the data folder. |
-| `<portal>/boundaries.geojson` | The study area, the biosphere region and species-model outlines, from the old Felt portal. Every count is made inside the study area. |
-| `<portal>/report-areas.geojson` | More areas a report can be picked for: the Squamish Estuary and the District of Squamish. |
-| `<portal>/targets.json` | The framework's targets and their words, which the area report quotes. |
-| `<portal>/tiles-manifest.json` | List of what is on the tile host. Used by the data check; rewritten by `layer.py upload` (commit it). |
-| `<portal>/connections.json` | Which maps link to which, and the three groups. |
-| `<portal>/themes.json` | The headings the map lists its layers under: the documentation's chapters and sections. Written by `map/tools/themes-from-docs.py`. |
-| `<portal>/places.json` | Towns, and the main mountains and lakes, with their positions: for naming places and for the map's search (read by `shared/lib/towns.ts`). |
-| `<portal>/sandbox-presets.json` | The Data Sandbox's examples. |
-| `<portal>/layer-descriptions.md` | The longer text behind each layer's (i) button in the Sandbox, from the documentation's Context. Edit this to change it. |
-| `<portal>/reports/biodiversity-profile.md` | The Biodiversity Profile Report the map makes for any area, after the data authors' EuroMAB poster: its words, the measure behind each target, and `{{tags}}` for every number, map and chart (listed at its foot). A first draft. |
-| `<portal>/home.md` | Home's story: its words, which map each part shows and the places the map flies to. It opens with the site's own four slides as an Introduction. How to write it is at the top of the file. |
-| `<portal>/ontology/SCM-EcoScapes-Ontology_v0p4.xlsx` | the data authors' ontology: every concept, and what each is under pressure from and helped by. |
-| `<portal>/ontology/ontology.json` | The ontology as the page reads it. Written by `portal/tools/extract-ontology.py`. |
-| `<portal>/ontology/concept-icons.csv` | Which icon goes with each ontology concept, and where it came from. For reference; no page reads it. |
-| `<portal>/ontology/EcoScapes-documentation-v0p2.md` | The EcoScapes documentation: Home's "Learn more" words, the Map's layer headings and the report's quotes come from it. Edit it and the pages follow on the next build. |
-| `<portal>/header/wp-nav.html`, `wp-nav.css`, `wp-body-class.txt` | The WordPress site's header, just the theme styles it needs, and the `<body>` classes those expect. Written by `portal/tools/extract-wp-nav.py`. |
+| `ecosite/PostPage.astro` | One field post. |
+| `ecosite/PostsPage.astro` | The list of field posts, a card each: /ecosite/, laid out and dressed as the list of stories is (portal/StoriesPage.astro). |
+| `ecosite/components/Animal.astro` | One animal's page (eagle, raven or bear): a big picture and a short note on how it sees. |
+| `ecosite/components/Capture.astro` | The panel where a visitor takes or picks their own photo of the place and sends it on. |
+| `ecosite/components/Closing.astro` | The last panel. |
+| `ecosite/components/Odometer.astro` | A number made of rolling digits, like a car's mileage counter. |
+| `ecosite/components/PanelNav.astro` | The back and next arrows along the bottom of each panel. |
+| `ecosite/components/Panorama.astro` | The 360 view you turn around in, with markers on it. |
+| `ecosite/components/StoryCard.astro` | One card of a story, as a page of a post: the map filmed for phones (shared/tools/render-story.mjs) playing behind the card's words. |
+| `ecosite/lib/story-cards.ts` | A story's steps as pages of a post (/ecosite/&lt;slug>/): each card and closer look in the story's order, with its words, what its colours mean and the clips filmed for it (shared/tools/render-story.mjs). |
+| `ecosite/tools/hero-integration.mjs` | Plugs hero.mjs into Astro so the opening pictures redo themselves on every build, and on save while developing. |
+| `ecosite/tools/hero.mjs` | Makes the opening picture of a post by cutting a flat photo out of its 360 panorama at the angle the post asks for. |
+| `ecosite/tools/make-story-wall.py` | Takes a folder of repeat photos, crops them all to one shape and names each by the day it was taken, ready for the closing panel's wall. |
+| `ecosite/tools/prepare-pano.sh` | Shrinks a big panorama from the stitcher to a size a phone can load on a weak signal. |
+| `ecosite/tools/unpublished.mjs` | If a post is switched off (published: false), this also removes its photos and videos from the finished site. |
 
-### `ecotour/`: stories with pages of their own (`/ecotour/<name>/`)
-
-Each `.md` file here is a story told over its map as Home's is, on its own page with just the logo
-above it. Written in the Story Director and added in a pull request. Files starting with `_` are
-left out.
+## EcoProfiles (`ecoprofile/`)
 
 | File | What it does |
 | --- | --- |
-| `<portal>/ecotour/wildlife-corridors.md` | An example: Home's Wildlife Corridors maps and closer looks as a short story of their own. |
-| `<portal>/ecotour/agm-2026.md` | Where EcoScapes came from and what it shows: the story told at the 2026 AGM. |
-| `<portal>/ecotour/urban-forest.md` | Squamish's urban forest: where to look for the trees that matter most around town. A draft. |
-| `<portal>/ecotour/pano-test.md` | A test of cards that turn into panoramas. Not listed. |
+| `ecoprofile/ReportPage.astro` | The Biodiversity Profile Report for an area drawn on the map, at /ecoprofile/#area=...: its template (&lt;portal>/reports/) read and checked here, when the site is built, and filled in for the area in the browser -- nothing about the area leaves it. |
+| `ecoprofile/lib/paired.ts` | Reads a two-measure class's label ("Low Resilience/Med Criticality") into its halves. |
+| `ecoprofile/lib/render.ts` | Fills a report template in for one area, in the browser: counts each layer it names inside the area (and across the study area, to compare), then writes its words, numbers and charts, and leaves a place for each map. |
+| `ecoprofile/lib/snapshot.ts` | The report's maps: each drawn once on a hidden map -- the light base map, the layer in its makers' colours, everything outside the area faded, the area outlined -- and kept as a picture, sharp enough to print. |
+| `ecoprofile/lib/template.ts` | Reads a report template (&lt;portal>/reports/*.md) -- its settings block, then its words with {{tags}} for every number, map and chart -- into plain data, and lists anything wrong with it by line. |
 
-### `ecosite/`: the field posts, and the stories they tell
-
-Each `.md` file here is one post (`/ecosite/<slug>/`): its words, panorama
-settings, markers and the story it tells (`story:`, a file in
-`ecosite/stories/`). Add a post by adding a file.
-
-Each file in `ecosite/stories/` is one post's story, named on that post's
-`story:` line and written as any story is. It shows only as the post's cards,
-filmed for phones (`npm run render:story -- <name>`); over the live map it plays at
-`/ecosite/story/<name>/`, which is where it's filmed from. A file there can't share its name
-with one in `ecotour/`.
+## EcoPLAN, the Data Sandbox (`ecoplan/`)
 
 | File | What it does |
 | --- | --- |
-| `<portal>/ecosite/feather-park-01.md` | The Sp'akw'us Feather Park post. |
-| `<portal>/ecosite/tantalus-range-01.md` | The Tantalus Range post. |
-| `<portal>/ecosite/stories/feather-park.md` | The Feather Park post's story: forty years of land cover with the wildlife corridors over it. |
-| `<portal>/ecosite/stories/tantalus-range.md` | The Tantalus Range post's story: forty years of land cover, and its snow and ice. |
+| `ecoplan/SandboxPage.astro` | The Data Sandbox page. |
+| `ecoplan/lib/stats-worker.ts` | Counts how much area scores above a cut-off. |
+| `ecoplan/tools/bench-sandbox.mjs` | Times the Sandbox through the same steps each run, so I can tell whether a change made it faster or slower. |
+| `ecoplan/tools/test-sandbox.mjs` | Plays through the Sandbox in a real browser (every example, sharing, downloads) and reports anything that breaks. |
 
-## `public/`: served as it is
+## Shared by more than one part (`shared/`)
 
 | File | What it does |
 | --- | --- |
-| `public/sw.js` | The service worker: keeps pages, a post's media and viewed map tiles so they work offline. |
-| `src/pages/manifest.webmanifest.ts` | Lets the site be installed to a home screen: made at build from `portal.md` (the `app:` names, the brand's background). The icons are in `public/icons/`. |
-| `public/offline.html` | What shows when a page isn't cached and there's no signal. |
-| `public/favicon.svg`, `public/icons/`, `public/img/` | The site icon, install icons, and logos. |
-| `<portal>/media/<post>/` | Each post's panorama, hero still, year pictures, videos and photo wall (the portal's, served at `/media/`). |
-| `public/media/animals/` | The eagle, raven and bear pictures, shared by every portal. |
-| `public/tiles/` | The fonts (in git), and map files built on this Mac (basemap, terrain, `values/`, `outlines/`; not in git), which dev shows before they're uploaded. Built sites read the map files from the portal's bucket. |
+| `shared/brand/brand.mjs` | A portal's own look: the colours and font its pages wear, from the `brand:` block of &lt;portal>/portal.md. |
+| `shared/brand/defaults.mjs` | EcoScapes's own look: every colour and the font a portal's brand can set (shared/brand/brand.mjs), and what one that sets none wears. |
+| `shared/components/AnimalButton.astro` | The tall button in the corner that opens an animal's page. |
+| `shared/components/PhoneGate.astro` | What a phone sees instead of a desktop-only page: what it is, and a way to email yourself the link. |
+| `shared/components/ScreenNudge.astro` | A popup pointing someone to the part of the site made for their screen: /stories on a phone sends them to /posts, /posts on a computer suggests /stories. |
+| `shared/components/SiteFooter.astro` | The foot of the pages that scroll (Stories, the posts list, Bugs): whose portal it is, how to reach them, the licence line, and EcoScapes's own line, which is the same in every portal. |
+| `shared/layer-roles.mjs` | Each layer's role on the map's web (Fellow Life, Pressured By, Protected By), worked out when the site builds rather than kept in a list: the layer's own `role` in layers.json if it has one, else its concept's in the ontology (&lt;portal>/ontology/ontology.json), or the nearest concept over it, its sub-theme's or its theme's. |
+| `shared/layers-file.mjs` | A portal's layers as every page and check reads them. |
+| `shared/layouts/Shell.astro` | The frame every page sits in: the head of the page, fonts, install-as-app tags and the shared styles. |
+| `shared/lib/area-count.ts` | Works out how much ground each of a layer's values covers inside an area -- the whole study area, what's on screen, a shape someone drew -- in hectares, for the story's charts (and, later, the area reports). |
+| `shared/lib/brand-colour.ts` | A brand colour as the page has it (--brand-&lt;name>, set on &lt;html> by Shell from &lt;portal>/portal.md), for what CSS can't reach: a canvas, a map layer's paint. |
+| `shared/lib/compass.ts` | Reads the phone's compass. iPhone and Android do it differently, so this smooths that over. |
+| `shared/lib/grey.ts` | Reads a map file's picture back as the values it holds, a byte a pixel, and checks they're the values that were built. |
+| `shared/lib/layers.ts` | Reads the layer list (layers.index.json) and gives each page the layers it needs. |
+| `shared/lib/leave.ts` | The 'Are you sure you want to leave the map?' question. |
+| `shared/lib/mercator.ts` | Where a longitude and latitude fall on the web map's grid, and back again. |
+| `shared/lib/model.ts` | The Sandbox's scoring rules, in one place. |
+| `shared/lib/paint-worker.ts` | Colours the map's data tiles in the background. |
+| `shared/lib/palettes.ts` | The colour ramps the Sandbox can paint a score in. |
+| `shared/lib/paths.ts` | Builds every file address in one place, so the site works at the top of a domain or under a folder, and big map files come from the tile host. |
+| `shared/lib/phone.ts` | The one test for 'is this a phone'. |
+| `shared/lib/portal.ts` | The portal this site is built for, as the pages see it. |
+| `shared/lib/posts.ts` | Decides which posts show: all of them while developing, only published ones in the real site. |
+| `shared/lib/save.ts` | What the map and the Sandbox share for saving a picture of the map. |
+| `shared/lib/score-layer.ts` | Draws the Sandbox's coloured score map, using the graphics card to score every pixel at once. |
+| `shared/lib/share.ts` | Squeezes a Sandbox setup into a short link, and reads it back out again. |
+| `shared/lib/study-area.ts` | The study area's outline and the grid the layers' samples share, for the pages that count ground inside an area (the story charts, the map's area reports). |
+| `shared/lib/study-style.ts` | The dark, green-tinged look of the basemap, used by the map and the Sandbox; a light one beside it, the same map by day; and Protomaps' own looks, to choose between. |
+| `shared/lib/terrain.ts` | Shaded hills on every map, and the ground actually rising when you tilt the map. |
+| `shared/lib/tile-worker.ts` | Downloads and unpacks the map's data tiles in the background so panning stays smooth. |
+| `shared/lib/towns.ts` | The portal's towns and landmarks with their positions, for search and for naming places. |
+| `shared/lib/ui-menu.ts` | U opens a little menu of what is on the screen, a tick for each part, so a talk can keep the legend, say, and lose the buttons. |
+| `shared/lib/value-tiles.ts` | Sets up how a layer's data gets turned into colours, for every page that draws a layer. |
+| `shared/media.mjs` | Where a /media/... file lives. |
+| `shared/modules.mjs` | The modules a portal can have beside the Map, where each lives, and whether this portal has it. |
+| `shared/portal-dir.mjs` | Which portal this build is for. |
+| `shared/story/area.ts` | An area drawn on a story's map in place of a pin: its outline and a light fill in the card's colour, and its label (small, or set as a big bold heading) at its middle or where it's placed. |
+| `shared/story/boundaries.ts` | The boundaries a story's area can be, by name (area: biosphere-region), in place of corners drawn by hand: EcoScapes' own, from &lt;portal>/boundaries.geojson, each thinned to what the screen shows. (Uploaded ones can join them here later.) |
+| `shared/story/boundary-names.ts` | The boundaries a story's area can name (area: biosphere-region), and what they're called: kept apart from their shapes (boundaries.ts) so reading a story file doesn't carry them. |
+| `shared/story/chart.ts` | A story card's chart: how much of the area each of a map's classes covers, as bars in the map key's own colours, worked out from the counts in shared/lib/area-count.ts. |
+| `shared/story/files.ts` | The story files, read at build time. |
+| `shared/story/map-stack.ts` | Reads a story step's map -- one layer, or several laid over each other -- from the one string it travels as. |
+| `shared/story/pano.ts` | A story card that is a panorama, not a map (pano:). |
+| `shared/story/parse.ts` | Reads a story file (markdown) into the steps a story page scrolls through: parts, chapters, sections and closer looks, each with its words and what the map does. |
+| `shared/story/preview.ts` | The director's side of a story page in preview: the story being written (kept in this browser by the director) drawn in place of the page's own before its script starts, and the messages between the page and the director around it -- where the reader is, what's wrong with the story, and the director asking it to go somewhere. |
+| `shared/story/rail-lab.ts` | The story bar, the whole story along the foot of the screen, its parts and chapters named across it, a block a card. |
+| `shared/story/render.ts` | A story's steps as the page shows them: its part titles and chapter and section cards, and the line down the left (the rail map). |
+| `shared/story/views.ts` | What a story's map does at each step, worked out from its steps: each card's layers and camera, filled in from the card above where the story leaves them out, and each section's closer looks. |
+| `shared/tiles.mjs` | Where a portal's map files are: portal.md's tiles: block -- the tile host the site reads them from, the R2 bucket `npm run layer -- upload` writes them to, and the folder on it this version's layers and outlines sit in. |
+| `shared/tools/build-outlines.py` | Builds the map's outline files -- areas drawn as their edges, not coloured in -- from the vector data in the data folder. |
+| `shared/tools/check-data.mjs` | A safety check before a build. |
+| `shared/tools/cloudflare-redirects.mjs` | The site's redirects (astro.config.mjs) written out as Cloudflare Pages' own _redirects too, as real 301s. |
+| `shared/tools/dev-portals.mjs` | /dev/portals/, a page for `npm run dev` only (never in a build): every portal in this repo's portals/ folder, what each one has, and a button that opens it. |
+| `shared/tools/dev-tiles.mjs` | `npm run dev` reads the map files from the portal's bucket, so a fresh clone of the core shows the whole map with nothing to download first. |
+| `shared/tools/docs.py` | The documentation's own checks (npm run check:docs): links, commands, the list of files, and nothing personal committed. |
+| `shared/tools/extract-basemap.py` | Cuts our study area out of the huge Protomaps world map to make the basemap file. |
+| `shared/tools/extract-terrain.py` | Cuts our study area's heights out of the world elevation data. |
+| `shared/tools/layer.py` | The layer tool. |
+| `shared/tools/layer_sync.py` | `npm run layer -- sync`. |
+| `shared/tools/layers-app/server.py` | The layers app. |
+| `shared/tools/ontology.py` | `npm run ontology`. |
+| `shared/tools/portal-files.mjs` | How code imports a portal's files ('@portal/&lt;file>'). |
+| `shared/tools/portal-media.mjs` | Puts a portal's media/ folder at /media/ on the site, beside the core's public/media/ (shared/media.mjs). |
+| `shared/tools/portal.py` | Which portal the Python tools work on and what its settings say; `npm run portal -- check` says what a portal has and lacks. |
+| `shared/tools/qlr.py` | Reads a layer's QGIS style (.qlr) into what the map needs: its name, line, credit, concept, how it's drawn (colours, labels) and opacity; says what's missing from it; and can fill in its metadata where it's empty. |
+| `shared/tools/release.py` | Makes a release of the core: what every portal on "stable" builds. |
+| `shared/tools/render-backdrop.mjs` | Films the slow turn behind Home's A Connected Landscape screen. |
+| `shared/tools/render-story.mjs` | Films a story for phones. |
+| `shared/tools/story-reload.mjs` | In dev, saving a story file (&lt;portal>/ecotour/*.md, &lt;portal>/ecosite/stories/*.md, &lt;portal>/home.md), or the layers (layers.index.json, layers.json), redraws its pages, as saving code does. |
+| `shared/tools/sw-version.mjs` | Gives the offline cache a new version name when the photos or videos change, so visitors get the new ones and not stale copies. |
+| `shared/tools/tiles-worker.mjs` | Lets a portal serve its own map files, with no domain of its own. |
+
+## Served as it is (`public/`)
+
+| File | What it does |
+| --- | --- |
+| `public/sw.js` | The service worker: keeps pages, media and the map tiles you have looked at, so the site works offline. |
+
+## At the top
+
+| File | What it does |
+| --- | --- |
+| `astro.config.mjs` | Astro's settings. |
+
+## A portal's files
+
+In a portal's own repo, `<portal>/`. From `shared/portal-files.json`.
+
+| File | Needed by | What it is |
+| --- | --- | --- |
+| `portal.md` | every portal | The portal's settings and the map's words: the area it opens on and is cut to, the basemap, the intro, the Bear, what you're told standing in a layer |
+| `boundaries.geojson` | every portal | The study area (the first feature): its edge is drawn on the maps and every count is made inside it |
+| `layers.index.json` | map | Every data layer and the map's headings, written by `npm run layer -- sync` from the portal's data folder (docs/LAYER-SPEC.md). Never edited by hand |
+| `layers.json` | map | Changes to layers.index.json's layers by id (sandbox, words, groups, role, hide, order) |
+| `themes.json` | map | Each of the map's headings' description (or another name), by id |
+| `outlines.json` | map | Areas drawn as their edges, and the vector files they're cut from |
+| `places.json` | map | Towns and landmarks, for the map's search and for naming places |
+| `report-areas.geojson` | ecoprofile | More areas a report can be made for, beyond the study area |
+| `brand/ecoscapes-logo.svg` | map | The logo on the map |
+| `connections.json` | connections | Where the map's web of connections starts, the links between layers, and short names for them. Each layer's role (Fellow Life, Pressured By, Protected By) is worked out from the ontology, or its own `role` in layers.json (shared/layer-roles.mjs) |
+| `ontology/ontology.json` | connections | The ontology the roles and Home's graph come from, written by `portal/tools/extract-ontology.py` |
+| `ontology/` | connections | The ontology workbook (SCM-EcoScapes-Ontology_*.xlsx) and the documentation (EcoScapes-documentation-v*.md) it is read from |
+| `home.md` | home | Home's story. Without it there's no Home, and the map is the portal's first page |
+| `header/wp-nav.html` | home | The WordPress site's header, written by `portal/tools/extract-wp-nav.py` (Nature Squamish only) |
+| `header/wp-nav.css` | home | The styles the WordPress header needs |
+| `header/wp-body-class.txt` | home | The &lt;body> classes the WordPress styles expect |
+| `ecotour/` | ecotour | The tours: one markdown file each, a page each |
+| `ecosite/` | ecosite | The field posts: one markdown file each |
+| `ecosite/stories/` | ecosite | The stories the posts tell, named on a post's `story:` line |
+| `targets.json` | ecoprofile | The targets a report measures an area against |
+| `reports/biodiversity-profile.md` | ecoprofile | The area report's template |
+| `sandbox-presets.json` | ecoplan | The Data Sandbox's examples: each a name, a line about it, how its layers combine, and the layers with their weights |
+| `layer-descriptions.md` | ecoplan | The longer text behind each layer's (i) in the Data Sandbox |
+| `media/` | optional | Photos, panoramas, videos and stories filmed for phones, served at /media/ (shared/tools/portal-media.mjs). The core's public/media/ has the animals every portal shares |

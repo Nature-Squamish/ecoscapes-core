@@ -1,3 +1,4 @@
+# In short: Which portal the Python tools work on and what its settings say; `npm run portal -- check` says what a portal has and lacks.
 """Which portal the tools work on: PORTAL_DIR in the env, else Nature
 Squamish's. The same rule as shared/portal-dir.mjs.
 

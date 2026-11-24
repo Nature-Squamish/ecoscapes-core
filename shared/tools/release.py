@@ -18,7 +18,7 @@ The tag starts .github/workflows/release.yml on GitHub: a GitHub Release with
 those notes, and every portal's Cloudflare deploy hook called, so every portal
 whose core.json says "stable" rebuilds with it. docs/RELEASES.md has the rest.
 """
-import argparse, datetime, json, os, re, subprocess, sys
+import argparse, datetime, json, os, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -79,6 +79,10 @@ def main():
     say("  checking the example portal ...")
     run("python3", "shared/tools/portal.py", "check", env=env)
     run("python3", "shared/tools/layer.py", "check", env=env)
+    say("  checking the documentation, and that nothing personal is committed ...")
+    run("python3", "shared/tools/docs.py")
+    if not (Path.home() / ".config/ecoscapes/private-words.txt").exists():
+        sys.exit("  No list of private words on this machine (~/.config/ecoscapes/private-words.txt): see shared/tools/docs.py.")
     if not a.skip_build:
         say("  building it ...")
         run("npx", "astro", "build", env=env)

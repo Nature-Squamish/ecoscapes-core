@@ -11,6 +11,8 @@
     "preview": "astro preview",
     "astro": "astro",
     "check": "node map/tools/check-page-order.mjs && astro check",
+    "check:docs": "python3 shared/tools/docs.py",
+    "docs:files": "python3 shared/tools/docs.py files",
     "check:data": "python3 shared/tools/layer.py check",
     "hero": "node ecosite/tools/hero.mjs",
     "render:story": "node shared/tools/render-story.mjs",

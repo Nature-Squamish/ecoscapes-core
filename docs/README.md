@@ -22,7 +22,6 @@ Start with **How it works**, then go to the guide for what you're doing.
 | [LAYER-SPEC.md](LAYER-SPEC.md) | Preparing map layers: the folder, the GeoTIFF, the QGIS style, syncing |
 | [CONTENT.md](CONTENT.md) | Writing stories, tours and sites: the story format, cards, media |
 | [SITES.md](SITES.md) | Field sites: posts, panoramas, their stories, and working offline |
-| [DATASET-SPEC.md](DATASET-SPEC.md) | The older layer spec, before sync |
 | `shared/portal-files.json` | Every file a portal can have, what needs it, and its default |
 | `portals/example/portal.md` | Every `portal.md` setting, explained in comments |
 
@@ -30,7 +29,6 @@ Start with **How it works**, then go to the guide for what you're doing.
 
 | Doc | What it is |
 | --- | --- |
-| [REVIEW-2026-11-11.md](REVIEW-2026-11-11.md) | The 11 Nov 2026 review of data, calculations and performance |
 | `CHANGELOG.md` (top level) | Every release of the core |
 
 ## The words used

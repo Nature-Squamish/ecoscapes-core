@@ -280,10 +280,10 @@ first. Upload both:
 
 ```sh
 source ~/.config/ecoscapes/<id>.env
-npm run layer -- upload --file basemap-<id>.pmtiles --file terrain.pmtiles
+npm run layer -- upload basemap-<id>.pmtiles terrain.pmtiles
 ```
 
-The upload writes `$PORTAL_DIR/tiles-manifest.json`: commit it in the portal
+The upload is recorded in `$PORTAL_DIR/layers.index.json`: commit it in the portal
 repo. The site's file addresses are made from it.
 
 > `public/tiles/` is shared by every portal on your Mac, and the terrain
@@ -396,7 +396,7 @@ A heading's id is its folder's number and name with hyphens.
 | File | What it adds | How to make it |
 | --- | --- | --- |
 | `places.json` | Towns and landmarks for the search | `{"towns": [["Name", lon, lat]], "landmarks": []}` |
-| `outlines.json` | Areas drawn as their edges (parks, watersheds) | Copy an entry from Nature Squamish's, then `python3 shared/tools/build-outlines.py`, then `npm run upload` |
+| `outlines.json` | Areas drawn as their edges (parks, watersheds) | Copy an entry from Nature Squamish's, then `python3 shared/tools/build-outlines.py`, then `npm run layer -- upload outlines/<file>.pmtiles` |
 | `ontology/` + `connections.json` | Layer roles (Life, Pressure, Protection) and the web of connections | The workbook into `ontology/`, name it in `portal.md` (`ontology:`), then `npm run ontology` ([LAYER-SPEC.md](LAYER-SPEC.md#an-ontology-optional)) |
 | `layer-descriptions.md` | The longer text behind each layer's (i), and EcoPLAN | Copy Nature Squamish's layout |
 

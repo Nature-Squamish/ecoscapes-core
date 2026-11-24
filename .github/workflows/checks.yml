@@ -1,0 +1,30 @@
+# Every push and pull request: the documentation agrees with the code, nothing
+# personal is committed (the patterns; the list of names is on maintainers'
+# machines), the example portal's files agree, and it builds.
+name: Checks
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request: {}
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet -r requirements.txt
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check:docs
+      - run: npm run check:data
+      - run: npm run build

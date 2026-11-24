@@ -2,9 +2,9 @@
 
 Which files control what the site says and shows, how to update each, and the
 format each one has to be in. For every file in the repo see `FILES.md`; for
-running the site see `README.md`.
+running the site see the [README](../README.md).
 
-All of these but the GeoTIFFs and the post media are the portal's, in
+All of these but the GeoTIFFs are the portal's, in
 `<portal>/` (or the folder `PORTAL_DIR` names). A file named on its own
 below (`layers.json`, `home.md`) is in that folder.
 
@@ -12,18 +12,18 @@ below (`layers.json`, `home.md`) is in that folder.
 
 | What | File | Read by | Written by |
 | --- | --- | --- | --- |
-| The ontology | `<portal>/ontology/SCM-EcoScapes-Ontology_v0pX.xlsx` → `<portal>/ontology/ontology.json` | Home (graph, story arcs, card tags) | the data's authors; `portal/tools/extract-ontology.py` makes the JSON |
-| The documentation | `<portal>/ontology/EcoScapes-documentation-v0pX.md` | Home ("Learn more" on every card); Map (its layer headings, via `themes.json`) | the data's authors; edit by hand |
-| The Map's layer headings | `<portal>/themes.json` | Map | `map/tools/themes-from-docs.py`, from the documentation. Don't edit by hand |
-| The map layers (GeoTIFFs) | EcoScapes-Zenodo on the Drive (`$ECOSCAPES_DATA` to point elsewhere) → `public/tiles/values/*.pmtiles` → tiles.example.org | Every map page | the data's authors; `shared/tools/layer.py` and `layer.py upload` |
-| The layer list | `<portal>/layers.json` | Map, Home, Data Sandbox | By hand, except each layer's `built` (written by `layer.py`) |
+| The ontology (optional) | The workbook `portal.md`'s `ontology:` names → `<portal>/ontology/ontology.json` | Home (graph, story arcs, card tags), layer roles | By its authors; `npm run ontology` makes the JSON |
+| The documentation (optional) | The markdown file `portal.md`'s `ontology:` names | Home ("Learn more" on every card); the map's headings | By its authors |
+| The map's headings | The data folder's folders; descriptions in `<portal>/themes.json` | Map | `npm run layer -- sync`; `npm run ontology` writes the descriptions, or by hand |
+| The map layers | A data folder of GeoTIFFs and styles → `<portal>/layers.index.json` and the bucket | Every map page | `npm run layer -- sync` |
+| Changes to layers | `<portal>/layers.json` | Map, Home, Data Sandbox | By hand |
 | The story | `<portal>/home.md` | Home | By hand, or in the Story Director (`/director/`) |
-| The area report | `<portal>/reports/biodiversity-profile.md` | `/ecoprofile/` (Area, then Make the report, on the Map) | By hand (the data authors' words; the guide is at its foot) |
+| The area report | `<portal>/reports/biodiversity-profile.md` | `/ecoprofile/` (Area, then Make the report, on the Map) | By hand (the guide is at its foot) |
 | Other stories | `<portal>/ecotour/<name>.md` | Each its own page, `/ecotour/<name>/` | In the Story Director, then a pull request |
 | Map connections | `<portal>/connections.json` | Map (the web, and short names in the search) | By hand |
 | Sandbox (i) text | `<portal>/layer-descriptions.md` | Data Sandbox | By hand |
 | Study area and "you are here" words | `<portal>/portal.md` | Map, Sandbox, `layer.py` | By hand |
-| Field posts | `<portal>/ecosite/<slug>.md` and `<portal>/media/<slug>/` | Explore | By hand (see `README.md`, "Adding a location") |
+| Field posts | `<portal>/ecosite/<slug>.md` and `<portal>/media/<slug>/` | Explore | By hand ([SITES.md](SITES.md)) |
 
 ## 2. How to update each
 
@@ -31,54 +31,28 @@ Run everything from the repo root. You'll need `brew install gdal pmtiles` and
 `pip install -r requirements.txt` (which includes `openpyxl` for the ontology).
 `npm run dev` shows changes at http://localhost:4321.
 
-### A new ontology
+### A new ontology or documentation
 
-1. Put the workbook in `<portal>/ontology/` as `SCM-EcoScapes-Ontology_v0pX.xlsx`. Remove the
-   old one or leave it: the script takes whichever name sorts last.
-2. `python3 portal/tools/extract-ontology.py` (or pass the workbook's path). It
-   rewrites `<portal>/ontology/ontology.json` and prints how many concepts and arcs it found.
-3. `npm run build`. If a `{#…}` number in `home.md` is no longer in the
-   ontology, the build stops and names the line: fix the number in `home.md`.
-4. Commit the workbook and `ontology.json`.
+1. Put the workbook and the documentation in `<portal>/ontology/`, and name
+   them in `portal.md` under `ontology:`.
+2. `npm run ontology`. It writes `ontology/ontology.json` and `themes.json`, and
+   checks every layer's concept.
+3. `npm run build`. If a card in `home.md` names a concept (`{#1.1.2}`) or a
+   heading that's gone, the build stops and names the line: fix the number, or
+   add a `doc: <heading>` line under the card.
+4. `npm run check:data` warns where a concept was renamed under a card; once
+   you've checked them, `npm run layer -- check --accept`.
+5. If you want them to follow the new text, update the Sandbox (i) paragraphs
+   in `<portal>/layer-descriptions.md`. They are copies.
+6. Commit the lot, and delete the old files.
 
-### A new documentation version
+### A new or changed map layer
 
-1. Put it in `<portal>/ontology/` as `EcoScapes-documentation-v0pX.md`.
-2. **Change `DOCS_FILE` in `portal/lib/docs.ts`** to the new name. Home reads
-   that exact name, so a new file isn't picked up until you do.
-3. `python3 map/tools/themes-from-docs.py` rewrites
-   `<portal>/themes.json`. It takes whichever documentation file
-   sorts last.
-4. If a chapter or section was renamed or renumbered, check that each layer's
-   `map.theme` / `map.subtheme` in `layers.json` still matches an id in the new
-   `themes.json`.
-5. `npm run build`. If a Home card no longer matches a documentation heading,
-   the build stops and names it: add a `doc: <heading>` line under that card in
-   `home.md`.
-6. If you want them to follow the new text, update the Sandbox (i) paragraphs
-   in `<portal>/layer-descriptions.md` too. They are copies and don't update
-   themselves.
-7. Delete the old documentation file once nothing points to it.
-
-### A new or changed map layer (GeoTIFF)
-
-1. the data's authors puts the GeoTIFF in EcoScapes-Zenodo on the Drive. Nothing is ever
-   written to that folder.
-2. Add the layer to `<portal>/layers.json`, or change its `build.source`
-   (format in section 3).
-3. `npm run build:layers -- <id>` builds just that layer (it always rebuilds).
-   With no id, it builds every layer that isn't built yet. `-- --all` rebuilds
-   everything. Files go to `public/tiles/values/`, and the layer's `built` is
-   written back into `layers.json`.
-4. Optional: add it to `connections.json` (its links), to
-   `layer-descriptions.md` (if it's in the Sandbox), to
-   `home.md` (`map: <id>` on a card), and to `portal.md` `here:` (what
-   someone standing in it is told).
-5. `npm run upload` puts what changed on the tile host. If a file was
-   *replaced*, purge tiles.example.org in the Cloudflare dashboard.
-6. `npm run check:data` checks that ids agree in every file and that every
-   file is on the host. The deploy runs this too and stops on any problem.
-7. Commit `layers.json` and `tiles-manifest.json`.
+Put its GeoTIFF and style in the data folder and sync:
+[LAYER-SPEC.md](LAYER-SPEC.md). Then, as you like, add it to `layers.json`
+(below), `connections.json` (its links), `layer-descriptions.md` (if it's in the
+Sandbox), `home.md` (`map: <id>` on a card) and `portal.md` `here:` (what someone
+standing in it is told).
 
 ### The story, and other stories
 
@@ -177,81 +151,36 @@ order headings appear in, so inserting a chapter renumbers the ones after it.
 A target suffix on a heading, such as `(Target 3)` or `(Target T11)`, is
 dropped from the theme's name.
 
-### GeoTIFFs
-
-- One band, numeric (except imagery: three bands, 8-bit RGB). Any projection GDAL can read (they come in BC Albers).
-  The script reprojects to Web Mercator at about 24 m a pixel, nearest
-  neighbour.
-- Set no data as the file's NoData value. It becomes byte 0 (transparent).
-- Classes and categories: whole-number codes (e.g. 1–18 for land cover), with
-  `"mode": true` in `build`.
-- Continuous values: anything. They are scaled to 254 steps between `lo` and
-  `hi`, and if those aren't given, between the file's own minimum and maximum.
-- A layer with years: one file per year, all named the same apart from the
-  year (`landcover_1984.tif`, `landcover_2024.tif`, …).
-- Only the part inside the study area (`limit:` in `portal.md`) is kept.
-
 ### `<portal>/layers.json`
 
-A list with one object per layer. The full types, with notes, are in
+Changes to the layers in `layers.index.json`, by id: what a style can't say.
+Every key but `id` is optional. The types, with notes, are in
 `shared/lib/layers.ts` (`LayerEntry`).
 
 ```jsonc
-{
-  "id": "land-cover",              // lowercase-with-dashes; must not clash with a basemap layer id
-  "name": "Land cover",
-  "kind": "categories",            // "categories" | "classes" | "continuous" | "imagery"
-  "credit": "TerrAdapt-Cascadia",
-  "build": {
-    "source": "1p0_Mountain-Landscapes/.../landcover_2024.tif", // path inside EcoScapes-Zenodo
-    "lo": 1, "hi": 18,             // optional: fix the range
-    "mode": true,                  // optional: classes stay whole when zoomed out
-    "scale": 11.11                 // optional: multiply values (unit conversion)
-  },
-  "labels":  [{ "value": 1, "label": "Water (open/fresh)" }],          // what codes mean
-  "colours": [[1, "#e0f4ff"], [1.000001, "#e0f4ff"], [2, "#ffffff"]],  // [value, colour] stops, blended between;
-                                                                       // two stops of one colour = a flat band
-  "legend":  [{ "colour": "#e0f4ff", "label": "Water (open/fresh)" }], // the key (required on the Map)
-  "groups":  [{ "label": "Forest", "colour": "#2a6", "of": ["..."] }],  // optional: fewer colours
-  "words":   ["forest", "wetland"],                                    // extra search words
-  "map": {                                                             // on the Map (needs map or sandbox)
-    "theme": "1-1-physiography",                                       // ids from themes.json
-    "subtheme": "1-1-3-landscape",
-    "about": "One sentence on what it shows.",
-    "opacity": 0.85
-  },
-  "sandbox": {                                                         // in the Data Sandbox
-    "name": "Ecosystem services",  // optional own name; must match its ## in layer-descriptions.md
-    "group": "Conservation opportunities",
-    "higher": "better",            // "better" | "worse"
-    "about": "One sentence.",
-    "unit": "$/ha/yr",
-    "categorical": true,           // optional
-    "absent": { "value": 0, "label": "None" },   // optional: what no data counts as
-    "scores": { "1": 1, "2": 0.5 }               // optional: starting score per category
-  },
-  "series": {                                                          // optional: years
-    "name": "Land cover",
-    "about": "What covered the ground in {year}.",
-    "years": [1984, 2024],
-    "at": [1984, 1985, 1995, 2005],   // or "step": 10
-    "build": { "source": ".../landcover_{year}.tif" }
-  },
-  "built": { "...": "written by layer.py; don't edit" }
-}
+[
+  {
+    "id": "ecosystem-services",
+    "words": ["forest", "carbon"],            // extra search words
+    "groups": [{ "label": "Forest", "colour": "#22aa66", "of": ["..."] }],   // fewer colours
+    "role": "life",                           // "life" | "pressures" | "protection", where it isn't its concept's
+    "order": 0,                               // its place in the list (0 first)
+    "hide": true,                             // leave it off the pages
+    "sandbox": {                              // put it in the Data Sandbox
+      "name": "Ecosystem services",           // optional; must match its ## in layer-descriptions.md
+      "group": "Conservation opportunities",
+      "higher": "better",                     // "better" | "worse"
+      "about": "One sentence.",
+      "unit": "$/pixel/yr",
+      "categorical": true,                    // classes scored one by one
+      "absent": { "value": 0, "label": "None" },   // what no data counts as
+      "scores": { "1": 1, "2": 0.5 }          // starting score for each class value
+    }
+  }
+]
 ```
 
-An `"imagery"` layer (the true- and false-colour satellite composites) starts
-as a three-band RGB GeoTIFF. One step comes first: the build finds 255 colours
-all its years share (a median cut) and makes each picture one band, each pixel
-its place in that palette (pure black: no data). From there it is built as
-every layer is, `mode` on as for classes, and the palette becomes the layer's
-`colours`, which the pages colour it from as they do every layer. It needs no
-`labels` or `legend` and can't go in the Sandbox.
-
-`check:data` insists that every layer has `map` or `sandbox`, has been
-built, has a `legend` and `colours` if it's on the Map, and has a file for
-every year in its series.
+`layers.index.json` is written by sync: never edit it.
 
 ### `<portal>/reports/biodiversity-profile.md`
 

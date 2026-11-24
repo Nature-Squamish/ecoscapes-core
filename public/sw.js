@@ -1,3 +1,4 @@
+// In short: The service worker: keeps pages, media and the map tiles you have looked at, so the site works offline.
 /* Hand-written service worker.
  *
  * Kept deliberately small and dependency-free. Three ideas only:

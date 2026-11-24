@@ -134,7 +134,7 @@ stable (core.json core)` and `Core commit: …, version 2.3.0`.
 ecoscapes-core/
   src/pages/           the site's addresses (Astro)
   map/                 the Map                       (/ or /map/)
-  portal/              Home, the story page, the bugs page
+  portal/              Home, the story page
   ecotour/ ecosite/ ecoprofile/ ecoplan/     the modules
   shared/              everything they share: layouts, story engine, brand, tools
   shared/tools/        layer.py (the layer tool), portal.py, release.py, the build helpers

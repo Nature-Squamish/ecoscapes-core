@@ -1,3 +1,4 @@
+// In short: Types for the values the build puts into the code (the portal folder, its tiles folder, its protected areas layer).
 /** The portal folder this build is for, from the repo (astro.config.mjs). */
 declare const __PORTAL_DIR__: string;
 declare const __TILES_FOLDER__: string;

@@ -53,7 +53,8 @@ What `npm run release` (`shared/tools/release.py`) does, in order:
 
 1. Checks it's on `main`, nothing uncommitted, up to date with GitHub, and
    that there's something since the last release.
-2. Checks the example portal (`portal check`, `layer check`) and builds it.
+2. Checks the example portal (`portal check`, `layer check`) and the
+   documentation (`check:docs`), and builds the portal.
    Anything failing stops it; nothing has changed yet.
 3. Shows the new version (and `build`, up by one) and the notes: every
    commit since the last release, by its first line. `--dry-run` stops here.
@@ -179,5 +180,5 @@ merge `hotfix` into `main`.
 
 - A release doesn't open a pull request on portals pinned to an older
   version: move them by hand.
-- No checks run on GitHub before a merge into `main`: run `npm run check`
-  and `npm run release -- patch --dry-run` first.
+- The checks on GitHub (`.github/workflows/checks.yml`) don't stop a merge: look
+  that they passed.

@@ -155,13 +155,7 @@ The layer tools are written in Python and use [GDAL](https://gdal.org).
 Found a bug, or have an idea? Please
 [open an issue](https://github.com/Nature-Squamish/ecoscapes-core/issues). If
 you'd like to change the code, start with
-[Developing](docs/DEVELOPING.md): work goes on the `dev` branch, and these
-should pass before you open a pull request:
-
-```sh
-npm run check:data    # the portal's files agree with each other
-npm run build         # the site builds
-```
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
