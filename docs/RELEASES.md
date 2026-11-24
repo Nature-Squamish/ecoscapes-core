@@ -86,7 +86,8 @@ portal, which uses more than the example does): [COMPATIBILITY.md](COMPATIBILITY
 
 The notes are the commits' first lines, so make each one say what changed for
 someone running a portal: "The map's search finds landmarks too", not "fix
-search". Before a release, `git log --oneline v2.3.0..main` shows what's
+search". Or write them yourself, in a file: `npm run release -- minor
+--notes notes.md`. Before a release, `git log --oneline v2.3.0..main` shows what's
 going out.
 
 ## Adding a portal to releases
