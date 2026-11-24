@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # In short: `npm run ontology`. For a portal that has an ontology and a
-# documentation (Nature Squamish's: the data authors' workbook and EcoScapes
-# documentation), switched on in its portal.md, makes what the site reads from
+# documentation, switched on in its portal.md, makes what the site reads from
 # them, and checks its layers' concepts against it. A portal without one has
 # nothing to do here: its layers and headings come from its data folder alone.
 """

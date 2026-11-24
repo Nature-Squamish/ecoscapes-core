@@ -389,7 +389,7 @@ const NAVY = '#0b4577', BLUE = '#1f75a6', SKY = '#88c3c7', LINE = '#d5dde3';
 
 const GOLD = '#d9a400';
 
-/** the data authors' half-circle gauge: the reading here, its target marked on the
+/** The half-circle gauge: the reading here, its target marked on the
  *  arc in gold, and how far off it is; the study area's in the words. */
 function gauge(s: number, whole: number | null, g: number | null, m: ReportMeasure, mine: boolean) {
   const r = 70, cx = 90, cy = 86;

@@ -72,7 +72,7 @@ What `build` does, for each file:
 Needs GDAL and the pmtiles CLI (brew install gdal pmtiles), numpy and Pillow,
 and Rich for its look in the terminal (plain lines without it).
 Files land in public/tiles/values/ (not committed); `upload` puts them in the
-R2 bucket behind tiles.example.org with wrangler (npx wrangler login), each
+portal's R2 bucket with wrangler (npx wrangler login), each
 under its path in public/tiles -- layers and outlines in this version's own
 folder there (v2/) -- and writes <portal>/tiles-manifest.json (path ->
 hash of its bytes). Commit the manifest: the site's addresses for the map
@@ -528,7 +528,7 @@ def start_record(a):
 
 
 # ---- The terminal ------------------------------------------------------------
-# Drawn as Claude Code draws its own, with Rich (pip install rich): an orange
+# Drawn with Rich (pip install rich): an orange
 # dot by each step, a spinner and the seconds taken while something runs, a
 # tick or a cross by each check, warnings in yellow, tables set in columns.
 # Without Rich, or written to a file or a pipe, the same words as plain lines.
@@ -547,13 +547,13 @@ try:
 except ImportError:
     CON, RICH = None, False
 
-# Claude's orange, and its spinner: a star that turns over.
+# The orange, and the spinner: a star that turns over.
 ORANGE = "#d97757"
 if RICH:
-    SPINNERS["claude"] = {"interval": 120, "frames": ["·", "✢", "✳", "✶", "✻", "✽", "✻", "✶", "✳", "✢"]}
+    SPINNERS["star"] = {"interval": 120, "frames": ["·", "✢", "✳", "✶", "✻", "✽", "✻", "✶", "✳", "✢"]}
 
     class Seconds(ProgressColumn):
-        """The time taken so far, as Claude Code shows it: (12s)."""
+        """The time taken so far: (12s)."""
         def render(self, task):
             return Text(f"({int(task.elapsed or 0)}s)", style="dim")
 
@@ -592,7 +592,7 @@ def say(text=""):
 
 
 def heading(text, aside=""):
-    """A step begun: a line to itself, after a blank one, with Claude's dot."""
+    """A step begun: a line to itself, after a blank one, with a dot."""
     if QUIET:
         return
     if not RICH:
@@ -623,7 +623,7 @@ def working(text):
         finally:
             p.update(task, description=before)
         return
-    p = Progress(SpinnerColumn("claude", style=ORANGE), TextColumn("{task.description}…", style=ORANGE, markup=False),
+    p = Progress(SpinnerColumn("star", style=ORANGE), TextColumn("{task.description}…", style=ORANGE, markup=False),
                  Seconds(), console=CON, transient=True)
     with p:
         task = p.add_task(text, total=None)
@@ -2223,7 +2223,7 @@ def year_pattern(src):
 
 
 # A layer's role on the map (<portal>/connections.json: Fellow Life,
-# Pressured By, Protected By) is its concept's role in the data authors' ontology
+# Pressured By, Protected By) is its concept's role in the ontology
 # (<portal>/ontology/ontology.json), found by the number its menu place carries
 # (3-3-4-… is concept 3.3.4), or the nearest concept above it.
 ONTOLOGY = PORTAL / "ontology/ontology.json"
@@ -2268,7 +2268,7 @@ def give_roles(entries):
             + " or the map's web leaves it out")
 
 
-# What the data authors' ontology and documentation say about a layer: its concept (the
+# What the ontology and documentation say about a layer: its concept (the
 # ontology's node, e.g. 3.3.1.1 Grizzly Bear), a name from it, a line about it
 # (the first sentence of the documentation's Context for that concept), and
 # its credit (the documentation's Metadata "Source:"). Only fills what's still

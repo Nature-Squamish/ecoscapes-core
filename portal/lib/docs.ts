@@ -57,7 +57,7 @@ function wordsOf(lines: string[]): Words {
   for (const para of lines.join('\n').split(/\n\s*\n/)) {
     const raw = para.trim();
     if (!raw) continue;
-    // The label as the data's authors writes it: ***Context:***, ***Context***: or **Context.**
+    // The label, however it's written: ***Context:***, ***Context***: or **Context.**
     const head = raw.match(/^\**\s*(Context|Relevance|Methods)\s*\**\s*[:.]\s*\**/i);
     if (head) {
       into = head[1].toLowerCase() as keyof Words;

@@ -76,6 +76,8 @@ const liveCommit = (process.env.CF_PAGES_COMMIT_SHA || git('git rev-parse origin
 // their own names (shared/modules.mjs), each only where it's on.
 const redirects = {
   '/home': '/',
+  // The bug list, now the repo's GitHub issues.
+  '/bugs': '/',
   ...(on('ecotour') && { '/stories': '/ecotour', ...movedEach('ecotour', '/stories/', '/ecotour/') }),
   ...(on('ecosite') && {
     '/posts': '/ecosite',

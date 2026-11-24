@@ -1,4 +1,4 @@
-// In short: Reads the story (<portal>/home.md) and the data authors' ontology
+// In short: Reads the story (<portal>/home.md) and the portal's ontology
 // (<portal>/ontology/ontology.json) into the steps the home page scrolls through: acts,
 // chapters, sections and stops, each tied to a concept in the ontology and
 // given the documentation's words. The reading itself is any story's

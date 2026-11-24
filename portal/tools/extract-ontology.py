@@ -1,4 +1,4 @@
-# In short: Reads the data authors' ontology workbook (SCM-EcoScapes-Ontology_*.xlsx) into
+# In short: Reads the portal's ontology workbook (.xlsx) into
 # <portal>/ontology/ontology.json, the nodes and links the home page's graph draws.
 #
 #   python3 portal/tools/extract-ontology.py [workbook]

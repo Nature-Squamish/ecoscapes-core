@@ -36,7 +36,7 @@ pano:
       landscape.
   caption: A full turn over the Cheakamus River, facing the Tantalus Range.
   # From Mt Tantalus's summit in the panorama, at its bearing from here (256,
-  # read off the pano by the maintainer). Not yet checked on site. Check it with
+  # read off the pano). Not yet checked on site. Check it with
   # /ecosite/tantalus-range-01/?aim before trusting the markers: a residual error is
   # a constant, and correcting it moves this and every bearing below together.
   north: 30.1
