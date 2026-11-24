@@ -156,7 +156,12 @@ def look(e, style):
             cols += [[prev + (1e-4 * (top - prev) if k else 0), c], [top, c]]
             prev = top
         e["colours"] = cols
-        e["legend"] = [{"colour": c, "label": named(v, l)} for v, c, l in items]
+        # Bands of one colour are one entry in the key (north, either side of
+        # 0°): the pages name a band's values by its colour.
+        key = {}
+        for v, c, l in items:
+            key.setdefault(c.lower(), {"colour": c, "labels": []})["labels"].append(named(v, l))
+        e["legend"] = [{"colour": k["colour"], "label": "; ".join(dict.fromkeys(k["labels"]))} for k in key.values()]
     elif style["draw"] == "ramp":
         e["colours"] = [[v, c] for v, c, _ in items]
         e["legend"] = [{"colour": c, "label": named(v, l)} for v, c, l in items]

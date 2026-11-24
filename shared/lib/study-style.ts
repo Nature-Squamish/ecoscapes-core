@@ -114,9 +114,11 @@ export function studyStyle(opts: { basemap: string; glyphs: string; limit: [LngL
       },
     },
     layers: [
+      // Its land cover under another id: "landcover" is a likely name for one
+      // of a portal's own layers, and two layers can't share an id.
       ...basemapLayers('protomaps', flavor, { lang: 'en' }).filter(
         (l) => l.type !== 'symbol' && !l.id.startsWith('boundaries') && l.id !== 'buildings',
-      ),
+      ).map((l) => (l.id === 'landcover' ? { ...l, id: 'base_landcover' } : l)),
       // The buildings stood up, over the roads (and the satellite) rather
       // than flat under them: their OSM height where it is tagged, which in
       // the corridor it seldom is, else 6 m, about a two-storey house. They

@@ -4,6 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { portalFile, portalRel } from '../../shared/lib/portal';
+import { portalSettings } from '../../shared/tools/portal-files.mjs';
 
 /** The words kept for one heading: the paragraphs under "Context:", "Relevance:"
  *  and (where a heading has one instead) "Methods:". What follows them -- the
@@ -19,10 +20,10 @@ export type Topic = Words & { id: string; name: string; parts: Part[] };
 /** A section (a "#" heading: Mountain Landscapes...), with its topics. */
 export type Section = Words & { id: string; name: string; topics: Topic[] };
 
-/** Where the content lives: edit this file and the page follows. */
-export const DOCS_FILE = portalRel(`ontology/${(() => {
-  // The newest of the portal's EcoScapes-documentation-v*.md; none, in a
-  // portal without an ontology.
+/** Where the content lives: the documentation portal.md's ontology: names
+ *  (docs/LAYER-SPEC.md); else the newest of the portal's
+ *  EcoScapes-documentation-v*.md; none, in a portal without an ontology. */
+export const DOCS_FILE = portalRel(portalSettings().ontology?.documentation ?? `ontology/${(() => {
   const dir = portalFile('ontology');
   const docs = existsSync(dir) ? readdirSync(dir).filter((f) => /^EcoScapes-documentation-v.*\.md$/.test(f)).sort() : [];
   return docs.at(-1) ?? 'EcoScapes-documentation-v0.md';

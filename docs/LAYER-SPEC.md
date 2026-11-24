@@ -48,7 +48,7 @@ saved beside it with the same name.
 |---|---|---|
 | Kinds of thing (land cover, ownership) | **Paletted/Unique values** | Classify, give each a colour and a **label** |
 | Ordered classes (low → very high) | **Paletted/Unique values** | as above; add the keyword `kind: classes` (below) |
-| Measurements shown in bands (elevation bands) | **Singleband pseudocolor**, interpolation **Discrete** | each band its colour and label |
+| Measurements shown in bands (elevation bands) | **Singleband pseudocolor**, interpolation **Discrete** | each band its colour and label (bands of one colour share an entry in the key) |
 | Measurements shown as a smooth ramp | **Singleband pseudocolor**, interpolation **Linear** | choose the colours (not QGIS's grey) |
 
 Every class needs a **label in words** ("Crown provincial", not "2"): it's

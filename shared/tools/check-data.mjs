@@ -72,7 +72,8 @@ for (const l of layers) {
 const onMap = new Set(layers.filter((l) => l.map).map((l) => l.id));
 
 // A map layer's id is its MapLibre layer's id too, alongside the basemap's
-// own: one called "landcover" would be the basemap's, and never draw.
+// own: one called "water" would be the basemap's, and never draw. (Its
+// "landcover" is renamed in study-style.ts, so a layer may be called that.)
 const basemapIds = new Set(
   [
     readFileSync('node_modules/@protomaps/basemaps/dist/basemaps.js', 'utf8'),
@@ -80,6 +81,7 @@ const basemapIds = new Set(
     readFileSync('shared/lib/terrain.ts', 'utf8'),
   ].flatMap((s) => [...s.matchAll(/id: ?['"]([a-z0-9_-]+)['"]/g)].map((m) => m[1])),
 );
+basemapIds.delete('landcover');
 for (const id of onMap) if (basemapIds.has(id)) say(FILE, `"${id}" is also a basemap layer's id: give the layer another`);
 
 const known = (file, id, where = '') => onMap.has(id) || say(file, `${where}"${id}" is not a layer on the map in ${FILE}`);
