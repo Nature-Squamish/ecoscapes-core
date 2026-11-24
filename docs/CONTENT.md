@@ -378,6 +378,19 @@ A `##` heading per layer, written exactly as the Sandbox names it
 `Source:` line. A heading that matches no layer stops the build. A layer
 left out just has no (i).
 
+### `<portal>/sandbox-presets.json`
+
+The Data Sandbox's examples. `op` is how the layers combine: `mean`, `and`
+(the weakest) or `or` (the strongest). With `axes`, two scores: each layer's
+`axis` is 0 (the first) or 1. A layer the Sandbox doesn't offer stops the build.
+
+```jsonc
+[{ "name": "Value × protection", "about": "One sentence.", "op": "mean",
+   "axes": ["Value", "Protection"],
+   "layers": [{ "id": "critical-habitat", "weight": 2, "axis": 0 },
+              { "id": "protected-areas", "weight": 1, "axis": 1 }] }]
+```
+
 ### `<portal>/portal.md`
 
 YAML front matter. `limit: [[w, s], [e, n]]` is the study area, which the

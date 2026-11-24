@@ -192,6 +192,7 @@ build with the setting's name rather than breaking a page.
 | `tiles` | `bucket`, `folder`, and optionally `host` (step 6) |
 | `site` | The portal's address: `https://ecoscapes-portal-<id>.pages.dev` until step 14 |
 | `data` | `source:`, the name of the folder its GeoTIFFs are in (step 8) |
+| `protected` | The id of its layer of protected areas, which reports measure against (default `protected-areas`) |
 | `modules` | Switch a module off even when its files are there: `{ ecoplan: false }` |
 | `brand: colours` | The twelve page colours. Keep `ink` readable on `bg`, `on-button` on `button`, `on-accent` on `accent` |
 | `brand: font` | A Google Fonts family name, such as `Source Sans 3` |
@@ -430,7 +431,7 @@ A module is on when its files are there:
 | EcoTours | `ecotour/<slug>.md`, one a tour | `/ecotour/` |
 | EcoSites | `ecosite/<slug>.md`, plus `ecosite/stories/<story>.md` | `/ecosite/` |
 | EcoProfiles | `reports/biodiversity-profile.md` + `targets.json` | `/ecoprofile` |
-| EcoPLAN | `layer-descriptions.md` | `/ecoplan` |
+| EcoPLAN | `layer-descriptions.md` (and its examples, `sandbox-presets.json`) | `/ecoplan` |
 | Home | `home.md`; without it, `/` is the Map | `/` |
 
 **Tours.** Copy the demo's `ecotour/the-valley.md` to start: each `##` is a

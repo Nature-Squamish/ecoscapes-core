@@ -14,7 +14,7 @@ type LngLat = [number, number];
 export type ShotOpts = { layers: Record<string, ReportLayer>; basemap: string; glyphs: string; limit: [LngLat, LngLat]; study: Shape; area: Shape };
 
 const NAVY = [11, 69, 119], GREEN = [31, 92, 52];
-const PROTECTED = 'protected-areas';
+const PROTECTED = __PROTECTED_LAYER__;
 
 /** A layer drawn over another as lines only: protected areas hatched, as the
  *  poster has them, anything else edged. pmline://<file>#hatch|edge/z/x/y */

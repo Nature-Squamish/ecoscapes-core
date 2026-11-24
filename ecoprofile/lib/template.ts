@@ -3,6 +3,7 @@
 // plain data, and lists anything wrong with it by line. Run when the site is
 // built, so a mistake stops the build where it is.
 import { parse as parseYaml } from 'yaml';
+import { paired } from './paired';
 
 /** What a target is measured by: a layer, and which of its classes count;
  *  how it is read (the share of the area in them, or the share of them that
@@ -170,10 +171,10 @@ export function classesOf(m: Measure, labels: string[]): number[] | string {
   // Both halves of a two-measure class ("Low x, high y") at the level or above.
   const want = LEVELS.indexOf(m.bothAtLeast!);
   const out: number[] = [];
-  for (const [i, l] of lower.entries()) {
-    const lv = l.match(/^(low|moderate|high)\b[^,]*,\s*(low|moderate|high)\b/);
-    if (!lv) return `"${labels[i]}" isn't two measures ("Low x, high y"), so both-at-least can't read it`;
-    if (LEVELS.indexOf(lv[1] as Level) >= want && LEVELS.indexOf(lv[2] as Level) >= want) out.push(i);
+  for (const [i, l] of labels.entries()) {
+    const p = paired(l);
+    if (!p) return `"${l}" isn't two measures ("Low x, high y" or "Low x/High y"), so both-at-least can't read it`;
+    if (p.x >= want && p.y >= want) out.push(i);
   }
   return out;
 }

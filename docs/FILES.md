@@ -279,6 +279,7 @@ Nature Squamish's portal, the fullest one; its own `README.md` lists the same.
 | `<portal>/connections.json` | Which maps link to which, and the three groups. |
 | `<portal>/themes.json` | The headings the map lists its layers under: the documentation's chapters and sections. Written by `map/tools/themes-from-docs.py`. |
 | `<portal>/places.json` | Towns, and the main mountains and lakes, with their positions: for naming places and for the map's search (read by `shared/lib/towns.ts`). |
+| `<portal>/sandbox-presets.json` | The Data Sandbox's examples. |
 | `<portal>/layer-descriptions.md` | The longer text behind each layer's (i) button in the Sandbox, from the documentation's Context. Edit this to change it. |
 | `<portal>/reports/biodiversity-profile.md` | The Biodiversity Profile Report the map makes for any area, after the data authors' EuroMAB poster: its words, the measure behind each target, and `{{tags}}` for every number, map and chart (listed at its foot). A first draft. |
 | `<portal>/home.md` | Home's story: its words, which map each part shows and the places the map flies to. It opens with the site's own four slides as an Introduction. How to write it is at the top of the file. |

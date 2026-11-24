@@ -12,6 +12,7 @@ import { sandboxLayers } from '../shared/lib/layers';
 // The longer text behind each layer's (i), kept as Markdown for the team to
 // edit: a `## Layer name` heading, paragraphs, then a `Source:` line.
 import descriptionsMd from '@portal/layer-descriptions.md?raw';
+import presets from '@portal/sandbox-presets.json';
 
 /** The Data Sandbox: the RRN demo's weighted, fuzzy scoring, on this
  *  region's own layers. Where /map/ shows each layer as it is, this page asks
@@ -51,6 +52,13 @@ function readDescriptions(md: string) {
 }
 const details = readDescriptions(descriptionsMd);
 
+// The portal's examples (<portal>/sandbox-presets.json), each layer one the
+// Sandbox offers.
+type PresetEntry = { name: string; about: string; op: 'mean' | 'and' | 'or'; axes?: [string, string]; layers: { id: string; weight: number; axis?: 0 | 1 }[] };
+for (const p of presets as PresetEntry[])
+  for (const l of p.layers)
+    if (!layersData.some((x) => x.id === l.id)) throw new Error(`${__PORTAL_DIR__}/sandbox-presets.json: "${p.name}" names ${l.id}, which is not a layer in the Data Sandbox`);
+
 const config = {
   bounds: data.bounds,
   limit: data.limit,
@@ -59,6 +67,7 @@ const config = {
   glyphs: asset('/tiles/fonts/{fontstack}/{range}.pbf'),
   logo: LOGO,
   emblem: asset('/img/ecoscapes-emblem.png'),
+  presets: presets as PresetEntry[],
   layers: layersData.map((l) => ({
     ...l,
     src: tile(l.src),
@@ -1089,7 +1098,7 @@ const config = {
     values?: Record<number, number>;
     sample: Grid;
   };
-  type Config = { bounds: [LngLat, LngLat]; limit: [LngLat, LngLat]; basemap: string; terrain: string; glyphs: string; logo: string; emblem: string; layers: Layer[] };
+  type Config = { bounds: [LngLat, LngLat]; limit: [LngLat, LngLat]; basemap: string; terrain: string; glyphs: string; logo: string; emblem: string; presets: { name: string; about: string; op: Op; axes?: [string, string]; layers: { id: string; weight: number; axis?: 0 | 1 }[] }[]; layers: Layer[] };
 
   const el = document.getElementById('map')!;
   const config: Config = JSON.parse(el.dataset.config!);
@@ -1164,77 +1173,8 @@ const config = {
     axes?: [string, string];
     items: [string, number, ('better' | 'worse')?, (0 | 1)?, [number, number]?][];
   };
-  const PRESETS: Preset[] = [
-    {
-      name: 'Strongholds',
-      about:
-        'Where habitat matters most and is best placed to last: critical habitat, in ecosystems that could recover from a fire or a clearcut, where the land itself softens a changing climate.',
-      op: 'mean',
-      items: [
-        ['critical-habitat', 2],
-        ['ecosystem-resilience', 2],
-        ['climate-buffering', 1],
-      ],
-    },
-    {
-      name: 'Climate shelter',
-      about:
-        'Where nature is most likely to hold on as the climate changes: refugia at the broad scale and the small, and land that buffers the change.',
-      op: 'mean',
-      items: [
-        ['macrorefugia', 1],
-        ['microrefugia', 1],
-        ['climate-buffering', 1],
-      ],
-    },
-    {
-      name: 'Strong on every count',
-      about:
-        'Only where critical habitat, resilient ecosystems and broad-scale climate refugia all coincide: a place scores as its weakest of the three.',
-      op: 'and',
-      items: [
-        ['critical-habitat', 1],
-        ['ecosystem-resilience', 1],
-        ['macrorefugia', 1],
-      ],
-    },
-    {
-      name: 'Nature at work',
-      about:
-        'Where the land gives the most back (clean water, carbon, flood control, as dollars a hectare a year) from ecosystems resilient enough to keep giving it.',
-      op: 'mean',
-      items: [
-        ['ecosystem-services', 2],
-        ['ecosystem-resilience', 1],
-      ],
-    },
-    {
-      name: 'Value × protection',
-      about:
-        'Two scores at once: how much a place is worth to nature (critical habitat, resilience, ecosystem services) against how well it is protected. High value with little protection is where protection would do most.',
-      op: 'mean',
-      axes: ['Value', 'Protection'],
-      items: [
-        ['critical-habitat', 2, undefined, 0],
-        ['ecosystem-resilience', 1, undefined, 0],
-        ['ecosystem-services', 1, undefined, 0],
-        ['protected-areas', 1, undefined, 1],
-      ],
-    },
-    {
-      name: 'Habitat × climate',
-      about:
-        'Two scores at once: how good the habitat is now against how well the place should shelter it as the climate changes. Good on both is habitat likely to last.',
-      op: 'mean',
-      axes: ['Habitat now', 'Climate shelter'],
-      items: [
-        ['critical-habitat', 1, undefined, 0],
-        ['ecosystem-resilience', 1, undefined, 0],
-        ['macrorefugia', 1, undefined, 1],
-        ['microrefugia', 1, undefined, 1],
-      ],
-    },
-  ];
+  const PRESETS: Preset[] = config.presets.map(({ layers, ...p }) => ({ ...p, items: layers.map((l) => [l.id, l.weight, undefined, l.axis] as Preset['items'][number]) }));
+
   let preset: string | null = null;
 
   // ---- The map -------------------------------------------------------------

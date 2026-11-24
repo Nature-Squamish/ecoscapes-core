@@ -278,6 +278,9 @@ const portal = defineCollection({
       })
       .strict()
       .optional(),
+    /** The id of the layer of protected areas, which reports measure against
+     *  and draw hatched. */
+    protected: z.string().default('protected-areas'),
     /** Where the layers' GeoTIFFs are: a name, looked up on each machine in
      *  ~/.config/ecoscapes/sources.json (shared/tools/portal.py). */
     data: z.object({ source: z.string() }).strict().optional(),

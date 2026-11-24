@@ -130,6 +130,8 @@ export default defineConfig({
       __PORTAL_DIR__: JSON.stringify(PORTAL_DIR),
       // The folder on the tile host this version's layers sit in (v2/).
       __TILES_FOLDER__: JSON.stringify(tiles.folder),
+      // The portal's protected areas layer, which reports measure against.
+      __PROTECTED_LAYER__: JSON.stringify(portalSettings().protected ?? 'protected-areas'),
     },
   },
 });

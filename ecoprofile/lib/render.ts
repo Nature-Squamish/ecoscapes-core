@@ -22,6 +22,7 @@ import { countAll, type Joint, type Sample, type Shape, type Source } from '../.
 import { barsOf, classTable, ground, pct, type ChartLayer } from '../../shared/story/chart';
 import { valueOf } from '../../shared/lib/model';
 import { esc, inline } from '../../shared/story/parse';
+import { paired } from './paired';
 import type { Block, Tag } from './template';
 
 export type ReportLayer = ChartLayer & { id: string; src: string; sample?: Sample; values?: Record<number, number> };
@@ -56,7 +57,7 @@ export type ReportMeasure = {
 /** Targets the reader set, by measure, as percentages. */
 export type Targets = Record<string, number>;
 
-const PROTECTED = 'protected-areas';
+const PROTECTED = __PROTECTED_LAYER__;
 const COMING = '<span class="r-coming">data coming</span>';
 
 /** The report for an area: `render` writes it, with the targets given (any
@@ -221,10 +222,10 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
           if (!(k < 0 ? a : a.slice(0, k)).every(built)) return `<figure class="r-map r-pending"><p>${esc(cfg.layers[a[0]]?.name ?? a[0])}: ${COMING}</p></figure>`;
           maps.push({ layers: main, over });
           // Two measures against each other: their grid (below) is the key.
-          const paired = (l: ReportLayer) => l.legend.length === 9 && l.legend.every((e) => /^(low|moderate|high)\b[^,]*,\s*(low|moderate|high)\b/i.test(e.label));
+          const nine = (l: ReportLayer) => l.legend.length === 9 && l.legend.every((e) => paired(e.label));
           const key = main
             .map((id) => cfg.layers[id])
-            .map((l) => `<div class="r-key"><b>${esc(l.name)}</b>${paired(l) ? '<span>Coloured as in the grid below.</span>' : `<ul>${l.legend.map((e) => `<li><i style="--k:${esc(e.colour)}"></i>${esc(e.label)}</li>`).join('')}</ul>`}</div>`)
+            .map((l) => `<div class="r-key"><b>${esc(l.name)}</b>${nine(l) ? '<span>Coloured as in the grid below.</span>' : `<ul>${l.legend.map((e) => `<li><i style="--k:${esc(e.colour)}"></i>${esc(e.label)}</li>`).join('')}</ul>`}</div>`)
             .join('');
           const overKey = over.length ? `<ul class="r-over">${over.map((id) => `<li class="${id === PROTECTED ? 'hatch' : 'edge'}"><i></i>${esc(cfg.layers[id].name)}</li>`).join('')}</ul>` : '';
           return `<figure class="r-map" data-map="${maps.length - 1}"><div class="r-shot"></div><figcaption>${key}${overKey}</figcaption></figure>`;
@@ -451,12 +452,11 @@ function radar(rows: { m: string; here: number | null; target: number | null }[]
  *  first measure across, low to high, the second up. */
 function grid(l: ReportLayer, c: Joint) {
   const r = barsOf({ ...l, kind: 'classes' }, l.legend, c);
-  const lv = (s: string) => ['low', 'moderate', 'high'].indexOf(s.toLowerCase());
   const cells = r.bars.map((b) => {
-    const m = b.label.match(/^(\w+)\s+([^,]+),\s*(\w+)\s+(.+)$/);
-    return m ? { x: lv(m[1]), y: lv(m[3]), xName: m[2], yName: m[4], b } : null;
+    const p = paired(b.label);
+    return p ? { ...p, b } : null;
   });
-  if (cells.some((c) => !c || c.x < 0 || c.y < 0)) return '';
+  if (cells.some((c) => !c)) return '';
   const [xName, yName] = [cells[0]!.xName, cells[0]!.yName];
   const at = (x: number, y: number) => cells.find((c) => c!.x === x && c!.y === y)!.b;
   let rows = '';

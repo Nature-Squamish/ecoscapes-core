@@ -132,11 +132,11 @@ check('"This view" counts the view', /in view/.test(await text('#key-foot')), aw
 await page.click('#scope button[data-scope="region"]');
 
 // A categorical layer, which is patchy too: protected areas.
-await page.selectOption('#criteria select[data-axis="0"]', 'protected-areas');
+await page.selectOption('#criteria select[data-axis="0"]', 'iucn-categories');
 await settle();
 const pa = '.crit:has-text("Protected areas")';
 const cats = await page.locator(`${pa} .cat`).count();
-check('protected areas lists its kinds, and "not protected"', cats === 9, `${cats} kinds`);
+check('protected areas lists its kinds, and "not protected"', cats === 8, `${cats} kinds`);
 const pBefore = await text('#pct');
 await page.locator(`${pa} .cat:has-text("II: Designated Park") button:text-is("Poor")`).click();
 await settle();

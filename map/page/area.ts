@@ -87,7 +87,7 @@ function showForReport(ask: { layers: string[]; over: string[] } | null) {
   // Two at most: three or more on and the map compares them in its circle,
   // which isn't what's asked. Protected areas first of those `over`: each
   // section's question is how much of its layer they cover.
-  const over = ask.over.filter(known).sort((a, b) => Number(b === 'protected-areas') - Number(a === 'protected-areas'));
+  const over = ask.over.filter(known).sort((a, b) => Number(b === __PROTECTED_LAYER__) - Number(a === __PROTECTED_LAYER__));
   const shown = [...ask.layers.filter(known), ...over].slice(0, 2);
   for (const id of shown) {
     setLayer(id, true);
