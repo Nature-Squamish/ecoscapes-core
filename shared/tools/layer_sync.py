@@ -235,18 +235,35 @@ def run(L, a):
     if a.dry_run:
         return L.say("  (dry run: nothing built or written)")
 
+    def write(done):
+        """The index as it stands: layers built so far, and the ones before."""
+        index = {"about": "Written by `npm run layer -- sync` from the data folder (docs/LAYER-SPEC.md). Never edit by hand.",
+                 "synced": time.strftime("%Y-%m-%d %H:%M"), "data": Path(data).name,
+                 "themes": themes({e["id"]: found[e["id"]] for e in done}),
+                 "layers": done, "files": dict(sorted(hosted.items()))}
+        index_file.write_text(json.dumps(index, ensure_ascii=False, indent=1) + "\n")
+        return index
+
+    done = []
     for e, style, prev, state in out:
         if state in ("new", "GeoTIFF changed"):
             L.build_layer(e)
             e["built"]["sources"] = {r: L.fingerprint(Path(data) / r) for _, r in L.layer_sources(e)}
+            if e["kind"] != "imagery":
+                look(e, style)
+            done.append(e)
+            # Saved after each build, so a long run stopped part way keeps what it built.
+            write(done + [p for p in before.values() if p["id"] not in {x["id"] for x in done} and p["id"] in found])
+            continue
         else:
             e["built"] = prev["built"]
             if e.get("series") and prev.get("series"):
                 e["series"]["built"] = prev["series"].get("built")
         if e["kind"] != "imagery":
             look(e, style)
-        elif state not in ("new", "GeoTIFF changed"):
+        else:
             e["colours"] = prev.get("colours")
+        done.append(e)
 
     files = [f for e, *_ in out for f in L.layer_files(e)]
     go = [f for f in files if hosted.get(L.host_key(f)) != L.digest(L.TILES / f)] if not a.no_upload else []
@@ -262,11 +279,6 @@ def run(L, a):
         else:
             L.say("  Not uploaded: the index records only what's in the bucket, so run sync again to send them.")
 
-    index = {"about": "Written by `npm run layer -- sync` from the data folder (docs/LAYER-SPEC.md). Never edit by hand.",
-             "synced": time.strftime("%Y-%m-%d %H:%M"), "data": Path(data).name,
-             "themes": themes({e["id"]: found[e["id"]] for e, *_ in out}),
-             "layers": [e for e, *_ in out],
-             "files": dict(sorted(hosted.items()))}
-    index_file.write_text(json.dumps(index, ensure_ascii=False, indent=1) + "\n")
+    index = write([e for e, *_ in out])
     L.say(f"\n  wrote {L.rel(index_file)}: {len(out)} layers, {len(index['themes'])} themes")
     L.say("  Commit it to put the layers on the map: the portal's next deploy reads it.")
