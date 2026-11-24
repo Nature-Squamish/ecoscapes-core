@@ -2,6 +2,13 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.3.1 (2026-11-23)
+
+- The example portal's satellite credit
+- The example portal on the sharper base map
+- The example portal's layers by sync, in a folder of their own; a new README; the new-portal guide's layers steps are sync; field sites have their own guide (docs/SITES.md)
+- sync sends only files this portal built: one of the same name from another portal on the same Mac (or a missing one) is built again first
+
 ## v2.3.0 (2026-11-23)
 
 - The protected areas layer is named in portal.md (protected:); the Sandbox's examples are the portal's (sandbox-presets.json); reports read two-measure classes written Low X/Med Y
