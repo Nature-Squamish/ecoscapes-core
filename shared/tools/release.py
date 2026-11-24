@@ -48,6 +48,7 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="check, build and show the notes; change nothing")
     ap.add_argument("--yes", action="store_true", help="don't ask before pushing")
     ap.add_argument("--skip-build", action="store_true", help="skip the example portal's build (the checks still run)")
+    ap.add_argument("--notes", metavar="FILE", help="the notes, written by hand (a list in markdown), instead of the commits' first lines")
     a = ap.parse_args()
 
     say("\nRelease of the EcoScapes core\n")
@@ -90,7 +91,7 @@ def main():
 
     # 3. The notes.
     today = datetime.date.today().isoformat()
-    notes = f"## {tag} ({today})\n\n" + "".join(f"- {c}\n" for c in commits) + "\n"
+    notes = f"## {tag} ({today})\n\n" + (Path(a.notes).read_text().strip() + "\n" if a.notes else "".join(f"- {c}\n" for c in commits)) + "\n"
     say(notes)
     if a.dry_run:
         say("  Dry run: nothing changed.")

@@ -12,7 +12,7 @@ const INDEX = 'layers.index.json';
 export const hasIndex = (dir = PORTAL_ABS) => existsSync(path.join(dir, INDEX));
 const readIndex = (dir) => {
   if (!hasIndex(dir) && existsSync(path.join(dir, 'layers.built.json')))
-    throw new Error(`${path.basename(dir)}: its layers are from before sync (layers.built.json). Core 3 reads layers.index.json: put its GeoTIFFs and styles in a data folder and run npm run layer -- sync (docs/LAYER-SPEC.md)`);
+    throw new Error(`${path.basename(dir)}: its layers are from before sync (layers.built.json). Since 2.4.0 the site reads layers.index.json: put its GeoTIFFs and styles in a data folder and run npm run layer -- sync (docs/LAYER-SPEC.md)`);
   return read(path.join(dir, INDEX), { layers: [], themes: [], files: {} });
 };
 
