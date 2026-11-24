@@ -244,9 +244,20 @@ def run(L, a):
         index_file.write_text(json.dumps(index, ensure_ascii=False, indent=1) + "\n")
         return index
 
+    def fetched(e):
+        """Each of a layer's GeoTIFFs read through once before it's built: in a
+        Drive folder that makes Drive for desktop fetch the whole file first,
+        rather than hand GDAL a file still on its way (read errors part way)."""
+        for _, r in L.layer_sources(e):
+            with open(Path(data) / r, "rb") as f:
+                while f.read(1 << 23):
+                    pass
+
     done = []
     for e, style, prev, state in out:
         if state in ("new", "GeoTIFF changed"):
+            with L.working(f"Fetching {e['id']}'s GeoTIFF{'s' if e.get('series') else ''}"):
+                fetched(e)
             L.build_layer(e)
             e["built"]["sources"] = {r: L.fingerprint(Path(data) / r) for _, r in L.layer_sources(e)}
             if e["kind"] != "imagery":
