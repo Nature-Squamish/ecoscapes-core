@@ -45,7 +45,7 @@ Commands that start `npm run` run **in the core's folder**, with
 | 5 | The settings and look | `portal.md`: words, brand, logo, organisation, app names, modules |
 | 6 | Cloudflare token and bucket | An API token on your Mac, an R2 bucket, `tiles:` in `portal.md` |
 | 7 | The base map | Basemap and terrain cut to the area, uploaded |
-| 8 | The layers | `layers.json` and `themes.json`, built, checked and uploaded |
+| 8 | The layers | A data folder of GeoTIFFs and styles, synced to the map (`layers.index.json`) |
 | 9 | The map's extras | Places, outlines, connections (all optional) |
 | 10 | The content | Tours, sites, Home, reports, media (each optional) |
 | 11 | Check it on your Mac | Every check passes; it looks right in dev and in a real build |
@@ -130,12 +130,13 @@ Stop it with Ctrl-C. (A dev server left running in the background takes over
 3. Take out the demo's content, keeping its settings to edit:
 
    ```sh
-   git rm -rq ecosite media ecotour/the-valley.md   # the borrowed post, its media, the demo tour
-   echo '[]' > layers.json                          # the demo's layers; yours come at step 8
-   echo '{}' > layers.built.json
-   echo '{}' > tiles-manifest.json                  # the demo's file list; yours is written at step 7
+   git rm -rq ecosite media ecotour/the-valley.md docs layers.index.json   # its site, photos, tour and layers
+   echo '[]' > layers.json
+   echo '[]' > themes.json
    git commit -qam "Start from the demo: its content out"
    ```
+
+   Keep the `README.md` as a starting point, and rewrite it for your portal.
 4. Make a `dev` branch to work on (`main` is what goes live):
 
    ```sh
@@ -151,9 +152,9 @@ export PORTAL_DIR=../ecoscapes-portal-<id>
 npm run portal -- check          # what it has, what it lacks, so which parts it gets
 ```
 
-The folder must have three files: `portal.md`, `boundaries.geojson` and
-`layers.json` (`[]` will do). Every other file is optional: without it the
-build uses a default and the module that needs it is off.
+The folder must have two files: `portal.md` and `boundaries.geojson`. Every
+other file is optional: without it the build uses a default and the module that
+needs it is off.
 
 ## 4. The area
 
@@ -191,7 +192,7 @@ build with the setting's name rather than breaking a page.
 | `bear` | The animal card on the landing: `title`, `body`, `image` (a path such as `/media/animals/bear.jpg`) |
 | `tiles` | `bucket`, `folder`, and optionally `host` (step 6) |
 | `site` | The portal's address: `https://ecoscapes-portal-<id>.pages.dev` until step 14 |
-| `data` | `source:`, the name of the folder its GeoTIFFs are in (step 8) |
+| `data` | `source:`, a name for the folder its GeoTIFFs and styles are in (step 8) |
 | `protected` | The id of its layer of protected areas, which reports measure against (default `protected-areas`) |
 | `modules` | Switch a module off even when its files are there: `{ ecoplan: false }` |
 | `brand: colours` | The twelve page colours. Keep `ink` readable on `bg`, `on-button` on `button`, `on-accent` on `accent` |
@@ -293,122 +294,102 @@ repo. The site's file addresses are made from it.
 
 ## 8. The layers
 
-### Where the GeoTIFFs are
+Each layer is a GeoTIFF and a QGIS style (`.qlr`) of the same name, in a
+numbered folder. Sync reads the folder, builds what's new, uploads it and
+writes the list the map reads. There's nothing else to write by hand.
 
-Name the data folder in `portal.md`, and say where it is on your Mac in
-`~/.config/ecoscapes/sources.json`, so a machine path never goes in a repo:
+### The data folder
+
+Make one folder for the portal's data, anywhere on your Mac or a shared drive
+(not in the repo), laid out as [LAYER-SPEC.md](LAYER-SPEC.md) says:
+
+```
+Biosphere-Data/
+  1 Land/
+    1.1 Habitat/
+      1.1.1 Wildlife/
+        bear-habitat.tif
+        bear-habitat.qlr
+```
+
+The folders become the map's menu: `1.1 Habitat` is a heading and `1.1.1
+Wildlife` a heading under it. The layer's name, description and credit come
+from the style's metadata in QGIS.
+
+Give the folder a name in `portal.md`:
 
 ```yaml
 data:
   source: Biosphere-Data
 ```
 
-```json
-{
-  "EcoScapes-Zenodo": "/path/to/EcoScapes-Zenodo",
-  "Biosphere-Data": "/path/to/Biosphere-Data"
-}
-```
-
-A GeoTIFF is found by its file name anywhere in that folder, so the folders
-inside it can be renamed freely. `$ECOSCAPES_DATA` overrides it for one run.
-(The layers app, below, can set this for you.)
-
-### The menu: `themes.json`
-
-The headings the map lists layers under, each with sub-headings:
+and say where it is on your Mac in `~/.config/ecoscapes/sources.json`, so no
+one's file path goes in a repo:
 
 ```json
-[
-  { "id": "1-habitat", "name": "Habitat", "description": "One or two sentences.",
-    "subthemes": [ { "id": "1-1-wildlife", "name": "Wildlife" } ] }
-]
+{ "Biosphere-Data": "~/path/to/Biosphere-Data" }
 ```
 
-### A layer for each GeoTIFF
+(The layers app can set this for you. `$ECOSCAPES_DATA` overrides it for one
+run.)
+
+### Sync
+
+Look first. This builds nothing, and lists each layer it finds and anything
+that isn't to the spec:
 
 ```sh
-npm run layer -- changes                     # every GeoTIFF in the folder, and which aren't layers yet
-npm run layer -- new --all --dry-run         # the entry each would get: name, kind, colours
-npm run layer -- new --all                   # add them to layers.json (asks first)
-npm run layer -- new path/to/one.tif --id my-layer --name "My layer" --kind continuous
+npm run layer -- sync --dry-run
 ```
 
-`new` takes the name, classes and colours from a QGIS style (`.qml`) and a
-lookup table beside the GeoTIFF where there is one. Then finish each entry in
-`layers.json` by hand:
-
-```json
-{
-  "id": "my-layer",
-  "name": "My layer",
-  "kind": "continuous",
-  "credit": "Who made the data",
-  "build": { "source": "my-layer.tif" },
-  "map": { "theme": "1-habitat", "subtheme": "1-1-wildlife", "about": "One sentence: what it shows." }
-}
-```
-
-- `kind` is `continuous`, `classes` or `categories`.
-- `build.source` is the GeoTIFF's file name only.
-- `theme` and `subtheme` are ids from `themes.json`.
-
-With an ontology and documentation (step 9), `npm run layer -- fill` writes
-names, abouts and credits from those instead.
-
-### Build, look, upload
-
-One layer at a time, watching every step:
+Then do it. It asks before uploading:
 
 ```sh
-npm run layer -- inspect my-layer    # the GeoTIFF's facts, and real value → stored byte, before anything is built
-npm run layer -- build my-layer      # warp to the map's grid, cut to the area, tile, pack → public/tiles/values/
-npm run layer -- verify my-layer     # the map files against the GeoTIFF
-npm run layer -- preview my-layer    # a picture, in its colours
 source ~/.config/ecoscapes/<id>.env
-npm run layer -- upload my-layer     # to the bucket (shows what will go and where, and asks first)
+npm run layer -- sync
 ```
 
-Or all together: `npm run layer -- make my-layer` (each step in turn, asking
-as it goes), `npm run build:layers` (every layer not built), `npm run upload`
-(every layer not uploaded).
+It builds only what's new or changed, sends it to the bucket, and writes
+`layers.index.json`. Commit that file: the portal's next deploy puts the layers
+on the map. `sync --no-upload` builds without sending, to look in `npm run dev`
+first.
 
-**Or in the browser: the layers app.** From the portal's own folder:
+**Or in the browser**, with the layers app, from the portal's own folder:
 
 ```sh
 cd ../ecoscapes-portal-<id>
 bash layers.sh          # opens http://localhost:4410 on this portal
 ```
 
-Pick a layer and take it through each step, with every line the tool says
-shown as it says it; it also picks the GeoTIFF folder (the line at the top)
-and shows what's changed. `layers.sh` uses the core beside the portal
-(`../ecoscapes-core`) or, if there isn't one, fetches its own into `.core/`,
-and says what's missing from your Mac (GDAL, pmtiles, the Python packages)
-before it starts. From the core's folder, `npm run layers` opens the same
-app, with every portal it can see in its list. Uploads use the token in
-`~/.config/ecoscapes/<id>.env`. Every run that changes a layer is written down
-in the portal's `layer-runs/`.
+*Look first*, then *Sync*. Its folder line, at the top, sets where the data is.
+`layers.sh` uses the core beside the portal, or fetches its own into `.core/`,
+and says what's missing from your Mac before it starts.
 
-`build` writes what it worked out (value range, histogram, file hashes) to
-`layers.built.json`: never edit that by hand. Commit `layers.json`,
-`layers.built.json` and `tiles-manifest.json` together, in the portal repo.
+**The map files are built in the core's `public/tiles/`**, which every portal on
+your Mac shares. Sync checks each file is this portal's own before sending it,
+and builds it again if another portal's layer of the same name has taken its
+place.
 
-> Built layers sit in the core's `public/tiles/values/` under their id, for
-> every portal on your Mac. If two portals have a layer with the same id cut
-> to different areas, give one of them another id.
+### Extras: `layers.json` and `themes.json`
 
-### Or borrow layers from another portal
+Both optional. `layers.json` adds what a style can't hold, by layer id:
 
 ```json
-[ { "from": "ecoscapes-portal-nature-squamish", "pick": ["land-cover", "protected-areas"] } ]
+[
+  { "id": "bear-habitat", "words": ["grizzly", "black bear"] },
+  { "id": "old-survey", "hide": true }
+]
 ```
 
-`from` is the lending portal's folder name, beside this one. Borrowed layers
-are read from the lender's bucket as they are there, so both portals must
-name the same `tiles:` bucket and folder (the build says if they don't). On
-a portal with its own Cloudflare, build the layer yourself from the same
-GeoTIFF instead.
+It can set `words` (for search), `groups`, `role`, `order`, `hide` and
+`sandbox` (a layer for EcoPLAN); [CONTENT.md](CONTENT.md) has each. `themes.json`
+gives a heading its description:
+
+```json
+[ { "id": "1-1-habitat", "name": "Habitat", "description": "One or two sentences." } ]
+```
+
+A heading's id is its folder's number and name with hyphens.
 
 ## 9. The map's extras (optional)
 
@@ -416,11 +397,12 @@ GeoTIFF instead.
 | --- | --- | --- |
 | `places.json` | Towns and landmarks for the search | `{"towns": [["Name", lon, lat]], "landmarks": []}` |
 | `outlines.json` | Areas drawn as their edges (parks, watersheds) | Copy an entry from Nature Squamish's, then `python3 shared/tools/build-outlines.py`, then `npm run upload` |
-| `ontology/` + `connections.json` | Layer roles (Life, Pressure, Protection) and the web of connections | The workbook into `ontology/`, then `python3 portal/tools/extract-ontology.py` |
+| `ontology/` + `connections.json` | Layer roles (Life, Pressure, Protection) and the web of connections | The workbook into `ontology/`, name it in `portal.md` (`ontology:`), then `npm run ontology` ([LAYER-SPEC.md](LAYER-SPEC.md#an-ontology-optional)) |
 | `layer-descriptions.md` | The longer text behind each layer's (i), and EcoPLAN | Copy Nature Squamish's layout |
 
 Without an ontology, layers are listed without roles. To give one a role,
-add `"role": "life"` (or `"pressures"`, or `"protection"`) to its entry.
+add `"role": "life"` (or `"pressures"`, or `"protection"`) to its entry in
+`layers.json`.
 
 ## 10. The content (each part optional)
 

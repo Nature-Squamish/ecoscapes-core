@@ -1,9 +1,8 @@
 ---
 # A demo portal: what a new organisation's portal starts as, and what the
-# core is tested with. Its area is a small box round the Squamish valley so
-# it can use three of Nature Squamish's openly licensed layers (their
-# tiles are already in Nature Squamish's bucket). Build it with
-#   PORTAL_DIR=portals/example npm run dev
+# core is tested with. Its area is a small box round the Squamish valley, with
+# three layers made from a small data folder (docs/LAYER-SPEC.md). See it with
+#   PORTAL_DIR=../ecoscapes-portal-demo npm run dev     (from the core's folder)
 # Everything here is made up but the data: "Example Watershed Society" is
 # not a real organisation.
 title: Squamish Valley (demo)
@@ -20,16 +19,21 @@ bear:
   body: >-
     Bears know their ground up close. Find where you are standing, and see
     what the land around you holds.
-# Where the map files are (shared/tiles.mjs): the R2 bucket upload writes
-# them to (bucket:) and the folder in it (folder:). With no host:, the site
-# serves them itself at /map-files/ (the bucket bound to its Pages project as
-# TILES); host: names a custom domain on the bucket instead. This demo's
-# layers are copies of Nature Squamish's entries (layers.json), read from
-# Nature Squamish's bucket (ecoscapes) as they are there: it builds and
-# uploads none. Your own portal names its own bucket.
+# Where the map files are (shared/tiles.mjs): the R2 bucket sync uploads them
+# to (bucket:) and this portal's folder in it (folder:). With no host:, the
+# site serves them itself at /map-files/ (the bucket bound to its Pages project
+# as TILES); host: names a custom domain on the bucket instead. This demo
+# shares Nature Squamish's bucket, in a folder of its own. Your own portal
+# names its own bucket, and needs no change to the folder.
 tiles:
   bucket: ecoscapes
-  folder: v2/
+  folder: demo/
+# Where the layers' GeoTIFFs and styles are: a name, looked up on your Mac in
+# ~/.config/ecoscapes/sources.json, so no one's folder path is in the repo.
+data:
+  source: EcoScapes-Demo-Data
+# The layer of protected areas, which reports measure against.
+protected: protected-areas
 # The portal's own address once deployed: its canonical address, and where
 # `npm run dev` reads the map files from (its /map-files/).
 site: https://ecoscapes-portal-demo.pages.dev

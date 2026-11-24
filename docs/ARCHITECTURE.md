@@ -74,10 +74,9 @@ ecoscapes-portal-<id>/
   layers.sh            opens the core's layers app on this portal, to make its layers
   portal.md            settings: the area, words, brand, modules, tiles:, site:, data:
   boundaries.geojson   the study area
-  layers.json          every data layer (what people write)
-  layers.built.json    what the layer tool worked out (never edit by hand)
-  tiles-manifest.json  every map file in the bucket, with its hash
-  themes.json          the map's menu headings
+  layers.index.json    every data layer and the menu, written by sync (never edit by hand)
+  layers.json          changes to those layers a style can't hold      (optional)
+  themes.json          descriptions for the menu's headings            (optional)
   places.json          towns and landmarks, for search            (optional)
   ecotour/             one .md a tour                              (optional: EcoTours)
   ecosite/             one .md a site, ecosite/stories/            (optional: EcoSites)
@@ -87,10 +86,9 @@ ecoscapes-portal-<id>/
   brand/               logo, map emblem                            (optional)
   media/               photos, panoramas, videos, filmed stories   (optional)
   ontology/, connections.json, outlines.json, ...                  (optional)
-  layer-runs/          a record of every layer tool run that changed a layer
 ```
 
-Only `portal.md`, `boundaries.geojson` and `layers.json` are required. The
+Only `portal.md` and `boundaries.geojson` are required. The
 core's `shared/portal-files.json` lists every file a portal can have, what it's
 for and its default; `npm run portal -- check` checks a folder against it.
 A module is on when the portal has what it needs, unless `portal.md`'s
@@ -168,7 +166,7 @@ hasn't got gets its default (`shared/tools/portal-files.mjs`).
 The map reads small byte ranges out of a few large PMTiles files: the
 basemap, the terrain, and one or more files a layer. They're made by the
 layer tool (`npm run layer`) into the core's `public/tiles/`, then uploaded to
-the portal's R2 bucket. `tiles-manifest.json` records each uploaded file's
+the portal's R2 bucket. `layers.index.json` records each uploaded file's
 hash; every address the site asks for carries a version made from it
 (`?v=…`), so a new upload is never confused with an old one in a cache.
 
@@ -240,7 +238,7 @@ of it; what portals rely on, so a release doesn't break them, is
 | --- | --- |
 | A portal's own files | That portal's repo's `main` is pushed (Cloudflare builds it at once) |
 | The core | It's released (portals on `stable`), or `core.json` is moved to it (portals pinned to a tag), or the next build (portals on `main`) |
-| A map file | It's uploaded (the bucket), then the portal's `tiles-manifest.json` is committed, so the site asks for the new version |
+| A map file | It's uploaded (the bucket), then the portal's `layers.index.json` is committed, so the site asks for the new version |
 
 ## Secrets and who can see what
 

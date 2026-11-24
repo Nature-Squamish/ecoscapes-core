@@ -33,8 +33,9 @@ git checkout main && git merge dev && git push && git checkout dev
 | Change | Do | Goes live when |
 | --- | --- | --- |
 | Words in `portal.md`, a tour, a site, `home.md` | Edit, look in dev, commit | The portal's `main` is pushed |
-| A layer's name, colours, words (`layers.json`) | Edit, commit. Nothing to build | `main` is pushed |
-| A new or changed GeoTIFF | `npm run layer -- changes`, then what it says for each (`new`, `build`, `upload`); commit `layers.json`, `layers.built.json`, `tiles-manifest.json` together | Uploaded files: at once in the bucket; the site asks for them once the manifest is committed and `main` pushed |
+| A layer's name, description, credit or colours | Change its `.qlr` in QGIS, then `npm run layer -- sync`; commit `layers.index.json` | `main` is pushed |
+| A layer's search words, role or place in the list | Edit `layers.json`, commit | `main` is pushed |
+| A new or changed GeoTIFF | Put it in the data folder ([LAYER-SPEC.md](LAYER-SPEC.md)), `npm run layer -- sync --dry-run` to look, then `npm run layer -- sync`; commit `layers.index.json` | Uploaded files: at once in the bucket; the site asks for them once the index is committed and `main` pushed |
 | Photos, a panorama, a video | Into `$PORTAL_DIR/media/` (each under 25 MB); a panorama through `ecosite/tools/prepare-pano.sh` | `main` is pushed |
 | A story's phone films | `npm run dev` in one Terminal, `npm run render:story -- <story>` in another; commit the clips | `main` is pushed |
 | The logo, colours, font | `portal.md` `brand:` and `brand/` | `main` is pushed |
@@ -95,10 +96,10 @@ tools (*Network*, filter `map-files` or `tiles`) and reload:
 | --- | --- | --- |
 | `500` with "bucket is not bound" | The Pages project has no `TILES` binding | Bind it (step 12) and *Retry deployment* |
 | `404` for every map file | The binding names the wrong bucket, or the files aren't uploaded | Check the binding; `npm run check:data` says which files the bucket hasn't got |
-| `404` for one layer | That layer isn't uploaded, or its manifest wasn't committed | `npm run layer -- upload <layer>`, commit `tiles-manifest.json`, push |
+| `404` for one layer | That layer isn't uploaded, or the index wasn't committed | `npm run layer -- sync`, commit `layers.index.json`, push |
 | `429` or `1027` errors | The worker's daily 100,000 is used up | Wait for midnight UTC, then give the tiles a domain or go to Workers Paid |
 | CORS errors (with a `host:`) | The bucket's CORS rule is missing | `npx wrangler r2 bucket cors set <bucket> --file shared/tools/r2-cors.json` |
-| An old version of a layer | The manifest wasn't committed after the upload, or a cache | Commit `tiles-manifest.json`, push; a hard reload |
+| An old version of a layer | The index wasn't committed after the sync, or a cache | Commit `layers.index.json`, push; a hard reload |
 
 **In dev, the map is empty.** The dev server says where it reads map files
 from when it starts. "public/tiles only" means `portal.md` has no `site:` (or
@@ -135,7 +136,7 @@ links redirect). Reconnect it in Cloudflare (the Pages project, *Settings*,
 
 **Cloudflare:** a Pages project and a bucket can't be moved between accounts.
 Make a new bucket on the new account and copy the files across (every file
-`tiles-manifest.json` lists, downloaded from the site's `/map-files/` and put
+`layers.index.json` lists under `files`, and the basemap and terrain, downloaded from the site's `/map-files/` and put
 with `npx wrangler r2 object put <bucket>/<key> --remote --file ...`, checking
 sizes); then a new Pages project from the same repo (step 12), its own deploy
 hook (step 13), and the domain moved last. The old site keeps running until

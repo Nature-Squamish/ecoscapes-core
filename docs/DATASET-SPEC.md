@@ -1,5 +1,9 @@
 # Dataset Spec
 
+> **Replaced by [LAYER-SPEC.md](LAYER-SPEC.md)** (November 2026): a layer is now a
+> GeoTIFF and a `.qlr`, with no row in `layers.json`. Kept for portals not yet
+> on sync.
+
 THis specification outlines how geospatial dataset destined for the EcoScapes platform should be prodiveded in order to minimise manual work. It is written for both dataset managers and those working on the development of EcoScapes.
 
 The first piece of code to touch a new dataset is layer.py (`shared/tools/layer.py`).

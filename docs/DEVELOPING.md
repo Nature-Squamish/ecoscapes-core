@@ -105,8 +105,9 @@ before changing a setting, a portal file, a file format or an address.
 - **A new `portal.md` setting** goes in its schema in `src/content.config.ts`,
   with a default, and in the demo portal's `portal.md` with a comment.
 - **Change the demo twice.** `portals/example/` in the core and the
-  `ecoscapes-portal-demo` repo are the same portal: a change to one goes in
-  the other.
+  `ecoscapes-portal-demo` repo are the same portal (but for the repo's README,
+  `core.json` and scripts): change the demo repo, then copy it with
+  `rsync -a --delete --exclude .git --exclude .core --exclude .gitignore --exclude README.md --exclude core.json --exclude build.sh --exclude layers.sh --exclude docs ../ecoscapes-portal-demo/ portals/example/`.
 - **No secrets or machine paths** in any repo: tokens in
   `~/.config/ecoscapes/<id>.env` and Cloudflare/GitHub settings; data folders
   in `~/.config/ecoscapes/sources.json`.

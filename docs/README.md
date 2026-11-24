@@ -19,8 +19,10 @@ Start with **How it works**, then go to the guide for what you're doing.
 | --- | --- |
 | [COMMANDS.md](COMMANDS.md) | Every `npm run` command and what it does |
 | [FILES.md](FILES.md) | Every file in the core and what it's for |
+| [LAYER-SPEC.md](LAYER-SPEC.md) | Preparing map layers: the folder, the GeoTIFF, the QGIS style, syncing |
 | [CONTENT.md](CONTENT.md) | Writing stories, tours and sites: the story format, cards, media |
-| [DATASET-SPEC.md](DATASET-SPEC.md) | What a GeoTIFF needs to be to become a layer |
+| [SITES.md](SITES.md) | Field sites: posts, panoramas, their stories, and working offline |
+| [DATASET-SPEC.md](DATASET-SPEC.md) | The older layer spec, before sync |
 | `shared/portal-files.json` | Every file a portal can have, what needs it, and its default |
 | `portals/example/portal.md` | Every `portal.md` setting, explained in comments |
 
