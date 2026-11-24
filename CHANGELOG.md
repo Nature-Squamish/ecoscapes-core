@@ -2,6 +2,20 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.3.0 (2026-11-23)
+
+- The protected areas layer is named in portal.md (protected:); the Sandbox's examples are the portal's (sandbox-presets.json); reports read two-measure classes written Low X/Med Y
+- sync uploads a few files at once, tries each three times, and saves the index as each lands
+- A layer may be called landcover (the base map's own is renamed); bands of one colour share a key entry; Home's documentation is the one portal.md's ontology: names
+- sync reads each GeoTIFF through before building it, so Drive for desktop has fetched it all (it can hand over a file still downloading, which GDAL reads as corrupt part way)
+- sync saves the index after each layer it builds, so a long run stopped part way keeps what it built
+- The layers app is a face on sync: Look first (sync --dry-run), Sync (asks before uploading, then writes layers.index.json), Check everything; the layers listed from the index under their headings, each with whether it's in the bucket, its picture and its accuracy check. The step-by-step buttons and run records go (layer-runs/ gives way to the index's git history)
+- sync: opens a GeoTIFF only to tell a picture (no style) by its bands, so a dry run over a Drive folder fetches nothing; a folder name's ' (1)' (Drive for desktop's mark for two folders of one name) isn't part of the heading
+- The ontology as a portal's choice: portal.md ontology: (workbook, documentation) and npm run ontology, which writes ontology/ontology.json and the map headings' descriptions (themes.json, by chapter number) and checks the layers' concepts; with it on, sync gives a layer without a concept keyword its sub-theme's; the data check warns of a concept the ontology lacks
+- Pages read a synced portal's layers.index.json: its layers, with layers.json's changes by id (sandbox, words, groups, role, hide, order), its headings (themes.json now only their descriptions), and what's in its bucket (the map files' version); a portal without an index reads layers.json as before, unchanged. layers.json optional; the data check and portal check read the index too; the old layer commands say to use sync on a synced portal
+- layer sync: a portal's data folder (GeoTIFF + .qlr in part/theme/sub-theme folders) to the map; lists what's not to the spec, builds what's new or its GeoTIFF changed, re-reads a changed style without building, uploads what the bucket hasn't got (asks), and writes <portal>/layers.index.json (layers and headings). Build makes its output folder before the area sample
+- Layer styles from QGIS: shared/tools/qlr.py reads a .qlr (name, line, credit, concept, colours, labels, opacity), says what's missing, and fills in empty metadata; docs/LAYER-SPEC.md, how to prepare a layer (a GeoTIFF and a .qlr in its part/theme/sub-theme folder)
+
 ## v2.2.3 (2026-11-20)
 
 - The version line moves to the bottom right-hand corner, smaller and without its band: Version, Build and Updated (the day the site was built); the commit rides along unseen (data-commit). README's Deploying says how portals deploy now
