@@ -9,7 +9,7 @@ title: Squamish Valley (demo)
 # What the map opens on, and the box it's cut to.
 bounds: [[-123.36, 49.62], [-122.98, 49.94]]
 limit: [[-123.40, 49.58], [-122.94, 49.98]]
-basemap: /tiles/basemap-study.pmtiles
+basemap: /tiles/basemap-study-z15.pmtiles
 intro: >-
   A demo of an EcoScapes portal: one valley, three open layers and a short
   tour. Make your own from this folder.
