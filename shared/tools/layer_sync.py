@@ -22,7 +22,9 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import qlr as Q
@@ -171,6 +173,34 @@ def look(e, style):
 
 # ---- Sync ---------------------------------------------------------------------
 
+def send(L, go, hosted, save):
+    """Files to the bucket, a few at once, each tried three times and put in
+    `hosted` as it lands, the index saved with it (so a run cut short records
+    what went up). Returns the files that didn't go."""
+    lock, failed = threading.Lock(), []
+
+    def one(f):
+        for attempt in range(3):
+            r = subprocess.run(["npx", "-y", "wrangler", "r2", "object", "put", f"{L.BUCKET}/{L.host_key(f)}", "--remote",
+                                "--file", str(L.TILES / f), "--content-type", "image/webp" if f.endswith(".webp") else "application/octet-stream",
+                                "--cache-control", "public, max-age=86400"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=L.ROOT)
+            if r.returncode == 0:
+                break
+            time.sleep(5 * (attempt + 1))
+        with lock:
+            if r.returncode == 0:
+                hosted[L.host_key(f)] = L.digest(L.TILES / f)
+                save()
+                L.say(f"  up    {L.host_key(f)}")
+            else:
+                failed.append(f)
+                L.say(f"  FAILED {L.host_key(f)}: {r.stdout.strip()[-300:]}")
+
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(one, go))
+    return failed
+
+
 def run(L, a):
     """The data folder to the map: L is the layer tool (shared/tools/layer.py)."""
     data = L.DATA
@@ -286,12 +316,9 @@ def run(L, a):
     if go:
         L.heading(f"Uploading {len(go)} file{'s' if len(go) != 1 else ''}", f"   to the bucket {L.BUCKET}, {L.TILES_AT['folder']}")
         if L.ask(f"  Upload {sum((L.TILES / f).stat().st_size for f in go) / 1e6:.0f} MB to {L.BUCKET}?", a.yes):
-            for f in go:
-                subprocess.run(["npx", "-y", "wrangler", "r2", "object", "put", f"{L.BUCKET}/{L.host_key(f)}", "--remote",
-                                "--file", str(L.TILES / f), "--content-type", "image/webp" if f.endswith(".webp") else "application/octet-stream",
-                                "--cache-control", "public, max-age=86400"], check=True, stdout=subprocess.DEVNULL, cwd=L.ROOT)
-                hosted[L.host_key(f)] = L.digest(L.TILES / f)
-                L.say(f"  up    {L.host_key(f)}")
+            failed = send(L, go, hosted, lambda: write([e for e, *_ in out]))
+            if failed:
+                L.say(f"\n  {len(failed)} of {len(go)} not sent: run sync again to send them.")
         else:
             L.say("  Not uploaded: the index records only what's in the bucket, so run sync again to send them.")
 
