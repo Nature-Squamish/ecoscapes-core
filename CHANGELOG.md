@@ -2,6 +2,13 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.5.0 (2026-11-25)
+
+- **Bug fixes:** Fixed documentation issues and type check bugs. On phones, Home's menu opens its submenus, and a link into its story (such as `/#s-1-1`) goes to that card instead of staying at the start.
+- **Home's WordPress header** (Nature Squamish only): the map portal's link in the menu opens the portal's own Map, in the same tab, and the phone menu now has the Map too. The search icon is hidden, as it did nothing there; its space is kept, so the menu lines up with the WordPress pages. Nothing to do.
+- **New, optional:** choose when search engines may list your portal. Add `search-engines: true` to `portal.md` and the first page, the Map, the tours and EcoPLAN can be found by search. Without it nothing changes: those pages ask not to be listed, as before. Tours with `listed: no`, the Director and the report are never listed; field sites always can be. How: docs/NEW-PORTAL.md, the settings table.
+- **New, optional:** a portal can open on its flagship story. Name a tour `ecotour/home.md` and it becomes the first page, at `/` and `/home`. Without one, the portal opens on the Map, as before. Phones can't play a tour, so there they're offered the Map too. If you already have a tour named `ecotour/home.md`, it becomes your first page: rename it if you don't want that. A portal with its own `home.md` is unchanged. How: docs/NEW-PORTAL.md, "Your first page".
+
 ## v2.4.1 (2026-11-25)
 
 - The releases guide says how to write a release's notes by hand: put them in a file and add `--notes` to the release command.
