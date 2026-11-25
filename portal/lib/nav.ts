@@ -1,7 +1,7 @@
 // In short: Swaps the WordPress header's Biodiversity and Connectivity menus for the
 // story's three acts (Landscapes, Biology, Connectivity), each opening onto its
-// chapters, folds Learning into Resources and drops Share. Until WordPress has the
-// same menus.
+// chapters, folds Learning into Resources, drops Share, hides the search, and points the
+// map portal's link at the Map. Until WordPress has the same menus.
 
 /** One menu: an act and its chapters, each with where it links to. */
 export type Section = { name: string; href: string; topics: { name: string; href: string }[] };
@@ -40,12 +40,25 @@ function foldLearning(html: string) {
     .replace(block('Resources'), (m) => m.replace(/<\/ul>(\s*<\/li>)$/, `${learning[k++] ?? ''}</ul>$1`));
 }
 
+/** A menu item that opens a WordPress pop-up (the search, a magnifying glass):
+ *  the pop-up and its script are WordPress's, so here it would do nothing.
+ *  Hidden, its space kept, so the other items sit where WordPress has them. */
+const POPUP = /<li\b(?=[^>]*\bpopmake-\d)/g;
+
+/** The map portal's link, sent to the Map: part of this site now, so in the
+ *  same tab, without the mark that says it leaves. */
+const toMap = (html: string, map: string) =>
+  html.replace(/<a\b([^>]*)>((?:(?!<\/a>)[\s\S])*?Map Portal)\s*(?:<i\b[^>]*><\/i>)?\s*<\/a>/g, (_, attrs: string, inner: string) =>
+    `<a${attrs.replace(/\s*target="[^"]*"/, '').replace(/href="[^"]*"/, `href="${map}"`)}>${inner}</a>`);
+
 /** The header with the acts in place of Biodiversity and Connectivity,
- *  Learning inside Resources and no Share, in both its desktop and its mobile
- *  copy. */
-export function sectionNav(html: string, sections: Section[]) {
+ *  Learning inside Resources, no Share, the search hidden, and the map portal's
+ *  link going to the Map (its address, `map`), in both its desktop and its
+ *  mobile copy. */
+export function sectionNav(html: string, sections: Section[], map: string) {
   const make = (menu: string, i: number) => (sections[i] ? remake(menu, sections[i], SHORT[i] ?? sections[i].name) : '');
-  return foldLearning(html)
+  return toMap(foldLearning(html), map)
+    .replace(POPUP, '<li aria-hidden="true" style="visibility:hidden"')
     .replace(block('Share'), '')
     .replace(block('Biodiversity'), (m) => `${make(m, 0)}\n${make(m, 1)}`)
     .replace(block('Connectivity'), (m) => make(m, 2));

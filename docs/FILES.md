@@ -69,7 +69,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `portal/StoriesPage.astro` | The list of stories, a card each: /ecotour/. |
 | `portal/lib/docs.ts` | Reads the EcoScapes documentation (the markdown file in the project root) into the levels the home page shows: sections, their topics, each topic's parts, and the data layers under each part. |
 | `portal/lib/graph.ts` | The ontology as a living constellation: every concept a dot, laid out as a radial tree (the root in the middle, the three acts round it, their parts further out), drifting gently. |
-| `portal/lib/nav.ts` | Swaps the WordPress header's Biodiversity and Connectivity menus for the story's three acts (Landscapes, Biology, Connectivity), each opening onto its chapters, folds Learning into Resources and drops Share. |
+| `portal/lib/nav.ts` | Swaps the WordPress header's Biodiversity and Connectivity menus for the story's three acts (Landscapes, Biology, Connectivity), each opening onto its chapters, folds Learning into Resources, drops Share, hides the search, and points the map portal's link at the Map. |
 | `portal/lib/story.ts` | Reads the story (&lt;portal>/home.md) and the portal's ontology (&lt;portal>/ontology/ontology.json) into the steps the home page scrolls through: acts, chapters, sections and stops, each tied to a concept in the ontology and given the documentation's words. |
 | `portal/story-page.ts` | Everything a story page does in the browser: its map, the cards and the bar, the overview, charts, closer looks, arcs and the tour. |
 | `portal/tools/extract-ontology.py` | Reads the portal's ontology workbook (.xlsx) into &lt;portal>/ontology/ontology.json, the nodes and links the home page's graph draws. |

@@ -193,6 +193,7 @@ const nav = sectionNav(
     href: `#${a.id}`,
     topics: steps.filter((s) => s.kind === 'chapter' && s.act === steps.indexOf(a)).map((c) => ({ name: c.name, href: `#${c.id}` })),
   })),
+  asset('/map/'),
 );
 /** A station's interchange tags, as on a carriage map: how many threats and
  *  ways to mitigate them the ontology connects to its concept. */
