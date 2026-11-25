@@ -280,7 +280,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
        the posts, with a way to send this one on to a computer. Not in the
        director's preview. -->
   {phoneCards && (
-    <main class="deck phone-deck" id="phone-deck" aria-label="The EcoScapes story">
+    <main class="deck phone-deck" id="phone-deck" aria-label="The EcoScapes story" data-cards={JSON.stringify(Object.fromEntries(phoneCards.map((c) => [c.step, c.id])))}>
       {phoneCards.map((c, i) => (
         <StoryCard
           id={c.id}
@@ -666,6 +666,18 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
     const mail = document.getElementById('phone-mail') as HTMLAnchorElement | null;
     const name = document.getElementById('phone-note')?.dataset.name ?? 'EcoScapes';
     if (mail) mail.href = `mailto:?subject=${encodeURIComponent(`EcoScapes: ${name}`)}&body=${encodeURIComponent(`The EcoScapes story "${name}", to open on a computer:\n\n${location.href}`)}`;
+    // Home's deck: an address in the story (/#s-1-1, the menu's links and
+    // WordPress's) goes to the filmed card told from that part.
+    const cardOf: Record<string, string> = JSON.parse(document.getElementById('phone-deck')?.dataset.cards ?? '{}');
+    const toCard = (hash: string) =>
+      document.getElementById(cardOf[hash.slice(1)] ?? '')?.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'start' });
+    toCard(location.hash);
+    addEventListener('hashchange', () => toCard(location.hash));
+    // The same link again: the address doesn't change, so it's said here.
+    document.addEventListener('click', (e) => {
+      const a = (e.target as Element).closest('a[href^="#"]');
+      if (a) toCard(a.getAttribute('href')!);
+    });
   }
 </script>
 
@@ -707,12 +719,14 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
   // Mobile: each parent's arrow opens its submenu.
   head?.querySelectorAll('#ast-mobile-header .menu-item-has-children > .menu-link').forEach((link) => {
     const item = link.parentElement!;
-    const toggle = link.querySelector('.dropdown-menu-toggle');
-    const sub = item.querySelector(':scope > .sub-menu');
-    toggle?.addEventListener('click', (e) => {
-      e.preventDefault();
+    // The arrow beside the link is the one a phone shows; the one in it is hidden there.
+    const toggle = item.querySelector(':scope > .ast-menu-toggle');
+    const sub = item.querySelector<HTMLElement>(':scope > .sub-menu');
+    toggle?.addEventListener('click', () => {
       const open = !sub?.classList.contains('toggled-on');
       sub?.classList.toggle('toggled-on', open);
+      // Shown as Astra's script does: its styles alone leave it closed.
+      if (sub) sub.style.display = open ? 'block' : '';
       item.classList.toggle('ast-submenu-expanded', open);
       toggle.setAttribute('aria-expanded', String(open));
     });
