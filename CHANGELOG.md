@@ -2,6 +2,11 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.4.1 (2026-11-25)
+
+- The releases guide says how to write a release's notes by hand: put them in a file and add `--notes` to the release command.
+- Nothing changes on any portal, and no portal has to do anything.
+
 ## v2.4.0 (2026-11-23)
 
 - Layers are made one way: sync, from a data folder of GeoTIFFs and QGIS styles. The older layer commands (`new`, `build`, `style`, `fill` and the rest), `layers.built.json`, `tiles-manifest.json` and borrowing layers are gone. Every portal in use is on sync and needs no change; a portal from before it needs one sync first (docs/LAYER-SPEC.md).
