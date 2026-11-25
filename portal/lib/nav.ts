@@ -1,7 +1,7 @@
 // In short: Swaps the WordPress header's Biodiversity and Connectivity menus for the
 // story's three acts (Landscapes, Biology, Connectivity), each opening onto its
-// chapters, folds Learning into Resources, drops Share, hides the search, and points the
-// map portal's link at the Map. Until WordPress has the same menus.
+// chapters, folds Learning into Resources, drops Share, hides the search, points the
+// map portal's link at the Map, and adds the Map to the phone menu. Until WordPress has the same menus.
 
 /** One menu: an act and its chapters, each with where it links to. */
 export type Section = { name: string; href: string; topics: { name: string; href: string }[] };
@@ -51,13 +51,22 @@ const toMap = (html: string, map: string) =>
   html.replace(/<a\b([^>]*)>((?:(?!<\/a>)[\s\S])*?Map Portal)\s*(?:<i\b[^>]*><\/i>)?\s*<\/a>/g, (_, attrs: string, inner: string) =>
     `<a${attrs.replace(/\s*target="[^"]*"/, '').replace(/href="[^"]*"/, `href="${map}"`)}>${inner}</a>`);
 
+/** The Map added at the end of the phone menu, which WordPress gives no Data
+ *  menu; not where it has a map link of its own. */
+function phoneMap(html: string, map: string) {
+  const at = html.indexOf('id="ast-mobile-header"');
+  const end = html.lastIndexOf('</ul></div></nav>');
+  if (at < 0 || end < at || html.slice(at).includes(`href="${map}"`)) return html;
+  return `${html.slice(0, end)}<li class="menu-item"><a href="${map}" class="menu-link">Map</a></li>\n${html.slice(end)}`;
+}
+
 /** The header with the acts in place of Biodiversity and Connectivity,
  *  Learning inside Resources, no Share, the search hidden, and the map portal's
  *  link going to the Map (its address, `map`), in both its desktop and its
- *  mobile copy. */
+ *  mobile copy; and the Map in the mobile one's menu. */
 export function sectionNav(html: string, sections: Section[], map: string) {
   const make = (menu: string, i: number) => (sections[i] ? remake(menu, sections[i], SHORT[i] ?? sections[i].name) : '');
-  return toMap(foldLearning(html), map)
+  return phoneMap(toMap(foldLearning(html), map), map)
     .replace(POPUP, '<li aria-hidden="true" style="visibility:hidden"')
     .replace(block('Share'), '')
     .replace(block('Biodiversity'), (m) => `${make(m, 0)}\n${make(m, 1)}`)
