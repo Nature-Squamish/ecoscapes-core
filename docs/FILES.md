@@ -65,6 +65,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | File | What it does |
 | --- | --- |
 | `portal/HomePage.astro` | The Home page: the organisation's own site header, the hero, then a living graph of the portal's ontology to step into the story, then the story itself told as you scroll -- one map behind it all, changing and flying about as each part comes up. |
+| `portal/HomeTour.astro` | / in a portal whose first page is a tour: &lt;portal>/ecotour/home.md, as its own page shows it. |
 | `portal/StoriesPage.astro` | The list of stories, a card each: /ecotour/. |
 | `portal/lib/docs.ts` | Reads the EcoScapes documentation (the markdown file in the project root) into the levels the home page shows: sections, their topics, each topic's parts, and the data layers under each part. |
 | `portal/lib/graph.ts` | The ontology as a living constellation: every concept a dot, laid out as a radial tree (the root in the middle, the three acts round it, their parts further out), drifting gently. |

@@ -268,6 +268,9 @@ const portal = defineCollection({
      *  address (PUBLIC_SITE_URL overrides it), and where `npm run dev` reads
      *  map files from when there's no tiles: host (shared/tools/dev-tiles.mjs). */
     site: z.string().regex(/^https?:\/\/[^/]+\/?$/, 'an address with no path, e.g. https://my-portal.pages.dev').optional(),
+    /** Whether search engines may list the portal's pages (SEARCHABLE in
+     *  shared/lib/portal.ts). Off until a portal is ready to be found. */
+    'search-engines': z.boolean().default(false),
     /** Where the map files are (shared/tiles.mjs): the R2 bucket, the folder
      *  in it, and optionally a custom domain on the bucket. */
     tiles: z

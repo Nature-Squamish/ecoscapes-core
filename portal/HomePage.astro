@@ -17,13 +17,13 @@ import navHtml from '@portal/header/wp-nav.html?raw';
 import bodyClass from '@portal/header/wp-body-class.txt?raw';
 import '@portal/header/wp-nav.css';
 import { readOntology, readStory, STORY_FILE, type Step } from './lib/story';
-import { HAS_HOME } from '../shared/lib/portal';
+import { HAS_HOME, SEARCHABLE } from '../shared/lib/portal';
 import { moduleHref, on, OWN_LOGO } from '../shared/lib/portal';
 import { mapStack } from '../shared/story/map-stack';
 import { sectionNav } from './lib/nav';
 import { AWAY, renderBeats, renderRail, storyModel, type Extras } from '../shared/story/render';
 import { paras as storyParas, parseStory } from '../shared/story/parse';
-import { listPostStories, listStories, type StoryFile } from '../shared/story/files';
+import { listPostStories, listStories, POST_STORIES_DIR, type StoryFile } from '../shared/story/files';
 import { mapProblems, shownOf, storyConfig, viewOf } from '../shared/story/views';
 import '../shared/story/story.css';
 // rail lab: the story bar's styles (shared/story/rail-lab.ts).
@@ -47,6 +47,9 @@ const own: StoryFile | undefined = given ?? (preview && !HAS_HOME
   : undefined);
 const ont = readOntology();
 const file = own?.file ?? STORY_FILE;
+/** Kept from search engines whatever the portal says: the director's preview, a
+ *  tour that isn't listed, and a site's story (the page it's filmed from). */
+const unlisted = preview || (own ? !own.listed || own.file.startsWith(`${POST_STORIES_DIR}/`) : false);
 /** Where a story's photos and videos are (a file named alone in its words):
  *  <portal>/media/stories/<story>/, and Home's <portal>/media/home/. */
 const media = asset(own ? `/media/stories/${own.slug}/` : '/media/home/');
@@ -259,7 +262,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
   bodyClass={`${bodyClass.trim()}${preview ? ' story-preview' : ''}${own ? ' story-page' : ''}`}
   title={own ? `${own.name} · EcoScapes` : preview ? 'Story preview' : 'EcoScapes Home'}
   description={own ? (steps.find((x) => x.text.length)?.text[0].replace(/<[^>]+>/g, '') ?? own.name) : 'Explore how our wild places are changing, and what we must do to protect them for future generations.'}
-  noindex
+  noindex={unlisted || !SEARCHABLE}
 >
   {own ? (
     <header class="story-top" id="story-top">

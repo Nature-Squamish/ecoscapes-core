@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import AnimalButton from '../shared/components/AnimalButton.astro';
 import { asset, tile } from '../shared/lib/paths';
 import { mediaFile } from '../shared/media.mjs';
-import { LOGO, moduleHref, on, portalHas } from '../shared/lib/portal';
+import { LOGO, moduleHref, on, portalHas, SEARCHABLE } from '../shared/lib/portal';
 import { LAYERS, mapLayers, yearsFile } from '../shared/lib/layers';
 import { webRoles } from '../shared/layer-roles.mjs';
 import { sampleGrid, studyArea } from '../shared/lib/study-area';
@@ -194,7 +194,7 @@ const config = {
   },
 };
 ---
-<Shell title="EcoScapes Map" description={data.intro} noindex bodyClass="map-site">
+<Shell title="EcoScapes Map" description={data.intro} noindex={!SEARCHABLE} bodyClass="map-site">
   <!-- Poppins, for the cards over the posts' and stories' pins: as a story's cards are set. -->
   <main class="map-page">
     <div class="map" id="map" data-config={JSON.stringify(config)}></div>

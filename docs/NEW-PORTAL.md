@@ -192,6 +192,7 @@ build with the setting's name rather than breaking a page.
 | `bear` | The animal card on the landing: `title`, `body`, `image` (a path such as `/media/animals/bear.jpg`) |
 | `tiles` | `bucket`, `folder`, and optionally `host` (step 6) |
 | `site` | The portal's address: `https://ecoscapes-portal-<id>.pages.dev` until step 14 |
+| `search-engines` | `true` once you want Google and others to list the portal: its first page, the Map, its tours and EcoPLAN. Left out or `false`, they're asked not to. Field sites can be listed either way; the Director, the report and tours with `listed: no` never are |
 | `data` | `source:`, a name for the folder its GeoTIFFs and styles are in (step 8) |
 | `protected` | The id of its layer of protected areas, which reports measure against (default `protected-areas`) |
 | `modules` | Switch a module off even when its files are there: `{ ecoplan: false }` |
@@ -596,6 +597,7 @@ Nothing is uploaded again. To go back, take the `host:` line out.
 - [ ] The footer's organisation, contact and licence are right.
 - [ ] The app's names are right (install it on a phone: *Add to Home Screen*).
 - [ ] `site:` is the live address.
+- [ ] `search-engines: true` is in `portal.md`, if the portal should be found by search.
 - [ ] The deploy hook is in the core (step 13): `gh secret list -R Nature-Squamish/ecoscapes-core` lists `DEPLOY_HOOK_<ID>`.
 - [ ] At least two people own their GitHub organisation; you're an
       administrator on their Cloudflare.

@@ -37,6 +37,9 @@ protected: protected-areas
 # The portal's own address once deployed: its canonical address, and where
 # `npm run dev` reads the map files from (its /map-files/).
 site: https://ecoscapes-portal-demo.pages.dev
+# Whether search engines may list its pages. Off: this is only a demo. Make
+# yours true when it's ready to be found.
+search-engines: false
 # EcoTours and EcoSites: there's no report template (so no EcoProfiles). EcoPLAN, the Data Sandbox, is switched off,
 # as one open layer is too few to plan with.
 modules: { ecoplan: false }

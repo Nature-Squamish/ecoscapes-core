@@ -7,7 +7,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import Shell from '../shared/layouts/Shell.astro';
 import PhoneGate from '../shared/components/PhoneGate.astro';
 import { asset, tile } from '../shared/lib/paths';
-import { LOGO, moduleHref, on } from '../shared/lib/portal';
+import { LOGO, moduleHref, on, SEARCHABLE } from '../shared/lib/portal';
 import { sandboxLayers } from '../shared/lib/layers';
 // The longer text behind each layer's (i), kept as Markdown for the team to
 // edit: a `## Layer name` heading, paragraphs, then a `Source:` line.
@@ -76,7 +76,7 @@ const config = {
   })),
 };
 ---
-<Shell title="EcoScapes Data Sandbox" description="Choose what matters and how much, and see where across the Sea-to-Sky fits best." noindex>
+<Shell title="EcoScapes Data Sandbox" description="Choose what matters and how much, and see where across the Sea-to-Sky fits best." noindex={!SEARCHABLE}>
   <!-- On a phone: not the tool, which needs the room, but a way to send
        yourself the link for later, and the map to look at now. iPads and
        computers never see this. -->
