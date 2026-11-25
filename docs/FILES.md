@@ -22,7 +22,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `src/pages/[ecosite]/story/[slug].astro` | /ecosite/story/&lt;name>/: a site's story over the live map, where its cards are filmed from. |
 | `src/pages/[ecotour]/[slug].astro` | /ecotour/&lt;name>/: a tour on its own page (portal/HomePage.astro). |
 | `src/pages/[ecotour]/index.astro` | /ecotour/: the list of tours (portal/StoriesPage.astro). |
-| `src/pages/index.astro` | /: Home where the portal has home.md, else the Map. |
+| `src/pages/index.astro` | /: Home where the portal has home.md, else its tour called home (ecotour/home.md), else the Map. |
 | `src/pages/manifest.webmanifest.ts` | The install-as-app manifest, made at build from the portal: its names (portal.md's app:) and the colour behind the splash screen and in the phone's bar (the brand's bg). |
 | `src/pages/map.astro` | /map/: the Map (map/MapPage.astro). |
 
@@ -228,11 +228,12 @@ In a portal's own repo, `<portal>/`. From `shared/portal-files.json`.
 | `connections.json` | connections | Where the map's web of connections starts, the links between layers, and short names for them. Each layer's role (Fellow Life, Pressured By, Protected By) is worked out from the ontology, or its own `role` in layers.json (shared/layer-roles.mjs) |
 | `ontology/ontology.json` | connections | The ontology the roles and Home's graph come from, written by `portal/tools/extract-ontology.py` |
 | `ontology/` | connections | The ontology workbook (SCM-EcoScapes-Ontology_*.xlsx) and the documentation (EcoScapes-documentation-v*.md) it is read from |
-| `home.md` | home | Home's story. Without it there's no Home, and the map is the portal's first page |
+| `home.md` | home | Home's story. Without it there's no Home, and the portal's first page is its tour called home (ecotour/home.md), or the map |
 | `header/wp-nav.html` | home | The WordPress site's header, written by `portal/tools/extract-wp-nav.py` (Nature Squamish only) |
 | `header/wp-nav.css` | home | The styles the WordPress header needs |
 | `header/wp-body-class.txt` | home | The &lt;body> classes the WordPress styles expect |
 | `ecotour/` | ecotour | The tours: one markdown file each, a page each |
+| `ecotour/home.md` | ecotour | The flagship tour: the portal's first page, at / (unless it has home.md) |
 | `ecosite/` | ecosite | The field posts: one markdown file each |
 | `ecosite/stories/` | ecosite | The stories the posts tell, named on a post's `story:` line |
 | `targets.json` | ecoprofile | The targets a report measures an area against |

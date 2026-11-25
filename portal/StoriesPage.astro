@@ -5,7 +5,7 @@ import Shell from '../shared/layouts/Shell.astro';
 import SiteFooter from '../shared/components/SiteFooter.astro';
 import ScreenNudge from '../shared/components/ScreenNudge.astro';
 import { asset } from '../shared/lib/paths';
-import { HAS_HOME, LOGO, moduleHref, on } from '../shared/lib/portal';
+import { firstPage, LOGO, moduleHref, on } from '../shared/lib/portal';
 import { listStories } from '../shared/story/files';
 import { parseStory } from '../shared/story/parse';
 
@@ -46,7 +46,7 @@ const EDGES = ['#FDD205', '#8FAD3D', '#8AC3C7'];
 
     <nav class="more" aria-label="The rest of EcoScapes">
       <a class="pill gold" href={asset('/map/')}>Open the Map</a>
-      {HAS_HOME && <a class="pill blue" href={asset('/')}>Home</a>}
+      {firstPage() !== 'map' && <a class="pill blue" href={asset('/')}>Home</a>}
       {on('ecosite') && <a class="pill blue" href={moduleHref('ecosite')}>Posts</a>}
     </nav>
   </main>

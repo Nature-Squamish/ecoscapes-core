@@ -16,10 +16,10 @@ export { portalHas, portalText } from '../tools/portal-files.mjs';
 import { portalHas } from '../tools/portal-files.mjs';
 
 /** Whether the portal has a Home: its own story at /, as Nature Squamish's
- *  does. Without one the Map is the first page. */
+ *  does. Without one, its tour called home is the first page, or the Map. */
 export const HAS_HOME = portalHas('home.md');
 
-export { MODULES, modulesOn, on } from '../modules.mjs';
+export { firstPage, MODULES, modulesOn, on } from '../modules.mjs';
 import { on } from '../modules.mjs';
 
 /** The Director, where stories are written: part of EcoTours, and there too

@@ -82,7 +82,8 @@ ecoscapes-portal-<id>/
   ecosite/             one .md a site, ecosite/stories/            (optional: EcoSites)
   reports/, targets.json                                           (optional: EcoProfiles)
   layer-descriptions.md                                            (optional: EcoPLAN)
-  home.md              a Home story at /; without it / is the Map  (optional)
+  home.md              a Home story at /; without it / is the tour
+                       ecotour/home.md, or the Map                 (optional)
   brand/               logo, map emblem                            (optional)
   media/               photos, panoramas, videos, filmed stories   (optional)
   ontology/, connections.json, outlines.json, ...                  (optional)

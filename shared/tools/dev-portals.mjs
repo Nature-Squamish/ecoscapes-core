@@ -44,7 +44,7 @@ function about(id) {
     org: s.org?.name || '',
     colours: s.brand?.colours || {},
     font: s.brand?.font || '',
-    opens: has('home.md') ? 'Home' : 'the Map',
+    opens: has('home.md') ? 'Home' : has('ecotour/home.md') && s.modules?.ecotour !== false ? 'its home tour' : 'the Map',
     header: has('header') ? 'WordPress header' : '',
     modules, tours: md('ecotour'), sites: md('ecosite'),
     layers,

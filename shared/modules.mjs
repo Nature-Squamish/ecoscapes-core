@@ -25,5 +25,13 @@ export function on(id) {
   return !m.needs || portalHas(m.needs);
 }
 
+/** The portal's first page, at /: its Home (home.md); else its tour called
+ *  home (ecotour/home.md, with EcoTours on); else the Map. */
+export function firstPage() {
+  if (portalHas('home.md')) return 'home';
+  if (on('ecotour') && portalHas('ecotour/home.md')) return 'tour';
+  return 'map';
+}
+
 /** Every module that's on, by id. */
 export const modulesOn = () => Object.fromEntries(Object.keys(MODULES).map((id) => [id, on(id)]));

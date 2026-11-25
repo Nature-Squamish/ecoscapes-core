@@ -27,7 +27,7 @@ Map. The rest are modules you can switch on or leave out.
 | --- | --- |
 | **The Map** | Every data layer, with search, a key, years to play through, 3D terrain and area measurement |
 | **Home** | A scrolling story of your landscape, told over its maps |
-| **EcoTours** | Guided stories that fly from place to place, with a built-in editor |
+| **EcoTours** | Guided stories that fly from place to place, with a built-in editor. One can be the portal's first page |
 | **EcoSites** | Pages for QR codes on posts in the field: a 360° panorama, a short story, and a way to take a repeat photo. They work offline once opened |
 | **EcoProfiles** | A report on any area someone draws on the map, measured against conservation targets |
 | **EcoPLAN** | A data sandbox: weigh layers against each other and see where fits best |

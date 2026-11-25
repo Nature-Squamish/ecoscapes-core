@@ -47,7 +47,7 @@ Commands that start `npm run` run **in the core's folder**, with
 | 7 | The base map | Basemap and terrain cut to the area, uploaded |
 | 8 | The layers | A data folder of GeoTIFFs and styles, synced to the map (`layers.index.json`) |
 | 9 | The map's extras | Places, outlines, connections (all optional) |
-| 10 | The content | Tours, sites, Home, reports, media (each optional) |
+| 10 | The content | Tours, sites, the first page, reports, media (each optional) |
 | 11 | Check it on your Mac | Every check passes; it looks right in dev and in a real build |
 | 12 | Deploy | A Cloudflare Pages project, the bucket bound as `TILES`, the site on `pages.dev` |
 | 13 | Join the releases | Its deploy hook in the core, so every core release rebuilds it |
@@ -414,12 +414,21 @@ A module is on when its files are there:
 | EcoSites | `ecosite/<slug>.md`, plus `ecosite/stories/<story>.md` | `/ecosite/` |
 | EcoProfiles | `reports/biodiversity-profile.md` + `targets.json` | `/ecoprofile` |
 | EcoPLAN | `layer-descriptions.md` (and its examples, `sandbox-presets.json`) | `/ecoplan` |
-| Home | `home.md`; without it, `/` is the Map | `/` |
+| First page | `ecotour/home.md`, a tour; without it, `/` is the Map | `/` |
 
 **Tours.** Copy the demo's `ecotour/the-valley.md` to start: each `##` is a
 card, with `map:` (a layer id) and `at:` (lon, lat, zoom). Or write it in the
 Story Director at http://localhost:4321/director/ in dev, beside the story as
 readers see it. [CONTENT.md](CONTENT.md) has the whole story format.
+
+**Your first page.** Name one tour `ecotour/home.md` and the portal opens on
+it: `/` (and `/home`) shows it, as well as its own address, `/ecotour/home/`.
+Its photos and videos go in `media/stories/home/`. Without one, the portal
+opens on the Map. Phones can't show a tour, so there it offers the Map instead.
+Put it in `ecotour/`, not beside `portal.md`: a `home.md` there is Nature
+Squamish's kind of Home, which is used before the tour and, without an ontology,
+stops the build. `npm run portal -- check` says what the portal opens on. In
+dev, restart `npm run dev` after adding or removing it.
 
 **Media.** Photos, panoramas and videos go in `$PORTAL_DIR/media/`, served at
 `/media/`: a post's in `media/<post>/`, a story's in `media/stories/<story>/`.
@@ -580,6 +589,7 @@ Nothing is uploaded again. To go back, take the `host:` line out.
 ## 15. Go live: the checklist
 
 - [ ] `npm run check:data` passes with no warnings.
+- [ ] `/` opens on what you meant it to: your `ecotour/home.md`, or the Map.
 - [ ] Every page looks right on a laptop and a phone: the Map with several
       layers, each tour from first card to last, each site, the report (if
       on), EcoPLAN (if on).

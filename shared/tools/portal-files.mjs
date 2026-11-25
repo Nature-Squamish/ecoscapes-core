@@ -9,6 +9,7 @@ import path from 'node:path';
 import { PORTAL_DIR, portalPath } from '../portal-dir.mjs';
 import list from '../portal-files.json' with { type: 'json' };
 import { hasIndex, readThemes } from '../layers-file.mjs';
+import { firstPage } from '../modules.mjs';
 
 /** The core: where the build runs from, as for PORTAL_DIR. Not this file's
  *  own folder, which moves when the build bundles it. */
@@ -52,6 +53,9 @@ const missing = (file) => {
   return `${PORTAL_DIR}/${file} is missing, ${why}${entry ? ` (${entry.what})` : ''}`;
 };
 
+/** The page behind each kind of first page. */
+const FIRST_PAGES = { home: 'portal/HomePage.astro', tour: 'portal/HomeTour.astro', map: 'map/MapPage.astro' };
+
 // The default's own address: the file's name in hex, and the import's query,
 // so no plugin that goes by file endings (JSON, CSS, markdown) takes it.
 const DEFAULT = '\0portal-default:';
@@ -71,10 +75,10 @@ export default function portalFiles() {
       if (lacking.length) this.error(`${lacking.map(missing).join('; ')}. See npm run portal -- check`);
     },
     resolveId(source) {
-      // The portal's first page, at /: Home where it has one (home.md), else
-      // the Map. Chosen here so the page at / imports only the one, and
-      // carries only its styles.
-      if (source === '@portal-first-page') return path.resolve(portalHas('home.md') ? 'portal/HomePage.astro' : 'map/MapPage.astro');
+      // The portal's first page, at / (firstPage() in shared/modules.mjs).
+      // Chosen here so the page at / imports only the one, and carries only
+      // its styles.
+      if (source === '@portal-first-page') return path.resolve(FIRST_PAGES[firstPage()]);
       if (!source.startsWith('@portal/')) return null;
       const [file, query] = source.slice('@portal/'.length).split('?');
       // A synced portal's headings come from its index (shared/layers-file.mjs).

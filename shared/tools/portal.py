@@ -124,7 +124,8 @@ def check(portal: Path) -> int:
         ("EcoProfiles", mod("ecoprofile", has.get("reports/biodiversity-profile.md"))),
         ("EcoPLAN", mod("ecoplan", True)),
     ]
-    first = "Home" if has.get("home.md") else "the Map"
+    tour = mod("ecotour", has.get("ecotour/home.md"))
+    first = "Home" if has.get("home.md") else "its home tour" if tour else "the Map"
     print(f"\n  Opens on {first}. Has: {', '.join(p for p, on in parts if on and p != 'Home at /')}.")
     off = [p for p, on in parts if not on and p != "Home at /"]
     if off:

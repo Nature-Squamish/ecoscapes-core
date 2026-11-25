@@ -1,0 +1,12 @@
+---
+// In short: / in a portal whose first page is a tour: <portal>/ecotour/home.md, as its own page shows it.
+// The tour called home, at / (shared/modules.mjs firstPage()), the same page
+// as its own address, /ecotour/home/.
+import HomePage from './HomePage.astro';
+import { listStories } from '../shared/story/files';
+
+const story = listStories().find((s) => s.slug === 'home');
+if (!story) throw new Error(`${__PORTAL_DIR__}/ecotour/home.md is missing`);
+---
+
+<HomePage story={story} first />

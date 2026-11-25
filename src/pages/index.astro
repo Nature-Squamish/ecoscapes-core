@@ -1,10 +1,11 @@
 ---
-// In short: /: Home where the portal has home.md, else the Map.
+// In short: /: Home where the portal has home.md, else its tour called home (ecotour/home.md), else the Map.
 // `/`, the portal's first page. Where the portal has a Home (home.md, as
 // Nature Squamish does), that: the story of the landscape told as you scroll,
-// under the WordPress site's nav (portal/HomePage.astro). Otherwise the Map
+// under the WordPress site's nav (portal/HomePage.astro). Otherwise its tour
+// called home (ecotour/home.md; portal/HomeTour.astro), or the Map
 // (map/MapPage.astro). Which is chosen at build time
-// (shared/tools/portal-files.mjs). Also the page an installed app opens on
+// (firstPage() in shared/modules.mjs). Also the page an installed app opens on
 // (public/manifest.webmanifest) and the one kept for offline (public/sw.js).
 // The old /home/ address redirects here (astro.config.mjs).
 import FirstPage from '@portal-first-page';

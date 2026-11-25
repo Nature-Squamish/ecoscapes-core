@@ -26,7 +26,7 @@ core is [DEVELOPING.md](DEVELOPING.md).
 | **Story, tour and site files** | [CONTENT.md](CONTENT.md), `shared/story/parse.ts`, the `locations` schema in `src/content.config.ts` | The markdown format: headings, card settings, `{#id}` tags, frontmatter fields |
 | **Media** | `shared/media.mjs` | `<portal>/media/` served at `/media/`, at the same paths |
 | **Map files** | `shared/tiles.mjs`, `shared/lib/paths.ts`, `shared/tools/layer.py upload` | Where each file sits in the bucket (`<folder>/values/`, `<folder>/outlines/`, basemap and terrain at the top), `/map-files/`, the `TILES` binding |
-| **Addresses** | `src/pages/`, `astro.config.mjs` (redirects) | `/`, `/map/`, `/ecotour/<name>/`, `/ecosite/<slug>/`, `/ecoprofile/#area=…`, `/ecoplan/`: printed on QR codes and shared in links |
+| **Addresses** | `src/pages/`, `shared/modules.mjs` (what `/` is), `astro.config.mjs` (redirects) | `/` (`home.md`, else `ecotour/home.md`, else the Map), `/map/`, `/ecotour/<name>/`, `/ecosite/<slug>/`, `/ecoprofile/#area=…`, `/ecoplan/`: printed on QR codes and shared in links |
 | **The build** | `build.sh` (in each portal), `package.json` | `npm ci`, `npm run check:data`, `npm run build` with `PORTAL_DIR`; output in `dist/`; `requirements.txt` for the check |
 | **The tools' commands** | `package.json`, [COMMANDS.md](COMMANDS.md) | `npm run layer -- <step>`, `npm run portal -- check`, and their options, as the guides tell people to type them |
 

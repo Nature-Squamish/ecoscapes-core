@@ -17,9 +17,10 @@ below (`layers.json`, `home.md`) is in that folder.
 | The map's headings | The data folder's folders; descriptions in `<portal>/themes.json` | Map | `npm run layer -- sync`; `npm run ontology` writes the descriptions, or by hand |
 | The map layers | A data folder of GeoTIFFs and styles → `<portal>/layers.index.json` and the bucket | Every map page | `npm run layer -- sync` |
 | Changes to layers | `<portal>/layers.json` | Map, Home, Data Sandbox | By hand |
-| The story | `<portal>/home.md` | Home | By hand, or in the Story Director (`/director/`) |
+| Home's story (needs an ontology) | `<portal>/home.md` | Home, at `/` | By hand, or in the Story Director (`/director/`) |
 | The area report | `<portal>/reports/biodiversity-profile.md` | `/ecoprofile/` (Area, then Make the report, on the Map) | By hand (the guide is at its foot) |
 | Other stories | `<portal>/ecotour/<name>.md` | Each its own page, `/ecotour/<name>/` | In the Story Director, then a pull request |
+| The flagship story (optional) | `<portal>/ecotour/home.md` | `/`, in a portal without its own `home.md` (else the Map is there), and `/ecotour/home/` | As any other story |
 | Map connections | `<portal>/connections.json` | Map (the web, and short names in the search) | By hand |
 | Sandbox (i) text | `<portal>/layer-descriptions.md` | Data Sandbox | By hand |
 | Study area and "you are here" words | `<portal>/portal.md` | Map, Sandbox, `layer.py` | By hand |
@@ -80,6 +81,9 @@ in. Work is kept in the browser as it's written; Download gives the file.
   `/ecotour/<file name>/`: the story over its map with just the logo above
   it, no ontology needed. Its name is the `title:` line at the top, which the
   director writes on download. `ecotour/wildlife-corridors.md` is an example.
+  The one named `ecotour/home.md` is also the portal's first page, at `/`, in a
+  portal without its own `home.md` (the director's download is named after the
+  story's title: rename it).
   Every story has a card on the list at `/ecotour/`, unless a `listed: no`
   line sits above its first heading (its page stays up, for those sent it).
   For a pin on the Map, with a card that floats open over it, add above the

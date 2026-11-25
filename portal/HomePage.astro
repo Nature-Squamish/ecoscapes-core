@@ -36,8 +36,10 @@ import StoryCard from '../ecosite/components/StoryCard.astro';
  *  place of Home's own (drawn in the browser), straight into it, every layer
  *  to hand. Given a story file (`story`, from <portal>/ecotour/ or <portal>/ecosite/stories/), that story on its
  *  own page: no nav, welcome or graph, just the logo over it, and
- *  none of what Home has from the ontology and documentation. */
-const { preview = false, story: given } = Astro.props as { preview?: boolean; story?: StoryFile };
+ *  none of what Home has from the ontology and documentation. `first`: that
+ *  story is the portal's first page (portal/HomeTour.astro), so a phone, which
+ *  can't show it, is offered the Map too. */
+const { preview = false, story: given, first = false } = Astro.props as { preview?: boolean; story?: StoryFile; first?: boolean };
 /** In a portal without a Home, the director's preview starts from a story of
  *  one card, as a new story does: the draft it is sent replaces it. */
 const own: StoryFile | undefined = given ?? (preview && !HAS_HOME
@@ -298,7 +300,8 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
       <p>This story is told over a live map, with a lot of data behind it: too much for a phone. Open it on a laptop or desktop to explore it properly.</p>
       <p>On your phone, try our mobile stories: short, made for a small screen.</p>
       <div class="pn-actions">
-        {on('ecosite') && <a class="button gold" href={moduleHref('ecosite')}>Mobile stories</a>}
+        {first && <a class="button gold" href={asset('/map/')}>Open the Map</a>}
+        {on('ecosite') && <a class={`button ${first ? 'blue' : 'gold'}`} href={moduleHref('ecosite')}>Mobile stories</a>}
         <a class="button blue" id="phone-mail" href="mailto:">Email me a link</a>
       </div>
       <p class="pn-small">Email me a link opens your mail app with this story's address in it, ready to send to yourself.</p>

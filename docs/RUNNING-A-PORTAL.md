@@ -33,6 +33,7 @@ git checkout main && git merge dev && git push && git checkout dev
 | Change | Do | Goes live when |
 | --- | --- | --- |
 | Words in `portal.md`, a tour, a site, `home.md` | Edit, look in dev, commit | The portal's `main` is pushed |
+| Which page `/` opens on | Name a tour `ecotour/home.md` to open on it; rename or remove it to open on the Map. A tour's old name stops being its address, so say if it's been shared. Its media moves too: `media/stories/<old name>/` to `media/stories/home/` | `main` is pushed |
 | A layer's name, description, credit or colours | Change its `.qlr` in QGIS, then `npm run layer -- sync`; commit `layers.index.json` | `main` is pushed |
 | A layer's search words, role or place in the list | Edit `layers.json`, commit | `main` is pushed |
 | A new or changed GeoTIFF | Put it in the data folder ([LAYER-SPEC.md](LAYER-SPEC.md)), `npm run layer -- sync --dry-run` to look, then `npm run layer -- sync`; commit `layers.index.json` | Uploaded files: at once in the bucket; the site asks for them once the index is committed and `main` pushed |

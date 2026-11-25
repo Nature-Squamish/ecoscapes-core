@@ -78,7 +78,7 @@
     },
     "home.md": {
       "need": "home",
-      "what": "Home's story. Without it there's no Home, and the map is the portal's first page"
+      "what": "Home's story. Without it there's no Home, and the portal's first page is its tour called home (ecotour/home.md), or the map"
     },
     "header/wp-nav.html": {
       "need": "home",
@@ -99,6 +99,10 @@
       "need": "ecotour",
       "what": "The tours: one markdown file each, a page each",
       "folder": true
+    },
+    "ecotour/home.md": {
+      "need": "ecotour",
+      "what": "The flagship tour: the portal's first page, at / (unless it has home.md)"
     },
     "ecosite/": {
       "need": "ecosite",
