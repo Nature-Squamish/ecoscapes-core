@@ -1,4 +1,3 @@
-/// <reference lib="webworker" />
 // In short: Colours the map's data tiles in the background.
 /** Colours the map's value tiles, off the main thread.
  *
@@ -13,6 +12,10 @@
  *
  *  Tables are kept here by name, so each is sent once. */
 import { grey } from './grey';
+
+// The worker's own, said here: the "webworker" types would take the place of
+// the page's (addEventListener, for one) in every file.
+declare function postMessage(message: unknown, transfer?: Transferable[]): void;
 
 type Ask = { id: number; data: ArrayBuffer; key: string; table?: Uint8ClampedArray };
 
@@ -36,8 +39,8 @@ self.onmessage = async (e: MessageEvent<Ask>) => {
       px[j + 3] = t[k + 3];
     }
     const pixels = px.buffer as ArrayBuffer;
-    (self as DedicatedWorkerGlobalScope).postMessage({ id, pixels, width: side, height: side }, [pixels]);
+    postMessage({ id, pixels, width: side, height: side }, [pixels]);
   } catch (err) {
-    (self as DedicatedWorkerGlobalScope).postMessage({ id, error: String(err) });
+    postMessage({ id, error: String(err) });
   }
 };

@@ -11,7 +11,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | File | What it does |
 | --- | --- |
 | `src/content.config.ts` | The rulebook for the words files. |
-| `src/env.d.ts` | Types for the values the build puts into the code (the portal folder, its tiles folder, its protected areas layer). |
+| `src/env.d.ts` | Types for the values the build puts into the code (the portal folder, its tiles folder, its protected areas layer), and for the portal files it may fill in. |
 | `src/pages/[director]/index.astro` | /director/: the Story Director (director/DirectorPage.astro). |
 | `src/pages/[director]/preview.astro` | /director/preview/: the story being written, drawn by portal/HomePage.astro. |
 | `src/pages/[ecoplan].astro` | /ecoplan/: the Data Sandbox (ecoplan/SandboxPage.astro). |

@@ -57,6 +57,7 @@ const tilesVersion = createHash('sha256').update(JSON.stringify(hostedFiles())).
 // The commit this build was made from, for the version line at the top of every
 // page (shared/layouts/Shell.astro). Cloudflare Pages names it in the env; a
 // local build falls back to what main points at, then to the checkout.
+/** @param {string} cmd */
 const git = (cmd) => { try { return execSync(cmd, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return ''; } };
 const liveCommit = (process.env.CF_PAGES_COMMIT_SHA || git('git rev-parse origin/main') || git('git rev-parse HEAD') || 'unknown').slice(0, 7);
 

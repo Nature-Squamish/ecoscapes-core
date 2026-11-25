@@ -1,4 +1,3 @@
-/// <reference lib="webworker" />
 // In short: Downloads and unpacks the map's data tiles in the background so panning
 // stays smooth.
 /** Fetches and decodes the Data Sandbox's value tiles, off the main thread.
@@ -14,6 +13,10 @@
  *  a second fetch. */
 import { PMTiles } from 'pmtiles';
 import { grey } from './grey';
+
+// The worker's own, said here: the "webworker" types would take the place of
+// the page's (addEventListener, for one) in every file.
+declare function postMessage(message: unknown, transfer?: Transferable[]): void;
 
 export const TILE = 256;
 

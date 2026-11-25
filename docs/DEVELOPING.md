@@ -78,8 +78,7 @@ cd ../ecoscapes-portal-nature-squamish && CORE_DIR=../ecoscapes-core bash build.
 ```
 
 The last builds a real portal with your core exactly as Cloudflare would.
-`npm run check`'s type check had 37 errors on 20 Nov 2026, all older than the
-two-repo setup: don't add to them.
+`npm run check`'s type check has no errors: keep it that way.
 
 To see a real portal's preview built with your work before a release, push
 `main`: every portal with `"preview": "main"` builds its next preview with it

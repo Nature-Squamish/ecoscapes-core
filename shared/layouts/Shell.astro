@@ -119,7 +119,7 @@ if (!g.__brandWarned) {
             // loaded, so it tells the worker rather than the worker guessing at
             // build-hashed filenames.
             const seen = new Set();
-            const report = (entries) => {
+            const report = (entries: PerformanceEntry[]) => {
               const urls = [];
               for (const entry of entries) {
                 const url = new URL(entry.name, location.href);

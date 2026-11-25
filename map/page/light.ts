@@ -76,12 +76,18 @@ const usualPaint = () => ({
 }) as const;
 /** The relief's own paint, as terrain.ts set it, for when the sun goes. */
 let reliefPaint: Record<string, unknown> | undefined;
+/** A paint property's name, as MapLibre lists them. */
+type PaintName = Parameters<typeof map.setPaintProperty>[1];
+/** Sets each of a layer's paint properties. */
+const setPaint = (id: string, paint: Record<string, unknown>) => {
+  for (const [k, v] of Object.entries(paint)) map.setPaintProperty(id, k as PaintName, v as never);
+};
 export function addLight() {
   if (!map.getSource('relief') || map.getLayer('light')) return;
-  reliefPaint = Object.fromEntries(Object.keys(usualPaint()).map((k) => [k, map.getPaintProperty('relief', k)]));
+  reliefPaint = Object.fromEntries(Object.keys(usualPaint()).map((k) => [k, map.getPaintProperty('relief', k as PaintName)]));
   map.addLayer({ id: 'light', type: 'hillshade', source: 'relief', layout: { visibility: 'none' }, paint: usualPaint() }, firstRoad);
   // The last light on the peaks, under the shading: only with the sun out.
-  map.addLayer({ id: 'glow', type: 'color-relief', source: 'relief', layout: { visibility: 'none' }, paint: { 'color-relief-color': 'rgba(0, 0, 0, 0)' } }, 'light');
+  map.addLayer({ id: 'glow', type: 'color-relief', source: 'relief', layout: { visibility: 'none' }, paint: { 'color-relief-color': ['interpolate', ['linear'], ['elevation'], 0, 'rgba(0, 0, 0, 0)', 1, 'rgba(0, 0, 0, 0)'] } }, 'light');
   syncLight();
 }
 /** Over the layers only while there are layers to light -- or while the
@@ -197,7 +203,7 @@ function lightBySun() {
   for (const [id, over] of [['relief', false], ['light', true]] as const) {
     if (!map.getLayer(id)) continue;
     const paint = { ...sunLook(alt, az, over), 'hillshade-illumination-direction': az };
-    for (const [k, v] of Object.entries(paint)) map.setPaintProperty(id, k, v);
+    setPaint(id, paint);
   }
   if (map.getLayer('glow')) {
     const { glow, glowLine } = lookAt(alt);
@@ -232,8 +238,8 @@ function openSun(open: boolean) {
   }
   // Back to the usual light.
   const usual = { 'hillshade-illumination-anchor': 'viewport', 'hillshade-illumination-altitude': 45 };
-  if (map.getLayer('relief') && reliefPaint) for (const [k, v] of Object.entries({ ...reliefPaint, ...usual })) map.setPaintProperty('relief', k, v);
-  if (map.getLayer('light')) for (const [k, v] of Object.entries({ ...usualPaint(), ...usual })) map.setPaintProperty('light', k, v);
+  if (map.getLayer('relief') && reliefPaint) setPaint('relief', { ...reliefPaint, ...usual });
+  if (map.getLayer('light')) setPaint('light', { ...usualPaint(), ...usual });
   lightChanged?.();
 }
 // Played: the day goes by, round through midnight on the same date, at
@@ -274,7 +280,7 @@ sunBar.querySelector('.sun-close')!.addEventListener('click', () => openSun(fals
 document.addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement;
   if (e.metaKey || e.ctrlKey || e.altKey || t.closest('input:not([type="range"]), textarea, select, [contenteditable]')) return;
-  if (e.key === 'l' || e.key === 'L') openSun(sunBar.hidden);
+  if (e.key === 'l' || e.key === 'L') openSun(!!sunBar.hidden);
   else if (e.key === 'Escape' && !sunBar.hidden) openSun(false);
 });
 // T: everything pinned to the map put away, and back -- the dots, the pins
@@ -426,7 +432,7 @@ if (new URLSearchParams(location.search).has('sun-light')) {
     } catch {}
     show();
     if (!sunBar.hidden) lightBySun();
-    else if (map.getLayer('light')) for (const [k, v] of Object.entries(usualPaint())) map.setPaintProperty('light', k, v);
+    else if (map.getLayer('light')) setPaint('light', usualPaint());
   };
   panel.addEventListener('input', (e) => {
     const i = e.target as HTMLInputElement;

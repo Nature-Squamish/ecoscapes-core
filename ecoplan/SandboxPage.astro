@@ -1812,7 +1812,7 @@ const config = {
   palBtn.addEventListener('click', () => {
     // One menu out at a time: they open into the same space.
     if (palMenu.hidden) closeOthers();
-    showPalettes(palMenu.hidden);
+    showPalettes(!!palMenu.hidden);
   });
   palMenu.addEventListener('click', (e) => {
     const flip = (e.target as HTMLElement).closest<HTMLElement>('[data-invert]');
@@ -2476,7 +2476,7 @@ const config = {
     findBtn.setAttribute('aria-expanded', String(open));
     if (open) findInput.focus();
   };
-  findBtn.addEventListener('click', () => showFind(find.hidden));
+  findBtn.addEventListener('click', () => showFind(!!find.hidden));
   findInput.addEventListener('input', () => { findSel = 0; renderFind(); });
   findInput.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
@@ -2538,7 +2538,7 @@ const config = {
   saveBtn.addEventListener('click', () => {
     if (!items.length) return say('Add a layer first.');
     if (saveMenu.hidden) closeOthers();
-    showSave(saveMenu.hidden);
+    showSave(!!saveMenu.hidden);
   });
   saveMenu.addEventListener('click', async (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-save]');

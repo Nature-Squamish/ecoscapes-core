@@ -34,7 +34,7 @@ export const showSave = (open: boolean) => {
   saveBtn.setAttribute('aria-expanded', String(open));
 };
 let saving = false;
-saveBtn.addEventListener('click', () => showSave(saveMenu.hidden));
+saveBtn.addEventListener('click', () => showSave(!!saveMenu.hidden));
 saveMenu.addEventListener('click', async (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-save]');
   if (!b || saving) return;

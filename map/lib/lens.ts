@@ -453,7 +453,7 @@ export function lens(
     menu.style.left = `${Math.min(Math.max(8, left), w - mw - 8)}px`;
     menu.style.top = `${Math.min(Math.max(8, y - mh / 2), h - mh - 8)}px`;
   };
-  groupsBtn.addEventListener('click', () => setMenu(menu.hidden));
+  groupsBtn.addEventListener('click', () => setMenu(!!menu.hidden));
   menu.addEventListener('change', (e) => {
     const box = e.target as HTMLInputElement;
     if (box.checked) ticked.add(box.value);

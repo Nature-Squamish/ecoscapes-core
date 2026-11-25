@@ -1,10 +1,13 @@
-/// <reference lib="webworker" />
 // In short: Counts how much area scores above a cut-off. Runs in the background so the
 // page doesn't freeze while it works.
 import { MAX_CRITERIA, RUNS, STEADY, VARIATIONS } from '../../shared/lib/model';
 import { groundScale } from '../../shared/lib/area-count';
 import { grey, readsAsBuilt } from '../../shared/lib/grey';
 import { latAt } from '../../shared/lib/mercator';
+
+// The worker's own, said here: the "webworker" types would take the place of
+// the page's (addEventListener, for one) in every file.
+declare function postMessage(message: unknown, transfer?: Transferable[]): void;
 /** Areas for the Data Sandbox: how much of the study area -- or of the view
  *  -- the current model scores at or above a cut-off, the spread of its
  *  scores, and with two scores the area in each of the nine cells.
