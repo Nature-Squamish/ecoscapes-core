@@ -2,6 +2,11 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.5.1 (2026-11-25)
+
+- **Bug fix:** in a story, a closer look's card near the edge of the screen no longer jumps into view when the map stops moving. It's held on the screen on the way there.
+- **Security:** packages the build uses are updated, for 29 security alerts. Nothing changes on any portal, and no portal has to do anything.
+
 ## v2.5.0 (2026-11-25)
 
 - **Bug fixes:** Fixed documentation issues and type check bugs. On phones, Home's menu opens its submenus, and a link into its story (such as `/#s-1-1`) goes to that card instead of staying at the start.
