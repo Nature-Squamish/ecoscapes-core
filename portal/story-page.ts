@@ -671,6 +671,8 @@ const fly = (i: number) => {
  *  round it if it orbits, while `still` says it's still wanted. */
 /** A flight asked for before the map was in, made once it is. */
 let flyLater: (() => void) | null = null;
+/** The last flight: when it began, and how long it takes (ms). */
+let flight = { from: 0, lasts: 0 };
 function flyTo(s: Omit<View, 'map'>, turning: boolean, still: () => boolean, orbits = turning) {
   if (!ready) return void (flyLater = () => flyTo(s, turning, still, orbits));
   // The director's preview drawn again: the camera where it was, at the
@@ -703,6 +705,7 @@ function flyTo(s: Omit<View, 'map'>, turning: boolean, still: () => boolean, orb
     const hold = () => (map.isMoving() ? map.once('moveend', hold) : (map.setCenterClampedToGround(true), map.setMaxPitch(75)));
     setTimeout(hold, duration + 50);
   }
+  flight = { from: performance.now(), lasts: duration };
   map.flyTo({ pitch, bearing, padding: pad, duration, essential: false, ...to, curve: 1.3 });
   map.isMoving() ? map.once('moveend', there) : there();
 }
@@ -1943,6 +1946,8 @@ function pickLook(node: string, k: number, from: HTMLElement, j = -1) {
   lookPanel.scrollTop = 0;
   // Placed before the flight, to follow its place in.
   lookFlying = true;
+  lookSeen = inSight(lookAt);
+  flight = { from: performance.now(), lasts: Infinity };
   placeLookPanel();
   if (tuckOf(l, j)) tuckLook(true);
   showOnMap({ ...l, map: mapOf(l, j) }, `look#${lookPicked}`);
@@ -1963,8 +1968,24 @@ function pickLook(node: string, k: number, from: HTMLElement, j = -1) {
   map.isMoving() ? map.once('moveend', arrive) : arrive();
 }
 /** A closer look's camera on its way: its words follow its place even off
- *  the screen, rather than wait at the edge. */
+ *  the screen at first, rather than wait at the edge. */
 let lookFlying = false;
+/** Whether its place was on the screen as the camera set off. */
+let lookSeen = false;
+const inSight = (at: [number, number] | null) => {
+  if (!at) return false;
+  const p = map.project(at);
+  return p.x >= 0 && p.x <= innerWidth && p.y >= 0 && p.y <= innerHeight;
+};
+/** How far a closer look's words are held to the screen, 0 to 1: all the way
+ *  where its place was on the screen to begin with; else not at all as the
+ *  camera sets off, easing to wholly by 60% of the way, so they're already
+ *  where they'll stay when it lands. */
+function lookHeld() {
+  if (!lookFlying || lookSeen || !flight.lasts) return 1;
+  const t = Math.min(1, Math.max(0, (performance.now() - flight.from) / (flight.lasts * 0.6)));
+  return t * t * (3 - 2 * t);
+}
 /** Where the words go. With a place: floating just above it, a short line
  *  down to a ring on the spot, the place itself kept low enough on the
  *  screen for them. Without one (most species): beside the card. */
@@ -2025,9 +2046,11 @@ function drawLeader() {
   sizeLook(hi - lo);
   const pt = map.project(lookAt), w = lookPanel.offsetWidth, h = lookPanel.offsetHeight;
   const gap = 44;
-  // Kept on the screen once there; on the way, wherever the place is.
-  const top = lookFlying ? pt.y - gap - h : Math.max(16, pt.y - gap - h);
-  const left = lookFlying ? pt.x - w / 2 : Math.max(lo, Math.min(hi - w, pt.x - w / 2));
+  // Above the place, kept on the screen: wholly once there, more and more
+  // on the way.
+  const held = lookHeld(), y = pt.y - gap - h, x0 = pt.x - w / 2;
+  const top = y + (Math.max(16, y) - y) * held;
+  const left = x0 + (Math.max(lo, Math.min(hi - w, x0)) - x0) * held;
   lookPanel.style.left = `${left}px`;
   lookPanel.style.top = `${top}px`;
   const x = Math.max(left + 18, Math.min(left + w - 18, pt.x));
