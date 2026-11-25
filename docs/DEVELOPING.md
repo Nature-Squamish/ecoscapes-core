@@ -64,9 +64,9 @@ git checkout dev
 git push
 # ready:
 git checkout main && git merge dev && git push && git checkout dev
-# release (RELEASES.md):
-npm run release -- minor
 ```
+
+To release what's on `main`: the steps at the top of [RELEASES.md](RELEASES.md).
 
 ## Before merging into `main`
 

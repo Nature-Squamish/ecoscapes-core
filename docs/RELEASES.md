@@ -4,7 +4,36 @@ How a change to the core reaches the portals, safely and all at once. How the
 pieces fit is in [ARCHITECTURE.md](ARCHITECTURE.md); working on the core is
 [DEVELOPING.md](DEVELOPING.md).
 
-## In short
+## Making a release, start to finish
+
+From the core's folder, with your work committed and pushed on `dev`:
+
+```sh
+# 1. Bring main up to date, with what's on dev
+git checkout main && git pull
+git merge dev
+git log --oneline "$(git describe --tags --abbrev=0)"..main    # what's going out
+
+# 2. Write the notes, in a file outside the repo: a list, no heading, no names
+touch ~/notes.md && open -e ~/notes.md          # clear out last time's
+
+# 3. Try it: every check and the build, and the notes as they'll read. Changes nothing
+npm run release -- patch --notes ~/notes.md --dry-run
+
+# 4. Release: asks first. On y, every portal on stable rebuilds
+npm run release -- patch --notes ~/notes.md
+
+# 5. Look: the Release action is green on GitHub, and each site shows the new version
+
+# 6. Bring the release back to dev
+git checkout dev && git merge main && git push
+```
+
+`patch`, `minor` or `major`: see [which part goes up](#which-part-goes-up).
+Keep the `--` after `release`: it passes the options on to the tool. Without
+`--notes`, the notes are the commits' first lines ([the notes](#the-notes)).
+
+## How it fits together
 
 ```
 core:   dev ──merge──► main ──npm run release──► tag v2.3.0 + stable ──► GitHub Action
@@ -30,18 +59,9 @@ portals:  core.json "stable"   → rebuilds now, with v2.3.0
 portal repo but `main`. `"preview": "main"` lets a portal try what's coming on
 its `dev` branch's preview address before it's released.
 
-## Making a release
+## The release in detail
 
-From the core's folder, with what you want released merged into `main`:
-
-```sh
-git checkout main && git pull
-git merge dev                         # if it isn't already
-npm run release -- minor --dry-run    # see what it would do, change nothing
-npm run release -- minor              # do it (asks before pushing)
-```
-
-Which part goes up:
+### Which part goes up
 
 | Part | When | Example |
 | --- | --- | --- |
@@ -49,15 +69,18 @@ Which part goes up:
 | `minor` | New things; no portal has to change anything | 2.3.0 → 2.4.0 |
 | `major` | A portal has to change something to keep working (a renamed setting, a moved file). Say what, in the notes | 2.3.0 → 3.0.0 |
 
-What `npm run release` (`shared/tools/release.py`) does, in order:
+### What it does
+
+`npm run release` (`shared/tools/release.py`), in order:
 
 1. Checks it's on `main`, nothing uncommitted, up to date with GitHub, and
    that there's something since the last release.
 2. Checks the example portal (`portal check`, `layer check`) and the
    documentation (`check:docs`), and builds the portal.
    Anything failing stops it; nothing has changed yet.
-3. Shows the new version (and `build`, up by one) and the notes: every
-   commit since the last release, by its first line. `--dry-run` stops here.
+3. Shows the new version (and `build`, up by one) and the notes: yours, with
+   `--notes`, or every commit since the last release, by its first line.
+   `--dry-run` stops here.
 4. Asks. Then writes `shared/content/version.json` and the top of
    `CHANGELOG.md`, commits `Release vX.Y.Z`, tags `vX.Y.Z`, and pushes `main`,
    the tag, and `stable` moved up to it.
@@ -82,13 +105,19 @@ can be made in two non-breaking steps instead. What counts, how, and the
 checks before and after every release (including building Nature Squamish's
 portal, which uses more than the example does): [COMPATIBILITY.md](COMPATIBILITY.md).
 
-### Write commits for the notes
+### The notes
 
-The notes are the commits' first lines, so make each one say what changed for
-someone running a portal: "The map's search finds landmarks too", not "fix
-search". Or write them yourself, in a file: `npm run release -- minor
---notes notes.md`. Before a release, `git log --oneline v2.3.0..main` shows what's
-going out.
+They go at the top of `CHANGELOG.md`, in the tag and on the GitHub Release. Write
+them for someone running a portal: what they'll notice, and anything they have
+to do.
+
+- **Your own**, in a file: `--notes ~/notes.md`. A markdown list, a line a
+  change; the tool adds the heading (`## v2.4.0 (date)`). Keep the file
+  outside the repo: inside it, it counts as an uncommitted change and stops
+  the release. No names or emails: the check for them is made before the
+  notes are added, so it doesn't read them.
+- **The commits' first lines**, without `--notes`. So make each one say what
+  changed: "The map's search finds landmarks too", not "fix search".
 
 ## Adding a portal to releases
 
