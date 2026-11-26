@@ -1114,6 +1114,8 @@ const config = { hasHome: HAS_HOME, stories, preview: asset('/director/preview/'
       }
       if (cols.length) h += `<div class="cols">${cols.join('')}</div>`;
       h +=
+        `<label class="f" title="Present mode (P on the story): this line shows on the screen in place of the words, which go to the presenter's notes">On the screen when presenting</label>` +
+        `<input type="text" data-f="present" value="${esc(c.set.present ?? '')}" placeholder="One short line (left out: just the title)" />` +
         `<label class="f">Words</label><textarea data-f="words" spellcheck="true" rows="${Math.min(14, Math.max(5, c.words.split('\n').length + 2))}">${esc(c.words)}</textarea>` +
         '<ul class="help">' +
         '<li>A blank line between paragraphs; a single line break is kept.</li>' +
@@ -1198,6 +1200,7 @@ const config = { hasHome: HAS_HOME, stories, preview: asset('/director/preview/'
       const layers = Array.isArray(c.map) ? c.map.map((l) => ({ ...l })) : [];
       if (f === 'name') return make(B.rename(c, el.value));
       if (f === 'words') return make(B.setWords(c, el.value));
+      if (f === 'present') return make(B.setSetting(lines, c, 'present', el.value.trim() || null));
       if (f === 'at' || f === 'pitch' || f === 'bearing') freshView = true;
       if (f === 'at' || f === 'pitch' || f === 'bearing' || f === 'pin') return make(B.setSetting(lines, c, f, el.value.trim() || null));
       if (f === 'area-boundary') {

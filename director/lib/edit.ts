@@ -6,7 +6,7 @@
 import { INVERTED, splitLook } from '../../shared/lib/palettes';
 
 const HEADING = /^#{1,4}\s/;
-const SETTING = /^(map|chart-desc|chart|years|at|pitch|bearing|doc|pin|orbit|centre|colour|story|lightbox|tuck|area|label|label-at|label-style|display|pano):/;
+const SETTING = /^(map|chart-desc|chart|years|at|pitch|bearing|doc|pin|orbit|centre|colour|story|lightbox|tuck|area|label|label-at|label-style|display|pano|present):/;
 
 /** The card line `line` (from 1) is in: its heading's line, and the lines of
  *  its settings -- those straight under the heading, blank lines between them

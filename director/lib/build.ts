@@ -13,9 +13,9 @@ export const KIND_NAME: Record<Kind, string> = { part: 'Part', chapter: 'Chapter
 const levelOf = (k: Kind) => KINDS.indexOf(k) + 1;
 
 /** The settings, in the order the tab writes them. */
-const ORDER = ['display', 'map', 'pano', 'chart', 'chart-desc', 'years', 'at', 'pitch', 'bearing', 'pin', 'orbit', 'centre', 'area', 'label', 'label-at', 'label-style', 'story', 'lightbox', 'tuck', 'colour', 'doc'] as const;
+const ORDER = ['display', 'map', 'pano', 'chart', 'chart-desc', 'years', 'at', 'pitch', 'bearing', 'pin', 'orbit', 'centre', 'area', 'label', 'label-at', 'label-style', 'story', 'lightbox', 'tuck', 'colour', 'doc', 'present'] as const;
 type Key = (typeof ORDER)[number];
-const SETTING = /^(map|chart-desc|chart|years|at|pitch|bearing|doc|pin|orbit|centre|colour|story|lightbox|tuck|area|label|label-at|label-style|display|pano):\s*(.*)$/;
+const SETTING = /^(map|chart-desc|chart|years|at|pitch|bearing|doc|pin|orbit|centre|colour|story|lightbox|tuck|area|label|label-at|label-style|display|pano|present):\s*(.*)$/;
 
 /** A layer on a card's map; `year`, for a layer with years, the one it shows. */
 export type MapLayer = { id: string; year?: number; opacity?: number; look?: string };

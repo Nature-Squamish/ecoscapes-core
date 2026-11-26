@@ -74,6 +74,8 @@ const LEGEND = '<div class="card-legend" role="tabpanel" hidden></div>';
 const tabsOf = (s: Step) => head(s.chart ? TABS.replace('</div>', '<button type="button" role="tab" data-tab="chart" aria-selected="false">Chart</button></div>') : TABS);
 const chartTab = (s: Step, i: number) =>
   s.chart ? `<div class="card-chart" role="tabpanel" hidden>${s.chartDesc ? `<p class="chart-desc">${inline(s.chartDesc)}</p>` : ''}<figure class="chart in-card" data-chart="${i}"><div class="chart-body"><p class="chart-wait">Counting…</p></div></figure></div>` : '';
+/** A card's line for the screen in Present mode (present:), hidden otherwise (story.css). */
+export const presentLine = (s: { present?: string }) => (s.present ? `<p class="present-line">${s.present}</p>` : '');
 export const AWAY = '<button type="button" class="card-away" title="Hide the story for a clear view of the map">Hide</button>';
 
 export function renderBeats(m: StoryModel, x: Extras = {}) {
@@ -126,7 +128,7 @@ export function renderBeats(m: StoryModel, x: Extras = {}) {
           `<article class="beat act" id="${attr(s.id)}" data-i="${i}" style="--c:${c}"><div class="act-words">` +
           (icon ? `<img class="act-icon" src="${attr(icon)}" alt="" width="120" height="120">` : '') +
           (s.node !== 'ROOT' ? `<span class="act-n">Part ${m.parts.indexOf(s) + 1}</span>` : '') +
-          `<h2>${esc(s.name)}</h2>${paras(s.text)}` +
+          `<h2>${esc(s.name)}</h2>${presentLine(s)}${paras(s.text)}` +
           (s.node === 'ROOT' && x.howTo ? '<button type="button" class="button blue small howto">How It Works</button>' : '') +
           '</div></article>'
         );
@@ -137,7 +139,7 @@ export function renderBeats(m: StoryModel, x: Extras = {}) {
           `<article class="beat chapter" id="${attr(s.id)}" data-i="${i}" style="--c:${c}"><div class="stack"><div class="card">` +
           tabsOf(s) +
           where() +
-          `<h2>${esc(s.name)}</h2>${paras(s.text)}` +
+          `<h2>${esc(s.name)}</h2>${presentLine(s)}${paras(s.text)}` +
           (secs.length ? `<ol class="toc">${secs.map((y) => `<li><a href="#${attr(y.id)}">${esc(y.name)}</a></li>`).join('')}</ol>` : '') +
           (x.docHtml?.(s) ?? '') +
           looksHtml(s, i) +
@@ -153,7 +155,7 @@ export function renderBeats(m: StoryModel, x: Extras = {}) {
           `<article class="beat section" id="${attr(s.id)}" data-i="${i}" data-node="${attr(s.node)}" style="--c:${c}"><div class="stack"><div class="card">` +
           tabsOf(s) +
           where() +
-          `<h3><span class="crumb">${esc(steps[s.chapter]?.name ?? '')}</span><span class="leaf">${esc(s.name)}</span></h3>${paras(s.text)}` +
+          `<h3><span class="crumb">${esc(steps[s.chapter]?.name ?? '')}</span><span class="leaf">${esc(s.name)}</span></h3>${presentLine(s)}${paras(s.text)}` +
           (x.docHtml?.(s) ?? '') +
           looksHtml(s, i) +
           `<div class="actions">${arc}${x.connections ? `<button type="button" class="button blue small open-graph" data-node="${attr(s.node)}">Connections</button>` : ''}</div>` +

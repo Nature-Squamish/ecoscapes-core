@@ -25,6 +25,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `src/pages/index.astro` | /: Home where the portal has home.md, else its tour called home (ecotour/home.md), else the Map. |
 | `src/pages/manifest.webmanifest.ts` | The install-as-app manifest, made at build from the portal: its names (portal.md's app:) and the colour behind the splash screen and in the phone's bar (the brand's bg). |
 | `src/pages/map.astro` | /map/: the Map (map/MapPage.astro). |
+| `src/pages/presenter.astro` | /presenter/: a story's presenter notes, for Present mode (portal/PresenterPage.astro). |
 
 ## The Map (`map/`)
 
@@ -66,11 +67,14 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | --- | --- |
 | `portal/HomePage.astro` | The Home page: the organisation's own site header, the hero, then a living graph of the portal's ontology to step into the story, then the story itself told as you scroll -- one map behind it all, changing and flying about as each part comes up. |
 | `portal/HomeTour.astro` | / in a portal whose first page is a tour: &lt;portal>/ecotour/home.md, as its own page shows it. |
+| `portal/PresenterPage.astro` | The presenter's notes for a story in Present mode: the words of what's on the projector, what's next, back and on, and a timer. |
 | `portal/StoriesPage.astro` | The list of stories, a card each: /ecotour/. |
 | `portal/lib/docs.ts` | Reads the EcoScapes documentation (the markdown file in the project root) into the levels the home page shows: sections, their topics, each topic's parts, and the data layers under each part. |
 | `portal/lib/graph.ts` | The ontology as a living constellation: every concept a dot, laid out as a radial tree (the root in the middle, the three acts round it, their parts further out), drifting gently. |
 | `portal/lib/nav.ts` | Swaps the WordPress header's Biodiversity and Connectivity menus for the story's three acts (Landscapes, Biology, Connectivity), each opening onto its chapters, folds Learning into Resources, drops Share, hides the search, points the map portal's link at the Map, and adds the Map to the phone menu. |
 | `portal/lib/story.ts` | Reads the story (&lt;portal>/home.md) and the portal's ontology (&lt;portal>/ontology/ontology.json) into the steps the home page scrolls through: acts, chapters, sections and stops, each tied to a concept in the ontology and given the documentation's words. |
+| `portal/presenter-time.ts` | The presenter notes' clock (portal/PresenterPage.astro): the talk's length shared between its cards, counting down for the talk and for the card showing (past zero, how far over), whether you're ahead or behind, and its plan (▾): the talk's length, and a row a card, its time to change and its name to go to. |
+| `portal/presenter.ts` | The presenter notes window's script (portal/PresenterPage.astro): hears what the story page in Present mode is showing and shows its words and what's next; sends back and on; and runs the clock (portal/presenter-time.ts). |
 | `portal/story-page.ts` | Everything a story page does in the browser: its map, the cards and the bar, the overview, charts, closer looks, arcs and the tour. |
 | `portal/tools/extract-ontology.py` | Reads the portal's ontology workbook (.xlsx) into &lt;portal>/ontology/ontology.json, the nodes and links the home page's graph draws. |
 | `portal/tools/extract-wp-nav.py` | lifts the WordPress site's header (logo and both menus) out of a saved copy of its home page, with just the Astra theme rules that style it, so /home/ can wear the same nav. |
@@ -171,6 +175,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/story/map-stack.ts` | Reads a story step's map -- one layer, or several laid over each other -- from the one string it travels as. |
 | `shared/story/pano.ts` | A story card that is a panorama, not a map (pano:). |
 | `shared/story/parse.ts` | Reads a story file (markdown) into the steps a story page scrolls through: parts, chapters, sections and closer looks, each with its words and what the map does. |
+| `shared/story/present.ts` | Present mode on a story page: P opens the story laid out for a projector in a pop-up window of its own (no tabs or bookmarks to show), and turns this window into the presenter's notes (/presenter/, portal/PresenterPage.astro); Shift+P, or ?present in the address, lays this window out instead, with no notes. |
 | `shared/story/preview.ts` | The director's side of a story page in preview: the story being written (kept in this browser by the director) drawn in place of the page's own before its script starts, and the messages between the page and the director around it -- where the reader is, what's wrong with the story, and the director asking it to go somewhere. |
 | `shared/story/rail-lab.ts` | The story bar, the whole story along the foot of the screen, its parts and chapters named across it, a block a card. |
 | `shared/story/render.ts` | A story's steps as the page shows them: its part titles and chapter and section cards, and the line down the left (the rail map). |

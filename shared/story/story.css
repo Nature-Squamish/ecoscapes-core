@@ -1216,6 +1216,74 @@ body.story-preview .map .director { display: none !important; }
    its own, may be short. */
 body:is(.story-preview, .story-page) .loop:not([data-copy="1"]) { visibility: hidden; }
 
+/* ---- Present mode (P, or ?present: shared/story/present.ts) ---------------------------
+   The story for a projector: the map, each card's title large with its
+   present: line under it (its words go to the presenter's notes), the map's
+   key, and the years. The rest of the page's furniture goes: the menu, the
+   story line, the overview, What's here, the map's buttons, the card's tabs,
+   closer-look rows and buttons, and the map's key (it's on the notes). A
+   card with no present: line shows its title alone. */
+.present-line { display: none; }
+body.presenting :is(.wp-nav, .story-top, .rail-lab, .progress, .story-back, .map-tools, .map .maplibregl-control-container, .minimap, .probe,
+  .dock, .map-key, .card-head, .card .actions, .card .toc, .card details.doc, .card .explore-arc, .card .howto, .stack > .chart,
+  .look-panel .pin-nav, .look-panel .x, .d-explain, .d-words, .d-from, .d-hint, .version-line) { display: none !important; }
+body.presenting :is(.card, .act-words, .look-panel) > p:not(.present-line) { display: none; }
+/* A card's closer-look rows out of sight but kept in the page: the story
+   walks into a closer look only by a row it can find there (walk() in
+   portal/story-page.ts), so display: none would skip them. */
+body.presenting .card .looks { visibility: hidden; position: absolute; width: 1px; height: 1px; overflow: hidden; pointer-events: none; }
+body.presenting .present-line { display: block; margin: 0 0 6px; font-size: 26px; line-height: 1.4; color: #eef3f6; }
+body.presenting .act-words .present-line { margin: 0 auto; max-width: 900px; font-size: 32px; text-shadow: 0 2px 16px rgba(0, 0, 0, 0.8); }
+body.presenting .look-panel .present-line { font-size: 22px; }
+/* Bigger, and wider, to read from the back of a hall. */
+body.presenting .stack { width: min(600px, calc(100vw - 2 * clamp(16px, 4vw, 48px))); }
+body.presenting .beat { padding-left: clamp(16px, 4vw, 48px); }
+body.presenting .card { padding-bottom: 22px; }
+body.presenting .card .over.where { font-size: 16px; }
+body.presenting .card .place { font-size: 16px; }
+body.presenting .card h2 { font-size: 46px; line-height: 1.15; }
+body.presenting .card h3 { font-size: 40px; line-height: 1.2; }
+body.presenting .card h3 .crumb { font-size: 22px; }
+body.presenting .look-panel { width: min(520px, calc(100% - 32px)); max-height: 60dvh; }
+body.presenting .look-panel .over { font-size: 16px; }
+body.presenting .look-panel h3 { font-size: 34px; }
+/* The card only as tall as its title and line, at the top left where the
+   story line was. No key on the screen: it's in the presenter's notes, for
+   the presenter to point the colours out. */
+@media (min-width: 761px) {
+  body.presenting .beat:is(.chapter, .section) > .stack, body.presenting div.detour > .stack {
+    top: 24px; left: clamp(16px, 4vw, 48px); height: auto; max-height: calc(100dvh - 48px);
+  }
+  body.presenting .stack > .card { flex: 0 1 auto; }
+}
+body.presenting .years button { padding: 9px 16px; font-size: 20px; }
+body.presenting .years .y-play { width: 46px; font-size: 16px; }
+/* The emblem, top right, the size it is on /map: just the emblem, the words cut off. */
+.present-brand { display: none; }
+body.presenting .present-brand {
+  --h: 46px; display: block; position: fixed; z-index: 60; top: 14px; right: 14px; width: var(--h); height: var(--h); overflow: hidden; pointer-events: none;
+}
+.present-brand svg { position: absolute; left: 0; top: 0; height: var(--h); width: calc(var(--h) * 2299 / 529); filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55)) drop-shadow(0 2px 8px rgba(0, 0, 0, 0.35)); }
+/* A photo or video large (the lightbox): the card slid away, and the
+   picture in the middle of the screen, not squeezed in beside it. */
+@media (min-width: 761px) {
+  body.presenting :is(.steps .beat > .stack, div.detour > .stack) { transition: opacity 0.35s, translate 0.35s ease-out; }
+  body.presenting:has(.lightbox:not([hidden])) :is(.steps .beat > .stack, div.detour > .stack, .look-panel, .leader, .look-dot) { opacity: 0; translate: -40px 0; pointer-events: none; }
+  body.presenting .lightbox { inset: 6vh 8vw; padding: 24px 24px 16px; }
+  body.presenting .lightbox .x { display: none; }
+  body.presenting .lightbox figcaption { font-size: 16px; }
+  body.presenting .lightbox .light-hint { display: none; }
+}
+/* Its controls, top right beside the emblem, fading when the mouse is still; the card count, bottom right. */
+.present-bar { position: fixed; z-index: 60; top: 18px; right: calc(14px + 46px + 12px); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 420px; transition: opacity 0.4s; }
+.present-bar button { padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.25); background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); color: var(--ink); font: 600 14px/1 var(--brand-font); cursor: pointer; }
+.present-bar button:hover { border-color: var(--accent); }
+.present-blocked { position: fixed; z-index: 61; top: 16px; left: 50%; transform: translateX(-50%); max-width: min(560px, calc(100vw - 32px)); margin: 0; border: 1px solid var(--accent); padding: 10px 14px; border-radius: 10px; background: var(--panel); font-size: 14px; line-height: 1.4; color: var(--ink); }
+.present-count { position: fixed; z-index: 60; right: 18px; bottom: 16px; padding: 6px 14px; border-radius: 999px; background: var(--panel); color: var(--ink-dim); font: 600 16px/1 var(--brand-font); font-variant-numeric: tabular-nums; pointer-events: none; }
+.present-count:empty { display: none; }
+body.present-idle .present-bar { opacity: 0; pointer-events: none; }
+body.present-idle, body.present-idle * { cursor: none !important; }
+
 /* ---- On a phone: a note in place of the story ----------------------------------------
    A story's maps and data are too much for a phone: the page shows this
    instead (its script isn't loaded, portal/HomePage.astro), sending it to the

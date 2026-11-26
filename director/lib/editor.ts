@@ -47,7 +47,7 @@ const highlight = HighlightStyle.define([
 const settings = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;
-    m = new MatchDecorator({ regexp: /^(map|chart-desc|chart|years|at|pitch|bearing|doc|pin|orbit|centre|colour|story|lightbox|tuck|area|label|label-at|label-style|display|pano):.*$/g, decoration: Decoration.mark({ class: 'cm-setting' }) });
+    m = new MatchDecorator({ regexp: /^(map|chart-desc|chart|years|at|pitch|bearing|doc|pin|orbit|centre|colour|story|lightbox|tuck|area|label|label-at|label-style|display|pano|present):.*$/g, decoration: Decoration.mark({ class: 'cm-setting' }) });
     constructor(view: EditorView) {
       this.decorations = this.m.createDeco(view);
     }

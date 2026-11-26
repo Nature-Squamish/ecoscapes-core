@@ -233,6 +233,12 @@ years: yes                       (its map played through its layers' years,
                                   1985 to 2022 for the satellite pictures; or
                                   name them: years: 1985, 2005, 2022. Not on
                                   a closer look)
+present: The valley is mostly forest.
+                                 (Present mode: one short line the screen
+                                  shows under the title, in place of the
+                                  words, which go to the presenter's notes.
+                                  Any card, closer look or pinned card; left
+                                  out, the title alone)
 
 Two or three short sentences. **bold**, *italic* and [links](https://…) work.
 
@@ -290,6 +296,59 @@ place for one is a closer look pinned to the spot it shows.
   `-movflags +faststart` so they start before they've all arrived. Cloudflare
   Pages won't serve a file over 25 MiB: a longer clip goes on the tile host
   and is linked by its address.
+
+#### Presenting a story
+
+Any story page (Home, a tour, a site's story) can be shown to a room. Press
+**P** on it: the slides open in a window of their own (a pop-up, with no tabs
+or bookmarks bar), at the card you're on, and the window you pressed it in
+becomes the **presenter's notes**. Move the slides to the projector and press
+**F** there for full screen; keep the notes on the laptop.
+
+- **The slides** keep the map, each card's title, its `present:` line and
+  the years, and put away the rest: the menu, the story line, the overview,
+  What's here, the map's buttons, the map's key and the card's words. Full
+  screen and Close, top right, fade when the mouse is still.
+- **The notes** (`/presenter/`) show the card's full words, what's on the
+  screen, what's next, back and on, a timer (start, pause, reset) and the
+  time. The map's key is here, every entry: click colours to pick them out on
+  the screen, the rest of the layer faded back, and click again to put them
+  back; moving on puts them all back. Open the slides, if they were closed or
+  the browser stopped them: they open at the card last shown. **/** lists every shortcut. Back to the story
+  (above Next) asks first, then closes the slides.
+- **The story's timeline**, beside Next up: a bar for each card in its
+  part's colour, the one showing lit. Hover for where it is (part, chapter,
+  section); click once to arm it ("click again to jump"), and again within a
+  few seconds to take the slides there, so a slip mid-talk doesn't jump.
+- **The map on the screen**, from the notes: big buttons (and keys) to zoom
+  in and out (`+` `−`), turn left and right (`[` `]`), look down or across
+  (`,` `.`), and fly back to the card's own view (`0`). Moving the map stops
+  its slow turn, so it stays where you put it.
+- **The clock**, top right (Full talk, and This chapter or This section,
+  for the card showing), counts down, past zero into minus (red and
+  blinking in the last 15 seconds), for the whole talk and for the chapter
+  or section showing (a closer look counts as its card), ticking together, and says how far ahead or behind you
+  are. Its ▾ opens the plan: the talk's length at the top (15 minutes to
+  start, a minute at a time), then a row for each chapter and section (not
+  the parts' titles), its name and − time +. The talk is shared equally
+  between them; give one more or less (30 seconds at a time) and the others
+  share what's left, so it still adds up. Make the talk shorter and a card
+  given its own time keeps it while the others can still have 15 seconds
+  each; past that it's cut back, and past even that every card shares
+  equally again. A name takes the slides to that
+  card. Even out puts every card back to an equal share. The times are kept
+  for each story in that browser, and a reload of the notes keeps the clock
+  running.
+- Back and on work from either window, and from a clicker (it sends Page
+  Down and Page Up). The two windows stay in step through the browser itself
+  (no server, no internet needed once loaded), so they must be windows of one
+  browser on one computer. If the browser blocks pop-ups, allow them for the
+  site.
+- **Shift+P** presents in the window you're in, with no notes (as does
+  `?present` on the end of the story's address); **P** leaves it.
+
+Write a `present:` line for any card whose title alone doesn't say enough.
+A card without one shows its title, and its words are still in the notes.
 
 ### `<portal>/connections.json`
 

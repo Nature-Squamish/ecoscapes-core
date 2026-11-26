@@ -1,0 +1,321 @@
+---
+// In short: The presenter's notes for a story in Present mode: the words of
+// what's on the projector, what's next, back and on, and a timer. No map:
+// the story page in the other window does the showing and tells this one
+// what's up (shared/story/present.ts); this one only asks it to go on or back.
+// Opened from Present mode (N, or Presenter notes), at /presenter/?story=<its address>.
+import Shell from '../shared/layouts/Shell.astro';
+---
+<Shell title="Presenter notes · EcoScapes" noindex>
+  <main class="pn" id="pn">
+    <header class="pn-top">
+      <div class="pn-story">
+        <span class="pn-clock" id="pn-clock" title="The time now"></span>
+        <strong id="pn-name">Presenter notes</strong>
+        <span class="pn-link" id="pn-link" data-on="false"><i></i><span id="pn-link-words">Waiting for the story</span></span>
+      </div>
+      <div class="pn-win">
+        <button type="button" class="pn-btn" id="pn-open" title="Open the slides in a window of their own, for the projector">Open the slides</button>
+      </div>
+      <!-- The clock: the talk counting down, and the card showing; ▾ opens
+           its plan, a row a card (portal/presenter-time.ts). -->
+      <div class="pn-timer">
+        <!-- Round, stacked, to the left of the clocks. -->
+        <div class="pn-tctl">
+          <button type="button" class="pn-round go" id="pn-start" title="Start (T)" aria-label="Start the clock"></button>
+          <button type="button" class="pn-round" id="pn-reset" title="Back to the start of the talk (R)" aria-label="Reset the clock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/></svg></button>
+          <button type="button" class="pn-round" id="pn-plan-btn" aria-expanded="false" aria-controls="pn-plan" title="The plan: the talk's time, slide by slide" aria-label="The plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></button>
+        </div>
+        <div class="pn-tbox" id="pn-talk-box" title="Time left in the full talk">
+          <span class="pn-t-head">Full talk</span>
+          <b class="pn-big" id="pn-left">15:00</b>
+          <span class="pn-t-sub">of <span id="pn-total-of">15:00</span></span>
+          <span class="pn-pace" id="pn-pace"></span>
+        </div>
+        <div class="pn-tbox" id="pn-card-box" title="Time left on the chapter or section showing">
+          <span class="pn-t-head" id="pn-card-head">This chapter</span>
+          <b class="pn-big" id="pn-card-left">–</b>
+          <span class="pn-t-sub" id="pn-card-of"></span>
+        </div>
+        <div class="pn-plan" id="pn-plan" hidden>
+          <div class="pn-plan-top">
+            <span class="pn-t-head">The whole talk</span>
+            <div class="pn-t-set"><button type="button" data-t="total-" title="A minute less">−</button><b id="pn-total">15 min</b><button type="button" data-t="total+" title="A minute more">+</button></div>
+            <button type="button" class="pn-btn quiet" id="pn-even" data-t="even" title="Every card back to an equal share of the talk">Even out</button>
+          </div>
+          <p class="pn-plan-hint">Shared equally between the chapters and sections. Give one more or less and the others share what's left. A name takes the slides there.</p>
+          <ol class="pn-rows" id="pn-rows"></ol>
+        </div>
+      </div>
+    </header>
+
+    <section class="pn-now" aria-live="polite">
+      <!-- The story's line: a bar a card, in its part's colour; hovered, where
+           it is; clicked twice, the slides go there (once only arms it, so a
+           slip mid-talk doesn't jump). -->
+      <div class="pn-line" id="pn-line">
+        <span class="pn-line-head">The story <b id="pn-line-at"></b></span>
+        <div class="pn-track" id="pn-track" role="group" aria-label="The story's cards"></div>
+        <div class="pn-tip" id="pn-tip" role="status" hidden></div>
+      </div>
+      <p class="pn-over" id="pn-over"></p>
+      <p class="pn-blocked" id="pn-blocked" hidden>The browser stopped the slides opening. Allow pop-ups for this site, then press Open the slides.</p>
+      <h1 id="pn-title">Presenter notes</h1>
+      <div class="pn-screen" id="pn-screen" hidden><span>On the screen</span><p id="pn-present"></p></div>
+      <div class="pn-notes" id="pn-notes">
+        <p class="pn-hint">The slides open in a window of their own. Move it to the projector and press <kbd>F</kbd> there for full screen. This window shows each card's words, what's next and the map's key; step through from here, or from either window with a clicker. If the slides aren't open, press <b>Open the slides</b>.</p>
+      </div>
+      <div class="pn-map" role="group" aria-label="The map on the screen">
+        <span class="pn-map-head">The map on the screen</span>
+        <div class="pn-map-row">
+          <button type="button" data-map="in" title="Zoom in (+)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Zoom in</button>
+          <button type="button" data-map="out" title="Zoom out (−)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>Zoom out</button>
+          <button type="button" data-map="left" title="Turn left ([)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v4h4"/></svg>Turn left</button>
+          <button type="button" data-map="right" title="Turn right (])"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/></svg>Turn right</button>
+          <button type="button" data-map="down" title="Look down, more from above (,)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v13M6 11l6 6 6-6"/><path d="M5 20h14"/></svg>Look down</button>
+          <button type="button" data-map="across" title="Look across, towards the horizon (.)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14c3-4 6-6 9-6s6 2 9 6"/><path d="M3 18h18"/></svg>Look across</button>
+          <button type="button" class="pn-view" data-map="view" title="Back to the view the story has here (0)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6.5 8 6.5M6.5 9.5V19h11V9.5"/></svg>Card's view</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="pn-side">
+      <div class="pn-next">
+        <span>Next up</span>
+        <p id="pn-next">–</p>
+      </div>
+      <p class="pn-count" id="pn-count"></p>
+      <div class="pn-key" id="pn-key" hidden>
+        <span>The map's key: click a colour to pick it out on the screen</span>
+        <div id="pn-key-body"></div>
+      </div>
+      <div class="pn-links">
+        <button type="button" class="pn-keys" id="pn-keys-open" title="Every shortcut (/)"><kbd>/</kbd> for shortcuts</button>
+        <a class="pn-keys pn-back" id="pn-back" href="/">Back to the story</a>
+      </div>
+      <div class="pn-steps">
+        <button type="button" class="pn-step" data-dir="-1" title="Back (← or Page Up)" aria-label="Back">‹ Back</button>
+        <button type="button" class="pn-step on" data-dir="1" title="On (→, Space or Page Down)" aria-label="Next">Next ›</button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Back to the story: asked first, as it ends the presenting. -->
+  <dialog class="pn-keylist pn-sure" id="pn-sure" aria-labelledby="pn-sure-title">
+    <div class="pn-keylist-in">
+      <h2 id="pn-sure-title">Back to the story?</h2>
+      <p>The slides close, and this window goes back to the story. The clock is kept if you come back to presenting.</p>
+      <div class="pn-sure-btns">
+        <button type="button" class="pn-btn quiet" id="pn-sure-no">Stay here</button>
+        <button type="button" class="pn-btn" id="pn-sure-yes">Back to the story</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Every shortcut, on / (or its line above Back and Next). -->
+  <dialog class="pn-keylist" id="pn-keylist" aria-labelledby="pn-keylist-title">
+    <div class="pn-keylist-in">
+    <div class="pn-keylist-head">
+      <h2 id="pn-keylist-title">Shortcuts</h2>
+      <button type="button" class="pn-x" id="pn-keys-close" aria-label="Close">×</button>
+    </div>
+    <h3>The story</h3>
+    <dl>
+      <dt><kbd>→</kbd> <kbd>Space</kbd> <kbd>Page Down</kbd></dt><dd>Next</dd>
+      <dt><kbd>←</kbd> <kbd>Page Up</kbd></dt><dd>Back</dd>
+    </dl>
+    <h3>The map on the screen</h3>
+    <dl>
+      <dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Zoom in, zoom out</dd>
+      <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Turn left, turn right</dd>
+      <dt><kbd>,</kbd> <kbd>.</kbd></dt><dd>Look down, look across</dd>
+      <dt><kbd>0</kbd></dt><dd>Back to the card's view</dd>
+    </dl>
+    <h3>The clock</h3>
+    <dl>
+      <dt><kbd>T</kbd></dt><dd>Start or pause</dd>
+      <dt><kbd>R</kbd></dt><dd>Reset</dd>
+    </dl>
+    <h3>On the slides</h3>
+    <dl>
+      <dt><kbd>F</kbd></dt><dd>Full screen</dd>
+      <dt><kbd>P</kbd></dt><dd>Close the slides</dd>
+    </dl>
+    <p>A clicker works in either window.</p>
+    </div>
+  </dialog>
+</Shell>
+
+<script>
+  import { presenterNotes } from './presenter';
+  presenterNotes();
+</script>
+
+<style is:global>
+  .pn {
+    height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 30vw, 380px); grid-template-rows: auto minmax(0, 1fr);
+    gap: 0 28px; padding: 20px 28px 24px; font-family: var(--brand-font); background: var(--bg); color: var(--ink);
+  }
+  .pn-top { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-bottom: 16px; margin-bottom: 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+  .pn-story { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .pn-story .pn-clock { font-size: 22px; font-weight: 700; color: var(--ink); }
+  .pn-story strong { font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pn-link { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-dim); }
+  .pn-link i { width: 9px; height: 9px; border-radius: 50%; background: #c98a3a; }
+  .pn-link[data-on="true"] i { background: #6fcf7f; }
+  .pn-win { display: flex; gap: 10px; margin-left: auto; }
+  .pn-top { position: relative; z-index: 5; }
+  a.pn-btn { text-decoration: none; display: inline-block; }
+  .pn-blocked { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--accent); font-size: 16px; }
+  .pn-clock { flex: none; font-size: 18px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+  .pn-timer { position: relative; display: flex; align-items: stretch; gap: 10px; flex: none; margin-left: 24px; }
+  /* The two clocks, each in a box of its own: the talk's and the card's. */
+  .pn-tbox { min-width: 140px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px 14px 7px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.04); }
+  .pn-t-head { font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); }
+  .pn-t-sub { font-size: 12px; color: var(--ink-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pn-big { font-size: 32px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .pn-tbox[data-run] .pn-big { color: var(--accent); }
+  /* The last 15 seconds: red, blinking while the clock runs; over: red, still. */
+  .pn-tbox[data-state="near"], .pn-tbox[data-state="over"] { border-color: #ef6b6b; background: rgba(239, 107, 107, 0.14); }
+  .pn-tbox[data-state="near"] .pn-big, .pn-tbox[data-state="over"] .pn-big { color: #ff7b7b; }
+  .pn-tbox[data-state="over"] { background: rgba(239, 107, 107, 0.24); }
+  .pn-tbox[data-state="near"][data-run] { animation: pn-blink 1s steps(2, jump-none) infinite; }
+  @keyframes pn-blink { 50% { background: rgba(239, 107, 107, 0.45); border-color: #ffb0b0; } }
+  @media (prefers-reduced-motion: reduce) { .pn-tbox[data-state="near"][data-run] { animation: none; } }
+  .pn-tctl { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; }
+  .pn-round { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.06); color: var(--ink); cursor: pointer; }
+  .pn-round:hover { border-color: var(--accent); }
+  .pn-round svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .pn-round svg .fill { fill: currentColor; stroke: none; }
+  .pn-round.go { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  .pn-round.go.running { background: none; color: var(--accent); }
+  .pn-round[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+  .pn-pace { font-size: 12px; font-weight: 700; line-height: 1.2; min-height: 1.2em; }
+  .pn-pace[data-pace="on"] { color: #6fcf7f; }
+  .pn-pace[data-pace="behind"] { color: #ef8b6b; }
+  .pn-pace[data-pace="ahead"] { color: var(--accent); }
+  .pn-plan-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+  /* The plan: under the clock, over the notes. */
+  .pn-plan { position: absolute; z-index: 20; top: calc(100% + 10px); right: 0; width: min(460px, calc(100vw - 56px)); max-height: calc(100dvh - 120px); overflow-y: auto; padding: 16px 18px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.2); background: var(--bg); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55); }
+  .pn-plan-top { display: flex; align-items: center; gap: 14px; }
+  .pn-plan-top .pn-btn { margin-left: auto; }
+  .pn-plan-hint { margin: 10px 0 12px; font-size: 13px; line-height: 1.45; color: var(--ink-dim); }
+  .pn-t-set { display: flex; align-items: center; gap: 8px; }
+  .pn-t-set b { min-width: 4.2em; text-align: center; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .pn-t-set button { width: 44px; height: 40px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.06); color: var(--ink); font: 700 20px/1 var(--brand-font); cursor: pointer; }
+  .pn-t-set button:hover:not(:disabled) { border-color: var(--accent); }
+  .pn-t-set button:disabled { opacity: 0.35; cursor: default; }
+  .pn-rows { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+  .pn-rows li { display: flex; align-items: center; gap: 10px; padding: 4px 6px 4px 0; border-radius: 10px; }
+  .pn-rows li.now { background: rgba(255, 255, 255, 0.07); box-shadow: inset 3px 0 0 var(--accent); }
+  .pn-rows .pn-go { flex: 1; min-width: 0; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: 600 16px/1.25 var(--brand-font); text-align: left; cursor: pointer; }
+  .pn-rows .pn-go:hover { background: rgba(255, 255, 255, 0.08); }
+  .pn-rows .pn-go small { display: block; font-size: 12px; font-weight: 500; color: var(--ink-dim); }
+  .pn-rows .pn-t-set b.set { color: var(--accent); }
+  .pn-btn:disabled { opacity: 0.35; cursor: default; }
+  .pn-btn { padding: 9px 16px; border-radius: 999px; border: 1px solid var(--accent); background: var(--accent); color: var(--bg); font: 700 15px/1 var(--brand-font); cursor: pointer; }
+  .pn-btn.quiet { background: none; color: var(--ink); border-color: rgba(255, 255, 255, 0.3); }
+
+  .pn-now { min-height: 0; display: flex; flex-direction: column; }
+  .pn-over { margin: 0 0 6px; font-size: 15px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); min-height: 1.2em; }
+  .pn-now h1 { margin: 0 0 16px; font-size: 38px; font-weight: 800; line-height: 1.15; }
+  .pn-screen { margin: 0 0 18px; padding: 12px 16px; border-left: 3px solid var(--accent); background: rgba(255, 255, 255, 0.05); border-radius: 0 10px 10px 0; }
+  .pn-screen span { display: block; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); }
+  .pn-screen p { margin: 4px 0 0; font-size: 19px; line-height: 1.4; }
+  .pn-notes { flex: 1; min-height: 0; overflow-y: auto; padding-right: 12px; font-size: 24px; line-height: 1.55; }
+  .pn-notes p { margin: 0 0 18px; }
+  .pn-notes a { color: var(--accent); }
+  .pn-notes figure { margin: 0 0 18px; }
+  .pn-notes :is(img, video) { display: block; max-width: 280px; max-height: 160px; border-radius: 8px; opacity: 0.85; }
+  .pn-notes .media-zoom { padding: 0; border: 0; background: none; }
+  .pn-media { display: inline-block; padding: 6px 12px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); font-size: 15px; color: var(--ink-dim); }
+  .pn-notes figcaption, .pn-notes .caption { font-size: 15px; color: var(--ink-dim); }
+  .pn-hint, .pn-empty { color: var(--ink-dim); font-size: 19px; }
+
+  .pn-side { min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+  /* The timeline and Next up: the same box, the same height, side by side. */
+  :is(.pn-next, .pn-line) { box-sizing: border-box; height: 92px; padding: 16px 18px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(255, 255, 255, 0.04); }
+  .pn-line { position: relative; flex: none; margin-bottom: 18px; display: flex; flex-direction: column; justify-content: space-between; }
+  .pn-line-head { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); }
+  .pn-line-head b { margin-left: 6px; letter-spacing: 0; text-transform: none; color: var(--ink); font-weight: 600; }
+  .pn-track { display: flex; align-items: center; gap: 3px; height: 30px; }
+  .pn-track button { position: relative; flex: 1 1 0; min-width: 6px; height: 30px; padding: 0; border: 0; background: none; cursor: pointer; --c: #efe7cf; }
+  /* Each card a bar in its part's colour: behind you full, ahead dim, here lit and ringed. */
+  .pn-track button::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 10px; transform: translateY(-50%); border-radius: 5px; background: var(--c); opacity: 0.28; transition: opacity 0.2s; }
+  .pn-track button.done::before { opacity: 0.85; }
+  /* Every bar one size, whichever is showing or armed: marked by a ring, not by growing. */
+  .pn-track button.now::before { opacity: 1; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #fff; }
+  /* A part's title: a short upright mark, a little gap before it. */
+  .pn-track button.act { flex: 0 0 10px; }
+  .pn-track button.act:not(:first-child) { margin-left: 8px; }
+  .pn-track button.act::before { height: 24px; border-radius: 3px; }
+  .pn-track button:hover::before { opacity: 1; }
+  .pn-track button.armed::before { opacity: 1; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+  .pn-tip { position: absolute; z-index: 10; bottom: calc(100% - 8px); padding: 8px 12px; border-radius: 10px; background: #fff; color: #0b100e; font-size: 14px; line-height: 1.35; white-space: nowrap; transform: translateX(-50%); pointer-events: none; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
+  .pn-tip small { display: block; font-size: 12px; color: #4b5560; }
+  .pn-tip.armed { background: var(--accent); }
+  .pn-tip.armed small { color: #2b2410; }
+  .pn-next span { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); }
+  .pn-next p { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* The key, as the story page draws it (story.css's .map-key), larger. */
+  .pn-key { min-height: 0; overflow-y: auto; padding: 14px 18px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(255, 255, 255, 0.04); font-size: 17px; line-height: 1.35; }
+  .pn-key > span { display: block; margin-bottom: 10px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); }
+  .pn-key strong { display: block; margin: 0 0 10px; font-size: 19px; font-weight: 700; line-height: 1.2; }
+  .pn-key ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+  .pn-key li { display: flex; align-items: center; gap: 10px; }
+  .pn-key li i { flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--k); }
+  .pn-key li[data-k] { margin: 0 -8px; padding: 4px 8px; border-radius: 8px; cursor: pointer; }
+  .pn-key li[data-k]:hover { background: rgba(255, 255, 255, 0.08); }
+  .pn-key.picking li[data-k]:not(.on) { opacity: 0.45; }
+  .pn-key li.on { background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 1px var(--accent); }
+  .pn-key li i.edge { height: 0; margin: 9px 0; border-radius: 0; background: none; border-top: 3px solid var(--k); }
+  .pn-key .ramp { height: 12px; border-radius: 6px; }
+  .pn-key .ends { display: flex; justify-content: space-between; margin-top: 4px; font-size: 14px; color: var(--ink-dim); }
+  .pn-key .key-layer + .key-layer { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.15); }
+  .pn-count { margin: 0; font-size: 17px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+  /* Level with the map's buttons, and as tall. */
+  .pn-steps { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; }
+  .pn-step { min-height: 76px; padding: 0 10px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.06); color: var(--ink); font: 700 22px/1 var(--brand-font); cursor: pointer; }
+  .pn-step.on { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  .pn-step:disabled { opacity: 0.4; cursor: default; }
+  .pn-links { display: flex; justify-content: space-between; align-items: center; margin: auto 0 -6px; }
+  .pn-back { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+  .pn-keys { margin: 0; padding: 2px 0; border: 0; background: none; color: var(--ink-dim); font: 500 13px/1.6 var(--brand-font); cursor: pointer; }
+  .pn-keys:hover { color: var(--ink); }
+  .pn-keylist { width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.2); background: var(--bg); color: var(--ink); font-family: var(--brand-font); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6); }
+  .pn-keylist-in { padding: 22px 26px 18px; }
+  .pn-keylist::backdrop { background: rgba(0, 0, 0, 0.55); }
+  .pn-keylist-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .pn-keylist h2 { margin: 0; font-size: 22px; font-weight: 800; }
+  .pn-keylist h3 { margin: 16px 0 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+  .pn-keylist dl { display: grid; grid-template-columns: 210px 1fr; gap: 8px 18px; margin: 0; font-size: 16px; }
+  .pn-keylist dt { display: flex; flex-wrap: wrap; gap: 5px; }
+  .pn-keylist dd { margin: 0; color: var(--ink); }
+  .pn-keylist p { margin: 18px 0 0; font-size: 14px; color: var(--ink-dim); }
+  .pn-sure { width: min(440px, calc(100vw - 32px)); }
+  .pn-sure p { margin: 12px 0 20px; font-size: 16px; line-height: 1.5; color: var(--ink); }
+  .pn-sure-btns { display: flex; justify-content: flex-end; gap: 10px; }
+  .pn-x { width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--ink-dim); font-size: 26px; line-height: 1; cursor: pointer; }
+  .pn-x:hover { color: var(--ink); background: rgba(255, 255, 255, 0.08); }
+  :is(.pn, .pn-keylist) kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 6px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.3); font: 600 0.85em/1.4 var(--brand-font); }
+
+  /* The map's buttons: big, under the notes, to hit without looking long. */
+  .pn-map { flex: none; margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+  .pn-map-head { display: block; margin-bottom: 10px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); }
+  .pn-map-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(0, 1.4fr); gap: 8px; }
+  .pn-map button { min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 8px 4px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.06); color: var(--ink); font: 700 14px/1.1 var(--brand-font); cursor: pointer; touch-action: manipulation; }
+  .pn-map button:hover:not(:disabled) { border-color: var(--accent); background: rgba(255, 255, 255, 0.1); }
+  .pn-map button:active:not(:disabled) { transform: scale(0.97); }
+  .pn-map button:disabled { opacity: 0.4; cursor: default; }
+  .pn-map button svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .pn-map .pn-view { border-color: var(--accent); color: var(--accent); }
+  /* The site's version line would sit over the keys. */
+  .version-line { display: none; }
+  @media (max-width: 760px) {
+    .pn { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto; }
+    .pn-top { flex-wrap: wrap; }
+    .pn-now h1 { font-size: 28px; }
+    .pn-notes { font-size: 19px; }
+    .pn-map-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+</style>

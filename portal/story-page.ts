@@ -31,15 +31,16 @@ import { countAll, type Shape, type Source } from '../shared/lib/area-count';
 import { barsOf, chartHtml, classTable, type ChartLayer } from '../shared/story/chart';
 // rail lab: the story bar, key 0; the old line is key 1.
 import { railLab } from '../shared/story/rail-lab';
+import { presentMode, type Shot, type Steer } from '../shared/story/present';
 
 /** A layer as the page has it; an outline (outlineLayers) has `outline` and no file of values. */
 type Layer = ReturnType<typeof mapLayers>[number] & { outline?: { layer: string; colour: string; width: number; fields: { field: string; label: string }[] } };
 type LngLat = [number, number];
-type Shown = Area & { kind: 'act' | 'chapter' | 'section' | 'stop'; id: string; node: string; map: string | null; at?: [number, number, number]; pitch: number; bearing: number; orbit: boolean; orbitDir?: -1; centre?: boolean; lightbox?: boolean; chart: { id: string; view: boolean } | null; years: string | null; pano: { id: string; height?: number } | null };
+type Shown = Area & { kind: 'act' | 'chapter' | 'section' | 'stop'; id: string; node: string; map: string | null; at?: [number, number, number]; pitch: number; bearing: number; orbit: boolean; orbitDir?: -1; centre?: boolean; lightbox?: boolean; chart: { id: string; view: boolean } | null; years: string | null; pano: { id: string; height?: number } | null; present?: string; notes: string };
 /** Where the map looks for a thing told: its layer, place and tilt. */
 type View = Area & { map: string | null; at?: [number, number, number]; pitch: number; bearing: number; pin?: [number, number]; orbit?: boolean; orbitDir?: -1; centre?: boolean; years?: string | null };
 type Told = View & { name: string; html: string; anchor: string };
-type Look = View & { name: string; html: string; story?: false; lightbox?: true; tuck?: true; pins?: (Area & { name: string; html: string; pin?: [number, number]; map?: string | null; tuck?: true })[] };
+type Look = View & { name: string; html: string; present?: string; story?: false; lightbox?: true; tuck?: true; pins?: (Area & { name: string; html: string; present?: string; pin?: [number, number]; map?: string | null; tuck?: true })[] };
 type Config = {
   steps: Shown[];
   names: string[];
@@ -56,6 +57,7 @@ type Config = {
   terrain: string;
   glyphs: string;
   explore: string;
+  presenter: string;
   layers: Record<string, Layer>;
   catalogue: { id: string; name: string; chapter: string; section: string; years: number[]; cards: string[] }[];
   panos: Record<string, PanoSpot>;
@@ -145,9 +147,13 @@ const valueUrl = (l: Layer, look?: string, only?: number[]) => {
   }
   return `pmvalue://${key}`;
 };
-/** A layer's file as a source, at a year if it's given one. */
-const layerUrl = (l: Layer, look?: string, year?: number) =>
-  valueUrl({ ...l, src: year !== undefined && l.years.includes(year) ? l.yearsSrc.replace('{year}', String(year)) : l.src }, look);
+/** A layer's file as a source, at a year if it's given one; `only`, some of
+ *  its key's entries picked out (the presenter's notes, Present mode). */
+const layerUrl = (l: Layer, look?: string, year?: number, only?: number[]) =>
+  valueUrl({ ...l, src: year !== undefined && l.years.includes(year) ? l.yearsSrc.replace('{year}', String(year)) : l.src }, look, only);
+/** The key entries the presenter has picked out on the map, by layer:
+ *  the rest of it faded back, through its years, until the story moves on. */
+let keyPick: { id: string; ks: number[] } | null = null;
 const chartLayer = (l: Layer): ChartLayer => ({ ...specOf(l), name: l.name, kind: l.kind, source: l.source });
 /** A layer's key in the colours it's drawn in. */
 const keyOf = (l: Layer, look?: string) =>
@@ -394,7 +400,7 @@ let directSoon = false;
 let drawn: string | null = null, wanted: string | null = null;
 /** A map on screen: its layers, bottom first, each its own source, and the
  *  opacity each is shown at. */
-type Drawn = { lid: string; opacity: number; id: string; look?: string; fill?: number }[];
+type Drawn = { lid: string; opacity: number; id: string; look?: string; year?: number; fill?: number }[];
 let currentLayer: Drawn | null = null, pending: Drawn | null = null, made = 0;
 /** Once the map asked for next is on screen (the years wait for it). */
 let afterShown: (() => void) | null = null;
@@ -542,7 +548,7 @@ function putOn(spec: string | null) {
   if (!layers.length) return fadeOut();
   const group: Drawn = layers.map((x) => {
     const fill = cfg.layers[x.id].outline ? outlineStyle(x.look).fill?.alpha : undefined;
-    return { lid: `story-${++made}`, opacity: x.opacity ?? cfg.layers[x.id].opacity ?? 0.85, id: x.id, look: x.look, ...(fill !== undefined ? { fill } : {}) };
+    return { lid: `story-${++made}`, opacity: x.opacity ?? cfg.layers[x.id].opacity ?? 0.85, id: x.id, look: x.look, year: x.year, ...(fill !== undefined ? { fill } : {}) };
   });
   pending = group;
   // Each under the light, so in the story's order: the first at the bottom.
@@ -569,7 +575,7 @@ function putOn(spec: string | null) {
       );
       return;
     }
-    map.addSource(lid, { type: 'raster', url: layerUrl(l, x.look, x.year), tileSize: 256 });
+    map.addSource(lid, { type: 'raster', url: layerUrl(l, x.look, x.year, keyPick?.id === x.id ? keyPick.ks : undefined), tileSize: 256 });
     map.addLayer(
       { id: lid, type: 'raster', source: lid, paint: { 'raster-resampling': 'nearest', 'raster-opacity': 0, 'raster-opacity-transition': { duration: 0, delay: 0 }, 'raster-fade-duration': 0 } },
       'light',
@@ -727,12 +733,13 @@ const pendingEl = document.getElementById('pending')!;
 const noMap = (on: boolean) => (pendingEl.hidden = !on);
 /** The key to a map: each of its layers, the top one first, as you see
  *  them; and the same layers, at the same opacities, in the Map. */
-/** The key in full, for a card's Legend tab. */
-let fullKey = '';
+/** The key in full, for a card's Legend tab; and its layers alone, no
+ *  links, for the presenter's notes (Present mode), '' when there's no map. */
+let fullKey = '', keyBody = '';
 function showKeyOf(spec: string | null) {
   const stack = mapStack(spec).filter((x) => cfg.layers[x.id]);
   keyEl.hidden = !stack.length;
-  if (!stack.length) return;
+  if (!stack.length) return void (keyBody = '');
   // Fewer entries each when there are several, so the key stays short;
   // every one in the card's Legend tab, which has the room.
   const short = stack.length > 1 ? 5 : 8;
@@ -752,7 +759,7 @@ function showKeyOf(spec: string | null) {
       ? (rampOf(look) ?? [toHex(themeColour(l.kind, specOf(l), look, 0, 1))])
       : ((l.colours ?? []) as [number, string][]).map(([, c]) => c);
     const key = legend.length
-      ? `<ul>${legend.slice(0, most).map((k) => `<li><i style="--k:${k.colour}"></i>${esc(k.label)}</li>`).join('')}${legend.length > most ? `<li>and ${legend.length - most} more</li>` : ''}</ul>`
+      ? `<ul>${legend.slice(0, most).map((k, i) => `<li data-layer="${esc(id)}" data-k="${i}"><i style="--k:${k.colour}"></i>${esc(k.label)}</li>`).join('')}${legend.length > most ? `<li>and ${legend.length - most} more</li>` : ''}</ul>`
       : ramp.length ? `<div class="ramp" style="background:linear-gradient(to right, ${ramp.join(', ')})"></div><div class="ends"><span>Less</span><span>More</span></div>` : '';
     return `<div class="key-layer"><strong>${esc(l.name)}${shown !== null ? `, ${shown}` : ''}</strong>${key}</div>`;
   };
@@ -761,7 +768,8 @@ function showKeyOf(spec: string | null) {
     (stack.some((x) => x.look) ? `&look=${stack.filter((x) => x.look).map((x) => `${x.id}:${x.look}`).join(',')}` : '');
   const foot = `${fine ? '<p class="drag">ⓘ Click the map to see what\'s there.</p>' : ''}<a class="button blue small key-open" href="${cfg.explore}#${open}">Open in the Map</a>`;
   keyEl.innerHTML = [...stack].reverse().map((x) => one(x)).join('') + foot;
-  fullKey = [...stack].reverse().map((x) => one(x, Infinity)).join('') + foot;
+  keyBody = [...stack].reverse().map((x) => one(x, Infinity)).join('');
+  fullKey = keyBody + foot;
   fillLegends();
   keyStack = stack.map((x) => ({ ...x, year: yearOf(cfg.layers[x.id], x.year) }));
   keyOpen = `${cfg.explore}#${open}`;
@@ -1856,7 +1864,8 @@ function lookCard(node: string, k: number, j: number) {
   const nav = pins.length
     ? `<div class="pin-nav"><button type="button" data-pin-step="-1" aria-label="The card before"${j < 0 ? ' disabled' : ''}>‹</button><span>${j + 2} of ${pins.length + 1}</span><button type="button" data-pin-step="1" aria-label="The next card"${j >= pins.length - 1 ? ' disabled' : ''}>›</button></div>`
     : '';
-  return `<span class="over">${over}</span><h3>${esc(p ? p.name : l.name)}</h3>${p ? p.html : l.html}${nav}`;
+  const present = (p ?? l).present;
+  return `<span class="over">${over}</span><h3>${esc(p ? p.name : l.name)}</h3>${present ? `<p class="present-line">${present}</p>` : ''}${p ? p.html : l.html}${nav}`;
 }
 /** Card j's map: a pinned card's own where it has one, else its closer look's. */
 const mapOf = (l: Look, j: number) => (j >= 0 && l.pins?.[j]?.map !== undefined ? l.pins[j].map : l.map) ?? null;
@@ -2684,6 +2693,135 @@ railLab({
   arcAt: (k) => detour && detourAt(k),
   endArc: endDetour,
 });
+// ---- Present mode (P) ---------------------------------------------------------------
+// The story laid out for a projector (story.css, body.presenting), and the
+// presenter's notes in a window of their own that this page keeps in step
+// (shared/story/present.ts): what's showing, its words as notes, what's next.
+/** The cards in order, by step: not closer looks, which are rows in a card. */
+const beats = cfg.steps.flatMap((s, i) => (s.kind === 'stop' ? [] : [i]));
+const beatName = (j: number | undefined) => (j === undefined ? 'The end of the story' : cfg.steps[j].kind === 'act' ? `${cfg.names[j]} (part title)` : cfg.names[j]);
+/** What on takes the story to from card i, with its closer look k open at
+ *  card j (-1 for none), as walk() goes: the closer look's next pinned card,
+ *  then the card's next closer look, then the next card. */
+function nextFrom(i: number, k: number, j: number): string {
+  const looks = cfg.looks[cfg.steps[i]?.node ?? ''] ?? [];
+  if (k >= 0 && j < (looks[k]?.pins?.length ?? 0) - 1) return looks[k].pins![j + 1].name;
+  const after = walkedLooks(i).find((x) => x > k);
+  if (after !== undefined) return `Closer look: ${looks[after].name}`;
+  return beatName(beats.find((x) => x > i));
+}
+const presentName = document.querySelector('.story-name')?.textContent?.trim() || 'The EcoScapes story';
+/** The cards the talk's time is shared between: the chapters and sections. */
+const timed = beats.filter((j) => cfg.steps[j].kind === 'chapter' || cfg.steps[j].kind === 'section');
+const plan = timed.map((j) => ({ id: cfg.steps[j].id, name: cfg.names[j], kind: cfg.steps[j].kind as 'chapter' | 'section' }));
+/** Every card, for the notes' timeline: its place and its part's colour. */
+const line = beats.map((j) => ({
+  id: cfg.steps[j].id,
+  name: cfg.names[j],
+  place: cfg.places[j] ?? '',
+  kind: cfg.steps[j].kind as 'act' | 'chapter' | 'section',
+  colour: beatOf(j)?.style.getPropertyValue('--c').trim() || '#efe7cf',
+}));
+function presentShot(): Shot {
+  const at = detour ? detour.from : current;
+  return { ...shotNow(), key: keyBody, picked: keyPick, plan, card: timed.includes(at) ? cfg.steps[at].id : null, line, lineAt: cfg.steps[at] ? cfg.steps[cardOf(at)].id : null };
+}
+/** Key entries picked out on the map, or put back (ks empty), for the layer `id`. */
+function pickKey(id: string, ks: number[]) {
+  keyPick = ks.length ? { id, ks: [...ks].sort((a, b) => a - b) } : null;
+  const l = cfg.layers[id];
+  for (const g of currentLayer ?? [])
+    if (g.id === id && !l?.outline) (map.getSource(g.lid) as maplibregl.RasterTileSource | undefined)?.setTiles([`${layerUrl(l, g.look, g.year, keyPick?.ks)}/{z}/{x}/{y}`]);
+}
+/** The map moved from the presenter's notes: zoomed, turned or tilted from
+ *  where it is (its slow turn stopped, so it stays put), or flown back to
+ *  the view the story has for what's showing (and turning again if it does). */
+function steer(how: Steer) {
+  if (how === 'view') {
+    if (detour) {
+      const t = cfg.told[detour.pts[detour.k].id];
+      return t && flyTo(t, false, () => true);
+    }
+    const [node, k] = [lookPicked.split('#')[0], Number(lookPicked.split('#')[1])];
+    const l = lookPicked ? cfg.looks[node]?.[k] : undefined;
+    if (l) return flyTo(l, false, () => true, l.orbit);
+    const s = cfg.steps[current];
+    // A panorama's card is flown to by its own way (pano.ts): left as it is.
+    if (s && !(s.pano && cfg.panos?.[s.pano.id])) flyTo(s, s.kind === 'act', () => true, s.orbit);
+    return;
+  }
+  stopSpin();
+  const z = map.getZoom(), b = map.getBearing(), p = map.getPitch();
+  const to = how === 'in' ? { zoom: z + 1 } : how === 'out' ? { zoom: z - 1 }
+    : how === 'left' ? { bearing: b - 30 } : how === 'right' ? { bearing: b + 30 }
+    : how === 'down' ? { pitch: Math.max(0, p - 15) } : { pitch: Math.min(map.getMaxPitch(), p + 15) };
+  map.easeTo({ ...to, duration: reduce ? 0 : 800 });
+}
+/** Where the story is, for Present mode: the card, arc stop and closer look. */
+const placeNow = () => `${current}|${detour ? `${detour.root}#${detour.k}` : ''}|${lookPicked}|${lookPin}`;
+let pickedAt = '';
+function shotNow(): Omit<Shot, 'key' | 'picked' | 'plan' | 'card' | 'line' | 'lineAt'> {
+  const at = current < 0 ? 0 : current >= cfg.steps.length ? beats.length : beats.indexOf(cardOf(current)) + 1;
+  const base = { at, of: beats.length };
+  if (detour) {
+    const d = detour, p = d.pts[d.k], root = storyName(d.root, true), after = d.pts[d.k + 1];
+    return {
+      ...base,
+      over: `Story arc · ${root}`,
+      title: p.kind === 'back' ? root : storyName(p.id),
+      notes: detourEl.querySelector('.d-words')?.innerHTML ?? '',
+      next: after ? (after.kind === 'back' ? `Full circle: ${root}` : storyName(after.id)) : `Back to the story: ${cfg.names[d.from] ?? ''}`,
+    };
+  }
+  if (lookPicked && current >= 0) {
+    const [node, k] = [lookPicked.split('#')[0], Number(lookPicked.split('#')[1])];
+    const l = cfg.looks[node]?.[k], item = lookPin >= 0 ? l?.pins?.[lookPin] : l;
+    if (l && item) return { ...base, over: lookPin >= 0 ? `Closer look · ${l.name}` : `Closer look · ${cfg.names[current]}`, title: item.name, present: item.present, notes: item.html, next: nextFrom(current, k, lookPin) };
+  }
+  const s = cfg.steps[current];
+  if (!s) return { ...base, over: '', title: current < 0 ? presentName : 'The end', notes: '', next: current < 0 ? beatName(beats[0]) : null };
+  return { ...base, over: cfg.places[current] || (s.kind === 'act' ? 'Part title' : ''), title: cfg.names[current], present: s.present, notes: s.notes, next: nextFrom(current, -1, -1) };
+}
+// Not beside the director's editor: its Preview tab presents as the page does.
+if (!inDirector)
+  presentMode({
+    name: presentName,
+    notesUrl: cfg.presenter,
+    shot: presentShot,
+    // The key too: a closer look's own map, or the years playing, change it.
+    // On to somewhere else, what was picked out is put back.
+    where: () => {
+      const at = placeNow();
+      if (keyPick && at !== pickedAt) pickKey(keyPick.id, []);
+      return `${at}|${keyBody}|${JSON.stringify(keyPick)}`;
+    },
+    // A key entry clicked in the notes: picked out, or put back if it was.
+    pick: (id, k) => {
+      const was = keyPick?.id === id ? keyPick.ks : [];
+      pickedAt = placeNow();
+      pickKey(id, was.includes(k) ? was.filter((x) => x !== k) : [...was, k]);
+    },
+    steer,
+    // As the story bar's stations do: off any arc or closer look, and there.
+    go: (id) => {
+      const i = cfg.steps.findIndex((s) => s.id === id);
+      if (i < 0) return;
+      endDetour();
+      closePop(false);
+      beatOf(i)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+    },
+    here: () => cfg.steps[current]?.id,
+    step,
+    // No guide or walk round the page in front of an audience: any open put
+    // away, and none to come.
+    changed: (on) => {
+      if (!on) return;
+      openTourIfNeeded = false;
+      closeGuide();
+      if (!tourEl.hidden) endTour();
+    },
+    busy: () => directing || !overlay.hidden,
+  });
 const keyList = document.getElementById('key-list')!;
 keyList.addEventListener('click', (e) => (e.target as Element).closest('.x') && (keyList.hidden = true));
 if (standalone) keyList.querySelectorAll<HTMLElement>('dd[data-key="?"]').forEach((el) => (el.textContent = 'How we present the story'));

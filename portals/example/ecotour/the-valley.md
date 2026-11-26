@@ -9,10 +9,12 @@ pin-text: A short tour of the Squamish valley, in three open layers.
 -->
 
 # The Valley
+present: A short tour of the Squamish valley.
 
 A short tour, to show what a portal's tour can do: a layer, a chart, a closer look, and the camera moving between them.
 
 ## From Above
+present: The valley from space in 2022: river, town and forest.
 map: true-colour
 at: -123.156, 49.77, 10.6
 pitch: 0
@@ -21,6 +23,7 @@ bearing: 0
 The valley as a satellite saw it in 2022: the river, the town at its mouth, and the forest up every slope.
 
 ## What Covers the Ground
+present: Most of the valley is forest.
 map: land-cover
 chart: yes
 chart-desc: How much of the demo area is each kind of **land cover**.
@@ -31,6 +34,7 @@ bearing: -20
 Land cover sorts every patch of ground into one kind: coniferous forest, water, snow and ice, built-up land and the rest. Most of this valley is forest.
 
 ### The Estuary
+present: Where the river meets the sea, wetland and grass take over.
 map: land-cover
 at: -123.17, 49.69, 13
 pitch: 55

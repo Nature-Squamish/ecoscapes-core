@@ -22,12 +22,14 @@ export const TILT = 45;
 /** A card's chart: the layer it counts, and whether what's on screen
  *  (`view`) or the whole study area. */
 export type Chart = { id: string; view: boolean };
-export type Shown = Area & Pick<Step, 'kind' | 'id' | 'node' | 'at' | 'pitch' | 'bearing'> & { map: string | null; orbit: boolean; orbitDir?: -1; centre: boolean; lightbox?: boolean; chart: Chart | null; years: string | null; pano: Step['pano'] | null };
+export type Shown = Area & Pick<Step, 'kind' | 'id' | 'node' | 'at' | 'pitch' | 'bearing'> & { map: string | null; orbit: boolean; orbitDir?: -1; centre: boolean; lightbox?: boolean; chart: Chart | null; years: string | null; pano: Step['pano'] | null;
+  /** Present mode: its line for the screen (present:), and its words as the presenter's notes. */
+  present?: string; notes: string };
 export type ShownView = { map: string | null; at?: [number, number, number]; pitch: number; bearing: number; orbit: boolean; orbitDir?: -1; centre?: boolean };
 /** A closer look's pinned card: its name, words and spot, and its own map
  *  if it has one (left out: the closer look's; null: bare land). */
-export type LookPin = Area & { name: string; html: string; pin?: [number, number]; map?: string | null; tuck?: true };
-export type Look = ShownView & Area & { name: string; html: string; pin?: [number, number]; story?: false; lightbox?: true; tuck?: true; pins?: LookPin[]; years?: string };
+export type LookPin = Area & { name: string; html: string; pin?: [number, number]; map?: string | null; tuck?: true; present?: string };
+export type Look = ShownView & Area & { name: string; html: string; pin?: [number, number]; story?: false; lightbox?: true; tuck?: true; pins?: LookPin[]; years?: string; present?: string };
 
 
 /** A step's or pinned card's own area, label and all, if it has one: not
@@ -54,7 +56,7 @@ export function shownOf(steps: Step[]): Shown[] {
     const upAt = s.kind === 'section' ? s.chapter : s.kind === 'stop' ? s.section : -1;
     const map = (maps[i] = s.kind === 'act' ? (s.map ?? null) : s.map !== undefined ? s.map : (maps[upAt] ?? null));
     const view = s.kind === 'act' ? { ...ACT_VIEW, ...s } : s.kind === 'stop' && !s.at ? { ...up, ...s, at: up?.at } : s;
-    return { kind: s.kind, id: s.id, node: s.node, map, at: view.at, pitch: view.pitch ?? TILT, bearing: view.bearing ?? 0, ...areaOf(s), orbit: s.orbit ?? (s.kind === 'act' || s.kind === 'stop'), ...(s.orbitDir ? { orbitDir: s.orbitDir } : {}), centre: view.centre ?? false, ...(s.lightbox ? { lightbox: true } : {}), chart: null as Chart | null, years: s.years ?? null, pano: s.pano ?? null };
+    return { kind: s.kind, id: s.id, node: s.node, map, at: view.at, pitch: view.pitch ?? TILT, bearing: view.bearing ?? 0, ...areaOf(s), orbit: s.orbit ?? (s.kind === 'act' || s.kind === 'stop'), ...(s.orbitDir ? { orbitDir: s.orbitDir } : {}), centre: view.centre ?? false, ...(s.lightbox ? { lightbox: true } : {}), chart: null as Chart | null, years: s.years ?? null, pano: s.pano ?? null, ...(s.present ? { present: s.present } : {}), notes: s.kind === 'stop' ? '' : paras(s.text) };
   }).map((x, i, all) => {
     // A closer look keeps its card's chart (one in view counts where it looks).
     const s = steps[i], c = s.kind === 'stop' ? steps[s.section].chart : s.chart;
@@ -84,8 +86,8 @@ export function looksOf(steps: Step[], shown: Shown[]) {
   const looks: Record<string, Look[]> = {};
   steps.forEach((s, i) => {
     if (s.kind !== 'stop') return;
-    (looks[steps[s.section].node] ??= []).push({ name: s.name, html: paras(s.text), ...viewOf(shown, i), ...(s.pin ? { pin: s.pin } : {}), ...(s.story === false ? { story: false } : {}), ...(s.lightbox ? { lightbox: true as const } : {}), ...(s.tuck ? { tuck: true as const } : {}), ...areaOf(s), ...(s.years ? { years: s.years } : {}),
-      ...(s.pins?.length ? { pins: s.pins.map((p) => ({ name: p.name, html: paras(p.text), ...(p.pin ? { pin: p.pin } : {}), ...(p.map !== undefined ? { map: p.map } : {}), ...(p.tuck ? { tuck: true as const } : {}), ...areaOf(p) })) } : {}) });
+    (looks[steps[s.section].node] ??= []).push({ name: s.name, html: paras(s.text), ...viewOf(shown, i), ...(s.pin ? { pin: s.pin } : {}), ...(s.story === false ? { story: false } : {}), ...(s.lightbox ? { lightbox: true as const } : {}), ...(s.tuck ? { tuck: true as const } : {}), ...areaOf(s), ...(s.years ? { years: s.years } : {}), ...(s.present ? { present: s.present } : {}),
+      ...(s.pins?.length ? { pins: s.pins.map((p) => ({ name: p.name, html: paras(p.text), ...(p.pin ? { pin: p.pin } : {}), ...(p.map !== undefined ? { map: p.map } : {}), ...(p.tuck ? { tuck: true as const } : {}), ...(p.present ? { present: p.present } : {}), ...areaOf(p) })) } : {}) });
   });
   return looks;
 }

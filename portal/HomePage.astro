@@ -31,6 +31,8 @@ import '../shared/story/rail-lab.css';
 import { studyOutline } from '../shared/lib/study-area';
 import { storyCards } from '../ecosite/lib/story-cards';
 import StoryCard from '../ecosite/components/StoryCard.astro';
+// Present mode's emblem, top right, as on /map.
+import logoSvg from '@portal/brand/ecoscapes-logo.svg?raw';
 
 /** In preview, the page the director shows: the story being written in
  *  place of Home's own (drawn in the browser), straight into it, every layer
@@ -150,6 +152,8 @@ const config = {
   terrain: tile('/tiles/terrain.pmtiles'),
   glyphs: asset('/tiles/fonts/{fontstack}/{range}.pbf'),
   explore: asset('/map/'),
+  // Present mode's notes window (shared/story/present.ts).
+  presenter: asset('/presenter/'),
   // In preview (the director), every layer, as the story being written may ask for any.
   layers: Object.fromEntries(
     [...(preview ? Object.keys(drawable) : used)].map((id) => {
@@ -364,6 +368,9 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
     <aside class="node-card" id="card-intro" hidden></aside>
     </div>
   </section>
+
+  <!-- Present mode (shared/story/present.ts): the emblem, top right, as on /map. -->
+  <div class="present-brand" aria-hidden="true"><Fragment set:html={logoSvg} /></div>
 
   <!-- The story: the map stays put behind, the words scroll over it. -->
   <section class="story" id="story" data-config={JSON.stringify(config)} data-preview={preview ? '' : undefined} data-standalone={own ? '' : undefined}>
@@ -585,6 +592,9 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
       <dt><kbd>↓</kbd> <kbd>↑</kbd></dt><dd>Next or previous card</dd>
       <dt><kbd>Space</kbd></dt><dd>Next card; with <kbd>Shift</kbd>, the one before</dd>
       <dt><kbd>→</kbd> <kbd>←</kbd></dt><dd>Next or previous card, in the story</dd>
+      <dt><kbd>P</kbd></dt><dd>Present: the slides in a window of their own for the projector, and this one the presenter's notes</dd>
+      <dt><kbd>Shift</kbd> <kbd>P</kbd></dt><dd>Present in this window, with no notes</dd>
+      <dt><kbd>F</kbd></dt><dd>In Present mode, full screen</dd>
       <dt><kbd>U</kbd></dt><dd>Pick which parts of the screen show</dd>
       <dt><kbd>Shift</kbd> <kbd>U</kbd></dt><dd>Hide or show every part at once</dd>
       <dt><kbd>M</kbd></dt><dd>Base maps</dd>

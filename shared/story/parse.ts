@@ -76,6 +76,7 @@ function areaSetting(to: Area, key: string, v: string): string | null {
   return null;
 }
 const AREA_KEYS = ['area', 'label', 'label-at', 'label-style'];
+const PRESENT_WANTS = '"present:" wants the line the screen shows in Present mode, in place of the card\'s words';
 /** An orbit: line read: on or off, and which way round. "true", "false"
  *  (yes/no, on/off), then if wanted c or a (clockwise, anticlockwise); a
  *  way round alone is on. Clockwise: the camera going round the place
@@ -136,6 +137,9 @@ export type Step = View & Walked & {
   pano?: { id: string; height?: number };
   /** Paragraphs, as HTML. */
   text: string[];
+  /** What the screen shows of it in Present mode (present:), one line in
+   *  place of its words, as HTML; left out, just its heading. */
+  present?: string;
   /** The documentation heading it tells, when the story names one (doc:). */
   doc?: string;
   /** The documentation's own words for it (not for a stop). */
@@ -165,7 +169,7 @@ export function partColour(v: string): string | null {
 /** A closer look's pinned card (#####): its own words on its own spot, seen
  *  one at a time from the closer look's camera; and if it has one, its own
  *  map (map:, as a card's; left out, its closer look's). */
-export type Pinned = Area & { name: string; line: number; pin?: [number, number]; map?: string | null; tuck?: boolean; text: string[] };
+export type Pinned = Area & { name: string; line: number; pin?: [number, number]; map?: string | null; tuck?: boolean; text: string[]; present?: string };
 /** Something wrong in the file, and the line it's on, from 1. */
 export type Problem = { line: number; message: string };
 
@@ -347,11 +351,14 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
       continue;
     }
     const s = steps.at(-1);
-    const set = !inBody && s && line.match(/^(map|chart-desc|chart|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|label|label-at|label-style|display|pano):\s*(.*)$/);
+    const set = !inBody && s && line.match(/^(map|chart-desc|chart|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|label|label-at|label-style|display|pano|present):\s*(.*)$/);
     if (set && pinned) {
       const [, key, v] = set;
       const pin = v.split(',').map(Number);
-      if (key === 'map') {
+      if (key === 'present') {
+        if (!v.trim()) problem(PRESENT_WANTS);
+        else pinned.present = inline(v.trim());
+      } else if (key === 'map') {
         const m = mapLine(v, pinned.map);
         if (m === false) problem(MAP_WANTS);
         else pinned.map = m;
@@ -362,14 +369,17 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
       } else if (AREA_KEYS.includes(key)) {
         const wrong = areaSetting(pinned, key, v);
         if (wrong) problem(wrong);
-      } else if (key !== 'pin') problem(`"${key}:" doesn't go on a pinned card: it shares its closer look's view, and takes just "pin:" or "area:" (with "label:"), "map:" and "tuck:"`);
+      } else if (key !== 'pin') problem(`"${key}:" doesn't go on a pinned card: it shares its closer look's view, and takes just "pin:" or "area:" (with "label:"), "map:", "tuck:" and "present:"`);
       else if (pin.length !== 2 || pin.some(isNaN)) problem('"pin:" wants longitude, latitude');
       else pinned.pin = pin as [number, number];
       continue;
     }
     if (set) {
       const [, key, v] = set;
-      if (key === 'display') {
+      if (key === 'present') {
+        if (!v.trim()) problem(PRESENT_WANTS);
+        else s.present = inline(v.trim());
+      } else if (key === 'display') {
         // Shown (true, as when left out); display: false was left out above.
         if (!['true', 'false', 'yes', 'no', 'on', 'off'].includes(v.trim().toLowerCase())) problem('"display:" wants true or false');
       } else if (key === 'chart-desc') {
