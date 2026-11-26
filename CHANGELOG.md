@@ -2,6 +2,18 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.6.0 (2026-11-26)
+
+- **New: Present mode, for showing a story to a room.** Press **P** on any story page (Home, a tour, a site's story). The slides open in a pop-up window of their own (no tabs or bookmarks bar), at the card you're on, and the window you pressed it in becomes the presenter's notes. Move the slides to the projector and press **F** for full screen. The slides keep the map, each card's title and the years, and put away the menu, the story line, the overview, What's here, the map's buttons, the key and the card's words. How: docs/CONTENT.md, "Presenting a story".
+- **The presenter's notes** (`/presenter/`): the card's full words, what's next, back and on, a timer, and the map's key. Click colours in the key to pick them out on the screen, the rest faded back. A clicker works in either window. Both windows must be in one browser on one computer; allow pop-ups for the site if the browser blocks them. **Shift+P** presents in one window, with no notes.
+- **From the notes, the map on the screen:** big buttons (and keys) to zoom, turn, tilt, and fly back to the card's own view.
+- **A countdown clock for the talk**, top right of the notes: the talk and the card showing, into minus when over, and how far ahead or behind you are. Its ▾ opens the plan: the talk's length (15 minutes to start), and a row for each chapter and section with − time +; give one more or less and the rest share what's left. A card's name takes the slides there.
+- **New, optional card setting: `present:`.** One short line the screen shows under a card's title in Present mode, in place of its words (which go to the notes). Any card, closer look or pinned card; the Story Director has a box for it ("On the screen when presenting"). Without one, the card shows its title alone, so existing stories present as they are. The demo's tour, `ecotour/the-valley.md`, has examples.
+- **The map's legend fits the screen.** A long key, such as a layer with dozens of classes, scrolls inside the legend instead of running off the bottom of the screen, and the legend's heading stays put. A list of more than 12 categories shows its first 8 and a **Show all** button. Categories you've picked stay in the short list.
+- **The area report is marked Beta**, on the map's Area report popout and at the top of the report's panel, until its numbers have been checked.
+- **For developers:** `npm run dev` no longer stops when the bucket cuts off a map file part way. That one request fails instead.
+- No portal has to do anything.
+
 ## v2.5.2 (2026-11-25)
 
 - **New, for the people who edit a portal:** the demo portal, which new portals start from, has a contributing guide, `CONTRIBUTING.md`. It covers making a branch, opening a pull request into `dev`, checking the preview, and the mistakes that stop a build (a `map:` line naming a file instead of a layer id, `chart: yes` on a card with no map). GitHub shows it as a tab beside the README. An existing portal can copy it from the demo and change the names and addresses to its own. How: docs/NEW-PORTAL.md, step 3.
