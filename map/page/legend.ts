@@ -103,9 +103,37 @@ legendBody.addEventListener('click', (e) => {
     only.delete(all.dataset.onlyAll!);
     return relook(all.dataset.onlyAll!);
   }
+  const more = (e.target as HTMLElement).closest<HTMLElement>('[data-more]');
+  if (more) {
+    const id = more.dataset.more!;
+    allShown.has(id) ? allShown.delete(id) : allShown.add(id);
+    renderLegend();
+    // Its button is drawn again: focus back on it, for the keyboard, and
+    // in sight once the list it ends is shorter.
+    const again = legendBody.querySelector<HTMLElement>(`[data-more="${CSS.escape(id)}"]`);
+    again?.focus({ preventScroll: true });
+    if (!allShown.has(id)) again?.scrollIntoView({ block: 'nearest' });
+    return;
+  }
   const one = (e.target as HTMLElement).closest<HTMLElement>('[data-only]');
   if (one) return toggleOnly(one.dataset.only!, one.dataset.label!);
 });
+// A long list of categories (a layer of tree species has dozens) is cut to
+// its first few, and a button shows the rest; any picked to show alone stay
+// in it either way. The panel scrolls as well, for when the list is opened.
+const LONG = 12;
+const SHORT = 8;
+const allShown = new Set<string>();
+type Key = { label: string; colour: string };
+function shortList<K extends Key>(id: string, key: K[]): K[] {
+  if (key.length <= LONG || allShown.has(id)) return key;
+  const picked = only.get(id);
+  return key.filter((k, i) => i < SHORT || picked?.has(k.label));
+}
+const moreButton = (id: string, n: number) =>
+  n <= LONG
+    ? ''
+    : `<button class="lg-fewer lg-more" type="button" data-more="${esc(id)}" aria-expanded="${allShown.has(id)}">${allShown.has(id) ? 'Show fewer' : `Show all ${n}`}</button>`;
 /** The layers the legend keys, top of the map first: a year's name, words
  *  and key for a layer through time. */
 export function legendLayers() {
@@ -132,6 +160,8 @@ export function renderLegend() {
   const on = legendLayers();
   legendEl.hidden = on.length === 0;
   legendDots.innerHTML = on.map((l) => `<i style="background:${esc(swatch(l))}"></i>`).join('');
+  // A long key scrolls: drawn again, it stays where it was scrolled to.
+  const scrolled = legendBody.scrollTop;
   legendBody.innerHTML = on
     .map((l) => {
       const key = l.legend;
@@ -139,14 +169,14 @@ export function renderLegend() {
         l.kind === 'imagery'
           ? ''
           : l.kind === 'categories'
-          ? `<div class="lg-cats">${key
+          ? `<div class="lg-cats">${shortList(l.id, key)
               .map((k) => {
                 // A category to show alone, or among a few; the rest dimmed.
                 const picked = only.get(l.id);
                 const dim = picked && !picked.has(k.label);
                 return `<button class="lg-one lg-pick${dim ? ' lg-dim' : ''}" type="button" data-only="${esc(l.id)}" data-label="${esc(k.label)}" aria-pressed="${!!picked && !dim}" title="${picked ? (dim ? 'Show this too' : 'Hide this') : 'Show only this'}"><i style="background:${esc(k.colour)}"></i>${esc(k.label)}</button>`;
               })
-              .join('')}</div>` + (only.has(l.id) ? `<button class="lg-fewer" type="button" data-only-all="${esc(l.id)}">Show every category</button>` : '')
+              .join('')}</div>` + moreButton(l.id, key.length) + (only.has(l.id) ? `<button class="lg-fewer" type="button" data-only-all="${esc(l.id)}">Show every category</button>` : '')
           : key.length > 1
             ? `<div class="lg-ramp">${key.map((k) => `<i style="background:${esc(k.colour)}" title="${esc(k.label)}"></i>`).join('')}</div>` +
               `<div class="lg-ends"><span>${esc(key[0].label)}</span><span>${esc(key.at(-1)!.label)}</span></div>`
@@ -187,6 +217,7 @@ export function renderLegend() {
       return `<div>${lensOnly ? '<span class="lg-where">In the lens</span>' : ''}${name}` + (l.about ? `<p>${esc(l.about)}</p>` : '') + body + few + look + fade + `</div>`;
     })
     .join('');
+  legendBody.scrollTop = scrolled;
 }
 /** On a wide screen the legend shares its corner with the sheet: moved to
  *  just below it while it is open, or faded out if it would not fit. */
@@ -199,7 +230,11 @@ function placeLegend() {
   }
   const top = sheet.offsetTop + sheet.offsetHeight + 12;
   legendEl.style.setProperty('--below', `${top - legendEl.offsetTop}px`);
-  legendEl.classList.toggle('tucked', top + legendEl.offsetHeight > el.clientHeight - 16);
+  // It is shortened to the room below the sheet, and scrolls in it; faded
+  // out only when that room is too little to be any use.
+  const room = el.clientHeight - 16 - top;
+  const want = legendToggle.offsetHeight + (legendBody.hidden ? 0 : legendBody.scrollHeight);
+  legendEl.classList.toggle('tucked', room < Math.min(want, 160));
 }
 const foldLegend = (open: boolean, place = true) => {
   legendToggle.setAttribute('aria-expanded', String(open));

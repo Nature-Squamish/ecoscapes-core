@@ -1731,6 +1731,8 @@ const config = {
   .pop-menu.area-menu { width: 17rem; padding: 0.6rem 0.65rem 0.65rem; }
   /* Written by the script, so out of this page's scope. */
   .area-menu :global(.pop-title) { margin: 0.2rem 0.3rem 0.35rem; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); }
+  /* Beta: the area report is still being tested. */
+  .area-menu :global(.area-beta) { display: inline-block; margin-left: 6px; padding: 1px 7px; border: 1px solid #e7c14d; border-radius: 30px; color: #e7c14d; font-size: 0.6rem; letter-spacing: 0.1em; vertical-align: 1px; }
   .area-menu :global(.area-note) { margin: 0.1rem 0.3rem 0.4rem; font-size: 0.72rem; line-height: 1.45; color: var(--ink-dim); }
   .area-menu :global(.area-size) { display: grid; gap: 0.1rem; margin: 0.1rem 0.3rem 0.5rem; font-size: 0.74rem; color: var(--ink-dim); }
   .area-menu :global(.area-size b) { font-size: 1.35rem; font-weight: 700; color: var(--ink); }
@@ -1798,6 +1800,18 @@ const config = {
       width: 19rem;
       transform: translateY(var(--below, 0px));
       transition: transform 0.26s ease, opacity 0.18s;
+      /* No lower than the top of the Bear's pill (measured into --pill-h),
+         and shorter by however far it is moved down: a long key scrolls
+         inside it, its head staying put. */
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100dvh - var(--safe-t) - 2.6rem - var(--foot) - var(--left-foot) - var(--pill-h, 112px) - var(--below, 0px));
+    }
+    .legend .legend-head { flex: none; }
+    .legend .legend-body {
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
     .legend.tucked { opacity: 0; pointer-events: none; }
   }
@@ -1898,6 +1912,9 @@ const config = {
   .legend-dots :global(i) { width: 8px; height: 8px; border-radius: 2px; }
   .legend-body { padding: 0 0.85rem 0.75rem; display: grid; gap: 0.75rem; }
   .legend-body[hidden] { display: none; }
+  .legend-body { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  /* Show all of a long list of categories, or only its first few. */
+  .legend-body :global(.lg-more) { margin-right: 0.4rem; }
   .legend-body :global(b) { display: block; font-size: 0.82rem; font-weight: 600; }
   .legend-body :global(p) { margin: 0.15rem 0 0.4rem; font-size: 0.74rem; line-height: 1.4; color: var(--ink-dim); }
   /* Classes or a continuous surface, weakest to strongest: a ramp with its
