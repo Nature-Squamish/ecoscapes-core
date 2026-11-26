@@ -137,6 +137,8 @@ Stop it with Ctrl-C. (A dev server left running in the background takes over
    ```
 
    Keep the `README.md` as a starting point, and rewrite it for your portal.
+   Keep `CONTRIBUTING.md` too: it's how your people make changes (a branch, a
+   pull request into `dev`, a preview). Change its names and addresses to yours.
 4. Make a `dev` branch to work on (`main` is what goes live):
 
    ```sh
