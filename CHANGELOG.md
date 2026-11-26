@@ -2,6 +2,11 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.5.2 (2026-11-25)
+
+- **New, for the people who edit a portal:** the demo portal, which new portals start from, has a contributing guide, `CONTRIBUTING.md`. It covers making a branch, opening a pull request into `dev`, checking the preview, and the mistakes that stop a build (a `map:` line naming a file instead of a layer id, `chart: yes` on a card with no map). GitHub shows it as a tab beside the README. An existing portal can copy it from the demo and change the names and addresses to its own. How: docs/NEW-PORTAL.md, step 3.
+- Nothing changes on any portal's site, and no portal has to do anything.
+
 ## v2.5.1 (2026-11-25)
 
 - **Bug fix:** in a story, a closer look's card near the edge of the screen no longer jumps into view when the map stops moving. It's held on the screen on the way there.
