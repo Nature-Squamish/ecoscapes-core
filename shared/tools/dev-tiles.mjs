@@ -9,6 +9,7 @@
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { portalTiles, SITE_TILES_PATH } from '../tiles.mjs';
 import { portalSettings } from './portal-files.mjs';
 
@@ -54,8 +55,13 @@ export default function devTiles(base = '/') {
             res.statusCode = r.status;
             for (const h of PASS_ON) { const v = r.headers.get(h); if (v) res.setHeader(h, v); }
             if (req.method === 'HEAD' || !r.body) return res.end();
-            Readable.fromWeb(r.body).pipe(res);
+            // pipeline, not pipe: a download cut off part way (the bucket
+            // closing the connection) is an error here, not an unhandled one
+            // that stops the dev server. The browser's request is ended
+            // short, so the map sees it fail rather than a cut-short file.
+            await pipeline(Readable.fromWeb(r.body), res);
           } catch (e) {
+            if (res.headersSent) return void res.destroy();
             res.statusCode = 502;
             res.end(`Couldn't fetch ${rest} from ${remote}: ${e.message}`);
           }
