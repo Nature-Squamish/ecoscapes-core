@@ -269,7 +269,7 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
   // ---- The panel -----------------------------------------------------------
   function render() {
     const s = shape();
-    let html = '<p class="pop-title">Area report</p>';
+    let html = '<p class="pop-title">Area report <span class="area-beta" title="Still being tested: check the numbers before relying on them">Beta</span></p>';
     if (drawing) {
       html +=
         `<p class="area-note">${pts.length ? `${pts.length} corner${pts.length === 1 ? '' : 's'}. ` : ''}Click the map for each corner; click the first again, or Finish, to close it. Backspace takes one back.</p>` +
