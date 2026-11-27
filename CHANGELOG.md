@@ -2,6 +2,10 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.7.1 (2026-11-27)
+
+- The address bar now follows the reader through a story: each card's own address (`/#s-1-1`) as it comes into view, and the story's plain address back at the top. A copied address links to the card being read. The browser's Back still leaves the story rather than stepping through its cards. Nothing for portals to change. How card addresses are made: docs/CONTENT.md, "Linking to a card".
+
 ## v2.7.0 (2026-11-26)
 
 - **A new Story Director, at `/director/`.** It's rebuilt from the ground up to be easier to use. The story's cards are on the left, the story as readers will see it is in the middle, and the card you're working on is on the right. One toolbar across the top has everything else. Stories you saved in the old Director open straight away, and nothing changes in the story files themselves.
