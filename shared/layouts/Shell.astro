@@ -8,6 +8,19 @@ import { brandVars, brandProblems, fontHref, portalApp, portalBrand } from '../b
 // site was built, so a reader can tell how fresh it is. The commit it was built
 // from rides along unseen (data-commit), for tracing a problem.
 import release from '../content/version.json';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+// The line links to its release's notes on GitHub: the core's repo as the
+// portal's core.json names it, and the tag every release gets (vX.Y.Z, its
+// GitHub Release made by .github/workflows/release.yml). No core.json, no link.
+const coreRepo = (() => {
+  try {
+    return String(JSON.parse(readFileSync(resolve(__PORTAL_DIR__, 'core.json'), 'utf8')).repo ?? '').replace(/^\/+|\/+$/g, '');
+  } catch {
+    return '';
+  }
+})();
+const releaseUrl = /^[\w.-]+\/[\w.-]+$/.test(coreRepo) ? `https://github.com/${coreRepo}/releases/tag/v${release.version}` : '';
 const builtOn = new Date(import.meta.env.PUBLIC_BUILT_ON).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const versionLine = [`Version ${release.version}`, `Build ${release.build}`, `Updated ${builtOn}`].join(' · ');
 
@@ -83,7 +96,9 @@ if (!g.__brandWarned) {
         else (root.requestFullscreen || root.webkitRequestFullscreen)?.call(root)?.catch?.(() => {});
       });
     </script>
-    <div class="version-line" aria-hidden="true" data-commit={import.meta.env.PUBLIC_LIVE_COMMIT}>{versionLine}</div>
+    {releaseUrl
+      ? <div class="version-line" data-commit={import.meta.env.PUBLIC_LIVE_COMMIT}><a href={releaseUrl} target="_blank" rel="noopener" title={`What's new in version ${release.version}, on GitHub`}>{versionLine}</a></div>
+      : <div class="version-line" aria-hidden="true" data-commit={import.meta.env.PUBLIC_LIVE_COMMIT}>{versionLine}</div>}
     <!-- Only the outermost page shows it: a page framed inside another (the
          Director's preview) would otherwise draw a second line over the first. -->
     <script is:inline>
@@ -155,6 +170,9 @@ if (!g.__brandWarned) {
         color: rgba(255, 255, 255, 0.6); text-shadow: 0 0 3px rgba(0, 0, 0, 0.8);
         white-space: nowrap;
       }
+      /* Linked to its release: just the words take a click, the rest of the line lets it through. */
+      .version-line a { pointer-events: auto; color: inherit; text-decoration: none; }
+      .version-line a:hover { color: #fff; text-decoration: underline; }
       @media print { .version-line { display: none; } }
       :root {
         /* The portal's brand (shared/brand/brand.mjs, on <html>): what any
