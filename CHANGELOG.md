@@ -2,6 +2,20 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.7.0 (2026-11-26)
+
+- **A new Story Director, at `/director/`.** It's rebuilt from the ground up to be easier to use. The story's cards are on the left, the story as readers will see it is in the middle, and the card you're working on is on the right. One toolbar across the top has everything else. Stories you saved in the old Director open straight away, and nothing changes in the story files themselves.
+- **Set a card's view on the map itself.** Press **Frame it**, move the map until it looks right, then **Use this view**. No more typing in coordinates.
+- **Easier maps.** Search for a layer by name, see which years it has, reorder layers, pick colours from swatches, and use **Same as previous** to carry a map over from the card before.
+- **Presentation text is easy to find.** The Text section has a **Main text / Presentation text** toggle, so you can write the line that shows on the projector right beside the card's text. There's a word count too.
+- **See problems as you go.** The toolbar shows whether the story is up to date or has errors (like a map that doesn't exist), and cards with a problem get an orange dot. **View as: Presentation** shows the cards as they'll look on a projector.
+- **Stories** opens a panel with the portal's own stories and your saved history, side by side, with a search box. A **?** button explains how everything works.
+- **Write with AI.** Under Stories, copy a prompt for ChatGPT, Claude, Gemini or another assistant. It explains the story format and asks you for your content. Paste the story it writes back in, then add the maps and views yourself.
+- **Plan a story offline.** Under the cards, **Prefer to work offline?** has a planning template to copy in Google Docs or download for Word.
+- **New: the Story Viewer, at `/director/viewer/`.** Drop any story file in and it checks it the way the site would. It can then show the story as readers will see it, or present it (slides in one window, your notes in the other), or open it in the Director with the problems marked.
+- **The version line at the foot of every page links to its release notes** on GitHub, using the repo named in the portal's `core.json`.
+- **Fix for `npm run dev`:** a map download cut off part way can no longer stop the dev server. It was happening often while the Director refreshed.
+
 ## v2.6.0 (2026-11-26)
 
 - **New: Present mode, for showing a story to a room.** Press **P** on any story page (Home, a tour, a site's story). The slides open in a pop-up window of their own (no tabs or bookmarks bar), at the card you're on, and the window you pressed it in becomes the presenter's notes. Move the slides to the projector and press **F** for full screen. The slides keep the map, each card's title and the years, and put away the menu, the story line, the overview, What's here, the map's buttons, the key and the card's words. How: docs/CONTENT.md, "Presenting a story".
