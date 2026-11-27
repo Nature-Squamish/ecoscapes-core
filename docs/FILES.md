@@ -14,6 +14,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `src/env.d.ts` | Types for the values the build puts into the code (the portal folder, its tiles folder, its protected areas layer), and for the portal files it may fill in. |
 | `src/pages/[director]/index.astro` | /director/: the Story Director (director/DirectorPage.astro). |
 | `src/pages/[director]/preview.astro` | /director/preview/: the story being written, drawn by portal/HomePage.astro. |
+| `src/pages/[director]/viewer.astro` | /director/viewer/: the Story Viewer (director/viewer/ViewerPage.astro). |
 | `src/pages/[ecoplan].astro` | /ecoplan/: the Data Sandbox (ecoplan/SandboxPage.astro). |
 | `src/pages/[ecoprofile].astro` | /ecoprofile/: the report on an area (ecoprofile/ReportPage.astro). |
 | `src/pages/[ecosite]/[agmtest].astro` | /ecosite/agm-test/: the AGM story told as a post's cards, for trying on a phone. |
@@ -83,10 +84,18 @@ One short file for each, loading its part's page. Square brackets mean a module 
 
 | File | What it does |
 | --- | --- |
-| `director/DirectorPage.astro` | The director, where stories are written. |
+| `director/DirectorPage.astro` | The Story Director: the story's cards down the left, the story itself in the middle as readers will see it, and the card picked down the right -- its text, its map, its view and the rest. |
+| `director/app.ts` | The Story Director's workings: the story file (kept in a hidden editor, the one copy, shown by Edit with: Markdown), saved in this browser as it changes, with earlier versions; the cards (./tree), the card picked (./form) and the story itself (./stage) kept in step with it and each other; framing a card's view on the map; opening, starting and downloading a story; and the keys. |
+| `director/form.ts` | The card picked, down the right of the director: its title and words, its map (layers picked from a searchable list, each with its year, opacity and colours), its view (framed on the map itself), what marks its place (a pin or an area) and the rest under More options. |
 | `director/lib/build.ts` | The story file as the Build tab sees it -- its cards in order, each with its settings and words -- and the changes the tab makes to it: rename, set a setting, set the map's layers, set the words, add, move and delete a card. |
-| `director/lib/edit.ts` | The changes the director makes to a story file for you: a card's camera from the preview (Use in story), a layer onto its map, a colour scheme onto that layer. |
 | `director/lib/editor.ts` | The story file's editor in the director (CodeMirror): markdown with the headings, settings and notes picked out, the card the preview shows lit, and the few calls the page needs -- the text, changes to it, the line the cursor's on, going to a line. |
+| `director/pop.ts` | The director's one pop-up, opened by a button: a list to pick from (a layer, its colours, a card to add, a problem to go to), with a search box where the list is long. |
+| `director/stage.ts` | The story as readers will see it, in the middle of the director: the story page in preview (/director/preview/), drawing the story kept in this browser. |
+| `director/state.ts` | What the Story Director shares across its parts: what the page was built with (the site's stories, layers and colour schemes), keeping things in this browser, a new story to start from, and a few small helpers. |
+| `director/tip.ts` | The little "?" beside a heading in the director: clicked, a short note on what goes there and what it's for, until a click anywhere else (or Escape). |
+| `director/tree.ts` | The story's cards down the left of the director, in order and nested as the story has them: click one to pick it (and go to it), fold a part or chapter away, drag one (with the cards under it) to a new place, ↑ ↓ to move through them. |
+| `director/viewer/ViewerPage.astro` | The Story Viewer: a story file dropped in (or chosen) is checked against the site -- its headings, settings, layers and colours -- and then viewed as readers will see it, or presented, or (with errors) sent to the Story Director to fix. |
+| `director/viewer/viewer.ts` | The Story Viewer's workings: a story file dropped or chosen, read in this browser, checked as the site would check it (the story's own problems, and its maps: layers, colours, years and charts the site has); then the story shown as readers see it, or in Present mode (the story page in preview, drawing the file kept here under its own name, apart from the Story Director's), or put into the Story Director to fix. |
 
 ## EcoSites (`ecosite/`)
 

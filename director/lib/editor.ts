@@ -8,7 +8,7 @@ import { EditorState, StateEffect, StateField, type Extension } from '@codemirro
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { markdown } from '@codemirror/lang-markdown';
 import { tags as t } from '@lezer/highlight';
-import type { Change } from './edit';
+import type { Change } from './build';
 
 /** The panel's dark, the site's gold and greens. */
 const theme = EditorView.theme(

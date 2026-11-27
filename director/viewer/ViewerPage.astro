@@ -1,0 +1,95 @@
+---
+// In short: The Story Viewer: a story file dropped in (or chosen) is checked
+// against the site -- its headings, settings, layers and colours -- and
+// then viewed as readers will see it, or presented, or (with errors) sent to
+// the Story Director to fix. Nothing is sent anywhere: the file is read in
+// this browser. The workings are in ./viewer.ts.
+import Shell from '../../shared/layouts/Shell.astro';
+import { asset } from '../../shared/lib/paths';
+import { mapLayers, outlineLayers } from '../../shared/lib/layers';
+import { COLOUR_SETS, PALETTES } from '../../shared/lib/palettes';
+
+const drawable = [...mapLayers(), ...outlineLayers()];
+/** What the checks need of each layer: whether it has numbers to chart, and its years. */
+const layers = Object.fromEntries(drawable.map((l) => [l.id, { sample: 'sample' in l && !!l.sample, years: l.years ?? [] }]));
+const config = {
+  layers,
+  schemes: [...COLOUR_SETS, ...PALETTES].map((x) => x.id),
+  preview: asset('/director/preview/'),
+  director: asset('/director/'),
+  // Present mode's notes window (shared/story/present.ts): this window becomes it.
+  presenter: asset('/presenter/'),
+};
+---
+<Shell title="Story Viewer" description="Open an EcoScapes story file to check it, view it or present it." noindex bodyClass="sv">
+  <div class="sv-app" id="app" data-config={JSON.stringify(config)}>
+    <header class="sv-top">
+      <span class="brand">Story Viewer</span>
+      <a class="pill" href={config.director}>Story Director</a>
+    </header>
+    <main class="sv-main">
+      <section class="sv-card" id="drop" aria-labelledby="sv-title">
+        <h1 id="sv-title">Open a story</h1>
+        <p class="lede">Drop a story file to view or present. This is a great way to keep stories private or allow you to share stories you create with anyone.</p>
+        <label class="zone" id="zone">
+          <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="M7 9l5-5 5 5"/><path d="M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/></svg>
+          <b>Drop a .md story file here</b>
+          <span>or <u>choose one</u> from your computer</span>
+          <input type="file" id="file" accept=".md,text/markdown,text/plain" />
+        </label>
+        <p class="small">Your file stays on your computer and nothing is uploaded. You can write stories in the <a href={config.director} target="_blank">Story Director</a>.</p>
+      </section>
+
+      <section class="sv-card" id="result" hidden aria-live="polite"></section>
+    </main>
+  </div>
+</Shell>
+
+<style is:global>
+  body.sv { margin: 0; min-height: 100dvh; background: var(--brand-bg); color: var(--brand-ink); font: 400 15px/1.55 var(--brand-font); }
+  body.sv button, body.sv a { font: inherit; }
+  body.sv :focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+  .sv-app { min-height: 100dvh; display: flex; flex-direction: column; }
+  .sv-top { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px; background: var(--brand-panel); }
+  .sv-top .brand { font-weight: 700; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brand-accent); }
+  .sv-top .pill { margin-left: auto; }
+  body.sv .pill {
+    appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 16px; border-radius: 999px; white-space: nowrap;
+    border: 1px solid var(--brand-line); background: rgba(255, 255, 255, 0.04); color: var(--brand-ink); font: 600 13.5px/1 var(--brand-font); text-decoration: none; cursor: pointer;
+  }
+  body.sv .pill:hover { background: rgba(255, 255, 255, 0.09); }
+  body.sv .pill.blue { background: var(--brand-button); border-color: var(--brand-button); color: var(--brand-on-button); }
+  body.sv .pill.blue:hover { background: var(--brand-button-hover); }
+  body.sv .pill.gold { background: var(--brand-accent); border-color: var(--brand-accent); color: var(--brand-on-accent); }
+  body.sv .pill.gold:hover { background: var(--brand-accent-hover); }
+  .sv-main { flex: 1; display: grid; place-items: center; padding: 32px 16px; }
+  .sv-card { width: min(620px, 100%); box-sizing: border-box; padding: 28px; border-radius: 20px; border: 1px solid var(--brand-line); background: var(--brand-raised); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4); }
+  .sv-card[hidden] { display: none; }
+  .sv-card h1, .sv-card h2 { margin: 0 0 6px; font-size: 24px; }
+  .lede { margin: 0 0 18px; color: var(--brand-ink-dim); }
+  .small { margin: 14px 0 0; font-size: 12.5px; color: var(--brand-ink-dim); }
+  .zone {
+    position: relative; display: grid; place-items: center; gap: 6px; padding: 38px 20px; border-radius: 16px; border: 2px dashed rgba(255, 255, 255, 0.22);
+    background: rgba(0, 0, 0, 0.18); text-align: center; color: var(--brand-ink-dim); cursor: pointer; transition: border-color 0.12s, background 0.12s;
+  }
+  .zone b { color: var(--brand-ink); font-size: 16px; }
+  .zone u { color: var(--brand-accent); }
+  .zone:hover, body.sv.dragging .zone { border-color: var(--brand-accent); background: rgba(var(--brand-accent-rgb), 0.08); }
+  .zone input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .meta { margin: 0 0 16px; font-size: 13px; color: var(--brand-ink-dim); }
+  .status { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; font-size: 14px; }
+  .status.ok { background: rgba(143, 173, 61, 0.14); color: #cfe0a0; }
+  .status.bad { background: rgba(240, 162, 74, 0.13); color: #f6c48c; }
+  .status ul { margin: 6px 0 0; padding-left: 18px; }
+  .status li { margin: 3px 0; }
+  .status li small { color: var(--brand-ink-dim); margin-right: 6px; }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+  .r-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  body.sv .link { appearance: none; flex: none; border: 0; padding: 0; background: none; color: var(--brand-ink-dim); font: 500 13px/1.4 var(--brand-font); text-decoration: underline; cursor: pointer; }
+  .link:hover { color: var(--brand-ink); }
+  .hint { margin: 12px 0 0; font-size: 12.5px; color: var(--brand-ink-dim); }
+</style>
+
+<script>
+  import './viewer';
+</script>

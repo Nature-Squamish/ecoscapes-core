@@ -57,26 +57,47 @@ standing in it is told).
 
 ### The story, and other stories
 
-Write stories in the Story Director, `/director/` (with `npm run
-dev`, or on the deployed site). Its **Build** tab (`B`) lists the story's cards: pick
-one to edit its name, words, map layers (opacity, colours), view, pin, chart
-and turning in a form; add a part, chapter, section, closer look or pinned
-card after it; move it up or down; delete it. Each change is made to the
-story file in the **Story file** tab (`D`), which can still be edited by hand,
-and notes in `<!-- -->` are kept. The story file is on the right and the story
-on the left, kept on the card you're working on, and jumping straight to a
-card's view (no flight) when you click in it. Words show as you type them; a
-change to a map, a view or the cards waits for Redraw (`⌘↵`) under the editor,
-or, with Auto ticked there, redraws by itself a moment after. Press `x` (or Direct the camera, under the editor) to frame a
-card's view, then Use in story to write its `at:` / `pitch:` / `bearing:`
-lines onto it (click the map first to add a `pin:`). The Layers (`l`) and
-Palettes (`p`) tabs put a layer, or a colour scheme, on the card the cursor is
-in. Work is kept in the browser as it's written; Download gives the file.
+Write stories in the Story Director, `/director/` (with `npm run dev`, or
+on the deployed site). The story's cards are down the left: pick one to edit
+it, drag one (with its child cards) to move it, **+ Add a card** for a part,
+chapter, section, closer look or pinned card. The story is in the middle, as
+readers will see it, kept on the card you're working on. The card picked is
+on the right: its text (the main text, with a word count, or its
+Presentation text, the one line Present mode shows), its map (layers, each
+with its year, opacity and colours), its view, what marks its place (a pin
+or an area), and More options (a chart, turning, photos, Hide). Frame a
+card's view on the map itself: **Frame it**, move the map, then **Use this
+view** (`X`). Every change is made to the story file, which **Edit with:
+Markdown** (`E`) shows to edit by hand; notes in `<!-- -->` are kept. **View
+as: Presentation** shows the cards as Present mode does. The chip beside
+them says whether the story is up to date, refreshing, or has errors (a map
+layer the site doesn't have is one); a click refreshes it. Work is kept in
+the browser as it's written, with earlier versions under **Stories**;
+**Download** gives the file. The **?** at the end of the toolbar (or the `?`
+key) explains it all, step by step.
 
-- **Home's story** is `<portal>/home.md`. Open it from Site stories, and the
+The **Story Viewer**, `/director/viewer/`, opens any story file (drop it in):
+it checks it as the site would, then shows it as readers will see it, or
+presents it. A story with errors goes to the Story Director to fix, the
+errors marked on its cards.
+
+To plan a story away from the screen, the Director's **Prefer to work
+offline?** (under Add a card) offers a planning template, to copy in
+Google Docs or download for Word
+(`public/downloads/ecoscapes-story-template.docx`). It's for planning only:
+the story is copied into the Director, card by card, when it's ready.
+
+To draft with an AI assistant (ChatGPT, Claude, Gemini…), **Stories**, **Write
+with AI** copies a prompt that explains the cards and the file format, and
+asks the assistant to work only from what the writer gives it (and, if the
+writer likes, from a list of the portal's maps for its map ideas). The story it writes is pasted back into the same window and opens in the
+Director. It leaves out `map:` and the views, suggesting them in `<!-- -->`
+notes, for the writer to add.
+
+- **Home's story** is `<portal>/home.md`. Open it from Stories, Portal stories, and the
   download (`home.md`) replaces it in a pull request. Home adds what the
   ontology and documentation give it (arcs, tags, Learn more), which the
-  director's preview leaves out.
+  Director's story leaves out.
 - **Any other story** is a file in `<portal>/ecotour/`, which becomes its own page,
   `/ecotour/<file name>/`: the story over its map with just the logo above
   it, no ontology needed. Its name is the `title:` line at the top, which the
@@ -347,8 +368,9 @@ becomes the **presenter's notes**. Move the slides to the projector and press
 - **Shift+P** presents in the window you're in, with no notes (as does
   `?present` on the end of the story's address); **P** leaves it.
 
-Write a `present:` line for any card whose title alone doesn't say enough.
-A card without one shows its title, and its words are still in the notes.
+Write a `present:` line for any card whose title alone doesn't say enough
+(in the Story Director: Text, **Presentation text**). A card without one
+shows its title, and its text is still in the notes.
 
 ### `<portal>/connections.json`
 

@@ -1,0 +1,10 @@
+---
+// In short: /director/viewer/: the Story Viewer (director/viewer/ViewerPage.astro).
+// Any story file dropped in, checked, then viewed or presented, or sent to
+// the Story Director to fix.
+import ViewerPage from '../../../director/viewer/ViewerPage.astro';
+import { DIRECTOR } from '../../../shared/lib/portal';
+
+export const getStaticPaths = () => (DIRECTOR ? [{ params: { director: 'director' } }] : []);
+---
+<ViewerPage />

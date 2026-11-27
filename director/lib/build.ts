@@ -5,7 +5,8 @@
 // rest of the file (notes in <!-- -->, the lines before the first heading,
 // anything written by hand) stays as it was. The file stays the one copy.
 import { OUTLINE_LOOK } from '../../shared/story/map-stack';
-import type { Change } from './edit';
+/** A change to the file: lines from..to (0-based, `to` not included) become `insert`. */
+export type Change = { from: number; to: number; insert: string[] };
 
 export type Kind = 'part' | 'chapter' | 'section' | 'look' | 'pinned';
 export const KINDS: Kind[] = ['part', 'chapter', 'section', 'look', 'pinned'];

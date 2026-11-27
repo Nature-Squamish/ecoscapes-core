@@ -75,6 +75,12 @@ const inDirector = previewing && parent !== window;
 /** A story on its own page (<portal>/ecotour/, <portal>/ecosite/stories/): no welcome, graph or tour. */
 const standalone = story.dataset.standalone !== undefined;
 if (previewing) applyDraft(story, [...COLOUR_SETS, ...PALETTES].map((x) => x.id));
+// Tidy (?tidy, or the director asking): the reader's overview, What's here
+// and Help put away, so the writer sees the map and the card (story.css).
+if (inDirector && new URLSearchParams(location.search).has('tidy')) document.body.classList.add('tidy');
+// Presenter view, in the director: the cards as Present mode lays them out
+// for a projector (story.css, body.presenting), without the notes window.
+if (inDirector && new URLSearchParams(location.search).has('presenting')) document.body.classList.add('presenting');
 const cfg: Config = JSON.parse(story.dataset.config!);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** The arc strip along the foot, and its height: the map and the cards
@@ -951,7 +957,11 @@ const moreOf = (c: HTMLElement) => {
   stack.style.setProperty('--more-foot', `${c.offsetTop + c.offsetHeight}px`);
   stack.style.setProperty('--more-w', `${c.offsetWidth}px`);
 };
-const moreRo = new ResizeObserver((es) => es.forEach((e) => moreOf((e.target as HTMLElement).closest('.stack')!.querySelector<HTMLElement>(':scope > .card')!)));
+// A card taken off the page (the director's words put in afresh) is let be.
+const moreRo = new ResizeObserver((es) => es.forEach((e) => {
+  const card = (e.target as HTMLElement).closest('.stack')?.querySelector<HTMLElement>(':scope > .card');
+  if (card) moreOf(card);
+}));
 for (const c of moreCards) {
   const pill = document.createElement('div');
   pill.className = 'card-more';
@@ -2594,6 +2604,11 @@ if (previewing) {
     if (e.origin !== location.origin || e.source !== parent) return;
     if (e.data?.type === 'go') goStep(e.data.at);
     if (e.data?.type === 'direct') direct(e.data.on);
+    if (e.data?.type === 'tidy') document.body.classList.toggle('tidy', !!e.data.on);
+    if (e.data?.type === 'presenting') {
+      document.body.classList.toggle('presenting', !!e.data.on);
+      dispatchEvent(new Event('resize'));
+    }
     if (e.data?.type === 'pin') pinMode(e.data.on, e.data.at ?? null);
     if (e.data?.type === 'area-edit') {
       // Held still to draw on: no turning under the clicks.
@@ -2634,6 +2649,8 @@ addEventListener('keydown', (e: KeyboardEvent) => {
   if (guideOpen()) return e.key === 'Escape' && closeGuide();
   if (e.key === 'Escape' && !tourEl.hidden) return endTour();
   if (e.key === '?') return standalone ? openGuide() : startTour();
+  // In the director, Escape stops framing a view, the card's own put back.
+  if (e.key === 'Escape' && previewing && directing) return direct(false);
   if (!tourEl.hidden) {
     if (e.key === 'ArrowRight' || e.key === 'Enter') (e.preventDefault(), tourAt + 1 >= tourStops.length ? endTour() : showTourStop(tourAt + 1));
     if (e.key === 'ArrowLeft') (e.preventDefault(), showTourStop(tourAt - 1));

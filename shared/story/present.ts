@@ -51,7 +51,7 @@ export const channelOf = (path: string) => `ecoscapes-present:${path}`;
 /** The pop-up the slides are shown in: named, so presenting again reuses it. */
 export const SLIDES = 'ecoscapes-slides';
 /** The story's address as slides: Present mode on, at card `id` if given. */
-export const slidesUrl = (path: string, id?: string) => `${path}?present${id ? `#${id}` : ''}`;
+export const slidesUrl = (path: string, id?: string) => `${path}${path.includes('?') ? '&' : '?'}present${id ? `#${id}` : ''}`;
 /** A pop-up as big as the screen it opens on: dragged to the projector, F fills it. */
 export const openSlides = (url: string) => window.open(url, SLIDES, `popup=yes,width=${screen.availWidth},height=${screen.availHeight},left=0,top=0`);
 
@@ -80,7 +80,8 @@ type Options = {
 };
 
 export function presentMode(o: Options) {
-  const path = location.pathname;
+  // A story opened in the Story Viewer keeps its ?story=viewer, so the slides draw it too.
+  const path = location.pathname + (new URLSearchParams(location.search).get('story') === 'viewer' ? '?story=viewer' : '');
   const channel = 'BroadcastChannel' in window ? new BroadcastChannel(channelOf(path)) : null;
   /** This window is the slides, opened by P from the story (or the notes). */
   const isSlides = window.name === SLIDES;

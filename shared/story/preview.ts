@@ -9,10 +9,14 @@ import { renderBeats, renderRail, storyModel } from './render';
 
 /** The story being written, as the director keeps it in this browser. */
 export const DRAFT_KEY = 'ecoscapes-director-draft';
+/** A story opened in the Story Viewer (/director/viewer/), kept apart from the
+ *  one being written; the preview draws it with ?story=viewer. */
+export const VIEWER_KEY = 'ecoscapes-viewer-story';
 export type Draft = { name: string; text: string; saved: number };
 export function readDraft(): Draft | null {
   try {
-    const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null');
+    const key = typeof location !== 'undefined' && new URLSearchParams(location.search).get('story') === 'viewer' ? VIEWER_KEY : DRAFT_KEY;
+    const d = JSON.parse(localStorage.getItem(key) ?? 'null');
     return d && typeof d.text === 'string' ? d : null;
   } catch {
     return null;

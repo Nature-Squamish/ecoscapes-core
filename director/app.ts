@@ -1,0 +1,658 @@
+// In short: The Story Director's workings: the story file (kept in a hidden
+// editor, the one copy, shown by Edit with: Markdown), saved in this browser as
+// it changes, with earlier versions; the cards (./tree), the card picked
+// (./form) and the story itself (./stage) kept in step with it and each
+// other; framing a card's view on the map; opening, starting and
+// downloading a story; and the keys.
+import { createEditor } from './lib/editor';
+import type { Change } from './lib/build';
+import * as B from './lib/build';
+import { DRAFT_KEY, readDraft, type Draft } from '../shared/story/preview';
+import { parseStory, slug, storyTitle, withTitle, type Problem } from '../shared/story/parse';
+import { createStage } from './stage';
+import { createPop, type Opt } from './pop';
+import { createForm, stepLine } from './form';
+import { createTree } from './tree';
+import './tip';
+import { aiPrompt, day, esc, starter, store, time, VERSIONS, type Config } from './state';
+
+const app = document.getElementById('app')!;
+const cfg: Config = JSON.parse(app.dataset.config!);
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const home = cfg.hasHome ? cfg.stories[0] : null;
+
+// ---- A word about what just happened ----
+const toast = $('toast');
+let toastOff = 0;
+function note(html: string) {
+  toast.innerHTML = html;
+  toast.hidden = false;
+  clearTimeout(toastOff);
+  toastOff = window.setTimeout(() => (toast.hidden = true), 5000);
+}
+
+// ---- Kept in this browser ----
+const nameEl = $<HTMLTextAreaElement>('name');
+/** The name box as tall as its lines: the whole name, never cut short. */
+const showName = () => {
+  nameEl.style.height = 'auto';
+  nameEl.style.height = `${nameEl.scrollHeight + 2}px`;
+};
+addEventListener('resize', showName);
+/** Saved, said quietly (on the name, pointed at); not saved, said out loud, once. */
+let saveFailed = false;
+const savedSay = (t: number) => (nameEl.title = `Your story’s name. Last saved at ${time(t)}, in this browser only. Download it to share it.`);
+const firstVisit = !readDraft();
+let draft: Draft = readDraft() ?? (home ? { name: home.name, text: home.text, saved: 0 } : { name: 'A new story', text: starter(cfg.layers), saved: 0 });
+let lastVersion = 0;
+function save() {
+  draft = { name: nameEl.value.trim() || 'Untitled story', text: editor.text(), saved: Date.now() };
+  if (store.set(DRAFT_KEY, draft)) ((saveFailed = false), savedSay(draft.saved));
+  else if (!saveFailed) ((saveFailed = true), note('Your browser couldn’t save your work, so please <b>Download</b> it now to be safe.'));
+  if (Date.now() - lastVersion > 5 * 60_000) keepVersion();
+}
+function keepVersion() {
+  const all = store.get<Draft[]>(VERSIONS, []);
+  if (all[0]?.text === draft.text) return;
+  store.set(VERSIONS, [{ ...draft, saved: Date.now() }, ...all].slice(0, 20));
+  lastVersion = Date.now();
+  listVersions();
+}
+/** When a copy was kept: today and yesterday by name, earlier by date; and the time. */
+function when(t: number) {
+  const d = new Date(t), now = new Date(), days = Math.round((new Date(now.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 864e5);
+  return `${days === 0 ? 'Today' : days === 1 ? 'Yesterday' : day(t)}, ${time(t)}`;
+}
+function listVersions() {
+  const all = store.get<Draft[]>(VERSIONS, []);
+  $('versions').innerHTML = all.length
+    ? all.map((v, k) => `<button type="button" data-version="${k}"><span class="nm">${esc(v.name)}</span><span class="when">${when(v.saved)}</span></button>`).join('')
+    : '<p class="none">Nothing here yet. A copy is saved every few minutes while you write.</p>';
+}
+
+// ---- The story file: the one copy ----
+let saveSoon = 0, showSoon = 0;
+const editor = createEditor($('editor'), draft.text, {
+  change() {
+    clearTimeout(saveSoon);
+    saveSoon = window.setTimeout(save, 300);
+    clearTimeout(showSoon);
+    showSoon = window.setTimeout(() => stage.changed(), 120);
+    refresh();
+  },
+  cursor(line) {
+    // Typing in the file: the card it's in picked, and shown.
+    const c = [...cards].reverse().find((x) => x.head + 1 <= line);
+    if (c && c.n !== sel) pick(c.n);
+  },
+});
+nameEl.value = draft.name;
+showName();
+// One line of words, wrapped over two: Enter is done, and a pasted line break is a space.
+nameEl.addEventListener('keydown', (e) => e.key === 'Enter' && (e.preventDefault(), nameEl.blur()));
+nameEl.addEventListener('input', () => {
+  if (/\n/.test(nameEl.value)) nameEl.value = nameEl.value.replace(/\s*\n\s*/g, ' ');
+  showName();
+  clearTimeout(saveSoon);
+  saveSoon = window.setTimeout(save, 300);
+});
+if (draft.saved) savedSay(draft.saved);
+listVersions();
+
+let cards: B.Card[] = B.readCards(draft.text);
+let sel = cards.length ? 0 : -1;
+let problems: Problem[] = [];
+/** The heading line of the card the story's showing. */
+let shownLine = 0;
+/** The card being framed, by its place; -1 none. And the line to start framing at, once the story's there. */
+let framingN = -1, frameAt = 0;
+/** A change the form or the cards are making: the form isn't drawn again for it. */
+let own = false;
+
+/** The steps' lines, read once for each version of the text. */
+let stepLines = { text: '\0', lines: [] as number[] };
+function steps() {
+  const text = editor.text();
+  if (text !== stepLines.text) stepLines = { text, lines: parseStory(text).steps.map((s) => s.line) };
+  return stepLines.lines;
+}
+/** The step a line of the file is in; -1 above the first. */
+function stepAt(line: number) {
+  let at = -1;
+  steps().forEach((l, i) => l <= line && (at = i));
+  return at;
+}
+const picked = () => cards[sel] ?? null;
+const problemsOf = (c: B.Card) => problems.filter((p) => p.line >= c.head + 1 && p.line <= c.end);
+
+function refresh() {
+  cards = B.readCards(editor.text());
+  if (sel >= cards.length) sel = cards.length - 1;
+  if (sel < 0 && cards.length) sel = 0;
+  tree.draw();
+  if (!own && !form.typing()) form.draw();
+}
+/** A change from the form or the cards, made in the file. */
+function apply(c: Change) {
+  const lines = editor.lines();
+  if (c.to - c.from === c.insert.length && c.insert.every((l, k) => l === lines[c.from + k])) return false;
+  own = true;
+  try {
+    editor.apply(c);
+  } finally {
+    own = false;
+  }
+  cards = B.readCards(editor.text());
+  return true;
+}
+function make(c: Change | string | null, o: { form?: boolean; done?: string; view?: boolean } = {}) {
+  if (!c) return;
+  if (typeof c === 'string') return note(c);
+  if (o.view) stage.freshView();
+  if (!apply(c)) return;
+  tree.draw();
+  if (o.form) form.draw();
+  if (o.done) note(o.done);
+}
+function pick(n: number, go = true) {
+  if (framingN >= 0 && framingN !== n) frame(null);
+  form.picked(n);
+  sel = n;
+  const c = picked();
+  if (c) tree.reveal(c);
+  tree.draw();
+  form.draw();
+  app.classList.remove('cards-open');
+  if (c && go) {
+    const at = stepAt(stepLine(cards, c));
+    stage.go(at);
+    showAt(at, c.kind === 'pinned' ? cards.find((x) => x.head + 1 === stepLine(cards, c)) ?? c : c);
+  }
+}
+/** Picked after a change moved it: the card whose heading is now at `head`. */
+function pickAt(head: number, go = false) {
+  const c = cards.find((x) => x.head === head);
+  if (c) pick(c.n, go);
+}
+
+// ---- The pop-up ----
+const pop = createPop($('pop'));
+addEventListener('blur', () => pop.close());
+
+// ---- The card picked ----
+const form = createForm($('form'), {
+  cfg,
+  pop,
+  cards: () => cards,
+  picked,
+  lines: () => editor.lines(),
+  make,
+  note,
+  problemsOf,
+  framingN: () => framingN,
+  frame: (c) => frame(c),
+  show: (c) => stage.go(stepAt(stepLine(cards, c))),
+  send: (m) => stage.send(m),
+  duplicate(c) {
+    const { change, head } = B.duplicateCard(editor.lines(), c);
+    apply(change);
+    pickAt(head, true);
+    focusTitle();
+  },
+  remove(c) {
+    const under = cards.filter((x) => x.head > c.head && x.head < c.treeEnd).length;
+    if (!confirm(`Delete “${c.name}”${under ? ` and its ${under} child card${under === 1 ? '' : 's'}` : ''}?\n\nThe story as it was is kept under Stories, Earlier versions.`)) return;
+    keepVersion();
+    apply(B.removeCard(c));
+    pick(Math.max(0, Math.min(c.n - 1, cards.length - 1)));
+  },
+});
+function focusTitle() {
+  const t = document.querySelector<HTMLInputElement>('#form [data-f="name"]');
+  t?.focus();
+  t?.select();
+}
+
+// ---- The cards ----
+const tree = createTree($('tree'), {
+  cards: () => cards,
+  sel: () => sel,
+  pick,
+  lines: () => editor.lines(),
+  shownLine: () => shownLine,
+  bad: (c) => problemsOf(c).length > 0,
+  moved(m) {
+    apply(m.change);
+    pickAt(m.head, true);
+  },
+  note,
+});
+const KIND_SAY: Record<B.Kind, string> = {
+  part: 'A title card that starts a new theme',
+  chapter: 'A topic, with sections inside it',
+  section: 'One idea, with its own map',
+  look: 'Zooms the map in on one place',
+  pinned: 'Points out a spot inside a closer look',
+};
+const KIND_NEEDS: Record<B.Kind, string> = { part: '', chapter: 'Select a part first', section: 'Select a chapter first', look: 'Select a chapter or section first', pinned: 'Select a closer look first' };
+$('add-btn').addEventListener('click', (e) => {
+  const at = e.currentTarget as HTMLElement, lines = editor.lines();
+  const opts: Opt[] = B.KINDS.map((k) => {
+    const ok = B.addAt(cards, picked(), k, lines.length) !== null;
+    return { value: k, off: ok ? undefined : KIND_NEEDS[k], html: `<span class="nm"><b>${B.KIND_NAME[k]}</b><small>${ok ? KIND_SAY[k] : KIND_NEEDS[k]}</small></span>` };
+  });
+  pop.open(at, [{ title: picked() ? `Add after “${picked()!.name}”` : undefined, opts }], (k) => {
+    const kind = k as B.Kind, lines = editor.lines();
+    const where = B.addAt(cards, picked(), kind, lines.length);
+    if (where === null) return;
+    apply(B.addCard(lines, where, kind));
+    const made = cards.find((x) => x.head >= where);
+    if (made) pick(made.n);
+    focusTitle();
+  }, { width: 320 });
+});
+
+// ---- The story ----
+const drawChip = $('draw-chip');
+/** The refresh chip: refreshing (or about to), the story's errors (its maps' too), or up to date. A click refreshes. */
+let drawing: 'drawing' | 'soon' | 'ok' = 'ok';
+function showDrawing() {
+  const n = problems.length, busy = drawing !== 'ok';
+  drawChip.dataset.state = busy ? 'busy' : n ? 'bad' : 'ok';
+  drawChip.querySelector('.chip-say')!.textContent = busy ? 'Refreshing…' : n ? `${n} error${n === 1 ? '' : 's'}` : 'Up to date';
+  drawChip.title = `${busy ? 'Updating the story with your latest changes…' : n ? `${n === 1 ? 'There’s 1 thing' : `There are ${n} things`} to fix, like a map that doesn’t exist. Look for the orange dots in your cards` : 'The story is showing all your changes'}. Click to refresh (⌘↵).`;
+}
+const atLabel = $('at-label'), atN = $('at-n');
+/** Over the story: the card showing, and which of how many. */
+/** The step the label shows: what the arrows count on from (the story may still be on its way there). */
+let atNow = 0;
+function showAt(at: number, c: B.Card) {
+  if (at >= 0) atNow = at;
+  atLabel.textContent = c.name;
+  atN.textContent = at >= 0 ? `${at + 1} of ${steps().length}` : '';
+}
+const stage = createStage($('stage'), cfg.preview, {
+  text: () => editor.text(),
+  save,
+  wantAt: () => (editor.view.hasFocus ? stepAt(editor.cursorLine()) : picked() ? stepAt(stepLine(cards, picked()!)) : -1),
+  where(m) {
+    shownLine = m.line;
+    const n = steps().length, c = cards.find((x) => x.head + 1 === m.line);
+    if (c) showAt(m.at, c);
+    if (frameAt && m.line === frameAt) (stage.send({ type: 'direct', on: true }), (frameAt = 0));
+    // Picked here too, unless it's being typed in, framed, or a pinned card under it is picked.
+    const p = picked();
+    if (form.typing() || framingN >= 0 || (p && stepLine(cards, p) === m.line) || !c) return tree.draw();
+    sel = c.n;
+    form.picked(c.n);
+    tree.reveal(c);
+    tree.draw();
+    form.draw();
+  },
+  problems(list) {
+    problems = list;
+    showDrawing();
+    tree.draw();
+    if (!form.typing()) form.draw();
+  },
+  key(k) {
+    if (k === 'd') toggleFile();
+  },
+  view(line, text) {
+    const c = cards[framingN] ?? cards.find((x) => x.head + 1 === line);
+    if (!c) return;
+    const get = (k: string) => text.match(new RegExp(`^${k}:\\s*(.*)$`, 'm'))?.[1];
+    const pin = c.kind === 'look' ? (get('pin') ?? c.set.pin) : c.set.pin;
+    make(B.setView(editor.lines(), c, { at: get('at'), pitch: get('pitch'), bearing: get('bearing'), pin }), { done: `View saved to <b>${esc(c.name)}</b>.` });
+    // The story told now, so it comes back to the new view as framing ends.
+    clearTimeout(showSoon);
+    stage.changed();
+    frame(null);
+  },
+  directing(on) {
+    // Started or stopped in the story itself (X there, or Escape).
+    if (!on && framingN >= 0) return framed(-1);
+    if (on && framingN < 0) {
+      const c = cards.find((x) => x.head + 1 === shownLine);
+      framed(c ? c.n : -1);
+    }
+  },
+  pin: (at, done) => form.pinFrom(at, done),
+  area: (m) => form.areaFrom(m),
+  swapped() {
+    form.swapped();
+    if (framingN >= 0) stage.send({ type: 'direct', on: true });
+  },
+  state(s) {
+    drawing = s;
+    showDrawing();
+  },
+});
+document.querySelector('.stage-bar')!.addEventListener('click', (e) => {
+  const d = Number((e.target as Element).closest<HTMLElement>('[data-step]')?.dataset.step);
+  if (!d) return;
+  const at = Math.max(0, Math.min(steps().length - 1, atNow + d));
+  stage.go(at);
+  const c = cards.find((x) => x.head + 1 === steps()[at]);
+  if (c) showAt(at, c);
+});
+drawChip.addEventListener('click', () => stage.redraw(true));
+// View as: Desktop, the story as readers see it; or Presentation, as Present mode lays it out for a projector.
+const viewAs = $('view-as');
+function setView(on: boolean) {
+  viewAs.setAttribute('aria-pressed', String(on));
+  viewAs.innerHTML = `View as: <b>${on ? 'Presentation' : 'Desktop'}</b>`;
+  store.set('ecoscapes-director-presenting', on);
+  stage.setPresenting(on);
+}
+setView(store.get('ecoscapes-director-presenting', false));
+viewAs.addEventListener('click', () => setView(viewAs.getAttribute('aria-pressed') !== 'true'));
+
+// ---- Framing a view on the map ----
+const frameBar = $('frame-bar');
+/** Framing card `c` on the map, or (null) not. */
+function frame(c: B.Card | null) {
+  if (!c) {
+    frameAt = 0;
+    if (framingN >= 0) stage.send({ type: 'direct', on: false });
+    return framed(-1);
+  }
+  form.stop();
+  const line = stepLine(cards, c);
+  if (shownLine === line) stage.send({ type: 'direct', on: true });
+  else ((frameAt = line), stage.go(stepAt(line)));
+  framed(c.n);
+}
+/** Framing card n now (-1: not): the bar and the form to say so. */
+function framed(n: number) {
+  framingN = n;
+  app.classList.toggle('framing', n >= 0);
+  frameBar.hidden = n < 0;
+  $('fb-card').textContent = n >= 0 ? `Setting the view for “${cards[n]?.name}”` : '';
+  if (n >= 0 && sel !== n) ((sel = n), tree.draw());
+  form.draw();
+}
+frameBar.addEventListener('click', (e) => {
+  const what = (e.target as Element).closest<HTMLElement>('[data-fb]')?.dataset.fb;
+  if (!what) return;
+  if (what === 'cancel') return frame(null);
+  stage.send({ type: 'dir', what });
+});
+
+// ---- Opening and starting stories ----
+/** The story replaced (a new one, a file, a site story, a version), the one there was kept as a version first. */
+function replace(name: string, text: string) {
+  frame(null);
+  keepVersion();
+  nameEl.value = name;
+  showName();
+  editor.setText(text);
+  cards = B.readCards(text);
+  sel = cards.length ? 0 : -1;
+  save();
+  tree.draw();
+  form.draw();
+  stage.redraw(true);
+}
+const menu = $('story-menu'), menuBtn = $('story-btn');
+const findEl = $<HTMLInputElement>('story-find');
+/** The stories filtered to those whose name has every word typed, in both columns. */
+function find() {
+  const words = findEl.value.toLowerCase().split(/\s+/).filter(Boolean);
+  menu.querySelectorAll<HTMLElement>('.st-list').forEach((list) => {
+    let any = false;
+    list.querySelectorAll<HTMLElement>('[data-site], [data-version]').forEach((b) => {
+      const text = b.textContent!.toLowerCase();
+      any = !(b.hidden = !words.every((w) => text.includes(w))) || any;
+    });
+    let none = list.querySelector<HTMLElement>('.none.unfound');
+    if (!any && words.length && list.querySelector('[data-site], [data-version]')) {
+      if (!none) list.insertAdjacentHTML('beforeend', '<p class="none unfound">No stories match.</p>');
+    } else none?.remove();
+  });
+}
+findEl.addEventListener('input', find);
+findEl.addEventListener('keydown', (e) => e.key === 'Escape' && (e.preventDefault(), openMenu(false), menuBtn.focus()));
+const openMenu = (on: boolean) => {
+  menu.hidden = !on;
+  menuBtn.setAttribute('aria-expanded', String(on));
+  if (on) ((findEl.value = ''), find(), findEl.focus());
+};
+menuBtn.addEventListener('click', () => openMenu(menu.hidden !== false));
+addEventListener('pointerdown', (e) => !menu.hidden && !(e.target as Element).closest('.menu-wrap') && openMenu(false));
+addEventListener('blur', () => openMenu(false));
+menu.addEventListener('click', (e) => {
+  const b = (e.target as Element).closest<HTMLElement>('button');
+  if (!b || b.classList.contains('q')) return;
+  openMenu(false);
+  if (b.dataset.m === 'new') return askNew();
+  if (b.dataset.m === 'open') return $<HTMLInputElement>('open').click();
+  if (b.dataset.m === 'ai') return writeWithAi();
+  if (b.dataset.site !== undefined) return openSite(Number(b.dataset.site));
+  if (b.dataset.version !== undefined) {
+    const v = store.get<Draft[]>(VERSIONS, [])[Number(b.dataset.version)];
+    if (!v) return;
+    replace(v.name, v.text);
+    note(`You’re back to <b>${esc(v.name)}</b> from ${time(v.saved)}. What you had before is saved in History too.`);
+  }
+});
+function openSite(k: number) {
+  const st = cfg.stories[k];
+  if (!st) return;
+  replace(st.name, st.text);
+  note(`Opened <b>${esc(st.name)}</b>. When you’re happy with your changes, download it to send them in.`);
+}
+$<HTMLInputElement>('open').addEventListener('change', async (e) => {
+  const inp = e.target as HTMLInputElement, f = inp.files?.[0];
+  inp.value = '';
+  if (!f) return;
+  const text = await f.text();
+  replace(storyTitle(text) ?? f.name.replace(/\.(md|markdown|txt)$/i, '').replace(/[-_]+/g, ' '), text);
+  note(`Opened <b>${esc(f.name)}</b>.`);
+});
+const dlg = $<HTMLDialogElement>('dlg');
+function askNew() {
+  dlg.innerHTML =
+    '<form method="dialog" class="d-in"><h2>Create a new story</h2><p>Load a template story which contains one of each kind to get you started. All stories autosave in your browser, view <b>History</b> to go back or recover an earlier session. Download often to prevent data loss.</p>' +
+    '<input type="text" name="name" placeholder="story title..." aria-label="The story’s name" required />' +
+    '<div class="d-btns"><button type="button" class="pill" value="cancel" data-close>Cancel</button><button class="pill gold" value="go">Start writing</button></div></form>';
+  dlg.querySelector('[data-close]')!.addEventListener('click', () => dlg.close());
+  dlg.querySelector('form')!.addEventListener('submit', () => {
+    const name = dlg.querySelector<HTMLInputElement>('input')!.value.trim() || 'Create a new story';
+    replace(name, starter(cfg.layers));
+    note(`<b>${esc(name)}</b> is ready. Pick a card on the left to start writing.`);
+  });
+  dlg.showModal();
+}
+/** The first time here: where to start. */
+function welcome() {
+  dlg.innerHTML =
+    '<div class="d-in"><h2>Welcome to the Story Director</h2><p>Stories here are a series of cards that play over the map. You’ll see your cards on the left, the story as readers will see it in the middle, and whichever card you’re working on to the right. Your work saves in this browser as you go.</p>' +
+    '<div class="d-choices"><button type="button" data-go="new"><b>Start a new story</b><small>We’ll give you some example cards to write over</small></button>' +
+    cfg.stories.slice(0, 6).map((s, k) => `<button type="button" data-go="${k}"><b>Open “${esc(s.name)}”</b><small>A ${esc(s.kind.toLowerCase())} story on the site</small></button>`).join('') +
+    '</div></div>';
+  dlg.querySelector('.d-choices')!.addEventListener('click', (e) => {
+    const go = (e.target as Element).closest<HTMLElement>('[data-go]')?.dataset.go;
+    if (go === undefined) return;
+    dlg.close();
+    if (go === 'new') askNew();
+    else openSite(Number(go));
+  });
+  dlg.showModal();
+}
+
+// ---- Watching it, and sending it in ----
+$('watch-btn').addEventListener('click', () => (save(), window.open(cfg.preview, '_blank')));
+$('viewer-btn').addEventListener('click', () => window.open(cfg.viewer, '_blank'));
+$('download-btn').addEventListener('click', () => {
+  save();
+  const isHome = !!home && (draft.text === home.text || (draft.name === home.name && storyTitle(draft.text) === null));
+  const text = isHome ? draft.text : withTitle(draft.text, draft.name);
+  const file = isHome ? 'home.md' : `${slug(draft.name) || 'story'}.md`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
+  a.download = file;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  const where = isHome ? `${cfg.portalDir}/home.md` : `${cfg.portalDir}/ecotour/${file}`;
+  dlg.innerHTML =
+    `<div class="d-in"><h2>Downloaded ${esc(file)}</h2><p>Your story is saved to your computer. Nobody else can see it until it’s added to the site. Here’s how:</p><ol>` +
+    `<li>In a pull request on GitHub, add the file as <code>${esc(where)}</code>${isHome ? ' (replacing the one that’s there)' : ''}.</li>` +
+    `<li>Add any photos or videos to <code>${esc(cfg.portalDir)}/media/${isHome ? 'home' : `stories/${esc(file.replace(/\.md$/, ''))}`}/</code> in the same pull request.</li>` +
+    `<li>Once it’s merged, your story will be live at <code>${isHome ? '/' : `/ecotour/${esc(file.replace(/\.md$/, ''))}/`}</code>.</li></ol>` +
+    '<p>Not on GitHub? Just send the file to whoever looks after the site.</p><div class="d-btns"><button type="button" class="pill gold" data-close>Got it</button></div></div>';
+  dlg.querySelector('[data-close]')!.addEventListener('click', () => dlg.close());
+  dlg.showModal();
+});
+
+// ---- Writing with AI: a prompt to copy, and the story it writes pasted back ----
+function writeWithAi() {
+  const prompt = aiPrompt();
+  dlg.innerHTML =
+    '<div class="d-in"><h2>Write with AI</h2>' +
+    '<p>Using ChatGPT, Claude, Gemini or another AI assistant? This prompt tells it how EcoScapes stories work, so it can help you shape your ideas into cards. You bring the content. It’ll ask you for what it needs.</p>' +
+    '<ol><li><b>Copy the prompt</b> and paste it into a new chat with your assistant.</li>' +
+    '<li><b>Answer its questions</b> and give it your content: your topic, key points, places and facts.</li>' +
+    '<li><b>Paste the story it writes</b> into the box below, and we’ll open it here.</li>' +
+    '<li><b>Add the maps and views</b> yourself, card by card. The assistant leaves notes with its ideas.</li></ol>' +
+    '<div class="d-gets"><button type="button" class="pill gold" data-copy>Copy prompt</button></div>' +
+    `<details class="ai-peek"><summary>See the prompt</summary><pre class="ai-prompt">${esc(prompt)}</pre></details>` +
+    '<h3 class="ai-h">Paste the story here</h3>' +
+    '<textarea class="ai-paste" placeholder="Paste what your assistant wrote. It starts with title:" aria-label="The story your assistant wrote" spellcheck="false"></textarea>' +
+    '<p class="d-note">Please check everything it writes. It’s your story, so make sure the facts are right before you share it.</p>' +
+    '<div class="d-btns"><button type="button" class="pill" data-close>Close</button><button type="button" class="pill gold" data-open disabled>Open this story</button></div></div>';
+  const copyBtn = dlg.querySelector<HTMLButtonElement>('[data-copy]')!, paste = dlg.querySelector<HTMLTextAreaElement>('.ai-paste')!, openBtn = dlg.querySelector<HTMLButtonElement>('[data-open]')!;
+  copyBtn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(prompt);
+      copyBtn.textContent = 'Copied! Now paste it into your assistant';
+    } catch {
+      // No clipboard here: the prompt shown and picked, to copy by hand.
+      const peek = dlg.querySelector<HTMLDetailsElement>('.ai-peek')!;
+      peek.open = true;
+      getSelection()?.selectAllChildren(peek.querySelector('pre')!);
+      copyBtn.textContent = 'Press ⌘C (or Ctrl+C) to copy it';
+    }
+    setTimeout(() => (copyBtn.textContent = 'Copy prompt'), 4000);
+  });
+  /** What was pasted, without the code block's fences round it. */
+  const pasted = () => paste.value.trim().replace(/^```[a-z]*\s*\n/i, '').replace(/\n```\s*$/, '').trim() + '\n';
+  paste.addEventListener('input', () => (openBtn.disabled = !/^#\s|\n#\s/.test(pasted())));
+  openBtn.addEventListener('click', () => {
+    const text = pasted();
+    dlg.close();
+    replace(storyTitle(text) ?? 'A new story', text);
+    note(`Opened <b>${esc(storyTitle(text) ?? 'your story')}</b>. Now pick each card and add its map and view.`);
+  });
+  dlg.querySelector('[data-close]')!.addEventListener('click', () => dlg.close());
+  dlg.showModal();
+  dlg.scrollTop = 0;
+}
+
+// ---- Planning offline: the template ----
+$('offline-btn').addEventListener('click', () => {
+  dlg.innerHTML =
+    '<div class="d-in"><h2>Plan your story offline</h2>' +
+    '<p>Prefer to draft in Word or Google Docs, or with other people? Use our planning template. It has a space for each card, with room for the text, the map and where the camera should look.</p>' +
+    '<div class="d-gets">' +
+    `<a class="pill gold d-get" href="${esc(cfg.templateDoc)}" target="_blank" rel="noopener">Make a copy in Google Docs</a>` +
+    `<a class="pill d-get" href="${esc(cfg.template)}" download="EcoScapes-Story-Template.docx">Download for Word (.docx)</a></div>` +
+    '<ol><li><b>Plan</b> your story in the template. Start with its name and summary, then write each card. If you know which map and view you want, jot them down.</li>' +
+    '<li><b>Come back here</b> when you’re done and start a new story from <b>Stories</b>.</li>' +
+    '<li><b>Add your cards</b> in the same order, copying each title and text across.</li>' +
+    '<li><b>Choose the maps and frame the views</b> here, using your notes as a guide.</li></ol>' +
+    '<p class="d-note">Just so you know, the template is only for planning. You can’t open it in the Director or the Story Viewer, so you’ll need to copy your story in, card by card, when it’s ready.</p>' +
+    '<div class="d-btns"><button type="button" class="pill" data-close>Close</button></div></div>';
+  dlg.querySelector('[data-close]')!.addEventListener('click', () => dlg.close());
+  dlg.showModal();
+});
+
+// ---- The file, by hand ----
+function toggleFile(on = app.classList.contains('filing') === false) {
+  app.classList.toggle('filing', on);
+  $('file').hidden = !on;
+  $('form').hidden = on;
+  $('file-toggle').setAttribute('aria-pressed', String(on));
+  $('file-toggle').innerHTML = `Edit with: <b>${on ? 'Markdown' : 'Editor'}</b>`;
+  if (on) {
+    editor.view.requestMeasure();
+    const c = picked();
+    if (c) editor.goTo(c.head + 1);
+    editor.focus();
+  } else form.draw();
+}
+$('file-toggle').addEventListener('click', () => toggleFile());
+$('cards-toggle').addEventListener('click', () => app.classList.toggle('cards-open'));
+
+// ---- How it works: the ? at the end of the toolbar ----
+function guide() {
+  dlg.className = 'dlg guide';
+  dlg.innerHTML =
+    '<div class="d-in"><h2>How the Story Director works</h2>' +
+    '<p class="g-lede">Each story is a series of cards that plays over the map. You’ll find your cards on the left, the story as readers will see it in the middle, and whichever card you’re working on to the right. Everything saves as you go.</p>' +
+    '<div class="g-grid">' +
+    '<section><h3><i>1</i>Plan your cards</h3><p>Stories are made of four kinds of card. A <b>part</b> starts a new theme. A <b>chapter</b> is a topic within it. A <b>section</b> is a single idea with its own map. A <b>closer look</b> zooms in on one place. Use <b>+ Add a card</b> to add one, and drag cards around to reorder them.</p></section>' +
+    '<section><h3><i>2</i>Write each card</h3><p>Click a card to open it on the right. Add your <b>Text</b>, pick a <b>Map</b> to sit behind it, and look in <b>More options</b> for the extras. Not sure what something does? The little <b>?</b> next to each heading will tell you.</p></section>' +
+    '<section><h3><i>3</i>Set the view</h3><p>Press <b>Frame it</b> under View, then move the map until it looks right. Drag to pan, scroll to zoom, and right-drag (or Ctrl-drag) to tilt and turn. When you’re happy, press <b>Use this view</b>.</p></section>' +
+    '<section><h3><i>4</i>Fix any problems</h3><p>Keep an eye on the button in the toolbar. It says <b>Up to date</b> when all’s well, and tells you if there are errors, like a map that doesn’t exist. Cards with a problem get an orange dot, and the details are at the top of the card.</p></section>' +
+    '<section><h3><i>5</i>See how it looks</h3><p>Switch <b>View as</b> to <b>Presentation</b> to see your cards as they’ll look on a projector. <b>Preview</b> opens the whole story in a new tab, just as readers will see it. Press <b>P</b> there to present it with speaker notes.</p></section>' +
+    '<section><h3><i>6</i>Save and share it</h3><p>Your work saves in this browser automatically, and you can find older copies under <b>Stories</b> in History. When you’re ready, <b>Download</b> your story and send in the file. It’s only on your computer until you do.</p></section>' +
+    '<section class="g-wide"><h3><i>✎</i>Rather type it out?</h3><p>Switch <b>Edit with</b> to <b>Markdown</b> to work on the story file directly. Headings make the cards (<code># Part</code>, <code>## Chapter</code>, <code>### Section</code>, <code>#### Closer look</code>), and settings like <code>map:</code> go just under each heading. If you’d like to plan on paper first, there’s a template under <b>Prefer to work offline?</b>, and <b>Write with AI</b> (in Stories) gives you a prompt for ChatGPT, Claude or another assistant.</p></section>' +
+    '<section class="g-wide"><h3><i>⌘</i>Shortcuts</h3><div class="g-keys">' +
+    '<kbd>X</kbd><span>Set the card’s view</span><kbd>E</kbd><span>Switch to Markdown and back</span>' +
+    '<kbd>↑ ↓</kbd><span>Move through your cards</span><kbd>⌘ ↵</kbd><span>Refresh the story</span>' +
+    '<kbd>Esc</kbd><span>Stop setting a view or pin</span><kbd>⌘ S</kbd><span>Save (it saves anyway)</span>' +
+    '<kbd>?</kbd><span>Open this guide</span><kbd>F</kbd><span>Full screen</span>' +
+    '</div></section></div>' +
+    '<div class="d-btns"><button type="button" class="pill gold" data-close>Got it</button></div></div>';
+  dlg.querySelector('[data-close]')!.addEventListener('click', () => dlg.close());
+  dlg.showModal();
+  // Opened at the top, not scrolled down to its one button.
+  dlg.querySelector<HTMLElement>('.d-in')!.tabIndex = -1;
+  dlg.querySelector<HTMLElement>('.d-in')!.focus();
+  dlg.scrollTop = 0;
+}
+$('help-btn').addEventListener('click', guide);
+// The other dialogs wear the plain look.
+dlg.addEventListener('close', () => (dlg.className = 'dlg'));
+// A click on the dimmed page round a pop-up closes it. Only one that starts
+// there too: a drag out of it (selecting text, say) leaves it open.
+// (Outside its edges, so its own scrollbar doesn't count.)
+const outside = (e: MouseEvent) => {
+  const r = dlg.getBoundingClientRect();
+  return e.target === dlg && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+};
+let downOutside = false;
+dlg.addEventListener('pointerdown', (e) => (downOutside = outside(e)));
+dlg.addEventListener('click', (e) => {
+  if (downOutside && outside(e)) dlg.close();
+  downOutside = false;
+});
+
+// ---- Keys ----
+addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') return void (e.preventDefault(), e.stopPropagation(), stage.redraw(true));
+  if ((e.metaKey || e.ctrlKey) && e.key === 's') return void (e.preventDefault(), save(), note('Saved. Remember to <b>Download</b> your story when you want to share it.'));
+  if (e.key === 'Escape' && !pop.isOpen() && !dlg.open) {
+    if (framingN >= 0) return frame(null);
+    if (form.stop()) return form.draw();
+  }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if ((e.target as Element).closest('input, textarea, select, [contenteditable], .cm-editor')) return;
+  if (e.key === 'x' || e.key === 'X') (e.preventDefault(), framingN >= 0 ? frame(null) : picked() && picked()!.kind !== 'pinned' && frame(picked()));
+  if (e.key === 'e' || e.key === 'E') (e.preventDefault(), toggleFile());
+  if (e.key === '?' && !dlg.open) (e.preventDefault(), guide());
+}, true);
+
+// ---- Off we go ----
+if (firstVisit) save();
+tree.draw();
+form.draw();
+if (picked()) showAt(stepAt(stepLine(cards, picked()!)), picked()!);
+stage.redraw();
+// Sent here from the Story Viewer to fix: said so, the errors on the cards.
+const from = new URLSearchParams(location.search).get('from');
+if (from === 'viewer') {
+  history.replaceState(null, '', location.pathname);
+  note(`We’ve opened <b>${esc(draft.name)}</b> from the Story Viewer. Look for the orange dots to find what needs fixing. Your previous story is saved in History.`);
+} else if (firstVisit) welcome();

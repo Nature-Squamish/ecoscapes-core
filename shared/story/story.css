@@ -1212,6 +1212,9 @@ body:is(.story-preview, .story-page) :is(.wp-nav, .hero, .connect) { display: no
 @media (max-width: 760px) { .story-top .story-name { display: none; } }
 /* Director mode's controls are in the director's panel, not over the map. */
 body.story-preview .map .director { display: none !important; }
+/* Tidy, in the director: the reader's overview, What's here and Help put
+   away, so the writer sees the map and the card. */
+body.story-preview.tidy :is(.minimap, .probe, .sb-help) { display: none !important; }
 /* The rail map just once, not as a loop: a story being written, or one of
    its own, may be short. */
 body:is(.story-preview, .story-page) .loop:not([data-copy="1"]) { visibility: hidden; }

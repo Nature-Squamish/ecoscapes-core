@@ -133,8 +133,8 @@ It is Node throughout (sharp + js-yaml), so CI needs no Python. About 0.4s for a
 
 Between the panorama and the photograph a post tells a short story about its
 place: a file in `<portal>/ecosite/stories/`, named on the post's `story:` line, written
-as any story is (the Story Director, `/director/`, lists them as
-"Post: …"). Its cards are filmed
+as any story is (the Story Director, `/director/`, lists them under
+Stories, Portal stories, marked Site). Its cards are filmed
 for phones, so a post plays video rather than a live map:
 
 ```
