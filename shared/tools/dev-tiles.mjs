@@ -8,7 +8,8 @@
 // site's worker). Nothing is kept on disk.
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { Readable } from 'node:stream';
+import http from 'node:http';
+import https from 'node:https';
 import { pipeline } from 'node:stream/promises';
 import { portalTiles, SITE_TILES_PATH } from '../tiles.mjs';
 import { portalSettings } from './portal-files.mjs';
@@ -31,6 +32,26 @@ const keyOf = (rest, folder) =>
   : rest.startsWith('outlines/') ? `${folder}${rest}`
   : rest;
 
+/** The bucket's answer to a request for `url`: its status, headers and body,
+ *  redirects followed. Node's http(s), not fetch: fetch talks HTTP/2 to
+ *  Cloudflare, and a connection it loses part way can throw where nothing
+ *  can catch it, stopping the dev server. Here every error comes back. */
+function getRemote(url, method, headers, signal, hops = 3) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const req = (u.protocol === 'https:' ? https : http).request(u, { method, headers, signal }, (r) => {
+      r.on('error', () => {});
+      if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location && hops > 0) {
+        r.resume();
+        return resolve(getRemote(new URL(r.headers.location, u).toString(), method, headers, signal, hops - 1));
+      }
+      resolve(r);
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
 /** @param {string} base the site's base path */
 export default function devTiles(base = '/') {
   const prefix = `${base.replace(/\/$/, '')}/tiles/`;
@@ -48,19 +69,24 @@ export default function devTiles(base = '/') {
           if (rest.startsWith('fonts/')) return next();
           const local = path.join(PUBLIC_TILES, rest);
           if (local.startsWith(PUBLIC_TILES + path.sep) && existsSync(local) && statSync(local).isFile()) return next();
+          // The browser gone before the file's all here (a page closed, the
+          // director drawing its story afresh): the bucket's download let go too.
+          const gone = new AbortController();
+          res.on('close', () => !res.writableFinished && gone.abort());
           try {
             const headers = {};
             for (const h of ['range', 'if-none-match', 'if-modified-since']) if (req.headers[h]) headers[h] = req.headers[h];
-            const r = await fetch(`${remote}/${keyOf(rest, folder)}`, { method: req.method, headers });
-            res.statusCode = r.status;
-            for (const h of PASS_ON) { const v = r.headers.get(h); if (v) res.setHeader(h, v); }
-            if (req.method === 'HEAD' || !r.body) return res.end();
+            const r = await getRemote(`${remote}/${keyOf(rest, folder)}`, req.method, headers, gone.signal);
+            res.statusCode = r.statusCode;
+            for (const h of PASS_ON) { const v = r.headers[h]; if (v) res.setHeader(h, v); }
+            if (req.method === 'HEAD') return (r.resume(), res.end());
             // pipeline, not pipe: a download cut off part way (the bucket
             // closing the connection) is an error here, not an unhandled one
             // that stops the dev server. The browser's request is ended
             // short, so the map sees it fail rather than a cut-short file.
-            await pipeline(Readable.fromWeb(r.body), res);
+            await pipeline(r, res);
           } catch (e) {
+            if (gone.signal.aborted) return;
             if (res.headersSent) return void res.destroy();
             res.statusCode = 502;
             res.end(`Couldn't fetch ${rest} from ${remote}: ${e.message}`);
