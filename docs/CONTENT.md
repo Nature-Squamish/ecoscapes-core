@@ -318,6 +318,16 @@ place for one is a closer look pinned to the spot it shows.
   Pages won't serve a file over 25 MiB: a longer clip goes on the tile host
   and is linked by its address.
 
+#### Linking to a card
+
+Each card has an address of its own: the story's, then `#s-` and its
+number with dashes for dots (the section `{#1.1.2}` is `#s-1-1-2`; the
+Introduction's chapters go by their titles). The
+address bar follows the reader, so copying it links to the card they're on;
+back at the top it's the story's own address again. It's replaced as they
+go, not added to, so the browser's Back leaves the story instead of stepping
+back through its cards.
+
 #### Presenting a story
 
 Any story page (Home, a tour, a site's story) can be shown to a room. Press

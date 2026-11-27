@@ -1504,17 +1504,30 @@ track.addEventListener('mouseover', (e) => {
 });
 track.addEventListener('mouseleave', () => (tagTip.hidden = true));
 requestAnimationFrame(() => (track.classList.add('still'), placeRail(0), track.offsetHeight, track.classList.remove('still')));
+/** The address says where the reader is: the card's own (/#s-1-1, what the
+ *  rail's links and the menu's go to), none back at the top. Replaced, not
+ *  added, so Back leaves the story rather than stepping through its cards;
+ *  not while filmed or previewed in the director. */
+const markAddress = (el: HTMLElement | null) => {
+  if (previewing || rendering) return;
+  const want = el?.id ? `#${el.id}` : '';
+  if (location.hash !== want) history.replaceState(history.state, '', `${location.pathname}${location.search}${want}`);
+};
 const io = new IntersectionObserver(
   (entries) => {
     for (const e of entries) {
       if (!e.isIntersecting) continue;
       e.target.classList.add('seen');
+      if (!detour) markAddress(e.target as HTMLElement);
       enter(Number((e.target as HTMLElement).dataset.i));
     }
   },
   { rootMargin: '-48% 0px -48% 0px' },
 );
 stepEls.forEach((el) => io.observe(el));
+// Back up to the hero or the graph: the story's own address again.
+const atTop = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && markAddress(null), { rootMargin: '-48% 0px -48% 0px' });
+for (const id of ['hero', 'connect']) atTop.observe(document.getElementById(id)!);
 // Words that come into view fade up a little ahead of being "the" step.
 const reveal = new IntersectionObserver((entries) => entries.forEach((e) => e.isIntersecting && e.target.classList.add('seen')), { rootMargin: '0px 0px -20% 0px' });
 stepEls.forEach((el) => reveal.observe(el));
