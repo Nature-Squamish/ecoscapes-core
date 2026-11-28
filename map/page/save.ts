@@ -6,7 +6,8 @@
  *  `export`, and names what it uses of the others below. */
 // Runs after this one: keep it the first import (see ./index.ts).
 import './under-you';
-import { stamp, settled as settledOn, SAVE_FONT, download, wrapText, drawScale } from '../../shared/lib/save';
+import { stamp, settled as settledOn, SAVE_FONT, download } from '../../shared/lib/save';
+import { drawSheet, grab as grabOf, logoImage, screengrab, sheetAspect, shoot, type SheetInfo, type Shot } from '../../shared/lib/map-sheet';
 import { config, el } from './setup';
 import { areaClose, panLimit, pickedKey, shownKey, writeAddress } from './colours';
 import { map } from './address';
@@ -14,7 +15,7 @@ import { ground } from './light';
 import { YEAR_FADE } from './time';
 import { legendLayers, years } from './legend';
 import { say } from './here';
-import { brandColour, brandRgba } from '../../shared/lib/brand-colour';
+import { brandRgba } from '../../shared/lib/brand-colour';
 
 // ---- Saving the map ---------------------------------------------------------
 // Plain version: Saving a picture of the map: a finished map of the whole
@@ -74,87 +75,21 @@ async function copyLink() {
     say('Copy the address bar to share this map.');
   }
 }
-/** Who the layers are from, and the map under them. */
-const credits = () => {
-  const from = [...new Set(legendLayers().map((l) => l.source).filter(Boolean))].join('; ');
-  return `${stamp()} · ${from ? `Layers: ${from} · ` : ''}Relief © Mapterhorn · Base map © OpenStreetMap, Protomaps`;
-};
-
+/** What a saved map says (shared/lib/map-sheet.ts): the layers on, each
+ *  with its key as the legend shows it. */
+const sheetInfo = (title = 'Sea-to-Sky EcoScapes map'): SheetInfo => ({
+  title,
+  logo: config.logo,
+  layers: legendLayers().map((l) => ({ name: l.name, about: l.about, kind: l.kind, legend: pickedKey(l.id, l.legend), source: l.source })),
+});
 /** The canvas as it is drawn next: it is only readable during a render. */
-const grab = () =>
-  new Promise<HTMLCanvasElement>((done) => {
-    map.once('render', () => {
-      const src = map.getCanvas();
-      const c = document.createElement('canvas');
-      c.width = src.width;
-      c.height = src.height;
-      c.getContext('2d')!.drawImage(src, 0, 0);
-      done(c);
-    });
-    map.triggerRepaint();
-  });
+const grab = () => grabOf(map);
 
 /** Everything in view drawn, or given up on after half a minute. */
 const settled = () => settledOn(map);
 
 /** The view as it is, with the layers' names and the credits under it. */
-async function saveView() {
-  const src = await grab();
-  const dpr = src.width / el.clientWidth;
-  const names = legendLayers().map((l) => l.name);
-  const pad = 18 * dpr, line = 17 * dpr;
-  const out = document.createElement('canvas');
-  out.width = src.width;
-  out.height = src.height + pad * 2 + line * 2.2;
-  const ctx = out.getContext('2d')!;
-  ctx.fillStyle = brandColour('bg');
-  ctx.fillRect(0, 0, out.width, out.height);
-  ctx.drawImage(src, 0, 0);
-  ctx.fillStyle = brandColour('ink');
-  ctx.font = `600 ${14 * dpr}px ${SAVE_FONT}`;
-  let y = src.height + pad + line * 0.8;
-  ctx.fillText(`EcoScapes Sea-to-Sky map${names.length ? `: ${names.join(', ')}` : ''}`, pad, y);
-  ctx.font = `${12 * dpr}px ${SAVE_FONT}`;
-  ctx.fillStyle = brandColour('ink-dim');
-  ctx.fillText(credits(), pad, (y += line * 1.2));
-  download(`ecoscapes-map-${stamp()}.png`, out.toDataURL('image/png'));
-  // The canvases emptied, not left for the page to hold.
-  out.width = src.width = 0;
-}
-
-// The logo, fetched the first time a sheet is saved, and waited for.
-let logoImg: HTMLImageElement | undefined;
-const logoReady = async () => {
-  if (!logoImg) {
-    logoImg = new Image();
-    logoImg.src = config.logo;
-  }
-  const img = logoImg;
-  if (!img.complete) await new Promise((r) => (img.onload = img.onerror = r));
-  return img;
-};
-
-type Shot = { shot: HTMLCanvasElement; crop: { x: number; y: number; w: number; h: number }; zoom: number; lat: number; bearing: number; pitch: number };
-
-/** The map drawn complete and copied, sharper than the screen: about
- *  `long` pixels on the long side of `box` (CSS pixels of the map), within
- *  what the graphics card takes. */
-async function shoot(box: { x: number; y: number; w: number; h: number }, long: number): Promise<Shot> {
-  const ratio = map.getPixelRatio();
-  try {
-    const gl = map.getCanvas().getContext('webgl2');
-    const maxSide = Math.min(8192, gl ? (gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number) : 4096);
-    map.setPixelRatio(Math.max(ratio, Math.min(4, long / Math.max(box.w, box.h), maxSide / Math.max(el.clientWidth, el.clientHeight))));
-    await settled();
-    const shot = await grab();
-    const k = shot.width / el.clientWidth;
-    const x0 = Math.round(box.x * k), y0 = Math.round(box.y * k);
-    const crop = { x: x0, y: y0, w: Math.round((box.x + box.w) * k) - x0, h: Math.round((box.y + box.h) * k) - y0 };
-    return { shot, crop, zoom: map.getZoom(), lat: map.getCenter().lat, bearing: map.getBearing(), pitch: map.getPitch() };
-  } finally {
-    map.setPixelRatio(ratio);
-  }
-}
+const saveView = () => screengrab(map, sheetInfo('EcoScapes Sea-to-Sky map'));
 
 /** Map: Full -- the whole area, north up, as a finished map (drawSheet).
  *  From straight above, but with the ground raised in 3D: it reads better
@@ -169,181 +104,18 @@ async function saveFull() {
     ground.hold(true);
     map.jumpTo({ ...map.cameraForBounds(config.limit, { padding: 6 })!, pitch: 0, bearing: 0 });
     const nw = map.project([bw, bn]), se = map.project([be, bs]);
-    s = await shoot({ x: nw.x - 1, y: nw.y - 1, w: se.x - nw.x + 2, h: se.y - nw.y + 2 }, 3200);
+    s = await shoot(map, { x: nw.x - 1, y: nw.y - 1, w: se.x - nw.x + 2, h: se.y - nw.y + 2 }, 3200);
   } finally {
     map.jumpTo(before);
     ground.hold(false);
     map.setMaxBounds(panLimit);
   }
-  await drawSheet(s, `ecoscapes-map-full-${stamp()}.png`);
-}
-
-/** The words under a finished map `w` wide, measured on `ctx` and laid out
- *  in thousandths of that width (u): the logo and title, each layer's key,
- *  the credits -- and how tall they come to. */
-function sheetWords(ctx: CanvasRenderingContext2D, width: number) {
-  const u = width / 1000;
-  const font = (size: number, weight = 400) => (ctx.font = `${weight} ${size * u}px ${SAVE_FONT}`);
-  const wrap = (text: string, w: number) => wrapText(ctx, text, w);
-
-  // Each layer's key: its name, its words, and its ramp or its swatches, in
-  // two columns when there is more than one, each to the shorter column.
-  const shown = legendLayers().map((l) => ({ ...l, legend: pickedKey(l.id, l.legend) }));
-  const gap = 30 * u, lh = 15 * u;
-  const cols = shown.length > 1 ? 2 : 1;
-  const colW = (width - gap * (cols - 1)) / cols;
-  const catW = 150 * u;
-  const blocks = shown.map((l) => {
-    font(10.5);
-    const about = l.about ? wrap(l.about, colW) : [];
-    const cats = l.kind === 'categories' || l.legend.length === 1;
-    const perRow = Math.max(1, Math.floor(colW / catW));
-    const cellW = colW / perRow;
-    const keyH = cats ? Math.ceil(l.legend.length / perRow) * 17 * u : 12 * u + 18 * u;
-    return { l, about, cats, perRow, cellW, h: 20 * u + about.length * lh + 8 * u + keyH + 22 * u };
-  });
-  const colH = Array(cols).fill(0) as number[];
-  const placed = blocks.map((b) => {
-    const c = colH.indexOf(Math.min(...colH));
-    const at = { ...b, col: c, y: colH[c] };
-    colH[c] += b.h;
-    return at;
-  });
-  font(10);
-  const sources = wrap(credits(), width);
-  const headH = 50 * u;
-  const keysH = blocks.length ? 20 * u + Math.max(...colH) : 0;
-  const footH = 24 * u + headH + 20 * u + keysH + 10 * u + sources.length * lh + 6 * u;
-  return { u, font, shown, gap, lh, colW, blocks, placed, colH, sources, headH, footH };
-}
-
-/** A finished map: the picture framed, a north arrow and a scale on it, and
- *  under it the logo, the title with what is on, each layer's key and words,
- *  and the credits. */
-async function drawSheet({ shot, crop, zoom, lat, bearing, pitch }: Shot, name: string) {
-  const logo = await logoReady();
-  const out = document.createElement('canvas');
-  const ctx = out.getContext('2d')!;
-  const { u, font, shown, gap, lh, colW, blocks, placed, colH, sources, headH, footH } = sheetWords(ctx, crop.w);
-  const M = 36 * u;
-  out.width = Math.round(crop.w + M * 2);
-  out.height = Math.round(crop.h + M * 2 + footH);
-
-  ctx.fillStyle = brandColour('bg');
-  ctx.fillRect(0, 0, out.width, out.height);
-  ctx.drawImage(shot, crop.x, crop.y, crop.w, crop.h, M, M, crop.w, crop.h);
-
-  // North, top right, inside the edge -- turned with the map.
-  const ax = M + crop.w - 44 * u, ay = M + 44 * u;
-  ctx.fillStyle = brandRgba('bg', 0.75);
-  ctx.beginPath();
-  ctx.arc(ax, ay, 28 * u, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.save();
-  ctx.translate(ax, ay);
-  ctx.rotate((-bearing * Math.PI) / 180);
-  ctx.translate(-ax, -ay);
-  ctx.fillStyle = brandColour('ink');
-  ctx.beginPath();
-  ctx.moveTo(ax, ay - 2 * u);
-  ctx.lineTo(ax + 8 * u, ay + 21 * u);
-  ctx.lineTo(ax, ay + 16 * u);
-  ctx.lineTo(ax - 8 * u, ay + 21 * u);
-  ctx.closePath();
-  ctx.fill();
-  font(12, 700);
-  ctx.textAlign = 'center';
-  ctx.fillText('N', ax, ay - 8 * u);
-  ctx.textAlign = 'left';
-  ctx.restore();
-
-  // A scale, bottom left: a round distance near a fifth of the width. Not
-  // on a tilted view, whose scale changes from the near edge to the far.
-  if (pitch < 1) {
-    drawScale(ctx, { lat, zoom, pxPerCss: shot.width / el.clientWidth, width: crop.w, x: M + 30 * u, y: M + crop.h - 30 * u, u, font });
-  }
-
-  // The head: the logo, and the title with what is on the map.
-  let y = M + crop.h + 24 * u;
-  const lw = logo.naturalWidth ? (logo.naturalWidth / logo.naturalHeight) * headH : 0;
-  if (lw) ctx.drawImage(logo, M, y, lw, headH);
-  ctx.fillStyle = brandColour('line');
-  ctx.fillRect(M + lw + 20 * u, y + 4 * u, 1.5 * u, headH - 8 * u);
-  const tx = M + lw + 40 * u;
-  ctx.fillStyle = brandColour('ink');
-  font(23, 650);
-  ctx.fillText('Sea-to-Sky EcoScapes map', tx, y + 22 * u);
-  ctx.fillStyle = brandColour('ink-dim');
-  font(13);
-  const sub = shown.length ? shown.map((l) => l.name).join(' · ') : 'The base map';
-  let fitted = sub;
-  while (ctx.measureText(fitted).width > M + crop.w - tx && fitted.length > 4) fitted = fitted.slice(0, -2);
-  ctx.fillText(fitted === sub ? sub : `${fitted}…`, tx, y + 44 * u);
-
-  // The keys.
-  y += headH + 20 * u;
-  if (blocks.length) {
-    ctx.fillStyle = brandColour('line');
-    ctx.fillRect(M, y, crop.w, 1.5 * u);
-    y += 20 * u;
-    for (const b of placed) {
-      const bx = M + b.col * (colW + gap);
-      let by = y + b.y;
-      ctx.fillStyle = brandColour('ink');
-      font(12, 650);
-      ctx.fillText(b.l.name, bx, (by += 12 * u));
-      font(10.5);
-      ctx.fillStyle = brandColour('ink-dim');
-      by += 8 * u;
-      for (const row of b.about) ctx.fillText(row, bx, (by += lh));
-      by += 8 * u;
-      const key = b.l.legend;
-      if (b.cats) {
-        font(10.5);
-        key.forEach((c, i) => {
-          const cx = bx + (i % b.perRow) * b.cellW, cy = by + Math.floor(i / b.perRow) * 17 * u;
-          ctx.fillStyle = c.colour;
-          ctx.fillRect(cx, cy + 1 * u, 11 * u, 11 * u);
-          ctx.fillStyle = '#c9d2cc';
-          let t = c.label;
-          while (ctx.measureText(t).width > b.cellW - 22 * u && t.length > 4) t = t.slice(0, -2);
-          ctx.fillText(t === c.label ? t : `${t}…`, cx + 17 * u, cy + 10.5 * u);
-        });
-      } else if (key.length) {
-        const rw = Math.min(colW, 320 * u), cw = rw / key.length;
-        key.forEach((c, i) => {
-          ctx.fillStyle = c.colour;
-          ctx.fillRect(bx + i * cw, by, Math.ceil(cw), 12 * u);
-        });
-        font(10.5);
-        ctx.fillStyle = brandColour('ink-dim');
-        ctx.fillText(key[0].label, bx, by + 12 * u + 15 * u);
-        ctx.textAlign = 'right';
-        ctx.fillText(key.at(-1)!.label, bx + rw, by + 12 * u + 15 * u);
-        ctx.textAlign = 'left';
-      }
-    }
-    y += Math.max(...colH);
-  }
-
-  ctx.fillStyle = brandColour('line');
-  ctx.fillRect(M, y, crop.w, 1.5 * u);
-  y += 10 * u;
-  font(10);
-  ctx.fillStyle = '#7d8a83';
-  for (const row of sources) ctx.fillText(row, M, (y += lh));
-  download(name, out.toDataURL('image/png'));
-  out.width = shot.width = 0;
+  await drawSheet(s, sheetInfo(), `ecoscapes-map-full-${stamp()}.png`);
 }
 
 /** Map: View's box, width over height: the whole picture comes out 4:5
- *  upright, so the map gets what the words under it leave -- less, the
- *  more layers are on (never under 45% of the width, when the picture is
- *  taller than 4:5 instead). */
-const viewAspect = () => {
-  const { footH } = sheetWords(document.createElement('canvas').getContext('2d')!, 1000);
-  return 1000 / Math.max(450, ((1000 + 72) * 5) / 4 - 72 - footH);
-};
+ *  upright (sheetAspect). */
+const viewAspect = () => sheetAspect(sheetInfo());
 /** Map: View -- the box framed on screen as a finished map (drawSheet),
  *  in 3D as it is if the map is tilted. */
 async function saveMapView() {
@@ -351,8 +123,8 @@ async function saveMapView() {
   // The layers may have changed since the box was drawn: its height is
   // taken again, about its middle.
   const h = box.width / viewAspect();
-  const s = await shoot({ x: box.left - at0.left, y: box.top - at0.top + (box.height - h) / 2, w: box.width, h }, 2400);
-  await drawSheet(s, `ecoscapes-map-view-${stamp()}.png`);
+  const s = await shoot(map, { x: box.left - at0.left, y: box.top - at0.top + (box.height - h) / 2, w: box.width, h }, 2400);
+  await drawSheet(s, sheetInfo(), `ecoscapes-map-view-${stamp()}.png`);
 }
 
 // ---- The years, as a video for a post --------------------------------------
@@ -490,7 +262,7 @@ async function recordYears() {
     return cut(await grab());
   };
   // The logo, the year and the credit, over each frame.
-  const logo = await logoReady();
+  const logo = await logoImage(config.logo);
   const from = config.layers.find((l) => l.id === s.layer)?.source;
   const credit = `${s.name}: ${from ?? 'EcoScapes'} · Relief © Mapterhorn · Base map © OpenStreetMap, Protomaps`;
   const k = W / 2000;

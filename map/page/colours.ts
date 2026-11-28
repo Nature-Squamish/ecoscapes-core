@@ -10,6 +10,7 @@ import * as maplibregl from 'maplibre-gl';
 import { PMTiles } from 'pmtiles';
 import { abs } from '../../shared/lib/save';
 import { PALETTES, COLOUR_SETS, splitLook } from '../../shared/lib/palettes';
+import { type Smoothing, smoothingOf } from '../../shared/lib/smooth';
 import { type Key, type Spec as ValueSpec, rgba as hexRgba, rampAt, toHex, ownColour, entryOf, valueProtocol } from '../../shared/lib/value-tiles';
 import { map } from './address';
 import { onOrder, state } from './layers';
@@ -100,7 +101,7 @@ export const shownKey = (id: string, legend: Key) => {
 };
 /** The look's name in a source URL. */
 const lookOf = (id: string) =>
-  `${looks.get(id) ?? 'own'}${fewer.has(id) ? '-fewer' : ''}${only.has(id) ? `-only-${[...only.get(id)!].sort().map(encodeURIComponent).join('|')}` : ''}`;
+  `${looks.get(id) ?? 'own'}${smoothOn ? '-smooth' : ''}${fewer.has(id) ? '-fewer' : ''}${only.has(id) ? `-only-${[...only.get(id)!].sort().map(encodeURIComponent).join('|')}` : ''}`;
 /** Each file's colours, by `<file>#<look>`, as tables of 256 RGBA. */
 const tables = new Map<string, Uint8ClampedArray>();
 function table(s: Spec) {
@@ -130,13 +131,45 @@ function table(s: Spec) {
 export const tileUrl = (id: string, src: string, year = false) => {
   const file = abs(src);
   const key = `${file}#${lookOf(id)}`;
-  if (!tables.has(key)) tables.set(key, table(specOf(id, year)));
+  if (!tables.has(key)) {
+    const s = specOf(id, year);
+    tables.set(key, table(s));
+    if (smoothOn) smoothings.set(key, smoothingOf(s.kind, s.enc.index));
+  }
   return `pmvalue://${key}`;
 };
-maplibregl.addProtocol('pmvalue', valueProtocol(protocol, (key) => tables.get(key)) as unknown as maplibregl.AddProtocolAction);
+/** How each file's bytes are smoothed, zoomed right in (shared/lib/smooth.ts),
+ *  for the looks drawn smoothed. */
+const smoothings = new Map<string, Smoothing>();
+/** Smooth edges (S): zoomed right in, the layers' square pixels rounded off.
+ *  Off to start with, and remembered in this browser. */
+const SMOOTH_KEY = 'ecoscapes-smooth';
+export let smoothOn = (() => {
+  try {
+    return localStorage.getItem(SMOOTH_KEY) === '1';
+  } catch {
+    return false;
+  }
+})();
+maplibregl.addProtocol('pmvalue', valueProtocol(protocol, (key) => tables.get(key), (key) => smoothings.get(key)) as unknown as maplibregl.AddProtocolAction);
+/** Smooth edges on or off: every layer drawn again. */
+export function setSmooth(on: boolean) {
+  smoothOn = on;
+  try {
+    localStorage.setItem(SMOOTH_KEY, on ? '1' : '0');
+  } catch {}
+  for (const l of config.layers) repoint(l.id);
+}
+/** A layer's look changed: its maps pointed again, and what shows it. */
+export function relook(id: string) {
+  repoint(id);
+  renderLegend();
+  hereAgain();
+  saveAddress();
+}
 /** Every map drawing a layer -- its own and its years, here and in the
  *  compare -- pointed again at its file in the look it has now. */
-export function relook(id: string) {
+function repoint(id: string) {
   const l = config.layers.find((x) => x.id === id)!;
   const s = config.series.find((x) => x.layer === id);
   for (const m of [map, ...panes.map((p) => p.map)]) {
@@ -148,9 +181,6 @@ export function relook(id: string) {
       (m.getSource(sid) as maplibregl.RasterTileSource).setUrl(tileUrl(id, src, !!(year && s)));
     }
   }
-  renderLegend();
-  hereAgain();
-  saveAddress();
 }
 /** A layer put into its groups or back to its every class. */
 export function setFewer(id: string, on: boolean) {

@@ -21,6 +21,14 @@ import { portalHas, portalSettings } from '../tools/portal-files.mjs';
  *  listed. */
 export const SEARCHABLE: boolean = portalSettings()['search-engines'] === true;
 
+/** The help tours' demos (portal.md's tour:): for each kind of page, the
+ *  address the tour sets up first, to show everything it points at --
+ *  `map:` a /map address with its layers and view, `story:` a card of a
+ *  story with a map, a key and a chart. Without one, a tour shows the page
+ *  as it is. */
+const demos = (portalSettings().tour ?? {}) as { map?: string; story?: string };
+export const TOUR_DEMO = { map: demos.map ? asset(demos.map) : undefined, story: demos.story ? asset(demos.story) : undefined };
+
 /** Whether the portal has a Home: its own story at /, as Nature Squamish's
  *  does. Without one, its tour called home is the first page, or the Map. */
 export const HAS_HOME = portalHas('home.md');

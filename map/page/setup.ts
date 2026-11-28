@@ -49,6 +49,8 @@ type Config = {
   basemap: string;
   terrain: string;
   logo: string;
+  /** The help tour's demo address (portal.md's tour: map:), if it has one. */
+  tourAt?: string;
   glyphs: string;
   layers: Layer[];
   themes: Theme[];

@@ -1,0 +1,146 @@
+/* The map's basic buttons (map-tools.ts): the pad and the zoom, the same
+   size as the round buttons above them (--tool, 46px; a page's column can
+   set it smaller). The rest are the page's own .step buttons. */
+
+/* A short line across the column between the basic tools and what a page
+   adds above them (a tour's previous and next, /map's Advanced). */
+.tools-divider {
+  align-self: center;
+  width: 24px;
+  height: 0;
+  margin: 0.1rem 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.3);
+  flex: none;
+}
+
+/* The pad: a disc cut into four wedges, each its own button. */
+.tool-pad {
+  position: relative;
+  width: var(--tool, 46px);
+  height: var(--tool, 46px);
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(var(--glass, 20, 28, 38), 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+.tool-pad button {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink, #fff);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+/* Each wedge: the middle out to its edge. */
+.tool-pad .pad-up { clip-path: polygon(50% 50%, 0 0, 100% 0); }
+.tool-pad .pad-right { clip-path: polygon(50% 50%, 100% 0, 100% 100%); }
+.tool-pad .pad-down { clip-path: polygon(50% 50%, 100% 100%, 0 100%); }
+.tool-pad .pad-left { clip-path: polygon(50% 50%, 0 100%, 0 0); }
+.tool-pad svg { position: absolute; width: 13px; height: 13px; }
+.tool-pad .pad-up svg { top: 3px; left: calc(50% - 6.5px); }
+.tool-pad .pad-down svg { bottom: 3px; left: calc(50% - 6.5px); }
+.tool-pad .pad-left svg { left: 3px; top: calc(50% - 6.5px); }
+.tool-pad .pad-right svg { right: 3px; top: calc(50% - 6.5px); }
+.tool-pad button:hover { background: rgba(255, 255, 255, 0.12); }
+.tool-pad button:active { background: rgba(255, 255, 255, 0.2); }
+.tool-pad button:focus { outline: none; }
+.tool-pad button:focus-visible { background: rgba(255, 255, 255, 0.2); }
+/* A dot in the middle, where the wedges meet. */
+.tool-pad::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 2px);
+  top: calc(50% - 2px);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.35);
+  pointer-events: none;
+}
+
+/* The zoom: one pill, in and out. */
+.tool-zoom {
+  width: var(--tool, 46px);
+  flex: none;
+  display: grid;
+  border-radius: calc(var(--tool, 46px) / 2);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(var(--glass, 20, 28, 38), 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+.tool-zoom button {
+  height: calc(var(--tool, 46px) - 6px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink, #fff);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.tool-zoom button + button { border-top: 1px solid rgba(255, 255, 255, 0.14); }
+.tool-zoom svg { width: 18px; height: 18px; }
+.tool-zoom button:hover { background: rgba(255, 255, 255, 0.12); }
+.tool-zoom button:focus { outline: none; }
+.tool-zoom button:focus-visible { background: rgba(255, 255, 255, 0.2); }
+
+/* A touch screen moves and zooms with its fingers. */
+@media (hover: none) {
+  .tool-pad,
+  .tool-zoom { display: none; }
+}
+
+/* A page's Save menu (a tour's: shared/lib/map-tools.ts), out to the left of
+   its button, as /map's is. */
+.tool-save-wrap { position: relative; }
+.tool-menu {
+  position: absolute;
+  z-index: 5;
+  right: calc(100% + 0.6rem);
+  bottom: 0;
+  width: 12.5rem;
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.4rem;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(var(--glass), 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.tool-menu[hidden] { display: none; }
+.tool-menu > button {
+  appearance: none;
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 9px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.78rem;
+  text-align: left;
+  cursor: pointer;
+}
+.tool-menu > button small { color: var(--ink-dim); font-size: 0.68rem; }
+.tool-menu > button:hover:not(:disabled) { background: var(--bg-lift); }
+.tool-menu > button:disabled { opacity: 0.5; cursor: progress; }
+.tool-save-wrap > .step[aria-expanded='true'] { border-color: var(--accent); color: var(--accent); }
+/* Saving is a computer's: a phone has its own screenshot (as on /map). */
+@media (max-width: 47.99rem), (max-height: 30rem), (hover: none) {
+  .tool-save-wrap { display: none; }
+}

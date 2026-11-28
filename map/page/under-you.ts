@@ -17,10 +17,9 @@ import { archives, fewer, groupedClass, shownKey, specOf } from './colours';
 import { map } from './address';
 import { byStack, state } from './layers';
 import { decoded, lensUi } from './lens';
-import { body, closeSheet, openSheet, sheetFor, years } from './legend';
-import { mode, setFollowing, setMode } from './follow';
+import { years } from './legend';
+import { mode, setMode } from './follow';
 import { cmpMulti, SLICES } from './compare';
-import { reveal } from './landing';
 import { here, inside, me, say, spoofing } from './here';
 
 // ---- What is under you ---------------------------------------------------
@@ -219,22 +218,16 @@ export async function updateHere() {
     tag?.remove();
     tag = null;
     tagShown = false;
-    if (sheetFor === 'here') closeSheet();
     return;
   }
   if (!tag) {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'here-tag';
+    el.setAttribute('aria-expanded', 'false');
     el.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (sheetFor === 'here') return closeSheet();
-      showHere();
-      // Opening what is under you is looking at where you are: follow.
-      // At the pin, the pin is shown instead, and you are not followed.
-      if (probe) return reveal(probe);
-      setFollowing(true);
-      if (here) reveal(here);
+      openTag(!el.classList.contains('open'));
     });
     // Just above the dot, not over it -- the dot is what you are -- and
     // centred on it, since the map centres on you and there is room either
@@ -249,14 +242,13 @@ export async function updateHere() {
     el.classList.toggle('at-pin', forPin);
     const words = (h: Here) => (h.value ? `${shortName(h.layer)}: ${h.value}` : h.layer.here!.label);
     el.innerHTML =
-      `<svg class="ht-pin" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 22s7-6 7-12a7 7 0 10-14 0c0 6 7 12 7 12z" /></svg>` +
       inLayers
       .map((h) => `<span class="ht-row"><i style="background:${esc(h.colour)}"></i>${h.value ? `<span>${esc(shortName(h.layer))}: <b>${esc(h.value)}</b></span>` : esc(h.layer.here!.label)}</span>`)
-      .join('<span class="sep">·</span>');
+      .join('<span class="sep">·</span>') +
+      more();
     // More than two: a short list, a row each, not one long line.
     el.classList.toggle('many', inLayers.length > 2);
     el.setAttribute('aria-label', `${forPin ? 'At the pin' : 'Where you are'}: ${inLayers.map(words).join('; ')}`);
-    if (sheetFor === 'here') showHere();
   }
   tag.setLngLat(at);
   if (!tagShown) {
@@ -277,93 +269,57 @@ export const hereAgain = () => {
   });
 };
 
-/** The card: what is under you. For a layer that is on, its class here and
- *  its key with that class marked, and the layer's own words if it has
- *  them; for a layer with words of its own, those. More than one, a pill
- *  for each, switching between them. */
-const showHere = (open = 0) => {
-  const tabs = inLayers.length > 1;
-  const one = inLayers[0];
-  const headline = tabs
-    ? probe
-      ? 'At the pin'
-      : 'What is under you'
-    : one.value
-      ? `${one.layer.name}: ${one.value}`
-      : `${probe ? 'The pin is in' : "You're in"} ${one.layer.here!.what}`;
-  const panel = (h: Here) => {
-    const l = h.layer;
-    const key = h.value
-      ? `<div class="here-key">` +
-        l.legend
-          // A continuous ramp's unlabelled steps left out, unless you are on one.
-          .filter((k) => k.label.trim() || k.colour === h.colour)
-          .map((k) => `<span${k.colour === h.colour ? ' class="on"' : ''}><i style="background:${esc(k.colour)}"></i>${esc(k.label.trim() || h.value!)}</span>`)
-          .join('') +
-        `</div>`
-      : '';
-    // A layer's own words, where it has them: painted under you is in it.
-    const words = l.here ?? null;
-    return (
-      (h.value && tabs ? `<p class="here-value"><b>${esc(h.value)}</b></p>` : '') +
-      (h.value && l.about ? `<p>${esc(l.about)}</p>` : '') +
-      key +
-      (words ? `<p>${esc(words.body)}</p>` : '') +
-      (words?.look?.length
-        ? `<h3 class="look-title">Things to look for</h3><ul class="look">` + words.look.map((t) => `<li>${esc(t)}</li>`).join('') + `</ul>`
-        : '') +
-      (l.source ? `<p class="dim">${esc(l.source)}</p>` : '')
-    );
-  };
-  openSheet(
-    'here',
-    `<p class="eyebrow">${probe ? 'Pin location' : 'Where you are'}</p>` +
-      `<h2 id="sheet-title">${tabs ? '' : `<span class="here-swatch" style="background:${esc(one.colour)}"></span>`}${esc(headline)}</h2>` +
-      (tabs
-        ? `<div class="pills" role="tablist" aria-label="What is under you">` +
-          inLayers
-            .map(
-              (h, i) =>
-                `<button type="button" role="tab" id="here-tab-${i}" aria-controls="here-panel-${i}" aria-selected="${i === open}" tabindex="${i === open ? 0 : -1}">` +
-                `<i style="background:${esc(h.colour)}"></i>${esc(h.value ? shortName(h.layer) : h.layer.here!.label)}</button>`,
-            )
-            .join('') +
-          `</div>`
-        : '') +
-      // Stacked in one cell, the unselected ones invisible rather than
-      // gone: the card is always as tall as its tallest panel, so switching
-      // pills never makes it jump.
-      `<div class="here-panels">` +
-      inLayers
-        .map(
-          (h, i) =>
-            `<div${tabs ? ` role="tabpanel" id="here-panel-${i}" aria-labelledby="here-tab-${i}"` : ''}${i === open ? '' : ' data-off'}>` +
-            panel(h) +
-            `</div>`,
-        )
-        .join('') +
-      `</div>`,
-  );
-  if (!tabs) return;
-  const tabEls = [...body.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-  const select = (i: number) => {
-    tabEls.forEach((t, j) => {
-      t.setAttribute('aria-selected', String(i === j));
-      t.tabIndex = i === j ? 0 : -1;
-      document.getElementById(`here-panel-${j}`)!.toggleAttribute('data-off', i !== j);
-    });
-  };
-  tabEls.forEach((t, i) => {
-    t.addEventListener('click', () => select(i));
-    // Arrow keys move between tabs, as a tab list should.
-    t.addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-      const j = (i + (e.key === 'ArrowRight' ? 1 : tabEls.length - 1)) % tabEls.length;
-      select(j);
-      tabEls[j].focus();
-    });
-  });
+/** What the tag says when opened, under its names: each layer's own words
+ *  about itself, and where its data is from. No key: a layer of many
+ *  classes made the old card a wall of them. Its name over its words where
+ *  the tag names more than one. */
+const more = () => {
+  const many = inLayers.length > 1;
+  const parts = inLayers
+    .map(({ layer: l }) => {
+      const words = [l.about, l.here?.body].filter(Boolean) as string[];
+      if (!words.length && !l.source) return '';
+      return (
+        `<span class="ht-sec">` +
+        (many ? `<span class="ht-name">${esc(l.name)}</span>` : '') +
+        words.map((w) => `<span class="ht-about">${esc(w)}</span>`).join('') +
+        (l.source ? `<span class="ht-src">Data: ${esc(l.source)}</span>` : '') +
+        `</span>`
+      );
+    })
+    .join('');
+  return parts ? `<span class="ht-more"><span class="ht-more-in">${parts}</span></span>` : '';
 };
+
+/** The tag opened up, or closed again. Opened, its names stay at the top
+ *  and its words slide out under them, the whole growing up over the dot or
+ *  pin; where that would run off the top of the map, the
+ *  map moves down to make room. */
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+export const openTag = (on: boolean) => {
+  if (!tag) return;
+  const el = tag.getElement();
+  if (el.classList.contains('open') === on) return;
+  // The box goes from the size it was to the size it is now, smoothly, rather
+  // than jumping there: measured either side of the change, then run between.
+  const from = el.getBoundingClientRect();
+  el.getAnimations().forEach((a) => a.cancel());
+  el.classList.toggle('open', on);
+  el.setAttribute('aria-expanded', String(on));
+  const to = el.getBoundingClientRect();
+  if (!still.matches) {
+    const size = (r: DOMRect, open: boolean) => ({ width: `${r.width}px`, height: `${r.height}px`, borderRadius: open ? '12px' : `${r.height / 2}px` });
+    el.animate([size(from, !on), size(to, on)], { duration: 300, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' });
+  }
+  if (!on) return;
+  // Clear of the Legend's bar along the top, as well as the map's edge.
+  const room = to.top - map.getContainer().getBoundingClientRect().top - 72;
+  if (room < 0) map.panBy([0, room], { duration: 300 });
+};
+map.on('click', () => openTag(false));
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') openTag(false);
+});
 
 // ---- Which way you face --------------------------------------------------
 // Plain version: The cone on your dot that points the way your phone faces,

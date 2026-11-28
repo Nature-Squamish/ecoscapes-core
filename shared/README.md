@@ -25,5 +25,14 @@ Every file here is listed, with what it does, in
   block (the commonest of the four for classes), never an average, so a
   zoomed-out view scores the same as the detail.
 - `values/<id>.sample.webp`: the study area's full-detail bytes at every 8th z12
-  pixel, which the Sandbox, reports and charts count areas from.
+  pixel, which the Sandbox and charts count areas from (and reports, for a
+  layer with no counting copy).
+- `values/<id>.count.pmtiles`: the counting copy, which the reports count
+  from. The same bytes on the portal's counting grid instead: the data's own
+  projection, pixel size and pixels over the study area (30 m BC Albers for
+  Nature Squamish), in 256 x 256 pieces (z/x/y there only addresses a piece's
+  column and row), with each piece's count of each byte in the file's
+  metadata. The grid itself is `count` in layers.index.json. A report counts
+  the data's own pixels at the area its authors give them (0.09 ha a 30 m
+  pixel). How it's made is at the top of `layer.py`.
 - `values/<id>/<year>.pmtiles`, for a layer with years.

@@ -1,6 +1,6 @@
 // In short: Works out how much ground each of a layer's values covers inside
 // an area -- the whole study area, what's on screen, a shape someone drew --
-// in hectares, for the story's charts (and, later, the area reports).
+// in hectares, for the story's charts and the area reports.
 /** Counting a layer's ground, in the browser, from its area sample.
  *
  *  A layer's sample (<id>.sample.webp, made by shared/tools/layer.py)
@@ -16,6 +16,12 @@
  *  the earth not being a sphere (groundScale). Counts come back in
  *  hectares, so they're true areas, not pixel counts: checked against the
  *  layers' own GeoTIFFs (npm run layer -- accuracy).
+ *
+ *  The area reports count on the portal's counting grid instead, where the
+ *  layers have counting copies (countAll, "On the counting grid" below): the
+ *  data's own pixels, each at the area its authors give it, so a report's
+ *  numbers are theirs. Checked against GDAL counting the same areas: the same
+ *  pixels, class for class.
  *
  *  An area is any number of shapes (GeoJSON MultiPolygon coordinates, in
  *  longitude and latitude); a point counts where it lies inside all of them
@@ -340,11 +346,25 @@ export function pointsIn(within: Shape[], g: Grid) {
 /** A layer to count: its sample, and, for an area small enough to count
  *  every pixel of, a way to its full-detail (z12) tiles -- the tile's WebP,
  *  or null where it has none. */
-export type Source = { sample: Sample; tile?: (x: number, y: number) => Promise<ArrayBuffer | null> };
+export type Source = {
+  sample: Sample;
+  tile?: (x: number, y: number) => Promise<ArrayBuffer | null>;
+  /** Its counting copy (shared/tools/layer.py "The counting copy"): its
+   *  values on the portal's counting grid, a piece at a time, and each
+   *  piece's count of each byte ("x/y": [byte, count, byte, count...]). */
+  count?: { piece: (x: number, y: number) => Promise<ArrayBuffer | null>; totals: () => Promise<Record<string, number[]>> };
+};
+/** The portal's counting grid (layers.index.json `count`): the data's own
+ *  projection (as a proj4 definition), the top-left corner of its first pixel
+ *  there, its pixel size, how many pixels across and down, how big a piece
+ *  is, and -- on a projected grid -- each pixel's area in hectares, as the
+ *  data's authors count it (30 x 30 m: 0.09 ha). On a grid in degrees each
+ *  row has its own area, worked out here. */
+export type CountGrid = { crs: string; proj4: string; x0: number; y0: number; size: [number, number]; w: number; h: number; piece: number; ha?: number };
 /** Counts of one layer (`ha` at each byte) or two together (`ha` at
  *  a * 256 + b), how much ground they cover, and whether every pixel was
  *  counted or the sample. */
-export type Joint = Counts & { fine: boolean };
+export type Joint = Counts & { fine: boolean; grid?: CountGrid };
 
 /** A source's full-detail tiles, decoded, kept while the source is: a report
  *  counts one layer many times over (alone, and against each of the others),
@@ -385,7 +405,13 @@ function tilesUnder(shape: Shape) {
  *  point by point together -- the samples share one grid, and the tiles one
  *  pixel grid -- so "how much of this class lies in a protected area" is
  *  only a matter of reading both. */
-export async function countAll(srcs: Source[], within: Shape[]): Promise<Joint> {
+export async function countAll(srcs: Source[], within: Shape[], grid?: CountGrid): Promise<Joint> {
+  // On the counting grid, every pixel of the data's own, where every layer
+  // has its counting copy.
+  if (grid && within.length && srcs.every((s) => s.count)) {
+    const onGrid = await countOnGrid(srcs, within, grid);
+    if (onGrid) return onGrid;
+  }
   const two = srcs.length > 1;
   const ha = new Float64Array(two ? 65536 : 256);
   let area = 0, points = 0;
@@ -425,4 +451,180 @@ export async function countAll(srcs: Source[], within: Shape[]): Promise<Joint> 
     for (const { g, data } of await Promise.all(tiles)) tally(g, data);
   } else tally(srcs[0].sample, await Promise.all(srcs.map((s) => bytesOf(s.sample))));
   return { ha, area, n: points, fine };
+}
+
+// ---- On the counting grid ------------------------------------------------------
+// The reports' counting (countAll): the area projected into the data's own
+// grid, each pixel inside it counted at the area the data's authors give it,
+// from the layers' counting copies. A piece of the grid wholly inside is
+// counted from its totals, unread, where one layer is counted alone.
+
+/** Most pieces two layers counted together read, pixel by pixel; past it
+ *  (the whole study area), from the samples, which are quick and within a
+ *  tenth of a point there. */
+export const GRID_PIECES = 300;
+/** How far apart, in degrees, the points an area's edges are cut into before
+ *  they're projected, so an edge bends as it does on the map. */
+const CUT = 0.005;
+/** The earth's radius for an area of equal size (WGS84's authalic sphere). */
+const AUTHALIC = 6371007.2;
+
+/** Where a shape crosses each row of the counting grid, as spans() does on the
+ *  web map's grid: for row r, pairs of columns, from (taken) to (not), of the
+ *  pixels whose middles are inside. Kept for each shape and grid. */
+const gridSpanCache = new WeakMap<Shape, Map<string, Promise<number[][]>>>();
+function gridSpans(shape: Shape, g: CountGrid) {
+  const key = `${g.proj4}|${g.x0},${g.y0},${g.w},${g.h}`;
+  let byGrid = gridSpanCache.get(shape);
+  if (!byGrid) gridSpanCache.set(shape, (byGrid = new Map()));
+  let p = byGrid.get(key);
+  if (!p) byGrid.set(key, (p = projectedSpans(shape, g)));
+  return p;
+}
+async function projectedSpans(shape: Shape, g: CountGrid) {
+  const { default: proj4 } = await import('proj4');
+  const to = proj4('EPSG:4326', g.proj4);
+  const [sx, sy] = g.size;
+  const at = (lng: number, lat: number) => {
+    const [x, y] = to.forward([lng, lat]);
+    return [(x - g.x0) / sx, (g.y0 - y) / sy];
+  };
+  // Each polygon's every edge, cut short, in the grid's pixels.
+  const polys = shape.map((poly) => {
+    const edges: number[] = [];
+    for (const ring of poly)
+      for (let k = 0; k < ring.length; k++) {
+        const [a, b] = [ring[k], ring[(k + 1) % ring.length]];
+        const n = Math.max(1, Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) / CUT));
+        let prev = at(a[0], a[1]);
+        for (let i = 1; i <= n; i++) {
+          const next = at(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n);
+          if (prev[1] !== next[1]) edges.push(prev[0], prev[1], next[0], next[1]);
+          prev = next;
+        }
+      }
+    return edges;
+  });
+  // Row by row, the edges a row's middle crosses: each edge kept only for the
+  // rows it reaches, so a long coastline costs its length, not its length
+  // times every row.
+  const out: number[][] = Array.from({ length: g.h }, () => []);
+  const xs: number[] = [];
+  for (const edges of polys) {
+    const starts: number[][] = Array.from({ length: g.h }, () => []);
+    for (let e = 0; e < edges.length; e += 4) {
+      const lo = Math.min(edges[e + 1], edges[e + 3]), hi = Math.max(edges[e + 1], edges[e + 3]);
+      const r0 = Math.max(0, Math.ceil(lo - 0.5)), r1 = Math.min(g.h - 1, Math.ceil(hi - 0.5) - 1);
+      if (r1 >= r0) starts[r0].push(e, r1);
+    }
+    let active: number[] = [];
+    for (let r = 0; r < g.h; r++) {
+      // Pairs of [edge, its last row]: those whose last row has passed dropped.
+      const kept: number[] = [];
+      for (let i = 0; i < active.length; i += 2) if (active[i + 1] >= r) kept.push(active[i], active[i + 1]);
+      active = kept.concat(starts[r]);
+      if (!active.length) continue;
+      const y = r + 0.5;
+      xs.length = 0;
+      for (let i = 0; i < active.length; i += 2) {
+        const e = active[i];
+        const y1 = edges[e + 1], y2 = edges[e + 3];
+        if (y1 <= y !== y2 <= y) xs.push(edges[e] + ((y - y1) * (edges[e + 2] - edges[e])) / (y2 - y1));
+      }
+      xs.sort((a, b) => a - b);
+      const part: number[] = [];
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        const c0 = Math.max(0, Math.ceil(xs[k] - 0.5));
+        const c1 = Math.min(g.w, Math.ceil(xs[k + 1] - 0.5));
+        if (c1 > c0) part.push(c0, c1);
+      }
+      out[r] = either(out[r], part);
+    }
+  }
+  return out;
+}
+
+/** A row's pixel area in hectares: the grid's own, or on a grid in degrees
+ *  the row's band of the earth. */
+const rowHa = (g: CountGrid, r: number) => {
+  if (g.ha) return g.ha;
+  const rad = Math.PI / 180;
+  const top = (g.y0 - r * g.size[1]) * rad, foot = (g.y0 - (r + 1) * g.size[1]) * rad;
+  return (AUTHALIC ** 2 * g.size[0] * rad * Math.abs(Math.sin(top) - Math.sin(foot))) / 1e4;
+};
+
+/** A source's counting copy's pieces, decoded, kept while the source is. */
+const pieceCache = new WeakMap<Source, Map<string, Promise<Uint8Array | null>>>();
+function pieceBytes(s: Source, x: number, y: number) {
+  let kept = pieceCache.get(s);
+  if (!kept) pieceCache.set(s, (kept = new Map()));
+  const key = `${x}/${y}`;
+  let p = kept.get(key);
+  if (!p) {
+    p = s.count!.piece(x, y).then((buf) => (buf && buf.byteLength ? grey(new Blob([buf], { type: 'image/webp' })) : null));
+    p.catch(() => kept!.delete(key));
+    kept.set(key, p);
+  }
+  return p;
+}
+
+/** One layer, or two together, inside every one of `within`, on the counting
+ *  grid; null where two layers would read too many pieces. */
+async function countOnGrid(srcs: Source[], within: Shape[], g: CountGrid): Promise<Joint | null> {
+  const two = srcs.length > 1;
+  const P = g.piece;
+  const rowsOf = await Promise.all(within.map((sh) => gridSpans(sh, g)));
+  // Each piece's runs of pixels inside, [row, from, to, ...], and how many.
+  const runs = new Map<string, { x: number; y: number; at: number[]; n: number }>();
+  for (let r = 0; r < g.h; r++) {
+    let row = rowsOf[0][r];
+    for (let k = 1; k < rowsOf.length && row.length; k++) row = both(row, rowsOf[k][r]);
+    for (let k = 0; k < row.length; k += 2) {
+      for (let c = row[k]; c < row[k + 1]; ) {
+        const px = Math.floor(c / P), end = Math.min(row[k + 1], (px + 1) * P);
+        const key = `${px}/${Math.floor(r / P)}`;
+        let p = runs.get(key);
+        if (!p) runs.set(key, (p = { x: px, y: Math.floor(r / P), at: [], n: 0 }));
+        p.at.push(r, c, end);
+        p.n += end - c;
+        c = end;
+      }
+    }
+  }
+  const pixelsIn = (x: number, y: number) => (Math.min(P, g.w - x * P)) * Math.min(P, g.h - y * P);
+  // Wholly inside: from its totals (one layer, on a grid of one pixel area).
+  const whole = !two && !!g.ha;
+  const totals = whole ? await srcs[0].count!.totals() : null;
+  const read = [...runs.values()].filter((p) => !(whole && p.n === pixelsIn(p.x, p.y)));
+  if (two && read.length > GRID_PIECES) return null;
+  const ha = new Float64Array(two ? 65536 : 256);
+  let area = 0, points = 0;
+  for (const p of runs.values()) {
+    if (!(whole && p.n === pixelsIn(p.x, p.y))) continue;
+    const t = totals![`${p.x}/${p.y}`] ?? [];
+    let some = 0;
+    for (let i = 0; i < t.length; i += 2) {
+      ha[t[i]] += t[i + 1] * g.ha!;
+      some += t[i + 1];
+    }
+    ha[0] += (p.n - some) * g.ha!;
+    area += p.n * g.ha!;
+    points += p.n;
+  }
+  const got = await Promise.all(read.map((p) => Promise.all(srcs.map((s) => pieceBytes(s, p.x, p.y)))));
+  read.forEach((p, i) => {
+    const [a, b] = got[i];
+    for (let k = 0; k < p.at.length; k += 3) {
+      const r = p.at[k], c0 = p.at[k + 1], c1 = p.at[k + 2];
+      const w = rowHa(g, r);
+      area += w * (c1 - c0);
+      points += c1 - c0;
+      const base = (r - p.y * P) * P - p.x * P;
+      for (let c = c0; c < c1; c++) {
+        const j = base + c;
+        ha[(a ? a[j] : 0) * (two ? 256 : 1) + (two && b ? b[j] : 0)] += w;
+      }
+    }
+  });
+  return { ha, area, n: points, fine: true, grid: g };
 }

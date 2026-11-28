@@ -65,6 +65,9 @@ export type LabHost = {
   go: (i: number) => void;
   arcAt: (k: number) => void;
   endArc: () => void;
+  /** Help?: the page's help tour (shared/lib/help-tour.ts), where it has
+   *  one; else the bar's own words on how it works. */
+  help?: () => void;
 };
 
 /** Keys 0 and 1: the bar, the line. */
@@ -200,7 +203,7 @@ export function railLab(host: LabHost) {
     const arcK = t.closest<HTMLElement>('[data-arc-k]');
     if (arcK) return host.arcAt(Number(arcK.dataset.arcK));
     if (t.closest('.lab-end')) return host.endArc();
-    if (t.closest('.sb-help')) return (showFlag(null), help.showModal());
+    if (t.closest('.sb-help')) return (showFlag(null), host.help ? host.help() : help.showModal());
     const a = t.closest<HTMLElement>('a[data-k]');
     if (a) {
       e.preventDefault();

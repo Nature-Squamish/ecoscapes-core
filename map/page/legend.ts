@@ -348,6 +348,7 @@ const KEYS: [string, string][] = [
   ['Shift + U', 'Hide or show all the buttons and panels at once'],
   ['P', 'Sweep the top map from clear to solid and back. Each press goes faster (0.5x, 1x, 2x, 5x), then off'],
   ['L', 'The light: the sun across the day'],
+  ['S', 'Smooth edges: round off the square pixels when zoomed right in'],
   ['Esc', 'Close what is open'],
   ['?', 'These shortcuts'],
   ['← ↑ → ↓', 'Move the map (click it first)'],

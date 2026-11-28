@@ -36,6 +36,13 @@ folder, run sync, and the layer is on the map. Nothing else to write.
 - **Categories or classes:** whole numbers, one per kind (1 Forest, 2 Wetland …).
 - **Measurements** (an index, a probability, metres): any numbers.
 - **A picture** (true colour): three bands, no style needed.
+- **One grid for all of them, ideally.** The area reports count each layer's
+  own pixels, at the area its authors give them (a 30 x 30 m pixel is
+  0.09 ha), on the portal's counting grid: the projection, pixel size and
+  pixel lattice of the first GeoTIFF sync counts, kept in `layers.index.json`
+  (`count`). GeoTIFFs on that grid (as from one analysis) count exactly, and
+  two layers count exactly together. One on another grid is fitted onto it
+  (sync says so), and its counts can be a pixel off at its edges.
 
 ## The style (.qlr)
 

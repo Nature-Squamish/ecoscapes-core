@@ -149,12 +149,17 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/layer-roles.mjs` | Each layer's role on the map's web (Fellow Life, Pressured By, Protected By), worked out when the site builds rather than kept in a list: the layer's own `role` in layers.json if it has one, else its concept's in the ontology (&lt;portal>/ontology/ontology.json), or the nearest concept over it, its sub-theme's or its theme's. |
 | `shared/layers-file.mjs` | A portal's layers as every page and check reads them. |
 | `shared/layouts/Shell.astro` | The frame every page sits in: the head of the page, fonts, install-as-app tags and the shared styles. |
-| `shared/lib/area-count.ts` | Works out how much ground each of a layer's values covers inside an area -- the whole study area, what's on screen, a shape someone drew -- in hectares, for the story's charts (and, later, the area reports). |
+| `shared/lib/area-count.ts` | Works out how much ground each of a layer's values covers inside an area -- the whole study area, what's on screen, a shape someone drew -- in hectares, for the story's charts and the area reports. |
 | `shared/lib/brand-colour.ts` | A brand colour as the page has it (--brand-&lt;name>, set on &lt;html> by Shell from &lt;portal>/portal.md), for what CSS can't reach: a canvas, a map layer's paint. |
 | `shared/lib/compass.ts` | Reads the phone's compass. iPhone and Android do it differently, so this smooths that over. |
 | `shared/lib/grey.ts` | Reads a map file's picture back as the values it holds, a byte a pixel, and checks they're the values that were built. |
+| `shared/lib/help-stops.mjs` | The help tours' stops, for stories and /map: what each part of the screen is, and where. |
+| `shared/lib/help-tour.ts` | The help tour: the page set up with everything showing, and a light moved over its parts. |
 | `shared/lib/layers.ts` | Reads the layer list (layers.index.json) and gives each page the layers it needs. |
 | `shared/lib/leave.ts` | The 'Are you sure you want to leave the map?' question. |
+| `shared/lib/map-sheet.ts` | Saving a map as a picture: the view as it is, or a finished map with its keys. |
+| `shared/lib/map-tools-markup.ts` | The markup of the map's basic buttons (map-tools.ts), for a page's server side as well as its script. |
+| `shared/lib/map-tools.ts` | The map's basic buttons, the same on every map page: zoom, move, 3D, light map, save. |
 | `shared/lib/mercator.ts` | Where a longitude and latitude fall on the web map's grid, and back again. |
 | `shared/lib/model.ts` | The Sandbox's scoring rules, in one place. |
 | `shared/lib/paint-worker.ts` | Colours the map's data tiles in the background. |
@@ -166,6 +171,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/lib/save.ts` | What the map and the Sandbox share for saving a picture of the map. |
 | `shared/lib/score-layer.ts` | Draws the Sandbox's coloured score map, using the graphics card to score every pixel at once. |
 | `shared/lib/share.ts` | Squeezes a Sandbox setup into a short link, and reads it back out again. |
+| `shared/lib/smooth.ts` | A value tile, or a part of one, drawn finer, its square pixels smoothed away. |
 | `shared/lib/study-area.ts` | The study area's outline and the grid the layers' samples share, for the pages that count ground inside an area (the story charts, the map's area reports). |
 | `shared/lib/study-style.ts` | The dark, green-tinged look of the basemap, used by the map and the Sandbox; a light one beside it, the same map by day; and Protomaps' own looks, to choose between. |
 | `shared/lib/terrain.ts` | Shaded hills on every map, and the ground actually rising when you tilt the map. |

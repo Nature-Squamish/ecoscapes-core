@@ -9,13 +9,14 @@ import { here, locate, place, placing, say, spoof, spoofing, toast } from './her
 import * as maplibregl from 'maplibre-gl';
 import { esc } from '../../shared/lib/save';
 import { measureTool } from '../lib/measure';
-import { el, type LngLat } from './setup';
-import { areaClose, measureParam, saveAddress, setMeasureParam } from './colours';
+import { config, el, type LngLat } from './setup';
+import { areaClose, measureParam, saveAddress, setMeasureParam, setSmooth, smoothOn } from './colours';
+import { wireMove } from '../../shared/lib/map-tools';
+import { helpSeen, resumeHelp, startHelp } from '../../shared/lib/help-tour';
 import { map } from './address';
-import { closeSheet, sheetFor } from './legend';
 import { setFollowing } from './follow';
 import { search } from './landing';
-import { lookChanged, setLookChanged, setTag, setTagShown, tag, tagShown, updateHere } from './under-you';
+import { lookChanged, openTag, setLookChanged, setTag, setTagShown, tag, tagShown, updateHere } from './under-you';
 import { showSave } from './save';
 
 // ---- The inspector ---------------------------------------------------------
@@ -72,7 +73,6 @@ export const inspect = (on: boolean) => {
   else {
     toast.hidden = true;
     setProbe(null);
-    if (sheetFor === 'here') closeSheet();
   }
 };
 inspectBtn.addEventListener('click', () => inspect(!inspecting));
@@ -99,6 +99,82 @@ map.on('click', (e) => {
 });
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && inspecting) inspect(false);
+});
+
+// ---- The basic tools, and Advanced -----------------------------------------
+// Plain version: The pad and the zoom (shared/lib/map-tools.ts), and the
+// Advanced button, which shows the rest of the tools up the column above it
+// and then says Basic, to put them away. Remembered in this browser.
+wireMove(map, document.getElementById('map-side')!);
+const advBtn = document.getElementById('adv-btn')!;
+const advRow = document.getElementById('side-advanced')!;
+const ADVANCED_KEY = 'ecoscapes-advanced';
+const advLabel = advBtn.querySelector('.way-label')!;
+const setAdvanced = (on: boolean, keep = true) => {
+  advRow.hidden = !on;
+  advBtn.setAttribute('aria-expanded', String(on));
+  // Out, the button puts them away again: back to the basic tools.
+  advLabel.textContent = on ? 'Basic' : 'Advanced';
+  advBtn.setAttribute('aria-label', on ? 'Basic tools: put the advanced ones away' : 'Advanced tools');
+  advBtn.title = on ? 'Back to the basic tools' : 'Advanced tools: satellite, inspect, measure, locate, area report, clear';
+  // Kept for next time, unless it's the tour's.
+  if (keep)
+    try {
+      localStorage.setItem(ADVANCED_KEY, on ? '1' : '0');
+    } catch {}
+  fitAdvanced();
+};
+advBtn.addEventListener('click', () => setAdvanced(advBtn.getAttribute('aria-expanded') !== 'true'));
+/** Advanced's tools above its button if the column still clears the logo
+ *  (and the top of the screen); else beside it, going up from it. */
+const mapSide = document.getElementById('map-side')!;
+const fitAdvanced = () => {
+  mapSide.classList.remove('adv-beside');
+  if (advRow.hidden) return;
+  const brand = document.getElementById('brand')!.getBoundingClientRect();
+  if (mapSide.getBoundingClientRect().top < brand.bottom + 12) {
+    mapSide.classList.add('adv-beside');
+    mapSide.style.setProperty('--adv-foot', `${mapSide.getBoundingClientRect().bottom - advBtn.getBoundingClientRect().bottom}px`);
+  }
+};
+addEventListener('resize', fitAdvanced);
+try {
+  if (localStorage.getItem(ADVANCED_KEY) === '1') setAdvanced(true);
+} catch {}
+
+// ---- The tour ---------------------------------------------------------------
+// Plain version: The help tour (shared/lib/help-tour.ts) over the map set up
+// to show everything: the portal's demo (its layers and view), Advanced out,
+// and a pin in the middle with its chip open. Once on a first visit, and
+// from the Tour button. A computer's only.
+const tourSetup = async () => {
+  // The map drawn, or given eight seconds.
+  if (!map.loaded()) await Promise.race([new Promise((r) => map.once('idle', r)), new Promise((r) => setTimeout(r, 8000))]);
+  setAdvanced(true, false);
+  // A pin up and right of the middle, clear of the tour's words there.
+  const c = map.unproject([el.clientWidth * 0.62, el.clientHeight * 0.38]);
+  inspect(true);
+  toast.hidden = true;
+  setProbe([c.lng, c.lat]);
+  updateHere();
+  // The chip, once it's there, opened.
+  for (let i = 0; i < 40 && !document.querySelector('.here-tag'); i++) await new Promise((r) => setTimeout(r, 100));
+  openTag(true);
+  await new Promise((r) => setTimeout(r, 400));
+};
+const startTour = () => startHelp('map', config.tourAt, tourSetup);
+document.getElementById('tour-btn')!.addEventListener('click', startTour);
+if (!resumeHelp('map', tourSetup) && !helpSeen('map') && !new URLSearchParams(location.search).has('render')) setTimeout(startTour, 1200);
+
+// ---- Smooth edges ---------------------------------------------------------
+// Plain version: S rounds off the layers' square pixels, zoomed right in
+// (shared/lib/smooth.ts), and S again puts them back. Remembered.
+document.addEventListener('keydown', (e) => {
+  const t = e.target as HTMLElement;
+  if (e.metaKey || e.ctrlKey || e.altKey || t.closest('input:not([type="range"]), textarea, select, [contenteditable]')) return;
+  if (e.key !== 's' && e.key !== 'S') return;
+  setSmooth(!smoothOn);
+  say(smoothOn ? 'Smooth edges on. Zoom right in to see them.' : 'Smooth edges off.');
 });
 
 // ---- ?pick: points for pins -----------------------------------------------

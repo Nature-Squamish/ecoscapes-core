@@ -11,8 +11,11 @@ import { addRelief, EXAGGERATION } from '../shared/lib/terrain';
 import { panoStage, type PanoSpot } from '../shared/story/pano';
 import { areaOverlay, areaSpot, type AreaHow } from '../shared/story/area';
 import type { Area } from '../shared/story/parse';
-import { abs } from '../shared/lib/save';
+import { abs, stamp } from '../shared/lib/save';
 import { uiMenu } from '../shared/lib/ui-menu';
+import { ICONS, MOVE_HTML, wireMove } from '../shared/lib/map-tools';
+import { helpSeen, resumeHelp, startHelp } from '../shared/lib/help-tour';
+import { drawSheet, screengrab, sheetAspect, shoot, type SheetInfo, type Shot as MapShot } from '../shared/lib/map-sheet';
 import { entryOf, ownTable, themeColour, themeTable, toHex, valueProtocol, viewTiles } from '../shared/lib/value-tiles';
 import { grey } from '../shared/lib/grey';
 import type { mapLayers } from '../shared/lib/layers';
@@ -57,6 +60,10 @@ type Config = {
   terrain: string;
   glyphs: string;
   explore: string;
+  /** The logo on a map saved as a picture. */
+  logo: string;
+  /** The help tour's demo address (portal.md's tour: story:), if it has one. */
+  tourAt?: string;
   presenter: string;
   layers: Record<string, Layer>;
   catalogue: { id: string; name: string; chapter: string; section: string; years: number[]; cards: string[] }[];
@@ -319,29 +326,113 @@ if (mm) {
 let lightMap = false;
 const bases: Record<'dark' | 'light', Basemap> = { dark: 'ecoscapes-dark', light: 'ecoscapes-light' };
 const baseNow = () => bases[lightMap ? 'light' : 'dark'];
-// The buttons in a column in the bottom right, round, as on /map: with a
-// mouse, back and on through the story (and above them a card's years,
-// where it has them); then the light map, and zoom in and out.
-const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></svg>';
+// The buttons in a column in the bottom right, round, the same basic set as
+// /map's (shared/lib/map-tools.ts): 3D, the light map, Save, the pad and the
+// zoom. Above them, with a mouse, back and on through the story.
 const tools = document.createElement('div');
 tools.className = 'map-tools';
 tools.innerHTML =
   (fine
     ? '<button type="button" class="step" data-walk="-1" aria-label="Previous card" title="Previous card (←)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg></button>' +
       '<button type="button" class="step" data-walk="1" id="tool-next" aria-label="Next card" title="Next card (→)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button>' +
-      '<span class="tools-gap" aria-hidden="true"></span>'
+      '<span class="tools-divider" aria-hidden="true"></span>'
     : '') +
-  `<button type="button" class="step" id="light-btn" aria-pressed="false" aria-label="Light map" title="Light map: the base map in light colours (M to choose the base maps)">${SUN}</button>` +
-  (fine
-    ? '<button type="button" class="step" data-zoom="1" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>' +
-      '<button type="button" class="step" data-zoom="-1" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14" /></svg></button>'
-    : '');
+  '<button type="button" class="step" id="tool-3d" aria-pressed="true" aria-label="3D view" title="3D view: the cards\' views tilted over the ground, or flat from above"><span class="step-text">3D</span></button>' +
+  `<button type="button" class="step" id="light-btn" aria-pressed="false" aria-label="Light map" title="Light map: the base map in light colours (M to choose the base maps)">${ICONS.sun}</button>` +
+  '<div class="tool-save-wrap">' +
+  '<div class="tool-menu" id="tool-save-menu" hidden>' +
+  '<button type="button" data-save="full">Map: Full<small>The whole area, with its key</small></button>' +
+  '<button type="button" data-save="view">Map: View<small>What\'s on screen, 4:5 upright, with its key</small></button>' +
+  '<button type="button" data-save="grab">Screengrab<small>The map as it is on screen</small></button>' +
+  '<button type="button" data-save="link">Copy link<small>Opens the story at this card</small></button>' +
+  '</div>' +
+  `<button type="button" class="step" id="tool-save" aria-expanded="false" aria-controls="tool-save-menu" aria-label="Save the map" title="Save the map as a picture">${ICONS.save}</button>` +
+  '</div>' +
+  MOVE_HTML;
 map.getContainer().append(tools);
+wireMove(map, tools);
 tools.addEventListener('click', (e) => {
-  const z = (e.target as Element).closest<HTMLElement>('[data-zoom]');
-  if (z) (z.dataset.zoom === '1' ? map.zoomIn() : map.zoomOut());
   const w = (e.target as Element).closest<HTMLButtonElement>('[data-walk]');
   if (w && !w.disabled) step(Number(w.dataset.walk) as 1 | -1);
+});
+
+// 3D: the cards' views as they're written, tilted over the raised ground;
+// off, every view flat from straight above (flyTo's pitch, below), until
+// it's turned on again.
+let flat = false;
+const threeD = tools.querySelector<HTMLButtonElement>('#tool-3d')!;
+threeD.addEventListener('click', () => {
+  flat = !flat;
+  threeD.setAttribute('aria-pressed', String(!flat));
+  map.easeTo({ pitch: flat ? 0 : (cfg.steps[shownStep()]?.pitch ?? 0), duration: reduce ? 0 : 600 });
+});
+
+// Save: as /map's (shared/lib/map-sheet.ts), of the card's map. Map: View is
+// what's on screen, a 4:5 box from its middle: there's no box to frame here.
+const saveMenu = tools.querySelector<HTMLElement>('#tool-save-menu')!;
+const saveButton = tools.querySelector<HTMLButtonElement>('#tool-save')!;
+const showSaveMenu = (open: boolean) => {
+  saveMenu.hidden = !open;
+  saveButton.setAttribute('aria-expanded', String(open));
+};
+saveButton.addEventListener('click', () => showSaveMenu(saveMenu.hidden !== false));
+document.addEventListener('click', (e) => {
+  if (!saveMenu.hidden && !saving && !(e.target as Element).closest('.tool-save-wrap')) showSaveMenu(false);
+});
+document.addEventListener('keydown', (e) => e.key === 'Escape' && !saveMenu.hidden && !saving && showSaveMenu(false));
+/** What a saved map says: the card's layers, the top one first, each with
+ *  its key in the colours it's drawn in. */
+const sheetInfo = (title = 'Sea-to-Sky EcoScapes map'): SheetInfo => ({
+  title,
+  logo: cfg.logo,
+  layers: [...keyStack].reverse().map((x) => {
+    const l = cfg.layers[x.id];
+    return { name: x.year !== undefined ? `${l.name}, ${x.year}` : l.name, about: l.about, kind: l.kind, legend: l.outline ? [] : keyOf(l, x.look), source: l.source };
+  }),
+});
+let saving = false;
+saveMenu.addEventListener('click', async (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-save]');
+  if (!b || saving) return;
+  if (b.dataset.save === 'link') {
+    showSaveMenu(false);
+    try {
+      await navigator.clipboard.writeText(location.href);
+      b.querySelector('small')!.textContent = 'Copied';
+      setTimeout(() => (b.querySelector('small')!.textContent = 'Opens the story at this card'), 1600);
+    } catch {}
+    return;
+  }
+  saving = true;
+  const all = saveMenu.querySelectorAll('button');
+  for (const x of all) x.disabled = true;
+  stopSpin();
+  try {
+    const info = sheetInfo();
+    if (b.dataset.save === 'grab') await screengrab(map, sheetInfo('EcoScapes Sea-to-Sky map'));
+    else if (b.dataset.save === 'view') {
+      const el = map.getContainer(), aspect = sheetAspect(info);
+      const w = Math.min(el.clientWidth * 0.9, el.clientHeight * 0.9 * aspect), h = w / aspect;
+      await drawSheet(await shoot(map, { x: (el.clientWidth - w) / 2, y: (el.clientHeight - h) / 2, w, h }, 2400), info, `ecoscapes-map-view-${stamp()}.png`);
+    } else {
+      // The whole area, north up, from straight above with the ground raised.
+      const before = { center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() };
+      const [[bw, bs], [be, bn]] = cfg.limit;
+      let s: MapShot;
+      try {
+        map.jumpTo({ ...map.cameraForBounds(cfg.limit, { padding: 6 })!, pitch: 0, bearing: 0 });
+        const nw = map.project([bw, bn]), se = map.project([be, bs]);
+        s = await shoot(map, { x: nw.x - 1, y: nw.y - 1, w: se.x - nw.x + 2, h: se.y - nw.y + 2 }, 3200);
+      } finally {
+        map.jumpTo(before);
+      }
+      await drawSheet(s, info, `ecoscapes-map-full-${stamp()}.png`);
+    }
+    showSaveMenu(false);
+  } finally {
+    saving = false;
+    for (const x of all) x.disabled = false;
+  }
 });
 const lightButton = tools.querySelector<HTMLButtonElement>('#light-btn')!;
 const dress = (m: maplibregl.Map) => setStudyBase(m, { basemap: abs(cfg.basemap), glyphs: abs(cfg.glyphs), limit: cfg.limit }, baseNow());
@@ -695,7 +786,7 @@ function flyTo(s: Omit<View, 'map'>, turning: boolean, still: () => boolean, orb
   const key = spinKey(s, turning || !!s.centre);
   if (orbits && spinning === key && !document.body.classList.contains('rendering')) return;
   stopSpin();
-  const pitch = s.pitch ?? 0, bearing = northLocked && !directing ? 0 : (s.bearing ?? 0);
+  const pitch = flat ? 0 : (s.pitch ?? 0), bearing = northLocked && !directing ? 0 : (s.bearing ?? 0);
   // Turning once it's there: listened for after the flight's begun, as
   // beginning it stops the one before (a card's turn), which says moveend too.
   const there = () => { if (orbits && still()) { spin(s.orbitDir ?? 1); spinning = key; } };
@@ -1107,7 +1198,7 @@ function enter(i: number) {
   markDebug();
   // The first card: the guide, the first time any story is started, then
   // (on Home) the tour, the first time Home's is.
-  if (i === 0 && !previewing && !rendering) setTimeout(() => current === 0 && openTourIfNeeded && (guided() ? !standalone && !toured() && startTour() : openGuide()), 600);
+  if (i === 0 && !previewing && !rendering) setTimeout(() => current === 0 && openTourIfNeeded && (guided() ? !toured() && startTour() : openGuide()), 600);
   const s = cfg.steps[i];
   if (!s) {
     placeRail(i);
@@ -1685,7 +1776,7 @@ addEventListener('wheel', (e: WheelEvent) => {
 const KEY: Record<string, 1 | -1> = { ArrowDown: 1, PageDown: 1, ' ': 1, ArrowUp: -1, PageUp: -1, ArrowRight: 1, ArrowLeft: -1 };
 addEventListener('keydown', (e: KeyboardEvent) => {
   const dir = KEY[e.key];
-  if (!dir || !overlay.hidden || !tourEl.hidden || guideOpen() || directing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!dir || !overlay.hidden || helpOpen() || guideOpen() || directing || e.metaKey || e.ctrlKey || e.altKey) return;
   const t = e.target as Element;
   if (t.closest('input, textarea, select, #masthead, [role="tablist"]:not(.card-tabs)')) return;
   if (e.key === ' ' && t.closest('a, button')) return;
@@ -2193,85 +2284,39 @@ addEventListener('keydown', (e: KeyboardEvent) => {
 });
 
 // ---- How it works ----------------------------------------------------------------
-// The first time the story starts, a short walk round the screen: each part
-// lit up in turn with a few words on what it is and how to use it. Where the
-// part isn't showing yet (no arc on the Introduction, no key), an example is
-// put up for the walk and taken down after. Parts a small screen leaves out
-// are passed over. ? (or How It Works on the Introduction) brings it back.
-const tourEl = document.getElementById('tour')!;
-const tourHole = tourEl.querySelector<HTMLElement>('.tour-hole')!;
-const tourBox = tourEl.querySelector<HTMLElement>('.tour-box')!;
-const TOURED = 'ecoscapes-home-toured';
-function toured() {
-  try { return localStorage.getItem(TOURED) === '1'; } catch { return false; }
-}
-type TourStop = { at?: string; title: string; words: string };
-const TOUR: TourStop[] = [
-  { title: 'Before you start', words: '<p>The story of the Southern Coast Mountains is told in cards that scroll over one living map. This is a quick look at what\'s on screen and how to find your way around.</p>' },
-  { at: '.lab-sboard', title: 'The story bar', words: '<p>The whole story along the bottom, start to finish. Each coloured stretch is a part, with its number and name. Each block is a card: the tallest opens a part, the middle ones open chapters, and the short ones are the cards inside.</p><p>The white block is where you are. Point at any block to see its chapter and section, and click it to go straight there. <b>Help?</b> explains it all again.</p>' },
-  { at: '#progress', title: 'The story line', words: '<p>The whole story drawn as a line. Each colour is one part of the story, white roundels are its chapters and ticks its sections. It lights up as you go.</p><p>Point at it to see every stop named; click one to go straight there.</p>' },
-  { at: '.beat.now .card, .beat.now .act-words', title: 'The cards', words: '<p>Press <span class="k">↓</span> <span class="k">↑</span> or <span class="k">Space</span>, or scroll, to move one card at a time.</p><p>The top of each card says where you are: the part, then the chapter and section. <b>Hide</b> slides the cards away for a clear view of the map, and <b>Unhide</b> brings them back. Where a card runs long, <b>Scroll</b> at its foot shows there\'s more. <b>Learn more</b> opens the technical write-up behind it.</p>' },
-  { at: '#minimap', title: 'Where you are', words: '<p>The small map shows where the big one is looking. Its buttons: back to Squamish if you\'re <b>lost</b>, <b>lock north</b> to keep the map facing north, and the <b>camera</b> switch, to follow the camera rather than the place it looks at.</p>' },
-  { at: matchMedia('(max-width: 760px)').matches ? '.beat.now .chart' : '.beat.now .card-tabs [data-tab="chart"]', title: 'Charts', words: '<p>Some cards have a chart, on their <b>Chart</b> tab: how much of the study area, or of what\'s in view, each class of the map covers. Click a bar to pick that class out on the map.</p>' },
-  { at: narrow() ? '#map-key' : '#probe', title: 'The map', words: '<p>The map behind the cards changes with each one and flies to the place it\'s about; ' + (narrow() ? 'its key is here.' : 'click anywhere on it to see what\'s there: a small marker drops at the spot, and this box says what each layer holds there. The full key is on the card\'s <b>Legend</b> tab.') + '</p><p>Click and drag the map to take it over: scroll to zoom, and drag with the right mouse button to turn and tilt it. <b>Hide</b> on the card slides the story away for a clear view, and <b>Unhide</b> brings it back. <b>Previous</b> and <b>Next</b> take you on through the story.</p>' },
-  { title: 'Closer looks', words: '<p>Some cards list a few places or species to look at more closely. Pick one and the map flies there, its words beside the card with a line to its spot on the map. Put it away and a ring is left on the map; click it to bring it back.</p>' },
-  { title: 'Story arcs', words: '<p>Everything in the story connects. Where a card shows <b>Explore Its Arc</b>, you can follow what threatens that idea <span class="press">5</span> and what protects it <span class="help">3</span>, then come full circle back to the card you left.</p><p><b>Connections</b> opens the whole web of ideas at once.</p>' },
-  { title: 'Ready', words: '<p>That\'s everything. Press <span class="k">?</span> any time to see this again.</p><p>Press <span class="k">↓</span> to begin.</p>' },
-];
-let tourStops: TourStop[] = [], tourAt = 0, tourDemo = false;
+// The help tour (shared/lib/help-tour.ts), over the story set up to show
+// everything: the portal's demo card (a map, its key and a chart), and a
+// marker dropped on its map to fill What's here. The first time someone
+// starts a story (after the guide, below), and from the story bar's Help?,
+// How It Works on the Introduction, and ?. A computer's only.
+const toured = () => helpSeen('story');
+const helpOpen = () => !!document.querySelector('.help-tour');
 let openTourIfNeeded = true;
-const shownEl = (sel: string) => {
-  const el = document.querySelector<HTMLElement>(sel);
-  const r = el?.getBoundingClientRect();
-  return el && r && r.width > 0 && r.height > 0 && r.right > 0 && r.left < innerWidth ? el : null;
-};
-function startTour() {
-  if (!tourEl.hidden) return;
+async function tourSetup() {
   closePop(false);
   endDetour();
-  // An example key for the walk, where the card has none.
-  tourDemo = !!keyEl.hidden;
-  if (keyEl.hidden) showKeyOf(Object.keys(cfg.layers)[0] ?? null);
-  document.body.classList.add('in-story');
-  tourEl.hidden = false;
-  tourStops = TOUR.filter((t) => !t.at || shownEl(t.at));
-  showTourStop(0);
-  tourBox.querySelector<HTMLElement>('[data-tour="1"]')!.focus();
+  // Straight to the demo's card: the page may still be finding its way
+  // there from the address.
+  const id = cfg.tourAt ? new URL(cfg.tourAt, location.href).hash.slice(1) : '';
+  const card = id ? document.getElementById(id) : null;
+  if (card?.dataset.i) goStep(Number(card.dataset.i));
+  await new Promise((r) => setTimeout(r, 600));
+  // The card's flight over, the map still a moment.
+  for (let i = 0, still = 0; i < 120 && still < 8; i++) {
+    await new Promise((r) => setTimeout(r, 100));
+    still = map.isMoving() || !map.loaded() ? 0 : still + 1;
+  }
+  // What's here: a marker on the map, right of the cards.
+  const el = map.getContainer();
+  const at = map.unproject([el.clientWidth * 0.62, el.clientHeight * 0.5]);
+  probe([at.lng, at.lat]);
+  await new Promise((r) => setTimeout(r, 600));
 }
-function endTour() {
-  if (tourEl.hidden) return;
-  tourEl.hidden = true;
-  try { localStorage.setItem(TOURED, '1'); } catch {}
-  if (tourDemo) showKeyOf(cfg.steps[current]?.map ?? null);
+function startTour() {
+  if (helpOpen()) return;
+  startHelp('story', cfg.tourAt, tourSetup);
 }
-function showTourStop(k: number) {
-  tourAt = Math.max(0, Math.min(tourStops.length - 1, k));
-  const t = tourStops[tourAt];
-  tourBox.querySelector('.tour-n')!.textContent = `${tourAt + 1} of ${tourStops.length}`;
-  tourBox.querySelector('h3')!.textContent = t.title;
-  tourBox.querySelector('.tour-words')!.innerHTML = t.words;
-  (tourBox.querySelector('[data-tour="-1"]') as HTMLButtonElement).disabled = tourAt === 0;
-  tourBox.querySelector('[data-tour="1"]')!.textContent = tourAt === tourStops.length - 1 ? 'Start' : 'Next';
-  // The words stay put at the foot of the screen (story.css); only the
-  // light moves, from one part of the screen to the next.
-  const el = t.at ? shownEl(t.at) : null;
-  tourEl.classList.toggle('bare', !el);
-  if (!el) return;
-  const r = el.getBoundingClientRect(), pad = 8;
-  const top = Math.max(8, r.top - pad), bottom = Math.min(innerHeight - 8, r.bottom + pad);
-  const left = Math.max(8, r.left - pad), right = Math.min(innerWidth - 8, r.right + pad);
-  Object.assign(tourHole.style, { left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px` });
-}
-tourEl.addEventListener('click', (e) => {
-  const b = (e.target as Element).closest<HTMLElement>('[data-tour], .tour-skip');
-  if (!b) return;
-  if (b.classList.contains('tour-skip')) return endTour();
-  const k = tourAt + Number(b.dataset.tour);
-  k >= tourStops.length ? endTour() : showTourStop(k);
-});
-// The page stays put under it.
-for (const ev of ['wheel', 'touchmove'] as const) tourEl.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
-addEventListener('resize', () => !tourEl.hidden && showTourStop(tourAt));
+if (resumeHelp('story', tourSetup)) openTourIfNeeded = false;
 document.querySelectorAll('.howto').forEach((b) => b.addEventListener('click', startTour));
 
 
@@ -2289,7 +2334,7 @@ function guided() {
 const guideOpen = () => !!guideEl && !guideEl.hidden;
 let guideFrom: HTMLElement | null = null;
 function openGuide() {
-  if (!guideEl || guideOpen() || !tourEl.hidden) return;
+  if (!guideEl || guideOpen() || helpOpen()) return;
   guideFrom = document.activeElement as HTMLElement | null;
   guideEl.hidden = false;
   document.documentElement.classList.add('guide-open');
@@ -2301,7 +2346,7 @@ function closeGuide() {
   document.documentElement.classList.remove('guide-open');
   try { localStorage.setItem(GUIDED, '1'); } catch {}
   guideFrom?.focus?.({ preventScroll: true });
-  if (!standalone && !toured() && current === 0 && openTourIfNeeded) setTimeout(startTour, 300);
+  if (!toured() && current === 0 && openTourIfNeeded) setTimeout(startTour, 300);
 }
 guideEl?.addEventListener('click', (e) => {
   // The button, the ×, or outside the card.
@@ -2660,15 +2705,10 @@ addEventListener('keydown', (e: KeyboardEvent) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if ((e.target as Element).closest('input, textarea, select, [contenteditable]')) return;
   if (guideOpen()) return e.key === 'Escape' && closeGuide();
-  if (e.key === 'Escape' && !tourEl.hidden) return endTour();
-  if (e.key === '?') return standalone ? openGuide() : startTour();
+  if (helpOpen()) return;
+  if (e.key === '?') return startTour();
   // In the director, Escape stops framing a view, the card's own put back.
   if (e.key === 'Escape' && previewing && directing) return direct(false);
-  if (!tourEl.hidden) {
-    if (e.key === 'ArrowRight' || e.key === 'Enter') (e.preventDefault(), tourAt + 1 >= tourStops.length ? endTour() : showTourStop(tourAt + 1));
-    if (e.key === 'ArrowLeft') (e.preventDefault(), showTourStop(tourAt - 1));
-    return;
-  }
   // In the director, its panel has the story (d), the layers (l) and the
   // palettes (p); x opens it as it starts directing.
   if (previewing && /^[bdlpx]$/i.test(e.key)) tellDirector({ type: 'key', key: e.key.toLowerCase() });
@@ -2722,6 +2762,7 @@ railLab({
   },
   arcAt: (k) => detour && detourAt(k),
   endArc: endDetour,
+  help: () => startTour(),
 });
 // ---- Present mode (P) ---------------------------------------------------------------
 // The story laid out for a projector (story.css, body.presenting), and the
@@ -2848,7 +2889,7 @@ if (!inDirector)
       if (!on) return;
       openTourIfNeeded = false;
       closeGuide();
-      if (!tourEl.hidden) endTour();
+      document.querySelector<HTMLElement>('.help-tour .help-skip')?.click();
     },
     busy: () => directing || !overlay.hidden,
   });

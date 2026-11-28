@@ -14,6 +14,7 @@ What sync does with each layer:
   only its style changed       its colours, labels and words are written again (no build:
                                the map files hold values, coloured in the browser)
   unchanged                    nothing
+  no counting copy yet         its counting copy made, its map files left as they are
   gone from the folder         left out of the index (its files stay in the bucket)
   not to the spec              listed, and left out until it is
 """
@@ -147,7 +148,8 @@ def look(e, style):
     named = lambda v, l: l if l and not Q.is_number(l) else f"{num(v):g}" if isinstance(num(v), float) else str(num(v))
     if e["kind"] in ("categories", "classes") and style["draw"] == "values":
         e["labels"] = [{"value": num(v), "label": named(v, l)} for v, c, l in items]
-        e["colours"] = [s for v, c, _ in items for s in ([num(v), c], [v + 1e-6, c])]
+        # Stops run low to high: the style lists its codes by name.
+        e["colours"] = [s for v, c, _ in sorted(items, key=lambda x: float(x[0])) for s in ([num(v), c], [v + 1e-6, c])]
         e["legend"] = [{"colour": c, "label": named(v, l)} for v, c, l in items]
     elif style["draw"] == "discrete":
         # Each colour's value is the top of its band.
@@ -226,6 +228,8 @@ def run(L, a):
         sys.exit(f"No data folder ({data or 'none named'}): portal.md's data: source:, $ECOSCAPES_DATA or --data.")
     index_file = L.PORTAL / "layers.index.json"
     old = json.loads(index_file.read_text()) if index_file.exists() else {}
+    # The portal's counting grid, once set (layer.py "The counting copy").
+    L.COUNT_GRID = old.get("count")
     before = {e["id"]: e for e in old.get("layers", [])}
     hosted = dict(old.get("files", {}))
 
@@ -267,6 +271,10 @@ def run(L, a):
             state = "same"
         if state in ("same", "style changed") and not a.no_upload and not ready(L, prev, hosted):
             state = "to build again"
+        # Built before there were counting copies: one made alone, its map
+        # files left as they are.
+        if state in ("same", "style changed") and e["kind"] != "imagery" and not (prev.get("built") or {}).get("count"):
+            state = "to count" if state == "same" else state
         e["build"]["style"] = (style or {}).get("hash")
         missing = [p for p in (style or {}).get("problems", []) if p.startswith("no ")]
         rows.append([lid, F["folders"][2][0] + " " + F["folders"][2][1], f"{min(F['tifs'] or [0]) or ''}–{max(F['tifs'] or [0]) or ''}" if None not in F["tifs"] else "",
@@ -295,6 +303,7 @@ def run(L, a):
         index = {"about": "Written by `npm run layer -- sync` from the data folder (docs/LAYER-SPEC.md). Never edit by hand.",
                  "synced": time.strftime("%Y-%m-%d %H:%M"), "data": Path(data).name,
                  "themes": themes({e["id"]: found[e["id"]] for e in done}),
+                 **({"count": L.COUNT_GRID} if L.COUNT_GRID else {}),
                  "layers": done, "files": dict(sorted(hosted.items()))}
         index_file.write_text(json.dumps(index, ensure_ascii=False, indent=1) + "\n")
         return index
@@ -307,6 +316,11 @@ def run(L, a):
             with open(Path(data) / r, "rb") as f:
                 while f.read(1 << 23):
                     pass
+
+    # No counting grid yet: the one most of the GeoTIFFs share.
+    if L.COUNT_GRID is None and any(e["kind"] != "imagery" for e, *_ in out):
+        with L.working("Choosing the counting grid"):
+            L.COUNT_GRID = L.choose_count_grid([str(Path(data) / e["build"]["source"]) for e, *_ in out if e["kind"] != "imagery"])
 
     done = []
     for e, style, prev, state in out:
@@ -325,6 +339,13 @@ def run(L, a):
             e["built"] = prev["built"]
             if e.get("series") and prev.get("series"):
                 e["series"]["built"] = prev["series"].get("built")
+            if e["kind"] != "imagery" and not e["built"].get("count"):
+                with L.working(f"Fetching {e['id']}'s GeoTIFF"):
+                    fetched(e)
+                L.heading(f"{e['id']}: its counting copy")
+                e["built"] = {**e["built"], "count": L.build_count(e)}
+                f = L.count_file(e)
+                e["built"]["files"] = {**(e["built"].get("files") or {}), f: L.digest(L.TILES / f)}
         if e["kind"] != "imagery":
             look(e, style)
         else:

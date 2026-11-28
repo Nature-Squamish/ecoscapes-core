@@ -18,6 +18,7 @@
 import type { Protocol } from 'pmtiles';
 import { COLOUR_SETS, PALETTES, splitLook } from './palettes';
 import { mercX, mercY } from './mercator';
+import type { Smoothing } from './smooth';
 
 /** How a file's bytes read: from `lo` to `hi`, or places in its legend. */
 export type Enc = { lo: number; hi: number; index?: boolean };
@@ -64,11 +65,28 @@ const GREY = [
   [230, 230, 230],
 ];
 
-/** A byte's colour as the layer's makers drew it. */
+/** A layer of codes' colour for each code, from its stops. A style lists its
+ *  codes by name, not by number, so the stops can come in any order. */
+const codeColours = new WeakMap<object, Map<number, string>>();
+const colourOfCode = (s: Spec, code: number) => {
+  const key = s.colours!;
+  if (!codeColours.has(key)) codeColours.set(key, new Map(s.colours!.map(([v, c]) => [v, c])));
+  return codeColours.get(key)!.get(code);
+};
+
+/** A byte's colour as the layer's makers drew it. For a layer of codes, the
+ *  colour of the code nearest its value: one code's colour, never a blend of
+ *  two, whatever order the stops are in. */
 export const ownColour = (s: Spec, b: number) => {
   if (!b) return [0, 0, 0, 0];
   if (s.enc.index) return s.legend[b - 1] ? rgba(s.legend[b - 1].colour) : [0, 0, 0, 0];
   const v = s.enc.lo + ((b - 1) / 254) * (s.enc.hi - s.enc.lo);
+  if (s.colours && s.labels?.length) {
+    let near = s.labels[0].value;
+    for (const x of s.labels) if (Math.abs(x.value - v) < Math.abs(near - v)) near = x.value;
+    const c = colourOfCode(s, near);
+    if (c) return rgba(c);
+  }
   return s.colours ? along(s.colours, v) : rampAt(GREY, (b - 1) / 254);
 };
 
@@ -190,7 +208,11 @@ export function themeTable(kind: string, s: Spec, theme: string) {
 /** The pmvalue:// protocol, its tiles read by the page's PMTiles protocol and
  *  coloured through `tableOf(<file>#<look>)`, which the page fills as it
  *  makes each source's URL. */
-export function valueProtocol(protocol: Protocol, tableOf: (key: string) => Uint8ClampedArray | undefined) {
+export function valueProtocol(
+  protocol: Protocol,
+  tableOf: (key: string) => Uint8ClampedArray | undefined,
+  smoothingFor: (key: string) => Smoothing | undefined = () => undefined,
+) {
   // Two painters, taking tiles in turn; each is sent a table once.
   const painters = [0, 1].map(() => new Worker(new URL('./paint-worker.ts', import.meta.url), { type: 'module' }));
   const sentTo = painters.map(() => new Set<string>());
@@ -207,7 +229,7 @@ export function valueProtocol(protocol: Protocol, tableOf: (key: string) => Uint
         else p?.fail(new Error(e.data.error));
       }),
   );
-  const paint = (data: Uint8Array, key: string) =>
+  const paint = (data: Uint8Array, key: string, smooth?: Smoothing, part?: { f: number; x: number; y: number }) =>
     new Promise<ImageBitmap>((done, fail) => {
       const id = ++asks;
       const k = id % painters.length;
@@ -217,13 +239,17 @@ export function valueProtocol(protocol: Protocol, tableOf: (key: string) => Uint
       sentTo[k].add(key);
       // The tile's own bytes, handed over rather than copied.
       const buf = (data.byteOffset === 0 && data.buffer.byteLength === data.byteLength ? data.buffer : data.slice().buffer) as ArrayBuffer;
-      painters[k].postMessage({ id, data: buf, key, table: t }, [buf]);
+      painters[k].postMessage({ id, data: buf, key, table: t, smooth, part }, [buf]);
     });
   // Each tile's bytes, kept once fetched (the latest last), so a layer seen
   // again, or fetched ahead of need (warm), comes from here rather than the
   // network; painting them again is the quick part. The bytes are small (a
   // few kB a tile), so a good many are kept; the oldest go first.
   const KEEP = 3000;
+  // Each file's deepest zoom, from its description (asked for before its tiles).
+  const deepestOf = new Map<string, number>();
+  // Smoothed, how many zooms past it the map asks for (smooth.ts).
+  const DEEPER = 2;
   const fetched = new Map<string, Promise<Uint8Array | null>>();
   const bytes = (file: string, zxy: string) => {
     const key = file + zxy;
@@ -253,9 +279,20 @@ export function valueProtocol(protocol: Protocol, tableOf: (key: string) => Uint
     if (params.type === 'json') {
       // The file's own description, its tiles sent back here in this look.
       const res = await protocol.tilev4({ ...params, url: `pmtiles://${file}` } as Parameters<Protocol['tilev4']>[0], ac ?? new AbortController());
-      return { data: { ...(res.data as object), tiles: [`pmvalue://${file}#${look}/{z}/{x}/{y}`] } };
+      const deepest = (res.data as { maxzoom?: number }).maxzoom;
+      if (deepest !== undefined) deepestOf.set(file, deepest);
+      // Smoothed, the map asks for zooms past the file's own, each drawn
+      // finer from a part of its tile there.
+      const more = deepest !== undefined && smoothingFor(`${file}#${look}`) ? { maxzoom: deepest + DEEPER } : {};
+      return { data: { ...(res.data as object), ...more, tiles: [`pmvalue://${file}#${look}/{z}/{x}/{y}`] } };
     }
-    const data = await bytes(file, zxy);
+    const key = `${file}#${look}`;
+    const [z, x, y] = zxy.split('/').slice(1).map(Number);
+    const deepest = deepestOf.get(file);
+    const smooth = deepest !== undefined && z >= deepest ? smoothingFor(key) : undefined;
+    // Past the file's own zooms: its tile there, and which part of it this is.
+    const dz = deepest !== undefined && z > deepest ? z - deepest : 0;
+    const data = await bytes(file, dz ? `/${deepest}/${x >> dz}/${y >> dz}` : zxy);
     if (ac?.signal.aborted) throw new DOMException('aborted', 'AbortError');
     // A copy to paint: the kept bytes stay here, the painter takes its own.
     // No tile there (the edge of the study area): no data, as PMTiles itself
@@ -263,7 +300,13 @@ export function valueProtocol(protocol: Protocol, tableOf: (key: string) => Uint
     // is an image that fails to decode -- an error a tile, and in Safari slow
     // enough to hold the next layer back until its fallback.
     if (!data) return { data: null };
-    return { data: await paint(data.slice(), `${file}#${look}`) };
+    // From the file's deepest zoom in, where the page asks for it (the Map's
+    // S), drawn smoothed and finer: 2x there, then 4x and 8x for a quarter and
+    // a sixteenth of its tile, a zoom and two deeper (smooth.ts).
+    if (!smooth) return { data: await paint(data.slice(), key) };
+    const n = 1 << dz;
+    const part = { f: 2 * n, x: (x & (n - 1)) / n, y: (y & (n - 1)) / n };
+    return { data: await paint(data.slice(), key, smooth, part) };
   };
   return Object.assign(handle, {
     /** Fetch tiles ahead of need: a map about to be shown, at the view it's

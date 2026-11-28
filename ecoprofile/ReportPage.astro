@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { getEntry } from 'astro:content';
 import Shell from '../shared/layouts/Shell.astro';
 import { asset, tile } from '../shared/lib/paths';
-import { mapLayers } from '../shared/lib/layers';
+import { COUNT_GRID, mapLayers } from '../shared/lib/layers';
 import { studyArea } from '../shared/lib/study-area';
 import { wordsUnder } from '../portal/lib/docs';
 import targetsJson from '@portal/targets.json';
@@ -92,7 +92,7 @@ const config = {
     layers: Object.fromEntries(
       [...used].map((id) => {
         const l = all[id];
-        return [id, { id, name: l.name, kind: l.kind, source: l.source, legend: l.legend, enc: l.enc, colours: l.colours, labels: l.labels, values: l.values, src: tile(l.src), sample: { ...l.sample!, src: tile(l.sample!.src) } }];
+        return [id, { id, name: l.name, kind: l.kind, source: l.source, legend: l.legend, enc: l.enc, colours: l.colours, labels: l.labels, values: l.values, src: tile(l.src), sample: { ...l.sample!, src: tile(l.sample!.src) }, ...(l.count ? { count: { ...l.count, src: tile(l.count.src) } } : {}) }];
       }),
     ),
     docs,
@@ -109,6 +109,8 @@ const config = {
       ]),
     ),
     study: studyArea,
+    // The grid the layers' counting copies are on, which reports count on.
+    ...(COUNT_GRID ? { grid: COUNT_GRID } : {}),
   },
   basemap: tile(entry.data.basemap),
   glyphs: asset('/tiles/fonts/{fontstack}/{range}.pbf'),

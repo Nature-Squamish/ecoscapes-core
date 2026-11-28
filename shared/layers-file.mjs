@@ -45,6 +45,16 @@ export function readLayers(dir = PORTAL_ABS) {
     .map(({ e, o }) => (o ? changed(e, o) : e));
 }
 
+/** The portal's counting grid, which the reports count on (shared/tools/layer.py
+ *  "The counting copy"): null before sync has made one. Without its WKT, which
+ *  only the layer tool reads. */
+export function readCountGrid(dir = PORTAL_ABS) {
+  const g = readIndex(dir).count;
+  if (!g) return null;
+  const { wkt, ...rest } = g;
+  return rest;
+}
+
 /** The map's headings: a synced portal's from its index (the data folder's
  *  folders), each with its description, or another name, from themes.json
  *  where that has one; otherwise themes.json as it is. */

@@ -11,7 +11,8 @@
  *  "imagery") is values too: each pixel its place in the layer's palette. */
 // Read off disk with layers.json's changes (shared/layers-file.mjs); in dev,
 // saving either file redraws the page (shared/tools/story-reload.mjs).
-import { readLayers } from '../layers-file.mjs';
+import { readCountGrid, readLayers } from '../layers-file.mjs';
+import type { CountGrid } from './area-count';
 import outlinesRaw from '@portal/outlines.json';
 import { sampleCheck } from './grey';
 
@@ -97,6 +98,10 @@ export type LayerEntry = {
     /** Each of its files as built, by its path under public/tiles: a hash of
      *  its bytes, which the tile host's must match (check-data.mjs). */
     files?: Record<string, string>;
+    /** Its counting copy (countFile), which the reports count from: its
+     *  pieces' zoom in the file, and whether its GeoTIFF had to be fitted
+     *  onto the counting grid (not the grid's own pixels). */
+    count?: { z: number; fitted?: boolean };
   };
 };
 
@@ -104,6 +109,10 @@ export const LAYERS = readLayers() as unknown as LayerEntry[];
 
 export const valuesFile = (id: string) => `/tiles/values/${id}.pmtiles`;
 export const sampleFile = (id: string) => `/tiles/values/${id}.sample.webp`;
+export const countFile = (id: string) => `/tiles/values/${id}.count.pmtiles`;
+/** The portal's counting grid (layers.index.json `count`), or null before
+ *  any layer has a counting copy. */
+export const COUNT_GRID = readCountGrid() as CountGrid | null;
 export const yearsFile = (id: string) => `/tiles/values/${id}/{year}.pmtiles`;
 
 /** A layer's entry, which must have been built. */
@@ -182,6 +191,8 @@ export const mapLayers = () =>
       ...(b.values ? { values: b.values as Record<number, number> } : {}),
       // Its area sample, which the story's charts count from.
       ...(b.sample ? { sample: { src: sampleFile(e.id), ...b.sample, ...(b.bytes ? { check: sampleCheck(b.bytes) } : {}) } } : {}),
+      // Its counting copy, which the reports count from.
+      ...(b.count ? { count: { src: countFile(e.id), ...b.count } } : {}),
     };
   });
 

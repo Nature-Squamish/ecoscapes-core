@@ -10,7 +10,7 @@ import * as maplibregl from 'maplibre-gl';
 import { config, el, type LngLat } from './setup';
 import { esc } from '../../shared/lib/save';
 import { map, shared } from './address';
-import { sheet, sheetFor } from './legend';
+import { sheet } from './legend';
 import { arriving, following, mode, type Mode, recentre, setArriving, setFollowing, setMode } from './follow';
 import { gpsHeading, tag, updateHere } from './under-you';
 
@@ -175,7 +175,7 @@ export const place = (at: LngLat) => {
       });
       setFollowing(true);
     } else say('You are outside the Sea-to-Sky, so the map stays on the corridor.');
-  } else if (following && !arriving && inside(here) && (sheet.hidden || sheetFor === 'here')) {
+  } else if (following && !arriving && inside(here) && sheet.hidden) {
     // Walking: keep up. Not while a story or the layers are open over the
     // map -- the next fix after they close brings you back.
     recentre();

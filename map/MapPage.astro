@@ -13,7 +13,8 @@ import { join } from 'node:path';
 import AnimalButton from '../shared/components/AnimalButton.astro';
 import { asset, tile } from '../shared/lib/paths';
 import { mediaFile } from '../shared/media.mjs';
-import { LOGO, moduleHref, on, portalHas, SEARCHABLE } from '../shared/lib/portal';
+import { LOGO, moduleHref, on, portalHas, SEARCHABLE, TOUR_DEMO } from '../shared/lib/portal';
+import { ICONS, MOVE_HTML } from '../shared/lib/map-tools-markup';
 import { LAYERS, mapLayers, yearsFile } from '../shared/lib/layers';
 import { webRoles } from '../shared/layer-roles.mjs';
 import { sampleGrid, studyArea } from '../shared/lib/study-area';
@@ -163,6 +164,8 @@ const config = {
   basemap: tile(data.basemap),
   terrain: tile('/tiles/terrain.pmtiles'),
   logo: LOGO,
+  // The help tour's demo (portal.md's tour:, shared/lib/help-tour.ts).
+  tourAt: TOUR_DEMO.map,
   glyphs: asset('/tiles/fonts/{fontstack}/{range}.pbf'),
   layers,
   themes,
@@ -304,8 +307,12 @@ const config = {
     <!-- The emblem, top right; pointed at (or tapped), the whole logo. -->
     <div class="brand" id="brand" role="img" aria-label="EcoScapes"><Fragment set:html={logoSvg} /></div>
 
-    <!-- Under the Bear's pill: the keys (with a keyboard only), then the credits. -->
+    <!-- Under the Bear's pill: the tour and the keys (with a mouse and a
+         keyboard only), then the credits. -->
     <div class="foot-left">
+      <button class="step" id="tour-btn" type="button" aria-label="Tour: what's on the screen" title="Tour: what's on the screen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.4 9.4a2.7 2.7 0 1 1 3.8 2.5c-.8.4-1.2 1-1.2 1.9v.4M12 17.2h.01" /></svg>
+      </button>
       <button class="step" id="keys-btn" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2" /><path d="M6 9.5h.01M9.3 9.5h.01M12.6 9.5h.01M15.9 9.5h.01M18 9.5h.01M6 12h.01M18 12h.01M8 14.8h8" /></svg>
       </button>
@@ -416,6 +423,75 @@ const config = {
           <circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="5" stroke-dasharray="2 2.2" />
         </svg>
       </button>
+      <!-- Advanced (the button under them): the rest of the tools, up the
+           column above it. Shown while Advanced is on, which this browser
+           remembers (map/page/tools.ts); the button then says Basic, to put
+           them away. -->
+      <div class="side-advanced" id="side-advanced" hidden>
+        <!-- The ground as it looks from space: an open satellite picture, over
+             the base map and under the layers, lying over the mountains in 3D. -->
+        <button class="step way" id="sat-btn" type="button" aria-pressed="false" aria-label="Satellite" title="Satellite: the ground as it looks from space">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8.5 8.5l7 7M13 4l-4 4 7 7 4-4z" /><path d="M4 13l4 4M3.5 20.5c0-3 2-5 5-5" /><path d="M16.5 3.5a4 4 0 014 4" />
+          </svg>
+          <span class="way-label" aria-hidden="true">Satellite</span>
+        </button>
+        <!-- The inspector: on, a tap on the map drops a pin (and the next moves
+             it), and the tag over your dot reads what is at the pin instead. -->
+        <button class="step way" id="inspect-btn" type="button" aria-pressed="false" aria-label="Inspect: tap the map to see what is there" title="Inspect: tap the map to drop a pin and see what is there">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 21s6-5.1 6-10.2a6 6 0 10-12 0C6 15.9 12 21 12 21z" /><path d="M12 8v5.5M9.25 10.75h5.5" />
+          </svg>
+          <span class="way-label" aria-hidden="true">Inspect</span>
+        </button>
+        <!-- The ruler: on, each click on the map a point of a line, its length
+             shown at its end (lib/measure.ts). -->
+        <button class="step way" id="measure-btn" type="button" aria-pressed="false" aria-label="Measure a distance" title="Measure: click the map to measure a distance">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3.5 15.5l12-12 5 5-12 12z" /><path d="M7 12l2 2M9.5 9.5l1.5 1.5M12 7l2 2M14.5 4.5l1.5 1.5" />
+          </svg>
+          <span class="way-label" aria-hidden="true">Measure</span>
+        </button>
+        <!-- Where you are, in three: off, following you, following you with the
+             compass. Each tap steps on; after a drag it takes hold again first. -->
+        <button class="step way" id="locate" type="button" aria-label="Follow me" data-mode="off">
+          <svg class="loc-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
+          </svg>
+          <svg class="loc-track" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" fill="currentColor" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
+          </svg>
+          <svg class="loc-compass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3l5.5 16L12 15.5 6.5 19z" fill="currentColor" />
+          </svg>
+          <span class="way-label" aria-hidden="true">Locate</span>
+        </button>
+        <!-- An area for a report: drawn on the map, its size and share of the
+             study area shown here, then the report on it (lib/area.ts). -->
+        <div class="pop-wrap area-wrap" id="area-wrap">
+          <div class="pop-menu area-menu" id="area-menu" hidden></div>
+          <button class="step way" id="area-btn" type="button" aria-expanded="false" aria-controls="area-menu" aria-label="Area report" title="Area report: draw an area and see what EcoScapes knows about it">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 7l7-3.5 7 5-2 9.5H7.5z" stroke-dasharray="2.6 2.2" /><circle cx="5" cy="7" r="1.6" fill="currentColor" /><circle cx="12" cy="3.5" r="1.6" fill="currentColor" /><circle cx="19" cy="8.5" r="1.6" fill="currentColor" /><circle cx="17" cy="18" r="1.6" fill="currentColor" /><circle cx="7.5" cy="18" r="1.6" fill="currentColor" />
+            </svg>
+            <span class="way-label" aria-hidden="true">Area</span>
+          </button>
+        </div>
+        <!-- Every map off, back to the base map alone: the web put away too,
+             but not the landing. On a phone, above the
+             chevron. -->
+        <button class="step way" id="clear-btn" type="button" aria-label="Clear the maps" title="Clear all maps, back to the base map">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5h16M9.5 6.5V4.5h5v2M6.5 6.5l1 13.5h9l1-13.5M10 10.5v6M14 10.5v6" /></svg>
+          <span class="way-label" aria-hidden="true">Clear</span>
+        </button>
+      </div>
+      <button class="step way" id="adv-btn" type="button" aria-expanded="false" aria-controls="side-advanced" aria-label="Advanced tools" title="Advanced tools: satellite, inspect, measure, locate, area report, clear">
+        <Fragment set:html={ICONS.advanced} />
+        <span class="way-label" aria-hidden="true">Advanced</span>
+      </button>
+      <span class="tools-divider" aria-hidden="true"></span>
+      <!-- The basic tools, the same on every map page (shared/lib/map-tools.ts):
+           3D, the light map, Save, the pad and the zoom. -->
       <div class="tilt-wrap">
         <label class="tilt" id="tilt" aria-hidden="true">
           <span>Tilt</span>
@@ -423,14 +499,6 @@ const config = {
         </label>
         <button class="step way" id="three-d" type="button" aria-pressed="false" aria-label="3D view" title="3D view"><span class="step-text">3D</span><span class="way-label" aria-hidden="true">3D view</span></button>
       </div>
-      <!-- The ground as it looks from space: an open satellite picture, over
-           the base map and under the layers, lying over the mountains in 3D. -->
-      <button class="step way" id="sat-btn" type="button" aria-pressed="false" aria-label="Satellite" title="Satellite: the ground as it looks from space">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M8.5 8.5l7 7M13 4l-4 4 7 7 4-4z" /><path d="M4 13l4 4M3.5 20.5c0-3 2-5 5-5" /><path d="M16.5 3.5a4 4 0 014 4" />
-        </svg>
-        <span class="way-label" aria-hidden="true">Satellite</span>
-      </button>
       <!-- The ground by day: the base map light, the layers over it as they are. -->
       <button class="step way" id="light-btn" type="button" aria-pressed="false" aria-label="Light map" title="Light map: the base map in light colours">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -438,47 +506,6 @@ const config = {
         </svg>
         <span class="way-label" aria-hidden="true">Light map</span>
       </button>
-      <!-- The inspector: on, a tap on the map drops a pin (and the next moves
-           it), and the tag over your dot reads what is at the pin instead. -->
-      <button class="step way" id="inspect-btn" type="button" aria-pressed="false" aria-label="Inspect: tap the map to see what is there" title="Inspect: tap the map to drop a pin and see what is there">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 21s6-5.1 6-10.2a6 6 0 10-12 0C6 15.9 12 21 12 21z" /><path d="M12 8v5.5M9.25 10.75h5.5" />
-        </svg>
-        <span class="way-label" aria-hidden="true">Inspect</span>
-      </button>
-      <!-- The ruler: on, each click on the map a point of a line, its length
-           shown at its end (lib/measure.ts). -->
-      <button class="step way" id="measure-btn" type="button" aria-pressed="false" aria-label="Measure a distance" title="Measure: click the map to measure a distance">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3.5 15.5l12-12 5 5-12 12z" /><path d="M7 12l2 2M9.5 9.5l1.5 1.5M12 7l2 2M14.5 4.5l1.5 1.5" />
-        </svg>
-        <span class="way-label" aria-hidden="true">Measure</span>
-      </button>
-      <!-- Where you are, in three: off, following you, following you with the
-           compass. Each tap steps on; after a drag it takes hold again first. -->
-      <button class="step way" id="locate" type="button" aria-label="Follow me" data-mode="off">
-        <svg class="loc-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="4" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
-        </svg>
-        <svg class="loc-track" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="4" fill="currentColor" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
-        </svg>
-        <svg class="loc-compass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 3l5.5 16L12 15.5 6.5 19z" fill="currentColor" />
-        </svg>
-        <span class="way-label" aria-hidden="true">Locate</span>
-      </button>
-      <!-- An area for a report: drawn on the map, its size and share of the
-           study area shown here, then the report on it (lib/area.ts). -->
-      <div class="pop-wrap area-wrap" id="area-wrap">
-        <div class="pop-menu area-menu" id="area-menu" hidden></div>
-        <button class="step way" id="area-btn" type="button" aria-expanded="false" aria-controls="area-menu" aria-label="Area report" title="Area report: draw an area and see what EcoScapes knows about it">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M5 7l7-3.5 7 5-2 9.5H7.5z" stroke-dasharray="2.6 2.2" /><circle cx="5" cy="7" r="1.6" fill="currentColor" /><circle cx="12" cy="3.5" r="1.6" fill="currentColor" /><circle cx="19" cy="8.5" r="1.6" fill="currentColor" /><circle cx="17" cy="18" r="1.6" fill="currentColor" /><circle cx="7.5" cy="18" r="1.6" fill="currentColor" />
-          </svg>
-          <span class="way-label" aria-hidden="true">Area</span>
-        </button>
-      </div>
       <!-- Saving the map as a picture, as the Data Sandbox does: the whole
            area with its key, or the view. Not on a phone. -->
       <div class="pop-wrap save-wrap" id="save-wrap">
@@ -495,14 +522,8 @@ const config = {
           <span class="way-label" aria-hidden="true">Save</span>
         </button>
       </div>
-      <!-- Every map off, back to the base map alone: the web put away too,
-           but not the landing. On a phone, above the
-           chevron. -->
-      <button class="step way" id="clear-btn" type="button" aria-label="Clear the maps" title="Clear all maps, back to the base map">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5h16M9.5 6.5V4.5h5v2M6.5 6.5l1 13.5h9l1-13.5M10 10.5v6M14 10.5v6" /></svg>
-        <span class="way-label" aria-hidden="true">Clear</span>
-      </button>
-      <!-- A phone's, under Clear: folds the column away but for the
+      <Fragment set:html={MOVE_HTML} />
+      <!-- A phone's, at the foot: folds the column away but for the
            search, and back. -->
       <button class="step side-fold" id="side-fold" type="button" aria-expanded="true" aria-controls="map-side" aria-label="Hide the controls" title="Hide the controls">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5l6 6 6-6" /></svg>
@@ -1496,6 +1517,11 @@ const config = {
     flex-direction: column;
     gap: 0.6rem;
   }
+  /* With Advanced out and no room for its tools above its button (the
+     column would run under the logo): they go up from the button in a
+     column of their own, just to its left (map/page/tools.ts sets
+     --adv-foot, the button's foot over the column's). */
+  .map-side.adv-beside .side-advanced { position: absolute; right: calc(100% + 0.6rem); bottom: var(--adv-foot, 0px); }
   /* The emblem in the top corner, the size of a button; pointed at, it
      grows into the logo: the emblem slides left to where it sits in the
      logo and the words come up beside it, a soft shadow under them to read
@@ -1509,7 +1535,9 @@ const config = {
     right: 0.9rem;
     width: var(--h);
     height: var(--h);
-    overflow: hidden;
+    /* Clipped a little outside its box, not at it: the emblem's shadow
+       reaches past the box, and cut at its edges it showed as a square. */
+    clip-path: inset(-14px);
     transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.18s;
   }
   .brand :global(svg) {
@@ -1528,9 +1556,10 @@ const config = {
   .wm-on .brand, .map-page:has(.land-dim[data-level]) .brand { opacity: 0; pointer-events: none; }
   @media (prefers-reduced-motion: reduce) { .brand, .brand :global(.logo-words) { transition: none; } }
 
-  /* The column under the Bear's pill: shortcuts, then credits. No keyboard
-     on a touch screen, so no shortcuts there. */
-  .map-page { --left-foot: calc(2 * (46px + 0.6rem)); }
+  /* The column under the Bear's pill: the tour and the shortcuts, then the
+     credits. No keyboard on a touch screen, and the tour is a computer's,
+     so neither there. */
+  .map-page { --left-foot: calc(3 * (46px + 0.6rem)); }
   .foot-left {
     position: absolute;
     z-index: 4;
@@ -1542,7 +1571,7 @@ const config = {
   }
   @media (hover: none) {
     .map-page { --left-foot: calc(46px + 0.6rem); }
-    #keys-btn { display: none; }
+    #keys-btn, #tour-btn { display: none; }
   }
   .map-page :global(.animal-btn) { bottom: calc(1rem + var(--foot) + var(--left-foot)); }
   /* Credits and the keys: a card in the middle, the map faded behind it. */
@@ -1599,6 +1628,10 @@ const config = {
   .info :global(.keys) { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: max-content 1fr; gap: 0.6rem 1rem; align-items: baseline; font-size: 0.93rem; line-height: 1.45; }
   .info :global(.keys li) { display: contents; }
   .info :global(.keys kbd) { justify-self: start; padding: 0.1rem 0.5rem; border-radius: 6px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.06); font: 600 0.8rem/1.4 inherit; white-space: nowrap; }
+  /* Advanced: the rest of the tools up the column above its button. */
+  .side-advanced { display: flex; flex-direction: column; gap: 0.6rem; }
+  .side-advanced[hidden] { display: none; }
+  .side-advanced > * { animation: side-in 0.2s ease-out; }
   .side-fold { display: none; }
   /* Where the web's shrunk wheel sits from the right:
      here, clear of the control column that runs to the top. */
@@ -2166,11 +2199,8 @@ const config = {
   /* The inspector's pin: a drop in the accent, its point on the spot. */
   :global(.probe-pin) { width: 30px; height: 40px; cursor: grab; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55)); }
   :global(.probe-pin svg) { display: block; width: 100%; height: 100%; }
-  /* The tag reading at the pin, not at you: a pin before it says so. */
+  /* The tag reading at the pin, not at you: its border in the accent says so. */
   :global(.here-tag.at-pin) { border-color: var(--accent); }
-  :global(.here-tag .ht-pin) { display: none; width: 12px; height: 12px; flex: none; color: var(--accent); }
-  :global(.here-tag.at-pin .ht-pin) { display: block; }
-  :global(.here-tag.many.at-pin .ht-pin) { margin-bottom: 0.1rem; }
   .place-me[aria-pressed='true'] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
   .placing :global(.maplibregl-canvas) { cursor: crosshair; }
   /* The search: a word under the glass, so it reads as the way in. */
@@ -2242,6 +2272,43 @@ const config = {
   :global(.here-tag .ht-row) { display: inline-flex; align-items: center; gap: 0.4rem; }
   :global(.here-tag.many) { flex-direction: column; align-items: flex-start; gap: 0.25rem; border-radius: 12px; padding: 0.4rem 0.7rem 0.4rem 0.55rem; }
   :global(.here-tag.many .sep) { display: none; }
+  /* Opened: its names stay at the top, on one line, and its words slide out
+     under them -- each layer's words and where its data is from -- the whole
+     growing up over the dot or pin (under-you.ts openTag runs the box from
+     one size to the other). As wide as its names, and no narrower
+     than a comfortable line of words. */
+  :global(.here-tag .ht-more) { display: none; }
+  :global(.here-tag.open) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    min-width: min(18rem, calc(100vw - 32px));
+    max-width: calc(100vw - 32px);
+    padding: 0.32rem 0.7rem 0.4rem 0.55rem;
+    border-radius: 12px;
+    overflow: hidden;
+    text-align: left;
+    cursor: default;
+  }
+  :global(.here-tag.open .ht-row) { max-width: 100%; }
+  :global(.here-tag.open .ht-row > span) { overflow: hidden; text-overflow: ellipsis; }
+  :global(.here-tag.open .sep) { display: none; }
+  /* No wider than the names: its words wrap inside the width they set. */
+  :global(.here-tag.open .ht-more) {
+    display: block;
+    width: 0;
+    min-width: 100%;
+    white-space: normal;
+    animation: ht-words 0.2s ease-out 0.16s backwards;
+  }
+  :global(.here-tag .ht-more-in) { display: grid; gap: 0.6rem; }
+  :global(.here-tag.open .ht-more-in) { padding: 0.5rem 0 0.2rem; margin-top: 0.2rem; border-top: 1px solid rgba(255, 255, 255, 0.14); }
+  /* The words come in once the box has nearly grown round them. */
+  @keyframes ht-words { from { opacity: 0; } }
+  :global(.here-tag .ht-sec) { display: grid; gap: 0.3rem; }
+  :global(.here-tag .ht-name) { font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+  :global(.here-tag .ht-about) { font-weight: 400; font-size: 0.8rem; line-height: 1.45; color: var(--ink); }
+  :global(.here-tag .ht-src) { font-weight: 400; font-size: 0.68rem; color: var(--ink-dim); }
   :global(.here-tag:focus) { outline: none; }
   :global(.here-tag:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -2409,86 +2476,6 @@ const config = {
     vertical-align: -0.1em;
   }
 
-  /* Where you are: when you are in more than one layer, a pill switcher
-     between them, one panel each. */
-  .sheet :global(.pills) {
-    display: inline-flex;
-    gap: 2px;
-    padding: 3px;
-    margin: 0.2rem 0 0.9rem;
-    border-radius: 999px;
-    border: 1px solid var(--line);
-    background: var(--bg-lift);
-  }
-  .sheet :global(.pills button) {
-    appearance: none;
-    -webkit-appearance: none;
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.4rem 0.85rem;
-    border: 0;
-    border-radius: 999px;
-    background: none;
-    color: var(--ink-dim);
-    font-size: 0.82rem;
-    font-weight: 500;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-    transition: background 0.18s, color 0.18s;
-  }
-  .sheet :global(.pills button[aria-selected='true']) { background: var(--ink); color: var(--bg); }
-  .sheet :global(.pills button:focus) { outline: none; }
-  .sheet :global(.pills button:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .sheet :global(.pills i), .sheet :global(.here-swatch) {
-    display: inline-block;
-    width: 9px;
-    height: 9px;
-    border-radius: 2px;
-    flex: none;
-  }
-  .sheet :global(.here-swatch) { margin-right: 0.45rem; vertical-align: 0.05em; }
-  /* A layer's key under "where you are", the class you are in picked out. */
-  .sheet :global(.here-key) { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.6rem 0 0.8rem; }
-  .sheet :global(.here-key span) {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.2rem 0.55rem;
-    border-radius: 999px;
-    border: 1px solid var(--line);
-    font-size: 0.72rem;
-    color: var(--ink-dim);
-  }
-  .sheet :global(.here-key i) { width: 9px; height: 9px; border-radius: 2px; flex: none; }
-  .sheet :global(.here-key .on) { border-color: var(--ink); color: var(--ink); font-weight: 600; }
-  .sheet :global(.here-value) { margin: 0.2rem 0 0; font-size: 1.05rem; }
-
-  .sheet :global(.here-panels) { display: grid; }
-  .sheet :global(.here-panels > div) { grid-area: 1 / 1; }
-  .sheet :global(.here-panels > [data-off]) { visibility: hidden; }
-
-  /* Things to look for: a short list under a layer's words. */
-  .sheet :global(.look-title) {
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--ink-dim);
-    margin: 1.1rem 0 0.5rem;
-  }
-  .sheet :global(.look) { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.45rem; }
-  .sheet :global(.look li) { position: relative; padding-left: 1.1rem; font-size: 0.9rem; line-height: 1.45; }
-  .sheet :global(.look li::before) {
-    content: '';
-    position: absolute;
-    left: 0.15rem;
-    top: 0.55em;
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: var(--accent);
-  }
 
 
   /* ---- Pins -------------------------------------------------------------- */

@@ -18,7 +18,7 @@ import bodyClass from '@portal/header/wp-body-class.txt?raw';
 import '@portal/header/wp-nav.css';
 import { readOntology, readStory, STORY_FILE, type Step } from './lib/story';
 import { HAS_HOME, SEARCHABLE } from '../shared/lib/portal';
-import { moduleHref, on, OWN_LOGO } from '../shared/lib/portal';
+import { LOGO, moduleHref, on, OWN_LOGO, TOUR_DEMO } from '../shared/lib/portal';
 import { mapStack } from '../shared/story/map-stack';
 import { sectionNav } from './lib/nav';
 import { AWAY, renderBeats, renderRail, storyModel, type Extras } from '../shared/story/render';
@@ -152,6 +152,10 @@ const config = {
   terrain: tile('/tiles/terrain.pmtiles'),
   glyphs: asset('/tiles/fonts/{fontstack}/{range}.pbf'),
   explore: asset('/map/'),
+  // The logo on a map saved as a picture (shared/lib/map-sheet.ts).
+  logo: LOGO,
+  // The help tour's demo (portal.md's tour:, shared/lib/help-tour.ts).
+  tourAt: TOUR_DEMO.story,
   // Present mode's notes window (shared/story/present.ts).
   presenter: asset('/presenter/'),
   // In preview (the director), every layer, as the story being written may ask for any.
@@ -547,20 +551,6 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
     </div>
   )}
 
-  <div class="tour" id="tour" hidden role="dialog" aria-modal="true" aria-labelledby="tour-title">
-    <div class="tour-hole"></div>
-    <div class="tour-box">
-      <span class="tour-n"></span>
-      <h3 id="tour-title"></h3>
-      <div class="tour-words"></div>
-      <div class="tour-actions">
-        <button type="button" class="tour-skip">Skip</button>
-        <span class="grow"></span>
-        <button type="button" class="button blue small" data-tour="-1">Back</button>
-        <button type="button" class="button gold small" data-tour="1">Next</button>
-      </div>
-    </div>
-  </div>
 
   <!-- For working on the story: the file behind it, the step you're on lit
        up in it. d opens and closes it. -->

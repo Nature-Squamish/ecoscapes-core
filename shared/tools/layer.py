@@ -33,7 +33,12 @@ How a layer's map files are made, for each GeoTIFF:
    layer shares: <id>.sample.webp, which the Sandbox and the story's charts
    count areas from (the tiles above z12 can't be counted: a layer of
    classes keeps the commonest of each 2x2 there).
-6. Record. Into the layer's `built` in the portal's layers.index.json: lo,
+6. Count. The values again, on the portal's counting grid: the data's own
+   projection, pixel size and pixels (30 m BC Albers for Nature Squamish), cut
+   into pieces with each piece's count of each byte: <id>.count.pmtiles, which
+   the area reports count from, so they count the pixels the data's authors
+   do (see "The counting copy" below).
+7. Record. Into the layer's `built` in the portal's layers.index.json: lo,
    hi, a 64-bin histogram, the sample's grid and its count of each byte; for a
    layer of a few set values, the exact value each byte stands for (`values`: a
    byte's place between lo and hi can be several percent off a small value);
@@ -88,6 +93,14 @@ TILES = ROOT / "public/tiles"
 TILES_AT = portal_tiles()
 ON_HOST = {"values/": f"{TILES_AT['folder']}values/", "outlines/": f"{TILES_AT['folder']}outlines/"}
 BUCKET = os.environ.get("BUCKET") or TILES_AT["bucket"]
+# The portal's own Cloudflare (docs/NEW-PORTAL.md, step 6): its token, kept on
+# this Mac in ~/.config/ecoscapes/<id>.env (the id is the portal folder's name
+# less ecoscapes-portal-), so an upload goes to its account and no other, as
+# the layers app does. Not over a token already given.
+_CF = Path(os.path.expanduser(f"~/.config/ecoscapes/{PORTAL.name.removeprefix('ecoscapes-portal-')}.env"))
+if _CF.exists() and not os.environ.get("CLOUDFLARE_API_TOKEN"):
+    for _m in re.finditer(r"^\s*(?:export\s+)?(CLOUDFLARE_[A-Z_]+)=(.*)$", _CF.read_text(), re.M):
+        os.environ[_m.group(1)] = _m.group(2).strip().strip("'\"")
 
 
 # A synced portal (layer sync, docs/LAYER-SPEC.md): its layers.index.json is the
@@ -358,6 +371,180 @@ def _build_file(tif, out, opts, lo, hi, sample, status):
     return stats
 
 
+# ---- The counting copy -------------------------------------------------------
+# What reports count from (shared/lib/area-count.ts): a layer's values on the
+# portal's counting grid -- its data's own projection, pixel size and pixel
+# lattice, over the study area -- so a report counts the pixels the data's
+# authors count, each its nominal area (30 x 30 m: 0.09 ha). Set once, from the
+# first GeoTIFF counted, and kept in layers.index.json (`count`); a GeoTIFF on
+# another grid is fitted onto it, nearest neighbour, and its entry says so.
+# Cut into PIECE x PIECE pieces, lossless WebP, in a .pmtiles file read a piece
+# at a time (z/x/y there is only an address: x, y the piece's column and row
+# on the grid). Each piece's count of each byte goes in the file's metadata,
+# so a piece wholly inside an area is counted without being read.
+PIECE = 256
+# The portal's counting grid, as the index has it (set by sync, or here).
+COUNT_GRID = None
+
+
+def count_file(e):
+    return f"values/{e['id']}.count.pmtiles"
+
+
+def to_lonlat(pts, wkt, back=False):
+    """Points from longitude and latitude to a projection (or `back` from it)."""
+    ll = "+proj=longlat +datum=WGS84 +no_defs"
+    src, dst = (wkt, ll) if back else (ll, wkt)
+    out = subprocess.run(["gdaltransform", "-s_srs", src, "-t_srs", dst, "-output_xy"],
+                         input="\n".join(f"{x} {y}" for x, y in pts), capture_output=True, text=True, check=True).stdout
+    return [tuple(map(float, l.split()[:2])) for l in out.strip().splitlines()]
+
+
+def count_grid_from(tif):
+    """A counting grid from a GeoTIFF: its projection, pixel size and pixel
+    lattice, over the study area (the limit's edges, projected, and the
+    pixels round them)."""
+    f = source_facts(tif)
+    gt = f["gt"]
+    sx, sy = abs(gt[1]), abs(gt[5])
+    w, s, e, n = LIMIT
+    edge = [(w + (e - w) * i / 40, s) for i in range(41)] + [(w + (e - w) * i / 40, n) for i in range(41)]
+    edge += [(w, s + (n - s) * i / 40) for i in range(41)] + [(e, s + (n - s) * i / 40) for i in range(41)]
+    xy = to_lonlat(edge, f["wkt"])
+    xs, ys = [p[0] for p in xy], [p[1] for p in xy]
+    # Snapped outward onto the GeoTIFF's own lattice.
+    x0 = gt[0] + math.floor((min(xs) - gt[0]) / sx) * sx
+    y0 = gt[3] - math.floor((gt[3] - max(ys)) / sy) * sy
+    W = math.ceil((max(xs) - x0) / sx)
+    H = math.ceil((y0 - min(ys)) / sy)
+    proj4 = subprocess.check_output(["gdalsrsinfo", "-o", "proj4", tif], text=True).strip().strip("'")
+    grid = {"crs": f["crs"], "proj4": proj4, "x0": x0, "y0": y0, "size": [sx, sy], "w": W, "h": H, "piece": PIECE}
+    # Projected: each pixel its nominal area, as the data's authors count it.
+    # In degrees: each row its own area, worked out on the page.
+    if f["projected"]:
+        grid["ha"] = sx * sy / 1e4
+    grid["wkt"] = f["wkt"]
+    return grid
+
+
+_crs_keys = {}
+
+
+def crs_key(wkt):
+    """A projection as what it does, not what it's called: three points of the
+    study area projected by it, to the centimetre. One projection is often
+    written several ways ("NAD83 / BC Albers", "NAD_1983_Albers", unnamed)."""
+    if wkt not in _crs_keys:
+        w, s, e, n = LIMIT
+        pts = to_lonlat([(w, s), (e, n), ((w + e) / 2, (s + n) / 2)], wkt)
+        _crs_keys[wkt] = tuple(round(c, 2) for p in pts for c in p)
+    return _crs_keys[wkt]
+
+
+def choose_count_grid(tifs):
+    """The counting grid most of a portal's GeoTIFFs share (one projection,
+    pixel size and lattice), so as few as can be are fitted onto it."""
+    groups = {}
+    for tif in tifs:
+        f = source_facts(tif)
+        gt = f["gt"]
+        sx, sy = abs(gt[1]), abs(gt[5])
+        key = (crs_key(f["wkt"]), round(sx, 6), round(sy, 6), round((gt[0] / sx) % 1, 2) % 1, round((gt[3] / sy) % 1, 2) % 1)
+        groups.setdefault(key, []).append((tif, f["wkt"]))
+    best = max(groups.values(), key=len)
+    say(f"  counting grid: {len(best)} of {len(tifs)} GeoTIFFs share one grid; it's theirs")
+    # Its projection by its proper name, from one that gives its EPSG code.
+    named = [t for t, wkt in best if re.search(r'ID\["EPSG",\d+\]\]\s*$', wkt)]
+    return count_grid_from((named or [best[0][0]])[0])
+
+
+def on_grid(f, g):
+    """Whether a GeoTIFF's pixels are the counting grid's: one projection, one
+    pixel size, one lattice (to a hundredth of a pixel)."""
+    gt = f["gt"]
+    sx, sy = g["size"]
+    same = abs(abs(gt[1]) - sx) < 1e-6 * sx and abs(abs(gt[5]) - sy) < 1e-6 * sy and crs_key(f["wkt"]) == crs_key(g["wkt"])
+    fx, fy = (gt[0] - g["x0"]) / sx, (g["y0"] - gt[3]) / sy
+    return same and abs(fx - round(fx)) < 0.01 and abs(fy - round(fy)) < 0.01
+
+
+def build_count(e, tif=None):
+    """A layer's counting copy, from its main GeoTIFF and its built lo and hi.
+    Sets the portal's counting grid from it if there's none yet. Returns what
+    goes in the layer's `built.count`."""
+    global COUNT_GRID
+    tif = tif or source(e["build"]["source"])
+    b = e["built"]
+    if COUNT_GRID is None:
+        COUNT_GRID = count_grid_from(tif)
+        g = COUNT_GRID
+        say(f"  counting grid set from {Path(tif).name}: {g['crs']}, {g['size'][0]:g} x {g['size'][1]:g} "
+            f"{'m' if g.get('ha') else 'degree'} pixels, {g['w']:,} x {g['h']:,} over the study area")
+    g = COUNT_GRID
+    fitted = not on_grid(source_facts(tif), g)
+    sx, sy = g["size"]
+    out = OUT / f"{e['id']}.count.pmtiles"
+    with tempfile.TemporaryDirectory() as tmp, working(f"Counting copy of {e['id']}"):
+        raw = os.path.join(tmp, "c.bin")
+        r = subprocess.run([
+            # On the grid: its projection taken as the grid's (often the same
+            # one by another name), so its pixels are copied as they are.
+            "gdalwarp", "-q", "-overwrite", *([] if fitted else ["-s_srs", g["wkt"]]), "-t_srs", g["wkt"],
+            "-te", str(g["x0"]), str(g["y0"] - g["h"] * sy), str(g["x0"] + g["w"] * sx), str(g["y0"]),
+            "-ts", str(g["w"]), str(g["h"]), "-r", "near", "-ot", "Float32", "-dstnodata", "nan",
+            "-of", "ENVI", "-wo", "NUM_THREADS=ALL_CPUS", "-multi", tif, raw,
+        ], stderr=subprocess.PIPE, text=True)
+        for line in r.stderr.splitlines():
+            if line.strip() and "Several coordinate operations" not in line:
+                say("  gdalwarp: " + line)
+        if r.returncode:
+            sys.exit(f"gdalwarp failed on {tif} (counting copy)")
+        v = np.fromfile(raw, dtype=np.float32).reshape(g["h"], g["w"])
+        if "scale" in e["build"]:
+            v *= e["build"]["scale"]
+        q = to_bytes(v, b["lo"], b["hi"])
+        del v
+        cols, rows = math.ceil(g["w"] / PIECE), math.ceil(g["h"] / PIECE)
+        z = max(0, math.ceil(math.log2(max(cols, rows))))
+        pad = np.zeros((rows * PIECE, cols * PIECE), dtype=np.uint8)
+        pad[: g["h"], : g["w"]] = q
+        mb = os.path.join(tmp, "c.mbtiles")
+        db = sqlite3.connect(mb)
+        db.execute("create table metadata (name text, value text)")
+        db.execute("create table tiles (zoom_level int, tile_column int, tile_row int, tile_data blob)")
+        totals = {}
+        pieces = []
+        for py in range(rows):
+            for px_ in range(cols):
+                t = pad[py * PIECE:(py + 1) * PIECE, px_ * PIECE:(px_ + 1) * PIECE]
+                if t.any():
+                    pieces.append((px_, py, np.ascontiguousarray(t)))
+        with ThreadPoolExecutor(os.cpu_count() or 4) as pool:
+            for (px_, py, t), data in zip(pieces, pool.map(webp, [t for *_, t in pieces])):
+                db.execute("insert into tiles values (?, ?, ?, ?)", (z, px_, 2**z - 1 - py, data))
+                c = np.bincount(t.ravel(), minlength=256)
+                totals[f"{px_}/{py}"] = [int(x) for k in np.nonzero(c[1:])[0] for x in (k + 1, c[k + 1])]
+        meta = {"name": f"{e['id']} counting copy", "format": "webp", "type": "overlay", "minzoom": z, "maxzoom": z,
+                "bounds": "-180,-85,180,85",
+                "json": json.dumps({"counting": {"grid": {k: g[k] for k in ("crs", "x0", "y0", "size", "w", "h", "piece")},
+                                                 "z": z, "totals": totals}}, separators=(",", ":"))}
+        db.executemany("insert into metadata values (?, ?)", [(k, str(x)) for k, x in meta.items()])
+        db.commit()
+        db.close()
+        out.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.check_call(["pmtiles", "convert", mb, str(out)], stdout=subprocess.DEVNULL)
+    n = int((q > 0).sum())
+    say(dim(f"  count     the values on the counting grid ({'fitted onto it, nearest neighbour' if fitted else 'its own pixels, as they are'}): "
+            f"{len(pieces):,} pieces of {PIECE} x {PIECE}, {n:,} pixels with data"))
+    say(f"  wrote {rel(out)}: {os.path.getsize(out) / 1e6:.1f} MB")
+    rec = {"z": z}
+    if fitted:
+        rec["fitted"] = True
+        say(f"  WARNING: {Path(tif).name} isn't on the counting grid ({g['crs']}, {sx:g} m): fitted onto it, so a report's "
+            "counts of it can be a pixel off at edges")
+    return rec
+
+
 # ---- The terminal ------------------------------------------------------------
 # Drawn with Rich (pip install rich): an orange
 # dot by each step, a spinner and the seconds taken while something runs, a
@@ -548,6 +735,8 @@ def layer_files(e):
     """A built layer's files, as paths under public/tiles."""
     out = [f"values/{e['id']}.pmtiles", f"values/{e['id']}.sample.webp"]
     out += [f"values/{e['id']}/{y}.pmtiles" for y in (e.get("series") or {}).get("built") or []]
+    if (e.get("built") or {}).get("count"):
+        out.append(count_file(e))
     return out
 
 
@@ -621,6 +810,9 @@ def build_layer(e):
     e["built"] = stats
     if t:
         t["built"] = list(years)
+    # What reports count from: the values on the portal's counting grid.
+    if e["kind"] != "imagery":
+        stats["count"] = build_count(e)
     # Each file as built: what the tile host's copy must match.
     stats["files"] = {f: digest(TILES / f) for f in layer_files(e)}
     # And each GeoTIFF as it was when built (its size and when it was last
@@ -640,7 +832,7 @@ yellow = (lambda t: f"\033[33m{t}\033[0m") if TTY else (lambda t: t)
 
 # Words in a table's cells that say how a thing stands, coloured to match.
 GOOD = {"same", "there already"}
-TODO = {"new", "GeoTIFF changed", "style changed", "to build again", "to send"}
+TODO = {"new", "GeoTIFF changed", "style changed", "to build again", "to count", "to send"}
 BAD = {"FAIL", "MISSING", "NOT FOUND"}
 
 
@@ -904,6 +1096,12 @@ def cmd_preview(e, show=True):
             hexes = {int(v): c for v, c in stops}
             c = hexes.get(byte)
             rgb = [int(c[i:i + 2], 16) for i in (1, 3, 5)] if c else [128, 128, 128]
+        elif e.get("colours") and e.get("labels"):
+            # A layer of codes: its nearest code's colour (value-tiles.ts ownColour).
+            v = read_back(byte, b["lo"], b["hi"])
+            near = min(e["labels"], key=lambda x: abs(x["value"] - v))["value"]
+            c = {v0: c0 for v0, c0 in e["colours"]}.get(near)
+            rgb = [int(c[i:i + 2], 16) for i in (1, 3, 5)] if c else colour_at(sorted(e["colours"]), v)
         elif e.get("colours"):
             rgb = colour_at(e["colours"], read_back(byte, b["lo"], b["hi"]))
         else:

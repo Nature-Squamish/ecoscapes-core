@@ -6,9 +6,11 @@
  *
  *  Every count is made once and kept: a layer inside the area, a layer across
  *  the study area, a layer against protected areas inside the area, and land
- *  cover against ecosystem services' value (shared/lib/area-count.ts). A
- *  small area is counted pixel by pixel from the full-detail tiles; a large
- *  one, and the study area, from the layers' samples.
+ *  cover against ecosystem services' value (shared/lib/area-count.ts). Each
+ *  is counted from the layers' counting copies: every pixel of the data's
+ *  own grid, at the area its authors give it (0.09 ha a 30 m pixel). A layer
+ *  without one is counted as before: a small area pixel by pixel from the
+ *  map's full-detail tiles, a large one from the layer's sample.
  *
  *  A layer the template lists as pending writes "data coming" wherever it is
  *  asked for, so the report reads whole while the layers come in.
@@ -18,14 +20,21 @@
  *  The counts are kept, so a changed target writes the report again at
  *  once. */
 import { PMTiles } from 'pmtiles';
-import { countAll, type Joint, type Sample, type Shape, type Source } from '../../shared/lib/area-count';
+import { countAll, type CountGrid, type Joint, type Sample, type Shape, type Source } from '../../shared/lib/area-count';
 import { barsOf, classTable, ground, pct, type ChartLayer } from '../../shared/story/chart';
 import { valueOf } from '../../shared/lib/model';
 import { esc, inline } from '../../shared/story/parse';
 import { paired } from './paired';
 import type { Block, Tag } from './template';
 
-export type ReportLayer = ChartLayer & { id: string; src: string; sample?: Sample; values?: Record<number, number> };
+export type ReportLayer = ChartLayer & {
+  id: string;
+  src: string;
+  sample?: Sample;
+  values?: Record<number, number>;
+  /** Its counting copy: what the report counts from, on `grid`. */
+  count?: { src: string; z: number; fitted?: boolean };
+};
 export type ReportTarget = { id: string; name: string; text: string; national?: { target: string; text: string }; global?: { target: string; text: string } };
 export type ReportConfig = {
   title: string;
@@ -39,6 +48,8 @@ export type ReportConfig = {
   docs: Record<string, string[]>;
   targets: Record<string, ReportTarget>;
   study: Shape;
+  /** The grid the layers' counting copies are on (area-count.ts CountGrid). */
+  grid?: CountGrid;
 };
 /** A map the report shows, for snapshot.ts to draw: its layers, bottom first
  *  (those `over` it drawn as outlines, protected areas hatched), and whether
@@ -58,6 +69,16 @@ export type ReportMeasure = {
 export type Targets = Record<string, number>;
 
 const PROTECTED = __PROTECTED_LAYER__;
+
+/** How the area's numbers were counted, for the report's notes on its data. */
+const howCounted = (c: Joint) => {
+  const g = c.grid;
+  if (!g) return `Counted ${c.fine ? 'from every pixel of the full-detail maps (about 25 m)' : 'from a grid of points about 200 m apart across each map'}, each weighted by the ground it covers.`;
+  if (!g.ha) return 'Counted from every pixel of the layers\' own data, each at the ground it covers.';
+  const [sx, sy] = g.size;
+  const px = sx === sy ? `${+sx.toFixed(2)} m` : `${+sx.toFixed(2)} by ${+sy.toFixed(2)} m`;
+  return `Counted from every ${px} pixel of the layers' own data (${+g.ha.toFixed(4)} ha each), as the data's authors count it.`;
+};
 const COMING = '<span class="r-coming">data coming</span>';
 
 /** The report for an area: `render` writes it, with the targets given (any
@@ -73,12 +94,23 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
     let s = sources.get(id);
     if (!s) {
       const l = cfg.layers[id], pm = new PMTiles(l.src);
+      const cp = l.count && cfg.grid ? new PMTiles(l.count.src) : null;
+      let totals: Promise<Record<string, number[]>> | undefined;
       s = {
         sample: l.sample!,
         tile: async (x, y) => {
           const t = await pm.getZxy(12, x, y);
           return t?.data ?? null;
         },
+        ...(cp
+          ? {
+              count: {
+                piece: async (x: number, y: number) => (await cp.getZxy(l.count!.z, x, y))?.data ?? null,
+                totals: () =>
+                  (totals ??= cp.getMetadata().then((m) => ((m as { counting?: { totals?: Record<string, number[]> } }).counting?.totals ?? {}))),
+              },
+            }
+          : {}),
       };
       sources.set(id, s);
     }
@@ -89,7 +121,7 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
   const counted = (key: string, ids: string[], within: Shape[]) => {
     let p = kept.get(key);
     if (!p) {
-      kept.set(key, (p = countAll(ids.map(source), within)));
+      kept.set(key, (p = countAll(ids.map(source), within, cfg.grid)));
       // One that failed (a dropped connection) is forgotten: asked for again
       // the next time the report is written.
       p.catch(() => kept.get(key) === p && kept.delete(key));
@@ -299,7 +331,7 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
             '<div class="r-sources"><p class="r-docs-head">The data</p><ul>' +
             used.map((l) => `<li><b>${esc(l.name)}</b>${l.source ? `: ${esc(l.source)}` : ''}</li>`).join('') +
             (cfg.pending.length ? `<li>Coming: ${cfg.pending.map(esc).join(', ')}</li>` : '') +
-            `</ul><p>Counted ${counts.fine ? 'from every pixel of the full-detail maps (about 25 m)' : 'from a grid of points about 200 m apart across each map'}, each weighted by the ground it covers.</p></div>`
+            `</ul><p>${howCounted(counts)}</p></div>`
           );
         }
       }
