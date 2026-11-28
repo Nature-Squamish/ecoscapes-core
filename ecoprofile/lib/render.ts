@@ -318,7 +318,14 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
           return gauge(s, w, targetOf(a[0]), m, changed(a[0]));
         }
         case 'radar': {
-          const rows = await Promise.all(a.map(async (m) => ({ m: label(m), here: await read(m, 'here'), target: targetOf(m) })));
+          // A measure written with a * after it (T2*) is labelled so, for a
+          // footnote the words below the chart give.
+          const rows = await Promise.all(
+            a.map(async (arg) => {
+              const m = arg.replace(/\*+$/, '');
+              return { m: label(m) + arg.slice(m.length), here: await read(m, 'here'), target: targetOf(m) };
+            }),
+          );
           return radar(rows);
         }
         case 'target-table': {
