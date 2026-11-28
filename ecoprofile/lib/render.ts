@@ -329,8 +329,9 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
           return radar(rows);
         }
         case 'target-table': {
-          // The targets are the reader's to change, here: each a box, and the
-          // report written again when one changes (ReportPage.astro).
+          // The targets are the reader's to change, under Set your own
+          // targets below the table (folded until opened): each a box, and
+          // the report written again when one changes (ReportPage.astro).
           const rows = await Promise.all(a.map(async (m) => ({ m, here: await read(m, 'here'), whole: await read(m, 'whole'), target: targetOf(m) })));
           const any = a.some(changed);
           return (
@@ -339,7 +340,7 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
               .map(({ m, here: h, whole: w, target: g }) => {
                 const me = cfg.measures[m], t = cfg.targets[m.replace(/-.*/, '')];
                 const from = changed(m) ? 'Set for this report' : me.targetFrom ?? '';
-                const box = g === null ? '' : `<label class="r-set${changed(m) ? ' mine' : ''}"><input type="number" min="0" max="100" step="1" inputmode="numeric" data-target="${esc(m)}" value="${Math.round(g * 100)}" aria-label="${esc(`${label(m)} target, percent`)}" />%</label>`;
+                const box = g === null ? '' : `<span class="r-tgt${changed(m) ? ' mine' : ''}">${pct(g)}</span>`;
                 return (
                   `<tr><td><b>${esc(label(m))}</b> ${esc(t?.name ?? '')}</td><td>${esc(me.indicator)}${from ? `<small>Target: ${esc(from)}</small>` : ''}</td>` +
                   `<td>${h === null ? COMING : `<b>${pct(h)}</b>`}</td><td>${w === null ? '' : pct(w)}</td><td>${box}</td><td>${h === null || g === null ? '' : gapCell(h, g)}</td></tr>`
@@ -347,7 +348,14 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
               })
               .join('') +
             '</tbody></table>' +
-            `<p class="r-set-note">${any ? 'Some targets here are your own, not the framework\'s; the report reads against them throughout. <button type="button" class="r-reset" data-reset>Back to the framework\'s targets</button>' : 'The targets are the Kunming-Montreal Global Biodiversity Framework\'s where it sets a number, and placeholders (30%) where it doesn\'t. Change any to one that fits this place; the report reads against yours throughout, and keeps them in its link.'}</p>`
+            `<details class="r-targets"><summary>Set your own targets</summary>` +
+            `<p class="r-set-note">${any ? 'Some targets here are your own, not the framework\'s; the report reads against them throughout. <button type="button" class="r-reset" data-reset>Back to the framework\'s targets</button>' : 'The targets are the Kunming-Montreal Global Biodiversity Framework\'s where it sets a number, and placeholders (30%) where it doesn\'t. Change any to one that fits this place; the report reads against yours throughout, and keeps them in its link.'}</p>` +
+            `<div class="r-set-boxes">` +
+            rows
+              .filter((r) => r.target !== null)
+              .map(({ m, target: g }) => `<label class="r-set${changed(m) ? ' mine' : ''}"><b>${esc(label(m))}</b><input type="number" min="0" max="100" step="1" inputmode="numeric" data-target="${esc(m)}" value="${Math.round(g! * 100)}" aria-label="${esc(`${label(m)} target, percent`)}" />%</label>`)
+              .join('') +
+            `</div></details>`
           );
         }
         case 'bars': {

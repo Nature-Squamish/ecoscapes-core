@@ -301,6 +301,11 @@ const config = {
   .r-met { color: #2f7d4a; font-weight: 600; }
   .r-short { color: #a33a1f; font-weight: 600; }
   .r-set-note { clear: both; font-size: 11px; color: #555; }
+  .r-tgt.mine { padding: 0 4px; border-radius: 3px; background: #fff8e0; box-shadow: inset 0 0 0 1px #d9a400; }
+  .r-targets { clear: both; margin: 4px 0 12px; }
+  .r-targets > summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--brand-panel); }
+  .r-set-boxes { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 6px; font-size: 11.5px; }
+  .r-set-boxes .r-set b { margin-right: 4px; }
   .r-reset { margin-left: 4px; padding: 2px 10px; border: 1px solid #d9a400; border-radius: 20px; background: #fff8e0; font: inherit; color: #6b5200; cursor: pointer; }
 
   .r-bars, .r-value { margin: 8px 0 14px; break-inside: avoid; }
@@ -372,6 +377,8 @@ const config = {
   .r-panel .r-page h3 { color: var(--accent); font-size: 0.66rem; letter-spacing: 0.12em; }
   .r-panel .r-align { border-left-color: var(--accent); background: rgba(127, 209, 166, 0.06); }
   .r-panel .r-align ul, .r-panel .r-docs, .r-panel .r-sources, .r-panel .r-set-note { color: var(--ink-dim); }
+  .r-panel .r-targets > summary { color: var(--ink); }
+  .r-panel .r-tgt.mine { background: rgba(217, 164, 0, 0.12); }
   .r-panel .r-docs p { font-size: 12px; }
   .r-panel .r-docs-head { color: var(--ink-dim) !important; }
   .r-panel .r-coming { background: rgba(255, 255, 255, 0.07); color: var(--ink-dim); }
@@ -493,6 +500,8 @@ const config = {
     .r-dark .r-radar-v, .r-dark .r-radar-s, .r-dark .r-radar figcaption { fill: #93a8b8; color: #93a8b8; }
     .r-dark .r-radar .here i { background: rgba(79, 159, 214, 0.3); border-color: #6fb6e6; }
     .r-dark .r-table th { border-bottom-color: #4f9fd6; color: #8cc8f0; }
+    .r-dark .r-targets > summary { color: #8cc8f0; }
+    .r-dark .r-tgt.mine { background: rgba(217, 164, 0, 0.14); }
     .r-dark .r-table td { border-bottom-color: #1f3a50; }
     .r-dark .r-set input { border-color: #2a4a63; background: #0a1a27; color: #e2eaf0; }
     .r-dark .r-set.mine input { border-color: #d9a400; background: rgba(217, 164, 0, 0.14); }
@@ -512,7 +521,7 @@ const config = {
   @page { size: letter; margin: 14mm 14mm 16mm; @bottom-center { content: 'EcoScapes · Biodiversity Profile Report · ' counter(page) ' of ' counter(pages); font: 8pt var(--brand-font); color: #777; } }
   @media print {
     html, body { background: #fff; }
-    .r-bar, .r-reset { display: none; }
+    .r-bar, .r-reset, .r-targets { display: none; }
     .r-fold > summary { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     .r-fold > summary::before { display: none; }
     .r-set input { width: 2.4em; padding: 0; border: 0; background: none !important; }
@@ -719,6 +728,7 @@ const config = {
      *  opened as they were, the maps put back, the box being typed in kept. */
     async function write() {
       const open = sections().map((d) => d.open);
+      const setting = body.querySelector<HTMLDetailsElement>('details.r-targets')?.open ?? false;
       const typing = (document.activeElement as HTMLElement | null)?.dataset?.target;
       const { html, maps } = await report.render(targets);
       const scroll = el.scrollTop;
@@ -728,6 +738,8 @@ const config = {
       // the start. Safari doesn't wait on beforeprint for a frame printed by
       // its parent, so opening them then leaves the PDF all headings.
       sections().forEach((d, k) => (d.open = printing || (open[k] ?? false)));
+      const targetsBox = body.querySelector<HTMLDetailsElement>('details.r-targets');
+      if (targetsBox) targetsBox.open = setting;
       if (panel) buttons();
       else drawn.forEach((url, k) => url && fill(k, url));
       el.scrollTop = scroll;
