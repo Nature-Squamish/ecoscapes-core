@@ -40,7 +40,7 @@ export type Problem = { line: number; message: string };
 /** Tags that stand on a line of their own: they draw something. */
 export const BLOCK_TAGS = ['inset-map', 'radar', 'target-table', 'gauge', 'bars', 'grid', 'value-by', 'map', 'docs', 'align', 'sources'] as const;
 /** Tags among the words: they write a number or a few words. */
-export const INLINE_TAGS = ['title', 'area', 'date', 'share', 'region-share', 'says', 'protected', 'value', 'region-value', 'target', 'gap'] as const;
+export const INLINE_TAGS = ['title', 'area', 'date', 'share', 'region-share', 'says', 'protected', 'of-protected', 'region-of-protected', 'value', 'region-value', 'target', 'gap'] as const;
 const AREA = ['name', 'hectares', 'share'];
 const LEVELS: Level[] = ['low', 'moderate', 'high'];
 
@@ -209,7 +209,7 @@ export function checkNames(
     if (!s.measures[id]) out.push({ line: t.line, message: `{{${t.name}}}: no measure ${id} (the measures: ${Object.keys(s.measures).join(', ')})` });
   };
   for (const t of r.tags) {
-    if (['gauge', 'says', 'protected', 'radar', 'target-table', 'value', 'region-value', 'target', 'gap'].includes(t.name)) t.args.forEach((a) => measure(t, a));
+    if (['gauge', 'says', 'protected', 'of-protected', 'region-of-protected', 'radar', 'target-table', 'value', 'region-value', 'target', 'gap'].includes(t.name)) t.args.forEach((a) => measure(t, a));
     else if (t.name === 'share' || t.name === 'region-share') t.args.forEach((a) => (s.measures[a] ? null : layer(t, a)));
     else if (['bars', 'grid'].includes(t.name)) t.args.forEach((a) => layer(t, a));
     else if (t.name === 'value-by') t.args.forEach((a) => layer(t, a));

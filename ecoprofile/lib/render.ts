@@ -168,6 +168,25 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
     }
     return all ? safe / all : 0;
   }
+  /** The other way round: how much of the protected ground, here or across
+   *  the study area, is in a measure's classes (of the protected ground
+   *  where its layer has data). */
+  async function ofProtected(mid: string, of: 'here' | 'whole' = 'here') {
+    const m = cfg.measures[mid];
+    if (!m || m.pending || !built(m.layer) || !built(PROTECTED)) return null;
+    const c = await both(m.layer, PROTECTED, of);
+    const t = table(m.layer);
+    let all = 0, inIt = 0;
+    for (let a = 1; a < 256; a++) {
+      if (t[a] < 0) continue;
+      for (let b = 1; b < 256; b++) {
+        const ha = c.ha[a * 256 + b];
+        all += ha;
+        if (m.classes.includes(t[a])) inIt += ha;
+      }
+    }
+    return all ? inIt / all : 0;
+  }
   /** A measure as it's read against its target. */
   const read = (mid: string, of: 'here' | 'whole') => (cfg.measures[mid]?.reads === 'protected' ? protectedShare(mid, of) : share(mid, of));
   const haOf = async (id: string) => {
@@ -209,6 +228,11 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
         }
         case 'protected': {
           const s = await protectedShare(a);
+          return s === null ? COMING : `<b>${pct(s)}</b>`;
+        }
+        case 'of-protected':
+        case 'region-of-protected': {
+          const s = await ofProtected(a, t.name === 'of-protected' ? 'here' : 'whole');
           return s === null ? COMING : `<b>${pct(s)}</b>`;
         }
         case 'value':
@@ -520,7 +544,7 @@ function valueBy(value: ReportLayer, by: ReportLayer, c: Joint) {
   const A = area.reduce((s, x) => s + x, 0), W = worth.reduce((s, x) => s + x, 0);
   const rows = by.legend
     .map((e, i) => ({ e, a: A ? area[i] / A : 0, w: W ? worth[i] / W : 0 }))
-    .filter((r) => r.a > 0.005 || r.w > 0.005)
+    .filter((r) => r.a > 0 || r.w > 0)
     .sort((p, q) => q.w - p.w);
   const most = Math.max(...rows.flatMap((r) => [r.a, r.w]), 0.01);
   return (
