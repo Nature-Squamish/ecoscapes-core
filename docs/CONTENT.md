@@ -121,8 +121,8 @@ notes, for the writer to add.
   two.` Posts get the same pin, with their own icon, from where they stand.
 - **A post's story** is a file in `<portal>/ecosite/stories/`, named on the post's
   `story:` line (`ecosite/<post>.md`). Written the same way, but shown
-  only as that post's cards, filmed for phones (`npm run render:story --
-  <name>`); it has no page under `/ecotour/`.
+  only as that post's cards, filmed for phones (the Story Director's Export
+  to Mobile, or `npm run render:story -- <name>`); it has no page under `/ecotour/`.
   A mistake in a story file stops the build, naming the line.
 
 Editing `home.md` by hand still works: with `npm run dev` the page

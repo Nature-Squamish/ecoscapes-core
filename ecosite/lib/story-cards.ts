@@ -30,8 +30,8 @@ export type CardPage = {
 
 type Manifest = {
   steps: Record<string, {
-    arrive: { years?: { t: number; year: number }[] };
-    hold?: { loop: boolean; years?: { t: number; year: number }[] };
+    arrive: { years?: { t: number; year: number }[]; sizes?: Record<string, number> };
+    hold?: { loop: boolean; years?: { t: number; year: number }[]; sizes?: Record<string, number> };
   }>;
 };
 
@@ -71,13 +71,19 @@ export function storyCards(slug: string): { name: string; cards: CardPage[]; med
       return l.legend.map((k, n) => ({ label: k.label, colour: x.look ? toHex(themeColour(l.kind, spec, x.look, n, l.legend.length)) : k.colour }));
     });
     const m = manifest.steps[s.id];
-    const files = (name: string) => ({ hevc: `${dir}/${s.id}.${name}.${WIDTH}.hevc.mp4`, src: `${dir}/${s.id}.${name}.720.mp4` });
+    // The HEVC only where it was made: the Director's Export to Mobile, in a
+    // browser that can't make it, gives the H.264 alone. Without sizes (an
+    // older clips.json) it's taken as there.
+    const files = (name: string, sizes?: Record<string, number>) => {
+      const hevc = `${s.id}.${name}.${WIDTH}.hevc.mp4`;
+      return { ...(!sizes || hevc in sizes ? { hevc: `${dir}/${hevc}` } : {}), src: `${dir}/${s.id}.${name}.720.mp4` };
+    };
     const clips: CardClips | undefined = m && {
-      arrive: { ...files('arrive'), years: m.arrive.years },
-      ...(m.hold ? { hold: { ...files('hold'), loop: m.hold.loop, years: m.hold.years } } : {}),
+      arrive: { ...files('arrive', m.arrive.sizes), years: m.arrive.years },
+      ...(m.hold ? { hold: { ...files('hold', m.hold.sizes), loop: m.hold.loop, years: m.hold.years } } : {}),
       poster: `${dir}/${s.id}.poster.jpg`,
     };
-    if (clips) media.push(clips.poster, clips.arrive.hevc, clips.arrive.src, ...(clips.hold ? [clips.hold.hevc, clips.hold.src] : []));
+    if (clips) media.push(...[clips.poster, clips.arrive.hevc, clips.arrive.src, clips.hold?.hevc, clips.hold?.src].filter((f): f is string => !!f));
     return {
       id: `card-${i + 1}`,
       step: s.id,

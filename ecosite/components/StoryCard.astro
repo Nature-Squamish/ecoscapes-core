@@ -6,7 +6,8 @@ import { asset } from '../../shared/lib/paths';
 import Odometer from './Odometer.astro';
 import PanelNav from './PanelNav.astro';
 
-type Clip = { hevc: string; src: string; years?: { t: number; year: number }[] };
+/** hevc: the smaller file, where it was made (not by every browser's Export to Mobile). */
+type Clip = { hevc?: string; src: string; years?: { t: number; year: number }[] };
 export type CardClips = { arrive: Clip; hold?: Clip & { loop: boolean }; poster: string };
 interface Props {
   /** The page's anchor. */
@@ -54,7 +55,7 @@ const preload = first ? 'auto' : 'metadata';
             data-years={JSON.stringify(clips.arrive.years ?? [])}
             aria-hidden="true"
           >
-            <source src={asset(clips.arrive.hevc)} type='video/mp4; codecs="hvc1"' />
+            {clips.arrive.hevc && <source src={asset(clips.arrive.hevc)} type='video/mp4; codecs="hvc1"' />}
             <source src={asset(clips.arrive.src)} type="video/mp4" />
           </video>
           {clips.hold && (
@@ -70,7 +71,7 @@ const preload = first ? 'auto' : 'metadata';
               aria-hidden="true"
               hidden
             >
-              <source src={asset(clips.hold.hevc)} type='video/mp4; codecs="hvc1"' />
+              {clips.hold.hevc && <source src={asset(clips.hold.hevc)} type='video/mp4; codecs="hvc1"' />}
               <source src={asset(clips.hold.src)} type="video/mp4" />
             </video>
           )}

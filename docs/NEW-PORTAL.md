@@ -438,8 +438,10 @@ dev, restart `npm run dev` after adding or removing it.
 `/media/`: a post's in `media/<post>/`, a story's in `media/stories/<story>/`.
 Each file must be under 25 MB (a Cloudflare Pages limit). For a post's
 panorama: `ecosite/tools/prepare-pano.sh <source.jpg> <post>` (with
-`PORTAL_DIR` set). To film a story's cards for phones: `npm run dev` in one
-Terminal, `npm run render:story -- <story>` in another.
+`PORTAL_DIR` set). To film a story's cards for phones: Export to Mobile in
+the Story Director, which downloads them as a zip to unzip into
+`media/stories/`; or `npm run dev` in one Terminal, `npm run render:story --
+<story>` in another.
 
 ## 11. Check it on your Mac
 

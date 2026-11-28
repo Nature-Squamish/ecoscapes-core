@@ -60,6 +60,8 @@ const I = {
   play: ICON('<path d="M7 5l12 7-12 7z"/>'),
   down: ICON('<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>'),
   eye: ICON('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  // Lucide's smartphone (ISC).
+  phone: ICON('<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>'),
   menu: ICON('<path d="M6 9l6 6 6-6"/>'),
   plus: ICON('<path d="M12 5v14M5 12h14"/>'),
   folder: ICON('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
@@ -135,6 +137,7 @@ const I = {
           <span class="sep" aria-hidden="true"></span>
           <button type="button" class="pill" id="watch-btn" title="See the whole story as readers will, in a new tab"><span set:html={I.play} /><span class="lbl">Preview</span></button>
           <button type="button" class="pill" id="viewer-btn" title="Check, view or present any story file"><span set:html={I.eye} /><span class="lbl">Story Viewer</span></button>
+          <button type="button" class="pill" id="phone-btn" title="Film your story for phones and download the clips, ready for the site" aria-haspopup="dialog"><span set:html={I.phone} /><span class="lbl">Export to Mobile</span></button>
           <button type="button" class="pill gold" id="download-btn" title="Save your story to your computer, ready to share"><span set:html={I.down} /><span class="lbl">Download</span></button>
           <button type="button" class="help-btn" id="help-btn" title="How this works (?)" aria-label="How the Story Director works" aria-haspopup="dialog">?</button>
         </div>
@@ -542,6 +545,16 @@ const I = {
   .dlg li { margin: 6px 0; }
   .dlg .d-note { margin: 14px 0 0; padding: 10px 12px; border-radius: 10px; background: rgba(var(--brand-accent-rgb), 0.1); color: var(--sd-ink); font-size: 13.5px; }
   .dlg .d-get { text-decoration: none; }
+  /* Export to Mobile: the story filmed in a phone-sized frame, shown at half size. */
+  .dlg .film-host { width: 270px; height: 480px; margin: 12px auto 0; overflow: hidden; border-radius: 14px; border: 1px solid var(--sd-line); background: #000; }
+  .dlg .film-host:empty { display: none; }
+  .dlg .film-frame { width: 540px; height: 960px; border: 0; transform: scale(0.5); transform-origin: 0 0; pointer-events: none; }
+  .dlg .film-say { margin: 12px 0 0; min-height: 1.4em; text-align: center; color: var(--sd-ink); }
+  .dlg .film-bar { height: 6px; margin-top: 8px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+  .dlg .film-left { margin: 6px 0 0; min-height: 1.3em; text-align: center; font-size: 13px; }
+  .dlg .film-bar i { display: block; height: 100%; width: 0; background: var(--sd-gold); transition: width 0.3s; }
+  .dlg .film-had { display: block; margin-top: 12px; font-size: 13.5px; color: var(--sd-dim); }
+  .dlg .film-had input { display: block; margin-top: 6px; font-size: 13px; }
   .dlg textarea.ai-paste { width: 100%; box-sizing: border-box; min-height: 120px; margin-top: 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--sd-line); background: rgba(0, 0, 0, 0.25); font: 12.5px/1.5 ui-monospace, Menlo, monospace; resize: vertical; }
   .dlg textarea.ai-paste:focus { border-color: var(--sd-gold); outline: none; }
   .dlg pre.ai-prompt { max-height: 220px; overflow: auto; margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.3); font: 11.5px/1.5 ui-monospace, Menlo, monospace; color: var(--sd-dim); white-space: pre-wrap; }

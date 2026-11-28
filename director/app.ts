@@ -3,13 +3,14 @@
 // it changes, with earlier versions; the cards (./tree), the card picked
 // (./form) and the story itself (./stage) kept in step with it and each
 // other; framing a card's view on the map; opening, starting and
-// downloading a story; and the keys.
+// downloading a story, and filming it for phones (./film); and the keys.
 import { createEditor } from './lib/editor';
 import type { Change } from './lib/build';
 import * as B from './lib/build';
 import { DRAFT_KEY, readDraft, type Draft } from '../shared/story/preview';
 import { parseStory, slug, storyTitle, withTitle, type Problem } from '../shared/story/parse';
 import { createStage } from './stage';
+import { canFilm, film, isCancel, type Manifest } from './film';
 import { createPop, type Opt } from './pop';
 import { createForm, stepLine } from './form';
 import { createTree } from './tree';
@@ -485,11 +486,16 @@ function welcome() {
 // ---- Watching it, and sending it in ----
 $('watch-btn').addEventListener('click', () => (save(), window.open(cfg.preview, '_blank')));
 $('viewer-btn').addEventListener('click', () => window.open(cfg.viewer, '_blank'));
+/** Home's own story, or one of the site's, and its file's name without .md. */
+function whose() {
+  const isHome = !!home && (draft.text === home.text || (draft.name === home.name && storyTitle(draft.text) === null));
+  return { isHome, name: isHome ? 'home' : slug(draft.name) || 'story' };
+}
 $('download-btn').addEventListener('click', () => {
   save();
-  const isHome = !!home && (draft.text === home.text || (draft.name === home.name && storyTitle(draft.text) === null));
+  const { isHome, name } = whose();
   const text = isHome ? draft.text : withTitle(draft.text, draft.name);
-  const file = isHome ? 'home.md' : `${slug(draft.name) || 'story'}.md`;
+  const file = `${name}.md`;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
   a.download = file;
@@ -505,6 +511,106 @@ $('download-btn').addEventListener('click', () => {
   dlg.querySelector('[data-close]')!.addEventListener('click', () => dlg.close());
   dlg.showModal();
 });
+
+// ---- Export to Mobile: the story filmed for phones (./film) ----
+const close = '<div class="d-btns"><button type="button" class="pill gold" data-close>Got it</button></div>';
+const wireClose = () => dlg.querySelector('[data-close]')?.addEventListener('click', () => dlg.close());
+$('phone-btn').addEventListener('click', async () => {
+  save();
+  const { name } = whose();
+  const can = await canFilm();
+  if (!can.ok) {
+    dlg.innerHTML = '<div class="d-in"><h2>Export to Mobile</h2><p>This browser can’t make videos. Chrome or Safari on a computer can.</p>' + close + '</div>';
+    wireClose();
+    return dlg.showModal();
+  }
+  dlg.innerHTML =
+    '<form method="dialog" class="d-in"><h2>Export to Mobile</h2>' +
+    '<p>On a phone, a story plays as short videos rather than a live map. This films each card as phones show it, then downloads them all in a zip file, ready for the site.</p>' +
+    '<p>It takes a little while for each card. Keep this tab open and in front until it’s done.</p>' +
+    (can.hevc ? '' : '<p class="d-note">This browser makes the standard video only. Phones play it fine, the files are just a little bigger. Safari or Chrome on a Mac makes the smaller kind too.</p>') +
+    `<label class="film-had">Filmed this story before? Add its <code>clips.json</code> to skip the cards that haven’t changed (optional).<input type="file" accept=".json,application/json" /></label>` +
+    '<div class="d-btns"><button type="button" class="pill" data-close>Cancel</button><button class="pill gold" value="go">Start filming</button></div></form>';
+  wireClose();
+  dlg.querySelector('form')!.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const picked = dlg.querySelector<HTMLInputElement>('.film-had input')!.files?.[0];
+    let had: Manifest | null = null;
+    if (picked) {
+      try {
+        had = JSON.parse(await picked.text());
+        if (!had?.steps) throw new Error();
+      } catch {
+        return note('That file isn’t a <b>clips.json</b> from a filmed story.');
+      }
+    }
+    runFilm(name, had);
+  });
+  dlg.showModal();
+});
+async function runFilm(name: string, had: Manifest | null) {
+  let stop = false;
+  dlg.innerHTML =
+    '<div class="d-in"><h2>Filming for phones</h2><div class="film-host"></div><p class="film-say">Opening your story…</p><div class="film-bar"><i></i></div><p class="film-left"></p>' +
+    '<div class="d-btns"><button type="button" class="pill" data-stop>Stop</button></div></div>';
+  const say = dlg.querySelector<HTMLElement>('.film-say')!, bar = dlg.querySelector<HTMLElement>('.film-bar i')!, leftEl = dlg.querySelector<HTMLElement>('.film-left')!;
+  // The time left, counted down between the filming's own guesses.
+  const t0 = performance.now();
+  let doneAt = 0;
+  const showLeft = () => {
+    if (!doneAt || stop) return;
+    const now = performance.now(), ms = doneAt - now;
+    const m = Math.round(ms / 60000);
+    leftEl.textContent = ms < 45000 ? 'Almost done' : m < 2 ? 'About a minute left' : m < 60 ? `About ${m} minutes left` : `About ${Math.floor(m / 60)} h ${m % 60} min left`;
+    bar.style.width = `${Math.min(99, ((now - t0) / (doneAt - t0)) * 100)}%`;
+  };
+  const ticker = window.setInterval(showLeft, 1000);
+  const halt = () => ((stop = true), (say.textContent = 'Stopping…'));
+  dlg.querySelector('[data-stop]')!.addEventListener('click', halt);
+  // Escape stops it rather than shutting the dialog with the filming still going.
+  const onCancel = (e: Event) => (e.preventDefault(), halt());
+  dlg.addEventListener('cancel', onCancel);
+  const doing = { arrive: 'flying in', hold: 'holding', saving: 'saving', skipped: 'unchanged, skipped', opening: '' };
+  try {
+    const got = await film({
+      story: name,
+      preview: cfg.preview,
+      host: dlg.querySelector<HTMLElement>('.film-host')!,
+      had,
+      cancelled: () => stop,
+      progress: (p) => {
+        if (stop) return;
+        if (p.phase === 'opening') return void (say.textContent = 'Opening your story…');
+        say.textContent = `Card ${p.card} of ${p.of}: ${doing[p.phase]}`;
+        if (p.left !== undefined) (doneAt = performance.now() + Math.max(0, p.left)), showLeft();
+      },
+    });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(got.zip);
+    a.download = got.file;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    const mb = (got.bytes / 1048576).toFixed(1);
+    dlg.innerHTML =
+      `<div class="d-in"><h2>Downloaded ${esc(got.file)}</h2>` +
+      `<p>${got.made} card${got.made === 1 ? '' : 's'} filmed${got.kept ? `, ${got.kept} unchanged and skipped` : ''} (${mb} MB).</p><ol>` +
+      `<li>Unzip it. You’ll get a folder <code>${esc(name)}/phone/</code>.</li>` +
+      `<li>In a pull request on GitHub, put that folder in <code>${esc(cfg.portalDir)}/media/stories/</code>${got.kept ? ', over the one that’s there' : ''}.</li>` +
+      '<li>Once it’s merged, phones play your story’s cards as videos.</li></ol>' +
+      (got.hevc ? '' : '<p>These are the standard videos only. Phones play them fine.</p>') +
+      '<p>Changed a card’s map or view later? Export again, adding the new <code>clips.json</code>, and only that card is filmed.</p>' +
+      close + '</div>';
+    wireClose();
+  } catch (e) {
+    dlg.innerHTML = isCancel(e)
+      ? '<div class="d-in"><h2>Filming stopped</h2><p>Nothing was downloaded.</p>' + close + '</div>'
+      : `<div class="d-in"><h2>Filming didn’t finish</h2><p>${esc((e as Error).message || String(e))}</p><p>Try again, or use <code>npm run render:story</code> on a computer with the site’s code.</p>` + close + '</div>';
+    wireClose();
+  } finally {
+    clearInterval(ticker);
+    dlg.removeEventListener('cancel', onCancel);
+  }
+}
 
 // ---- Writing with AI: a prompt to copy, and the story it writes pasted back ----
 function writeWithAi() {

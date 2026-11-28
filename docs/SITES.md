@@ -143,7 +143,16 @@ npm run render:story -- <story>          # in another: films each card
 ```
 
 The clips land in `<portal>/media/stories/<story>/phone/`. Film it again after
-changing a card's map or view; cards that haven't changed are left alone. A
+changing a card's map or view; cards that haven't changed are left alone.
+
+Or, with no terminal: open the story in the Story Director and press **Export
+to Mobile**. It films the same way in the browser (the preview opened at a
+phone's size with its clock stopped, `?render&clock`) and downloads
+`<story>-phone.zip`, holding `<story>/phone/` to put in `<portal>/media/stories/`.
+Given the last `clips.json`, it films only the cards that changed and carries
+the rest over, using the same keys as the script. Where the browser can't make
+HEVC it makes the H.264 clips only, and the phone pages play those
+(`clips.json`'s sizes say which files there are). A
 post's story isn't one of the site's stories: it has no page at `/ecotour/`
 and isn't on that list. It plays over the live map only at
 `/ecosite/story/<story>/`, the page it's filmed from.

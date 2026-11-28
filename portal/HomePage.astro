@@ -34,6 +34,7 @@ import { storyCards } from '../ecosite/lib/story-cards';
 import StoryCard from '../ecosite/components/StoryCard.astro';
 // Present mode's emblem, top right, as on /map.
 import logoSvg from '@portal/brand/ecoscapes-logo.svg?raw';
+import heldClock from '../shared/lib/held-clock.js?raw';
 
 /** In preview, the page the director shows: the story being written in
  *  place of Home's own (drawn in the browser), straight into it, every layer
@@ -297,6 +298,9 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
   description={own ? (steps.find((x) => x.text.length)?.text[0].replace(/<[^>]+>/g, '') ?? own.name) : 'Explore how our wild places are changing, and what we must do to protect them for future generations.'}
   noindex={unlisted || !SEARCHABLE}
 >
+  {/* The director's preview filmed for phones (Export to Mobile): a clock
+      that can be stopped, in place before any module runs (shared/lib/held-clock.js). */}
+  {preview && <script is:inline set:html={heldClock} />}
   {own ? (
     <header class="story-top" id="story-top">
       {OWN_LOGO

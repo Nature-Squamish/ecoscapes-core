@@ -79,6 +79,9 @@ const previewing = story.dataset.preview !== undefined;
 /** Shown inside the director, beside its editor: straight to each view, no
  *  flights. (Its Preview, in a tab of its own, flies as the page does.) */
 const inDirector = previewing && parent !== window;
+/** Straight to each view, as inside the director: not while it's filmed for
+ *  phones there (Export to Mobile, ?render), which flies as the page does. */
+const instant = inDirector && !new URLSearchParams(location.search).has('render');
 /** A story on its own page (<portal>/ecotour/, <portal>/ecosite/stories/): no welcome, graph or tour. */
 const standalone = story.dataset.standalone !== undefined;
 if (previewing) applyDraft(story, [...COLOUR_SETS, ...PALETTES].map((x) => x.id));
@@ -764,7 +767,7 @@ const fly = (i: number) => {
   if (spot) {
     if (!ready) return;
     stopSpin();
-    const go = () => current === i && pano.enter(spot, p.height, reduce || inDirector, () => current === i && putOn(cardMap(i)));
+    const go = () => current === i && pano.enter(spot, p.height, reduce || instant, () => current === i && putOn(cardMap(i)));
     // From one panorama straight to another: the first faded back into the map first.
     return void (pano.active() && !pano.showing(spot) ? pano.leave(go) : go());
   }
@@ -800,7 +803,7 @@ function flyTo(s: Omit<View, 'map'>, turning: boolean, still: () => boolean, orb
   // second more for each level past that (a dive from the whole region down
   // to a valley, or back out), at most 6.5s.
   const dz = Math.abs(to.zoom - map.getZoom());
-  const duration = reduce || inDirector || arriving ? 0 : Math.min(6500, 2600 + 500 * Math.max(0, dz - 2));
+  const duration = reduce || instant || arriving ? 0 : Math.min(6500, 2600 + 500 * Math.max(0, dz - 2));
   // Off a panorama the view's centre isn't held to the ground (pano.ts):
   // flown down onto it, at its height under the ground's usual
   // exaggeration (which is easing back as it goes), and held there again
@@ -1748,8 +1751,8 @@ function walk(dir: 1 | -1) {
   moving = true;
   addEventListener('scrollend', arrive);
   // Where scrollend isn't told, or the page is already there.
-  arriveTimer = window.setTimeout(arrive, reduce || inDirector ? 60 : 1200);
-  scrollTo({ top: topOf(stops[to]), behavior: reduce || inDirector ? 'instant' : 'smooth' });
+  arriveTimer = window.setTimeout(arrive, reduce || instant ? 60 : 1200);
+  scrollTo({ top: topOf(stops[to]), behavior: reduce || instant ? 'instant' : 'smooth' });
 }
 /** Back or on: along the arc while out on one, else the story. */
 const step = (dir: 1 | -1) => {
@@ -2974,22 +2977,35 @@ if (new URLSearchParams(location.search).has('render')) {
   document.body.classList.add('rendering');
   /** The flight to the step asked for has been and gone. */
   let arrived = true;
-  const started = () => map.once('moveend', () => (arrived = true));
+  /** Its end listened for once it's begun: beginning it stops the move
+   *  before (a card's turn, or a flight not yet down), which says moveend
+   *  too. A step with no flight (the view it's at) is left to the filming to
+   *  see the camera still. */
+  const flown = () => map.once('moveend', () => (arrived = true));
+  let atStep: (() => void) | null = null;
   Object.assign(window, {
     __render: {
       steps: () => cfg.steps.map((s, i) => ({ i, id: s.id, kind: s.kind, node: s.node, map: s.map, years: s.years, orbit: s.orbit, orbitDir: s.orbitDir ?? 1, pano: s.pano?.id ?? null, at: s.at ?? null })),
       /** To step i, as the director's preview goes: straight to its card, the flight from where the camera is. */
       go(i: number) {
         arrived = false;
-        map.off('movestart', started);
+        if (atStep) removeEventListener('story:at', atStep);
         // Already there (the first step, where the page starts): flown
         // to again from the whole region, so it has a way in too.
         if (i === current && !lookPicked) {
           map.jumpTo(map.cameraForBounds(cfg.bounds, { padding: padding(true) }) ?? {});
-          map.once('movestart', started);
-          return fly(i);
+          fly(i);
+          return flown();
         }
-        map.once('movestart', started);
+        // The step is entered (story:at), then flown to in the same task.
+        const onAt = () => {
+          if (current !== i) return;
+          removeEventListener('story:at', onAt);
+          atStep = null;
+          queueMicrotask(flown);
+        };
+        atStep = onAt;
+        addEventListener('story:at', onAt);
         goStep(i);
       },
       state: () => ({
@@ -3022,6 +3038,18 @@ if (new URLSearchParams(location.search).has('render')) {
       frame(quality = 0.92) {
         map.redraw();
         return map.getCanvas().toDataURL('image/jpeg', quality);
+      },
+      /** The map drawn fresh, its canvas to be read in the same task: for the
+       *  director's Export to Mobile (director/film.ts), which draws it straight
+       *  into its video. */
+      canvas() {
+        map.redraw();
+        return map.getCanvas();
+      },
+      /** Drawn at this many pixels to each CSS one, whatever the screen's own:
+       *  the director films at 2, as render-story.mjs does. */
+      ratio(r: number) {
+        map.setPixelRatio(r);
       },
     },
   });
