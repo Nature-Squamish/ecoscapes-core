@@ -6,8 +6,9 @@ import { parse as parseYaml } from 'yaml';
 import { paired } from './paired';
 
 /** What a target is measured by: a layer, and which of its classes count;
- *  how it is read (the share of the area in them, or the share of them that
- *  is protected), and the target it is read against. */
+ *  how it is read (the share of the area in them, the share of them that is
+ *  protected, or the share of another measure's ground that is in them), and
+ *  the target it is read against. */
 export type Measure = {
   layer: string;
   atLeast?: string;
@@ -16,13 +17,15 @@ export type Measure = {
   except?: string[];
   says: string;
   reads: Reads;
+  /** For `reads: within`: the measure whose ground it's read as a share of. */
+  within?: string;
   indicator: string;
   /** The policy target, a percentage; and where it comes from. */
   target?: number;
   targetFrom?: string;
 };
 export type Level = 'low' | 'moderate' | 'high';
-export type Reads = 'share' | 'protected';
+export type Reads = 'share' | 'protected' | 'within';
 /** `unfolded`: the sections, by heading, that don't fold away (the rest are
  *  focus sections, closed until opened). */
 export type Settings = { title: string; pending: string[]; measures: Record<string, Measure>; unfolded: string[] };
@@ -68,7 +71,8 @@ export function readTemplate(text: string) {
     const ways = ['at-least', 'both-at-least', 'classes', 'except'].filter((k) => m?.[k] !== undefined);
     if (typeof m?.layer !== 'string') problems.push({ line: 1, message: `measure ${id}: no layer` });
     else if (ways.length !== 1) problems.push({ line: 1, message: `measure ${id}: wants one of at-least, both-at-least, classes or except` });
-    else if (m.reads !== undefined && !['share', 'protected'].includes(String(m.reads))) problems.push({ line: 1, message: `measure ${id}: reads is share or protected` });
+    else if (m.reads !== undefined && !['share', 'protected', 'within'].includes(String(m.reads))) problems.push({ line: 1, message: `measure ${id}: reads is share, protected or within` });
+    else if ((m.reads === 'within') !== (typeof m.within === 'string')) problems.push({ line: 1, message: `measure ${id}: reads: within goes with within: <another measure>` });
     else if (m.target !== undefined && !(Number(m.target) >= 0 && Number(m.target) <= 100)) problems.push({ line: 1, message: `measure ${id}: target is a percentage, 0 to 100` });
     else if (m['both-at-least'] !== undefined && !LEVELS.includes(String(m['both-at-least']).toLowerCase() as Level))
       problems.push({ line: 1, message: `measure ${id}: both-at-least is low, moderate or high` });
@@ -81,6 +85,7 @@ export function readTemplate(text: string) {
         ...(m.except !== undefined ? { except: (m.except as unknown[]).map(String) } : {}),
         says: String(m.says ?? ''),
         reads: (m.reads ?? 'share') as Reads,
+        ...(typeof m.within === 'string' ? { within: m.within } : {}),
         indicator: String(m.indicator ?? m.says ?? ''),
         ...(m.target !== undefined ? { target: Number(m.target) } : {}),
         ...(m['target-from'] !== undefined ? { targetFrom: String(m['target-from']) } : {}),
@@ -194,6 +199,7 @@ export function checkNames(
   const pending = new Set(s.pending);
   for (const id of s.pending) if (layers.has(id)) out.push({ line: 1, message: `pending: ${id} is built now; take it off the list` });
   for (const [id, m] of Object.entries(s.measures)) {
+    if (m.within !== undefined && (!s.measures[m.within] || m.within === id)) out.push({ line: 1, message: `measure ${id}: within: no other measure ${m.within}` });
     if (pending.has(m.layer)) continue;
     const l = layers.get(m.layer);
     if (!l) out.push({ line: 1, message: `measure ${id}: no layer ${m.layer} (and it isn't pending)` });

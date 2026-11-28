@@ -60,7 +60,9 @@ export type ReportMeasure = {
   classes: number[];
   says: string;
   pending: boolean;
-  reads: 'share' | 'protected';
+  reads: 'share' | 'protected' | 'within';
+  /** For `reads: within`: the measure whose ground it's read as a share of. */
+  within?: string;
   indicator: string;
   target?: number;
   targetFrom?: string;
@@ -187,8 +189,31 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
     }
     return all ? inIt / all : 0;
   }
+  /** How much of another measure's ground (`within`), here or across the
+   *  study area, is in a measure's classes: of the degraded ground, the
+   *  share flagged for restoration. Counted where both layers have data. */
+  async function withinShare(mid: string, of: 'here' | 'whole') {
+    const m = cfg.measures[mid], w = m && m.within ? cfg.measures[m.within] : undefined;
+    if (!m || !w || m.pending || w.pending || !built(m.layer) || !built(w.layer)) return null;
+    const c = await both(m.layer, w.layer, of);
+    const t = table(m.layer), u = table(w.layer);
+    let all = 0, inIt = 0;
+    for (let a = 1; a < 256; a++) {
+      if (t[a] < 0) continue;
+      for (let b = 1; b < 256; b++) {
+        if (!w.classes.includes(u[b])) continue;
+        const ha = c.ha[a * 256 + b];
+        all += ha;
+        if (m.classes.includes(t[a])) inIt += ha;
+      }
+    }
+    return all ? inIt / all : 0;
+  }
   /** A measure as it's read against its target. */
-  const read = (mid: string, of: 'here' | 'whole') => (cfg.measures[mid]?.reads === 'protected' ? protectedShare(mid, of) : share(mid, of));
+  const read = (mid: string, of: 'here' | 'whole') => {
+    const r = cfg.measures[mid]?.reads;
+    return r === 'protected' ? protectedShare(mid, of) : r === 'within' ? withinShare(mid, of) : share(mid, of);
+  };
   const haOf = async (id: string) => {
     const c = await here(id);
     let ha = 0;
