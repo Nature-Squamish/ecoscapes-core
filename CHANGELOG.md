@@ -2,6 +2,11 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.8.1 (2026-11-28)
+
+- **Area reports: how much protected land is the best habitat.** Two new tags for `reports/biodiversity-profile.md`: `{{of-protected M}}` is the share of the area's protected ground that lies in a measure's classes, and `{{region-of-protected M}}` the same across the study area. It's the other way round from `{{protected M}}`, and the one a 30x30 reading needs beside it: protected land counts towards the target whatever it holds. Nature Squamish's T3 section uses it with a new top-class measure (`both-at-least: high`). See the tag list at the foot of the report file.
+- **Fixes.** The report's land cover chart now lists every kind of land cover the area holds, not only those over half a percent, so its shares add up.
+
 ## v2.8.0 (2026-11-27)
 
 - **EcoScapes is open source.** The core is released under the MIT licence, © 2026 Nature Squamish (`LICENSE`). Map data isn't part of it: it belongs to its sources, and each portal's own words, pictures and data stay its own. Nothing for portals to change.
