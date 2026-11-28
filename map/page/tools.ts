@@ -12,7 +12,7 @@ import { measureTool } from '../lib/measure';
 import { config, el, type LngLat } from './setup';
 import { areaClose, measureParam, saveAddress, setMeasureParam, setSmooth, smoothOn } from './colours';
 import { wireMove } from '../../shared/lib/map-tools';
-import { helpSeen, resumeHelp, startHelp } from '../../shared/lib/help-tour';
+import { helpFits, helpSeen, resumeHelp, startHelp } from '../../shared/lib/help-tour';
 import { map } from './address';
 import { setFollowing } from './follow';
 import { search } from './landing';
@@ -164,7 +164,27 @@ const tourSetup = async () => {
 };
 const startTour = () => startHelp('map', config.tourAt, tourSetup);
 document.getElementById('tour-btn')!.addEventListener('click', startTour);
-if (!resumeHelp('map', tourSetup) && !helpSeen('map') && !new URLSearchParams(location.search).has('render')) setTimeout(startTour, 1200);
+// On the landing's search, under its way straight in: the tour instead.
+if (helpFits())
+  document.querySelector('#explore .ex-skip')?.insertAdjacentHTML('afterend', '<button class="ex-skip ex-tour" type="button">or take a tour of the map</button>');
+document.querySelector('#explore .ex-tour')?.addEventListener('click', startTour);
+// A first visit's tour: once the person is on the map itself -- the
+// landing's search put away, and the browser's question about their
+// location answered (or eight seconds gone by).
+if (!resumeHelp('map', tourSetup) && !helpSeen('map') && !new URLSearchParams(location.search).has('render')) {
+  let since = 0;
+  const wait = setInterval(async () => {
+    if (document.getElementById('land-dim')?.dataset.level || document.querySelector('.help-tour')) return void (since = 0);
+    since ||= Date.now();
+    let asking = false;
+    try {
+      asking = (await navigator.permissions?.query({ name: 'geolocation' }))?.state === 'prompt';
+    } catch {}
+    if (asking && Date.now() - since < 8000) return;
+    clearInterval(wait);
+    if (!helpSeen('map')) setTimeout(startTour, 600);
+  }, 500);
+}
 
 // ---- Smooth edges ---------------------------------------------------------
 // Plain version: S rounds off the layers' square pixels, zoomed right in

@@ -1,0 +1,138 @@
+---
+// In short: A catalogue of stories or posts: its title, then each theme as a row of cards that scrolls sideways.
+/** The catalogue (shared/lib/catalogue.ts), in the portal's colours: the
+ *  logo, the title and a few words, then each theme -- its name, a line, and
+ *  its cards in a row that scrolls sideways, with arrows on a computer. Each
+ *  card a picture (its clip playing while it's pointed at), the kind and
+ *  length over its name, a few words, and the way in. */
+import { asset } from '../lib/paths';
+import { LOGO } from '../lib/portal';
+import type { Catalogue } from '../lib/catalogue';
+
+const { cat, go = 'Open' } = Astro.props as { cat: Catalogue; go?: string };
+---
+<div class="cat">
+  <header class="cat-head">
+    <a class="cat-logo" href={asset('/')} aria-label="EcoScapes Home"><img src={LOGO} alt="EcoScapes" width="800" height="184" /></a>
+    <h1>{cat.title}</h1>
+    {cat.lede && <p class="cat-lede" set:html={cat.lede} />}
+  </header>
+
+  {cat.rows.map((r) => (
+    <section class="cat-row" aria-label={r.title}>
+      <div class="cat-row-head">
+        <div>
+          <h2>{r.title}</h2>
+          {r.html && <div class="cat-row-words" set:html={r.html} />}
+        </div>
+        <div class="cat-arrows" aria-hidden="true">
+          <button type="button" class="cat-arrow" data-dir="-1" tabindex="-1">‹</button>
+          <button type="button" class="cat-arrow" data-dir="1" tabindex="-1">›</button>
+        </div>
+      </div>
+      <ul class="cat-strip">
+        {r.items.map((x) => (
+          <li style={`--c:${x.colour}`}>
+            <a class="cat-card" href={x.href}>
+              <span class="cat-pic">
+                {x.image ? <img src={asset(x.image)} alt="" loading="lazy" decoding="async" /> : <span class="cat-plain" aria-hidden="true" />}
+                {x.video && <video data-src={asset(x.video)} muted loop playsinline preload="none" aria-hidden="true" />}
+              </span>
+              <span class="cat-copy">
+                <span class="cat-over">{x.over}</span>
+                <span class="cat-name">{x.name}</span>
+                {x.blurb && <span class="cat-blurb">{x.blurb}</span>}
+                <span class="cat-go">{go}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+  {cat.rows.length === 0 && <p class="cat-lede">Nothing here yet.</p>}
+</div>
+
+<script>
+  // The arrows move a row a card or so at a time; a card's clip plays while
+  // it's pointed at (loaded only then).
+  for (const row of document.querySelectorAll<HTMLElement>('.cat-row')) {
+    const strip = row.querySelector<HTMLElement>('.cat-strip')!;
+    const arrows = row.querySelectorAll<HTMLButtonElement>('.cat-arrow');
+    const update = () => {
+      arrows[0].disabled = strip.scrollLeft < 4;
+      arrows[1].disabled = strip.scrollLeft + strip.clientWidth > strip.scrollWidth - 4;
+      row.classList.toggle('cat-fits', strip.scrollWidth <= strip.clientWidth + 4);
+    };
+    arrows.forEach((b) => b.addEventListener('click', () => strip.scrollBy({ left: Number(b.dataset.dir) * strip.clientWidth * 0.8, behavior: 'smooth' })));
+    strip.addEventListener('scroll', update, { passive: true });
+    addEventListener('resize', update);
+    update();
+  }
+  for (const card of document.querySelectorAll<HTMLElement>('.cat-card')) {
+    const v = card.querySelector('video');
+    if (!v) continue;
+    card.addEventListener('pointerenter', () => {
+      if (!v.src) v.src = v.dataset.src!;
+      v.play().then(() => card.classList.add('playing'), () => {});
+    });
+    card.addEventListener('pointerleave', () => {
+      v.pause();
+      card.classList.remove('playing');
+    });
+  }
+</script>
+
+<style>
+  /* An ordinary page that scrolls, in the portal's own colours and font. */
+  :global(html) { height: auto; overflow: auto; }
+  :global(body) { height: auto; overflow: visible; margin: 0; background: var(--brand-bg); color: var(--brand-ink); font: 400 16px/1.6 var(--brand-font); }
+  .cat { padding: calc(var(--safe-t, 0px) + 28px) 0 calc(var(--safe-b, 0px) + 40px); }
+  .cat-head { max-width: 72rem; margin: 0 auto 8px; padding: 0 24px; }
+  .cat-logo img { display: block; width: 170px; height: auto; }
+  h1 { margin: 40px 0 10px; font-size: clamp(38px, 6vw, 58px); font-weight: 800; line-height: 1.05; color: #fff; }
+  .cat-lede { margin: 0 0 12px; max-width: 42rem; color: var(--brand-ink-dim, #c3ced6); font-size: 17px; }
+
+  .cat-row { max-width: 72rem; margin: 36px auto 0; }
+  .cat-row-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 0 24px 12px; }
+  .cat-row h2 { margin: 0; font-size: 24px; font-weight: 800; color: #fff; }
+  .cat-row-words :global(p) { margin: 4px 0 0; max-width: 40rem; color: var(--brand-ink-dim, #c3ced6); font-size: 15px; }
+  .cat-arrows { display: flex; gap: 8px; flex: none; }
+  .cat-arrow {
+    width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--brand-line, rgba(255, 255, 255, 0.2));
+    background: var(--brand-raised, rgba(255, 255, 255, 0.06)); color: var(--brand-ink); font-size: 22px; line-height: 1; cursor: pointer;
+  }
+  .cat-arrow:hover:not(:disabled) { border-color: var(--brand-accent, #fdd205); color: var(--brand-accent, #fdd205); }
+  .cat-arrow:disabled { opacity: 0.3; cursor: default; }
+  .cat-fits .cat-arrows { visibility: hidden; }
+  @media (hover: none) { .cat-arrows { display: none; } }
+
+  /* The row: cards side by side, scrolling sideways, each settling at the
+     left edge; the first lined up with the headings above. */
+  .cat-strip {
+    list-style: none; margin: 0; padding: 4px 24px 18px; display: grid; grid-auto-flow: column; grid-auto-columns: min(300px, 78vw); gap: 16px;
+    overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 24px; scrollbar-width: thin; overscroll-behavior-x: contain;
+  }
+  .cat-strip li { display: flex; scroll-snap-align: start; }
+  .cat-card {
+    flex: 1; display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; text-decoration: none; color: var(--brand-ink);
+    background: var(--brand-raised, rgba(255, 255, 255, 0.05)); border: 1px solid var(--brand-line, rgba(255, 255, 255, 0.12));
+    border-top: 3px solid var(--c); transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .cat-card:hover, .cat-card:focus-visible { transform: translateY(-3px); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35); }
+  .cat-card:focus { outline: none; }
+  .cat-card:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+  .cat-pic { position: relative; display: block; aspect-ratio: 16 / 10; background: #0b1620; overflow: hidden; }
+  .cat-pic img, .cat-pic video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .cat-pic video { opacity: 0; transition: opacity 0.3s; }
+  .cat-card.playing .cat-pic video { opacity: 1; }
+  /* No picture: the card's colour, softly. */
+  .cat-plain { position: absolute; inset: 0; background: radial-gradient(120% 90% at 20% 10%, color-mix(in srgb, var(--c) 55%, transparent), transparent 70%), linear-gradient(160deg, #10202c, #0b1620); }
+  .cat-copy { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px 18px; flex: 1; }
+  .cat-over { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c); }
+  .cat-name { font-size: 19px; font-weight: 800; line-height: 1.25; color: #fff; }
+  .cat-blurb { font-size: 14px; line-height: 1.55; color: var(--brand-ink-dim, #c3ced6); display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .cat-go { margin-top: auto; padding-top: 6px; font-size: 14px; font-weight: 700; color: var(--c); }
+  .cat-go::after { content: ' →'; }
+  @media (prefers-reduced-motion: reduce) { .cat-card { transition: none; } .cat-card:hover { transform: none; } }
+</style>

@@ -116,8 +116,9 @@ export function wordsInPlace(cfg: { steps: object[]; looks: unknown; told: Recor
 
 /** The draft drawn into the page: its part titles and cards in place of the
  *  page's (the closing one kept), its rail map, and the config the page's
- *  script reads, with every layer the page has to hand. What Home has from
- *  the ontology (arcs, the graph's side paths, tags, Learn more) is left out.
+ *  script reads, with every layer the page has to hand. Story arcs come
+ *  through where the page has the ontology's; its tags and Learn more are
+ *  left out.
  *  Problems with the story, the maps included, go to the director. */
 export function applyDraft(story: HTMLElement, schemes: string[]) {
   const draft = readDraft();
@@ -130,7 +131,16 @@ export function applyDraft(story: HTMLElement, schemes: string[]) {
   if (!steps.length) return;
   const beats = story.querySelector('.steps')!;
   beats.querySelectorAll('.beat:not(.outro)').forEach((b) => b.remove());
-  beats.insertAdjacentHTML('afterbegin', renderBeats(m));
+  // Story arcs, where the page has the ontology's (a portal with one): each
+  // card with a concept's number shows Explore Its Arc, as the page will.
+  const arcs: Record<string, { vulnerable_to: string[]; buffered_by: string[]; reinforces: string[] }> = cfg.arcs ?? {};
+  const arcStops = (node: string) => {
+    const a = arcs[node];
+    if (!a) return 0;
+    const n = a.vulnerable_to.filter((x) => x !== node).length + new Set([...a.buffered_by, ...a.reinforces].filter((x) => x !== node)).size;
+    return n ? n + 2 : 0;
+  };
+  beats.insertAdjacentHTML('afterbegin', renderBeats(m, Object.keys(arcs).length ? { arcStops, connections: true } : {}));
   const outro = beats.querySelector<HTMLElement>('.outro')!;
   outro.dataset.i = String(steps.length);
   // Any story but Home's ends as a story's own page does (HomePage.astro).
@@ -141,10 +151,13 @@ export function applyDraft(story: HTMLElement, schemes: string[]) {
       `<div class="outro-actions"><a class="button gold" href="${esc(map)}">Open the Map</a><a class="button blue" href="#${esc(steps[0].id)}">Back to the Start</a></div>`;
   }
   document.querySelector('.track')!.innerHTML = renderRail(m);
-  // Each card as its own side path (a closer look's heading names its section's).
-  const told: Record<string, ShownView & { name: string; html: string; anchor: string }> = {};
+  // Each card as its own side path (a closer look's heading names its
+  // section's); a concept the draft has no card for, as the page told it.
+  const drafted: Record<string, ShownView & { name: string; html: string; anchor: string }> = {};
   steps.forEach((s, i) => {
-    if (s.kind !== 'stop') told[s.node] ??= { name: s.name, html: paras(s.text), ...viewOf(conf.steps, i), anchor: s.id };
+    if (s.kind !== 'stop') drafted[s.node] ??= { name: s.name, html: paras(s.text), ...viewOf(conf.steps, i), anchor: s.id };
   });
-  story.dataset.config = JSON.stringify({ ...cfg, ...conf, told, anchorOf: Object.fromEntries(steps.map((s) => [s.node, s.id])), arcs: {} });
+  const told = { ...(Object.keys(arcs).length ? cfg.told : {}), ...drafted };
+  const anchorOf = { ...(Object.keys(arcs).length ? cfg.anchorOf : {}), ...Object.fromEntries(steps.filter((s) => s.kind !== 'stop').map((s) => [s.node, s.id])) };
+  story.dataset.config = JSON.stringify({ ...cfg, ...conf, told, anchorOf, arcs });
 }

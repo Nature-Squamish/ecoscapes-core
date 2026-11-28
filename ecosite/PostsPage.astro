@@ -9,42 +9,35 @@ import ScreenNudge from '../shared/components/ScreenNudge.astro';
 import { asset } from '../shared/lib/paths';
 import { firstPage, LOGO, moduleHref, on } from '../shared/lib/portal';
 import './story-theme.css';
+import Catalogue from '../shared/components/Catalogue.astro';
+import { readCatalogue, type CatalogueItem } from '../shared/lib/catalogue';
 
 // This page, not a location, is the PWA start_url: an installed app has exactly
 // one, and a single post's page would be the wrong home for someone who scans a
 // second post somewhere else.
 const locations = (await livePosts()).sort((a, b) => a.data.title.localeCompare(b.data.title));
-/** Each card edged as a story's parts are (shared/story/render.ts), in turn. */
+/** Each card edged as a story's parts are (shared/story/render.ts), in turn;
+ *  in the themes <portal>/ecosite.md gives them (shared/lib/catalogue.ts),
+ *  else every post in one row. */
 const EDGES = ['#FDD205', '#8FAD3D', '#8AC3C7'];
+const items: CatalogueItem[] = locations.map((loc, i) => ({
+  key: loc.id,
+  href: moduleHref('ecosite', `${loc.id}/`),
+  name: loc.data.title,
+  blurb: loc.data.intro ?? '',
+  over: loc.data.place ?? 'Field site',
+  image: loc.data.pano.card ?? loc.data.pano.src,
+  colour: EDGES[i % EDGES.length],
+}));
+const cat = readCatalogue('ecosite.md', items, {
+  title: 'Posts',
+  lede: 'Every post carries a QR code. Scan it and you get the view from where you are standing, the same ground seen from orbit since 1984, and a way to add your own photograph to the record.',
+  row: 'Every post',
+});
 ---
 <Shell title="Posts · EcoScapes" bodyClass="like-story">
   <main class="posts">
-    <header>
-      <a class="logo" href={asset('/')} aria-label="EcoScapes Home"><img src={LOGO} alt="EcoScapes" width="800" height="184" /></a>
-      <p class="eyebrow">Sea-to-Sky · Howe Sound Biosphere Region</p>
-      <h1>Posts</h1>
-      <p class="lede">
-        Every post carries a QR code. Scan it and you get the view from where you
-        are standing, the same ground seen from orbit since 1984, and a way to add
-        your own photograph to the record.
-      </p>
-    </header>
-
-    <ul class="list">
-      {locations.map((loc, i) => (
-        <li style={`--c:${EDGES[i % EDGES.length]}`}>
-          <a class="card" href={moduleHref('ecosite', `${loc.id}/`)}>
-            <img src={asset(loc.data.pano.card ?? loc.data.pano.src)} alt="" loading="lazy" decoding="async" />
-            <div class="card-copy">
-              <span class="over">{loc.data.place}</span>
-              <h2>{loc.data.title}</h2>
-              <p class="card-note">{loc.data.intro}</p>
-              <span class="go">Open the post</span>
-            </div>
-          </a>
-        </li>
-      ))}
-    </ul>
+    <Catalogue cat={cat} go="Open the post" />
 
     <p class="install" id="install" hidden>
       Add this to your home screen and it opens full-screen, and keeps working
@@ -72,7 +65,8 @@ const EDGES = ['#FDD205', '#8FAD3D', '#8AC3C7'];
   :global(html) { height: auto; overflow: auto; }
   :global(body) { height: auto; overflow: visible; }
   :global(body) { font-size: 16px; line-height: 1.65; }
-  .posts { max-width: 60rem; margin: 0 auto; padding: calc(var(--safe-t) + 28px) 16px calc(var(--safe-b) + 56px); }
+  .posts { padding-bottom: calc(var(--safe-b) + 56px); }
+  .posts > :not(.cat) { max-width: 72rem; margin-left: auto; margin-right: auto; padding-left: 24px; padding-right: 24px; box-sizing: border-box; }
   .logo img { display: block; width: 170px; height: auto; }
   header .eyebrow { margin-top: 44px; }
   h1 { margin: 6px 0 10px; font-size: clamp(40px, 7vw, 60px); line-height: 1; color: #fff; }

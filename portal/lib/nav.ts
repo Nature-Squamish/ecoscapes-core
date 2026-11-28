@@ -1,5 +1,5 @@
 // In short: Swaps the WordPress header's Biodiversity and Connectivity menus for the
-// story's three acts (Landscapes, Biology, Connectivity), each opening onto its
+// story's three acts (Landscapes, Biodiversity, Connectivity), each opening onto its
 // chapters, folds Learning into Resources, drops Share, hides the search, points the
 // map portal's link at the Map, and adds the Map to the phone menu. Until WordPress has the same menus.
 
@@ -7,7 +7,7 @@
 export type Section = { name: string; href: string; topics: { name: string; href: string }[] };
 
 /** The acts' short names, in the story's order: the header's menus. */
-export const SHORT = ['Landscapes', 'Biology', 'Connectivity'];
+export const SHORT = ['Landscapes', 'Biodiversity', 'Connectivity'];
 
 /** One top-level menu with a dropdown, as WordPress writes it: from its <li> to
  *  the </li> after its sub-menu (sub-menus go only one deep). */

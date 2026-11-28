@@ -107,10 +107,13 @@ const arcFromGraph = (node: string) => {
   closeOverlay();
   startDetour(node);
 };
-const intro = new Graph(document.getElementById('graph-intro')!, cfg.nodes, cfg.arcs, { open: goTo, arc: arcFromGraph, card: document.getElementById('card-intro')! });
+// The network on Home's second screen, unless the portal has its big ideas
+// there instead (home-concepts.md).
+const introEl = document.getElementById('graph-intro');
+const intro = introEl ? new Graph(introEl, cfg.nodes, cfg.arcs, { open: goTo, arc: arcFromGraph, card: document.getElementById('card-intro')! }) : null;
 const big = new Graph(document.getElementById('graph-overlay')!, cfg.nodes, cfg.arcs, { open: goTo, arc: arcFromGraph, card: document.getElementById('card-overlay')! });
-new IntersectionObserver(([e]) => intro.run(e.isIntersecting)).observe(document.getElementById('connect')!);
-document.querySelectorAll<HTMLButtonElement>('[data-try]').forEach((b) => b.addEventListener('click', () => intro.choose(b.dataset.try!)));
+if (intro) new IntersectionObserver(([e]) => intro.run(e.isIntersecting)).observe(document.getElementById('connect')!);
+document.querySelectorAll<HTMLButtonElement>('[data-try]').forEach((b) => b.addEventListener('click', () => intro?.choose(b.dataset.try!)));
 
 const overlay = document.getElementById('overlay')!;
 let opener: HTMLElement | null = null;
@@ -797,7 +800,7 @@ function flyTo(s: Omit<View, 'map'>, turning: boolean, still: () => boolean, orb
   // second more for each level past that (a dive from the whole region down
   // to a valley, or back out), at most 6.5s.
   const dz = Math.abs(to.zoom - map.getZoom());
-  const duration = reduce || inDirector ? 0 : Math.min(6500, 2600 + 500 * Math.max(0, dz - 2));
+  const duration = reduce || inDirector || arriving ? 0 : Math.min(6500, 2600 + 500 * Math.max(0, dz - 2));
   // Off a panorama the view's centre isn't held to the ground (pano.ts):
   // flown down onto it, at its height under the ground's usual
   // exaggeration (which is easing back as it goes), and held there again
@@ -1604,8 +1607,37 @@ const markAddress = (el: HTMLElement | null) => {
   const want = el?.id ? `#${el.id}` : '';
   if (location.hash !== want) history.replaceState(history.state, '', `${location.pathname}${location.search}${want}`);
 };
+// Opened at a card's own address (/#s-...): straight there, once the page
+// has settled, with no stop at every card on the way -- the browser's own
+// jump lands on card after card as the page above it settles, and each one
+// would fly its map and fetch its layers. The cards it passes meanwhile
+// are let be.
+const jumpTo = (() => {
+  const el = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+  return el?.classList.contains('beat') && el.dataset.i ? el : null;
+})();
+let jumping = !!jumpTo;
+/** The map's first flight, to the card the address names: no flight. */
+let arriving = false;
+if (jumpTo) {
+  history.scrollRestoration = 'manual';
+  void (async () => {
+    await document.fonts?.ready;
+    // Laid out (two frames), or, in a tab not showing, a moment.
+    await Promise.race([new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), new Promise((r) => setTimeout(r, 400))]);
+    scrollTo({ top: jumpTo.getBoundingClientRect().top + scrollY, behavior: 'instant' });
+    await new Promise((r) => setTimeout(r, 60));
+    jumping = false;
+    arriving = true;
+    jumpTo.classList.add('seen');
+    enter(Number(jumpTo.dataset.i));
+    // Its flight may start a moment later (the cards swap first).
+    setTimeout(() => (arriving = false), 1500);
+  })();
+}
 const io = new IntersectionObserver(
   (entries) => {
+    if (jumping) return;
     for (const e of entries) {
       if (!e.isIntersecting) continue;
       e.target.classList.add('seen');

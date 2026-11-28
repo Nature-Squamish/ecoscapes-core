@@ -21,7 +21,10 @@ below (`layers.json`, `home.md`) is in that folder.
 | The area report | `<portal>/reports/biodiversity-profile.md` | `/ecoprofile/` (Area, then Make the report, on the Map) | By hand (the guide is at its foot) |
 | Other stories | `<portal>/ecotour/<name>.md` | Each its own page, `/ecotour/<name>/` | In the Story Director, then a pull request |
 | The flagship story (optional) | `<portal>/ecotour/home.md` | `/`, in a portal without its own `home.md` (else the Map is there), and `/ecotour/home/` | As any other story |
-| Map connections | `<portal>/connections.json` | Map (the web, and short names in the search) | By hand |
+| Map connections | `<portal>/connections.json` | Map (the web, and short names in the search) | Its links: `npm run ontology`, from the workbook's Connections sheet, where it has one; its names and starts, by hand |
+| Home's big ideas (optional) | `<portal>/home-concepts.md` | Home's second screen, in place of the network of concepts | By hand |
+| The stories page (optional) | `<portal>/ecotour.md` | `/ecotour/`: its themes, a row of stories each | By hand |
+| The posts page (optional) | `<portal>/ecosite.md` | `/ecosite/`: its themes, a row of posts each | By hand |
 | Sandbox (i) text | `<portal>/layer-descriptions.md` | Data Sandbox | By hand |
 | Study area and "you are here" words | `<portal>/portal.md` | Map, Sandbox, `layer.py` | By hand |
 | Field posts | `<portal>/ecosite/<slug>.md` and `<portal>/media/<slug>/` | Explore | By hand ([SITES.md](SITES.md)) |
@@ -37,7 +40,12 @@ Run everything from the repo root. You'll need `brew install gdal pmtiles` and
 1. Put the workbook and the documentation in `<portal>/ontology/`, and name
    them in `portal.md` under `ontology:`.
 2. `npm run ontology`. It writes `ontology/ontology.json` and `themes.json`, and
-   checks every layer's concept.
+   checks every layer's concept. Where the workbook has a Connections sheet
+   (each concept's "Vulnerable to", "Adaptive Capacity" and "Related
+   Concepts"), it also writes `connections.json`'s links: each layer linked to
+   the layers of those concepts (a concept no layer has stands for up to three
+   of its sub-concepts' layers), under the linked layer's role. Its names and
+   starts are kept as written.
 3. `npm run build`. If a card in `home.md` names a concept (`{#1.1.2}`) or a
    heading that's gone, the build stops and names the line: fix the number, or
    add a `doc: <heading>` line under the card.
@@ -381,6 +389,37 @@ becomes the **presenter's notes**. Move the slides to the projector and press
 Write a `present:` line for any card whose title alone doesn't say enough
 (in the Story Director: Text, **Presentation text**). A card without one
 shows its title, and its text is still in the notes.
+
+### `<portal>/ecotour.md` and `<portal>/ecosite.md`
+
+The stories page (`/ecotour/`) and the posts page (`/ecosite/`): a `#` title
+and a line or two, then a `##` heading for each theme, a line about it if
+wanted, and its stories (or posts) by their address or file name, one to a
+line starting `- `. Each theme is a row of cards that scrolls sideways. A
+story can be in more than one theme, and the file can name one with
+`listed: no`. One it names that isn't there stops the build. Without the
+file, every listed story (every post) is in one row.
+
+```markdown
+# Stories
+Each story walks you through part of the landscape.
+
+## Start here
+The big picture.
+- /ecotour/agm-2026/
+- wildlife-corridors
+```
+
+A card's picture is the story's first photo, else a poster of its phone clips
+(`npm run render:story`), whose clip plays while the card is pointed at;
+else its colour.
+
+### `<portal>/home-concepts.md`
+
+Home's big ideas, on the screen after its opening, in place of the network of
+concepts: a `#` title and a line or two, then a `##` heading for each idea
+with its words, `go:` the part of the story it opens (its heading's words, or
+`#s-...`) and `colour:` as a part's. Without it, the network shows.
 
 ### `<portal>/connections.json`
 

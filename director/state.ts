@@ -16,6 +16,9 @@ export type Config = {
   template: string;
   /** The template as a Google Doc, to make a copy of. */
   templateDoc: string;
+  /** The ontology's story arcs, in a portal with one: each concept's name,
+   *  and what threatens it and what protects it, by concept id. */
+  arcs?: { names: Record<string, string>; press: Record<string, string[]>; help: Record<string, string[]> };
 };
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);

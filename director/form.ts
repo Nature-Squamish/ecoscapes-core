@@ -33,6 +33,8 @@ export type FormCtx = {
   send(m: object): void;
   duplicate(c: B.Card): void;
   remove(c: B.Card): void;
+  /** To another card of the story, by its place. */
+  go(n: number): void;
 };
 
 const ICON = (d: string) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -45,6 +47,7 @@ const HELP = {
   view: 'This is where the camera sits for this card: which place, how close, how tilted and which way it faces.\nThe easiest way to set it is Frame it. Move the map to where you want it, then press Use this view.',
   place: 'Show readers exactly where this closer look is, either with a pin on one spot or an area drawn around it. You can add a label too.',
   area: 'Outline a place on the map for this card, like a park, a watershed or a boundary. You can add a label too.',
+  arc: 'What the ontology says threatens this card’s concept, and what protects it: the stops of its story arc, which readers follow with Explore Its Arc. Each one this story has a card for is a link to it. They come from the ontology, so they’re changed there, not here.',
   more: 'The things you’ll only need now and then: a chart of the map’s numbers, a slow turn of the map, how photos show, and hiding a card.',
 };
 const COPY = ICON('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>');
@@ -156,7 +159,34 @@ export function createForm(el: HTMLElement, x: FormCtx) {
   const sec = (id: string, title: string, help: string, body: string, o: { sum?: string; open?: boolean } = {}) =>
     `<details class="f-sec" data-sec="${id}"${(one ? id === openNow : o.open || !shut.has(id)) ? ' open' : ''}><summary>${title}${tip(help)}${o.sum ? `<span class="sum">${o.sum}</span>` : ''}</summary>${body}</details>`;
   /** The sections a card has. */
-  const secsOf = (c: B.Card) => ['words', 'map', ...(c.kind === 'pinned' ? [] : ['view']), ...(c.kind === 'look' || c.kind === 'pinned' ? ['place'] : c.kind === 'part' ? [] : ['area']), 'more'];
+  const secsOf = (c: B.Card) => ['words', 'map', ...(c.kind === 'pinned' ? [] : ['view']), ...(c.kind === 'look' || c.kind === 'pinned' ? ['place'] : c.kind === 'part' ? [] : ['area']), ...(arcOf(c) ? ['arc'] : []), 'more'];
+  /** A card's concept, from its heading's number ({#1.1.2}). */
+  const conceptOf = (c: B.Card) => c.num?.match(/\{#([^}]+)\}/)?.[1] ?? null;
+  /** Its story arc: the ontology's threats and protections for its concept. */
+  const arcOf = (c: B.Card) => {
+    const id = conceptOf(c), a = x.cfg.arcs;
+    if (!id || !a || (c.kind !== 'chapter' && c.kind !== 'section')) return null;
+    const press = a.press[id] ?? [], help = a.help[id] ?? [];
+    return press.length + help.length ? { id, press, help } : null;
+  };
+  /** The Story arc section: each stop, a link to its card where this story has one. */
+  function arcSec(c: B.Card) {
+    const arc = arcOf(c);
+    if (!arc) return '';
+    const cards = x.cards();
+    const stop = (id: string) => {
+      const n = cards.findIndex((k) => conceptOf(k) === id);
+      const name = esc(x.cfg.arcs!.names[id] ?? id);
+      return n >= 0
+        ? `<li><button type="button" class="link" data-act="arc-go" data-n="${n}" title="To its card: “${esc(cards[n].name)}”">${name}</button></li>`
+        : `<li class="dim" title="This story has no card for it: readers see its parent's">${name}</li>`;
+    };
+    const list = (title: string, kind: string, ids: string[]) =>
+      ids.length ? `<p class="arc-h ${kind}">${title} <b>${ids.length}</b></p><ul class="arc-list ${kind}">${ids.map(stop).join('')}</ul>` : '';
+    return sec('arc', 'Story arc', HELP.arc,
+      list('Threatened by', 'press', arc.press) + list('Protected by', 'help', arc.help),
+      { sum: `${arc.press.length} threats, ${arc.help.length} protections` });
+  }
   /** Which text the Text section shows: the card's own, or its line for Present mode (remembered). */
   const TEXT_AS = 'ecoscapes-director-text-as';
   let textAs = store.get<'main' | 'present'>(TEXT_AS, 'main');
@@ -358,7 +388,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     if (!c) return void (el.innerHTML = '<p class="empty">Pick a card on the left, or add one.</p>');
     const top = el.scrollTop;
     openNow = !openOne || secsOf(c).includes(openOne) ? openOne : 'words';
-    el.innerHTML = head(c) + `<div class="f-title-row"><input type="text" class="f-title" data-f="name" value="${esc(c.name)}" aria-label="Its title" spellcheck="true" /></div>` + notes(c) + words(c) + mapSec(c) + viewSec(c) + placeSec(c) + moreSec(c) +
+    el.innerHTML = head(c) + `<div class="f-title-row"><input type="text" class="f-title" data-f="name" value="${esc(c.name)}" aria-label="Its title" spellcheck="true" /></div>` + notes(c) + words(c) + mapSec(c) + viewSec(c) + placeSec(c) + arcSec(c) + moreSec(c) +
       `<label class="switch one-open"><input type="checkbox" data-pref="one"${one ? ' checked' : ''} /> One section open at a time</label>`;
     el.scrollTop = top;
   }
@@ -523,6 +553,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     if (!b || !act || !c) return;
     const lines = x.lines(), k = kOf(b), ls = layersOf(c);
     if (act === 'dup') return x.duplicate(c);
+    if (act === 'arc-go') return x.go(Number(b!.dataset.n));
     if (act === 'text-main' || act === 'text-present') {
       textAs = act === 'text-main' ? 'main' : 'present';
       store.set(TEXT_AS, textAs);

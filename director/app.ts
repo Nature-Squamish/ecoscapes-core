@@ -193,6 +193,7 @@ const form = createForm($('form'), {
   frame: (c) => frame(c),
   show: (c) => stage.go(stepAt(stepLine(cards, c))),
   send: (m) => stage.send(m),
+  go: (n) => cards[n] && pickAt(cards[n].head, true),
   duplicate(c) {
     const { change, head } = B.duplicateCard(editor.lines(), c);
     apply(change);

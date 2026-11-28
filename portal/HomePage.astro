@@ -18,7 +18,8 @@ import bodyClass from '@portal/header/wp-body-class.txt?raw';
 import '@portal/header/wp-nav.css';
 import { readOntology, readStory, STORY_FILE, type Step } from './lib/story';
 import { HAS_HOME, SEARCHABLE } from '../shared/lib/portal';
-import { LOGO, moduleHref, on, OWN_LOGO, TOUR_DEMO } from '../shared/lib/portal';
+import { LOGO, moduleHref, on, OWN_LOGO, portalHas, portalText, TOUR_DEMO } from '../shared/lib/portal';
+import { inline, paras as mdParas, partColour, slug as slugOf } from '../shared/story/parse';
 import { mapStack } from '../shared/story/map-stack';
 import { sectionNav } from './lib/nav';
 import { AWAY, renderBeats, renderRail, storyModel, type Extras } from '../shared/story/render';
@@ -265,6 +266,29 @@ const extras: Extras = own ? {} : {
 /** Home on a phone: its story's cards as filmed for phones (npm run
  *  render:story -- home), one to a screen, in place of everything else. */
 const phoneCards = !own && !preview ? storyCards('home').cards : null;
+/** Home's big ideas (<portal>/home-concepts.md), in place of the network of
+ *  concepts: a title and a line or two, then a card for each idea under its
+ *  own ## heading, its words and, on a go: line, the card of the story it
+ *  opens (#s-..., or a heading's words; left out, the story's start), with
+ *  colour: as a part's. Left out, the network shows. */
+type Concept = { title: string; html: string; href: string; colour: string };
+const conceptsOf = (text: string) => {
+  const [head, ...blocks] = text.replace(/<!--[\s\S]*?-->/g, '').split(/^## /m);
+  const lines = head.trim().split('\n');
+  const title = (lines.find((l) => l.startsWith('# ')) ?? '# ').slice(2).trim();
+  const lead = mdParas(lines.filter((l) => !l.startsWith('# ')).join('\n').trim().split(/\n\s*\n/).filter(Boolean).map(inline));
+  const colours = ['#FDD205', '#8FAD3D', '#8AC3C7'];
+  const cards: Concept[] = blocks.map((b, i) => {
+    const [name, ...rest] = b.split('\n');
+    const go = rest.find((l) => /^go:/.test(l))?.slice(3).trim();
+    const colour = rest.find((l) => /^colour:/.test(l))?.slice(7).trim();
+    const body = rest.filter((l) => !/^(go|colour):/.test(l)).join('\n').trim();
+    const id = go?.startsWith('#') ? go.slice(1) : go ? `s-${slugOf(go)}` : steps[0]?.id;
+    return { title: name.trim(), html: mdParas(body.split(/\n\s*\n/).filter(Boolean).map(inline)), href: `#${steps.some((x) => x.id === id) ? id : steps[0]?.id}`, colour: (colour && partColour(colour)) || colours[i % 3] };
+  });
+  return { title, lead, cards };
+};
+const concepts = !own && !preview && portalHas('home-concepts.md') ? conceptsOf(portalText('home-concepts.md')) : null;
 const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The human footprint'], ['3.1.2', 'Wildlife corridors']].filter(([id]) => byId.has(id));
 ---
 <Shell
@@ -351,6 +375,24 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
     <!-- One card in the middle, as How we Present the Story is: the words on
          the left, the network beside them; a dot clicked, its card beside
          it, the two kept in the middle together. -->
+    {concepts ? (
+    <div class="concepts">
+      <div class="concepts-head">
+        <h2 id="connect-title">{concepts.title}</h2>
+        <Fragment set:html={concepts.lead} />
+      </div>
+      <div class="concept-cards">
+        {concepts.cards.map((c) => (
+          <article class="home-card concept-card" style={`--c:${c.colour}`}>
+            <h3>{c.title}</h3>
+            <Fragment set:html={c.html} />
+            <a class="concept-go" href={c.href}>Start here</a>
+          </article>
+        ))}
+      </div>
+      <a class="button gold" href={`#${steps[0].id}`}>Start the Story</a>
+    </div>
+    ) : (
     <div class="connect-row">
     <div class="connect-in home-card">
     <!-- The words are the site's own (its home page), and its way of saying so. -->
@@ -371,6 +413,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
     </div>
     <aside class="node-card" id="card-intro" hidden></aside>
     </div>
+    )}
   </section>
 
   <!-- Present mode (shared/story/present.ts): the emblem, top right, as on /map. -->

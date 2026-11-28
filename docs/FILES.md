@@ -72,12 +72,12 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `portal/StoriesPage.astro` | The list of stories, a card each: /ecotour/. |
 | `portal/lib/docs.ts` | Reads the EcoScapes documentation (the markdown file in the project root) into the levels the home page shows: sections, their topics, each topic's parts, and the data layers under each part. |
 | `portal/lib/graph.ts` | The ontology as a living constellation: every concept a dot, laid out as a radial tree (the root in the middle, the three acts round it, their parts further out), drifting gently. |
-| `portal/lib/nav.ts` | Swaps the WordPress header's Biodiversity and Connectivity menus for the story's three acts (Landscapes, Biology, Connectivity), each opening onto its chapters, folds Learning into Resources, drops Share, hides the search, points the map portal's link at the Map, and adds the Map to the phone menu. |
+| `portal/lib/nav.ts` | Swaps the WordPress header's Biodiversity and Connectivity menus for the story's three acts (Landscapes, Biodiversity, Connectivity), each opening onto its chapters, folds Learning into Resources, drops Share, hides the search, points the map portal's link at the Map, and adds the Map to the phone menu. |
 | `portal/lib/story.ts` | Reads the story (&lt;portal>/home.md) and the portal's ontology (&lt;portal>/ontology/ontology.json) into the steps the home page scrolls through: acts, chapters, sections and stops, each tied to a concept in the ontology and given the documentation's words. |
 | `portal/presenter-time.ts` | The presenter notes' clock (portal/PresenterPage.astro): the talk's length shared between its cards, counting down for the talk and for the card showing (past zero, how far over), whether you're ahead or behind, and its plan (▾): the talk's length, and a row a card, its time to change and its name to go to. |
 | `portal/presenter.ts` | The presenter notes window's script (portal/PresenterPage.astro): hears what the story page in Present mode is showing and shows its words and what's next; sends back and on; and runs the clock (portal/presenter-time.ts). |
 | `portal/story-page.ts` | Everything a story page does in the browser: its map, the cards and the bar, the overview, charts, closer looks, arcs and the tour. |
-| `portal/tools/extract-ontology.py` | Reads the portal's ontology workbook (.xlsx) into &lt;portal>/ontology/ontology.json, the nodes and links the home page's graph draws. |
+| `portal/tools/extract-ontology.py` | Reads the portal's ontology workbook (.xlsx) into &lt;portal>/ontology/ontology.json, the nodes and links the home page's graph draws, and the Map's links between layers into &lt;portal>/connections.json (below). |
 | `portal/tools/extract-wp-nav.py` | lifts the WordPress site's header (logo and both menus) out of a saved copy of its home page, with just the Astra theme rules that style it, so /home/ can wear the same nav. |
 
 ## The Story Director (`director/`)
@@ -143,6 +143,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/brand/brand.mjs` | A portal's own look: the colours and font its pages wear, from the `brand:` block of &lt;portal>/portal.md. |
 | `shared/brand/defaults.mjs` | EcoScapes's own look: every colour and the font a portal's brand can set (shared/brand/brand.mjs), and what one that sets none wears. |
 | `shared/components/AnimalButton.astro` | The tall button in the corner that opens an animal's page. |
+| `shared/components/Catalogue.astro` | A catalogue of stories or posts: its title, then each theme as a row of cards that scrolls sideways. |
 | `shared/components/PhoneGate.astro` | What a phone sees instead of a desktop-only page: what it is, and a way to email yourself the link. |
 | `shared/components/ScreenNudge.astro` | A popup pointing someone to the part of the site made for their screen: /stories on a phone sends them to /posts, /posts on a computer suggests /stories. |
 | `shared/components/SiteFooter.astro` | The foot of the pages that scroll (Stories, the posts list, Bugs): whose portal it is, how to reach them, the licence line, and EcoScapes's own line, which is the same in every portal. |
@@ -151,6 +152,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/layouts/Shell.astro` | The frame every page sits in: the head of the page, fonts, install-as-app tags and the shared styles. |
 | `shared/lib/area-count.ts` | Works out how much ground each of a layer's values covers inside an area -- the whole study area, what's on screen, a shape someone drew -- in hectares, for the story's charts and the area reports. |
 | `shared/lib/brand-colour.ts` | A brand colour as the page has it (--brand-&lt;name>, set on &lt;html> by Shell from &lt;portal>/portal.md), for what CSS can't reach: a canvas, a map layer's paint. |
+| `shared/lib/catalogue.ts` | The catalogue of stories or posts (/ecotour/, /ecosite/): themes, each a row of cards, from a file in the portal. |
 | `shared/lib/compass.ts` | Reads the phone's compass. iPhone and Android do it differently, so this smooths that over. |
 | `shared/lib/grey.ts` | Reads a map file's picture back as the values it holds, a byte a pixel, and checks they're the values that were built. |
 | `shared/lib/help-stops.mjs` | The help tours' stops, for stories and /map: what each part of the screen is, and where. |
@@ -250,6 +252,7 @@ In a portal's own repo, `<portal>/`. From `shared/portal-files.json`.
 | `ontology/ontology.json` | connections | The ontology the roles and Home's graph come from, written by `portal/tools/extract-ontology.py` |
 | `ontology/` | connections | The ontology workbook (SCM-EcoScapes-Ontology_*.xlsx) and the documentation (EcoScapes-documentation-v*.md) it is read from |
 | `home.md` | home | Home's story. Without it there's no Home, and the portal's first page is its tour called home (ecotour/home.md), or the map |
+| `home-concepts.md` | home | Home's big ideas, in place of the network of concepts on its second screen: a # title and a line or two, then a ## heading per idea with its words (go: the story card it opens, colour: as a part's). Left out, the network shows |
 | `header/wp-nav.html` | home | The WordPress site's header, written by `portal/tools/extract-wp-nav.py` (Nature Squamish only) |
 | `header/wp-nav.css` | home | The styles the WordPress header needs |
 | `header/wp-body-class.txt` | home | The &lt;body> classes the WordPress styles expect |

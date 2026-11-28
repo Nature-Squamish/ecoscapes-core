@@ -61,7 +61,7 @@ const alike = (a: string, b: string) => {
 
 /** Each act, chapter and section given the documentation's words for it:
  *  an act the documentation's section in the same place ("#" headings in
- *  order), a chapter or section the "##" or "###" heading with most in common
+ *  order), a chapter or section the "##", "###" or "####" heading with most in common
  *  with its concept's name in the ontology -- or the one its doc: line names.
  *  One the documentation has nothing for stops the build, so a renamed
  *  heading there is noticed. */
@@ -73,7 +73,9 @@ function attachDocs(steps: Step[], ids: Map<string, Concept>) {
   for (const s of steps) {
     // A stop, and the Introduction (the site's own words), have none.
     if (s.kind === 'stop' || s.node === 'ROOT') continue;
-    const pool: { name: string; context: string[]; relevance: string[] }[] = s.kind === 'act' ? doc : s.kind === 'chapter' ? topics : parts;
+    // A section's concept may be a part's ("###") or one under it ("####":
+    // Elevation, Grizzly Bear).
+    const pool: { name: string; context: string[]; relevance: string[] }[] = s.kind === 'act' ? doc : s.kind === 'chapter' ? topics : parts.flatMap((p) => [p, ...p.layers]);
     let found = s.doc ? pool.find((d) => d.name.toLowerCase() === s.doc!.toLowerCase()) : undefined;
     if (!found && !s.doc && s.kind === 'act') found = doc[Number(s.node) - 1];
     if (!found && !s.doc) {

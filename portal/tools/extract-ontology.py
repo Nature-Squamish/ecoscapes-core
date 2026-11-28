@@ -1,5 +1,6 @@
 # In short: Reads the portal's ontology workbook (.xlsx) into
-# <portal>/ontology/ontology.json, the nodes and links the home page's graph draws.
+# <portal>/ontology/ontology.json, the nodes and links the home page's graph draws,
+# and the Map's links between layers into <portal>/connections.json (below).
 #
 #   python3 portal/tools/extract-ontology.py [workbook]
 #
@@ -69,3 +70,78 @@ for r in rows('2-Viz Edges'):
 out = {'source': book.name, 'nodes': nodes, 'arcs': arcs}
 (HERE / 'ontology.json').write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')) + '\n')
 print(f'{len(nodes)} concepts, {len(arcs)} arcs from {book.name}')
+
+
+# ---- The Map's links (<portal>/connections.json `links`) ---------------------
+# From the workbook's Connections sheet, where it has one: each concept's
+# "Vulnerable to", "Adaptive Capacity" and "Related Concepts", as lists of
+# concept names. Each layer is linked to the layers of those concepts: a
+# concept no layer has stands for its own sub-concepts' layers (the first
+# CAP of them). A linked layer goes under its own role, as the web draws it:
+# life (a value), pressures (a stressor) or protection (a capacity). The
+# file's names, starts and roles are left as they were written.
+CAP = 3
+BUCKET = {'value': 'life', 'root': 'life', 'stressor': 'pressures', 'capacity': 'protection'}
+
+
+def connection_rows():
+    """The Connections sheet's concepts: id -> {vuln, cap, rel} as ids."""
+    ws = wb['Connections']
+    it = ws.iter_rows(values_only=True)
+    head = next(r for r in it if r and 'Taxonomy ID' in [str(c or '').strip() for c in r])
+    head = [str(h or '').strip() for h in head]
+    raw = [dict(zip(head, r)) for r in it if r and r[head.index('Taxonomy ID')]]
+    by_name = {str(r['Concept']).strip(): str(r['Taxonomy ID']).strip() for r in raw if r.get('Concept')}
+    names = lambda v: [by_name[n.strip()] for n in str(v or '').split(';') if n.strip() in by_name]
+    return {str(r['Taxonomy ID']).strip(): {'vuln': names(r.get('Vulnerable to')), 'cap': names(r.get('Adaptive Capacity')), 'rel': names(r.get('Related Concepts'))} for r in raw}
+
+
+def write_links():
+    index, conn = PORTAL / 'layers.index.json', PORTAL / 'connections.json'
+    if 'Connections' not in wb.sheetnames or not index.exists():
+        return
+    hidden = {o['id'] for o in (json.loads((PORTAL / 'layers.json').read_text()) if (PORTAL / 'layers.json').exists() else []) if o.get('hide')}
+    layers = [e for e in json.loads(index.read_text())['layers'] if e.get('map') and e.get('concept') and e['id'] not in hidden]
+    parent = {n['id']: n['parent'] for n in nodes}
+    role = {n['id']: n['role'] for n in nodes}
+    rows = connection_rows()
+
+    def up(c):
+        """The concept itself, then its parents in turn."""
+        while c:
+            yield c
+            c = parent.get(c)
+
+    def role_of(e):
+        return next((role[c] for c in up(e['concept']) if c in role), 'value')
+
+    def layers_of(c):
+        own = [e for e in layers if e['concept'] == c]
+        return own or [e for e in layers if e['concept'].startswith(c + '.')][:CAP]
+
+    links = {}
+    for e in layers:
+        row = next((rows[c] for c in up(e['concept']) if c in rows and any(rows[c].values())), None)
+        if not row:
+            continue
+        got = {'life': [], 'pressures': [], 'protection': []}
+        for c in row['vuln'] + row['cap'] + row['rel']:
+            for o in layers_of(c):
+                b = BUCKET[role_of(o)]
+                if o['id'] != e['id'] and o['id'] not in got[b]:
+                    got[b].append(o['id'])
+        if any(got.values()):
+            links[e['id']] = got
+    old = json.loads(conn.read_text()) if conn.exists() else {}
+    known = {e['id'] for e in layers}
+    out = {k: v for k, v in old.items() if k != 'links'}
+    out.setdefault('names', {})
+    out['names'] = {k: v for k, v in out['names'].items() if k in known}
+    out['starts'] = [s for s in out.get('starts', []) if s in known]
+    out['links'] = links
+    conn.write_text(json.dumps(out, ensure_ascii=False, indent=2) + '\n')
+    n = sum(len(v) for l in links.values() for v in l.values())
+    print(f'{len(links)} layers linked, {n} links, from the Connections sheet, into {conn.name}')
+
+
+write_links()

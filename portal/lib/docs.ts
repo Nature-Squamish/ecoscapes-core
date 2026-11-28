@@ -11,8 +11,9 @@ import { portalSettings } from '../../shared/tools/portal-files.mjs';
  *  Metadata and Geospatial Attributes tables, References, Connections -- is
  *  not read here, and no table row ever is. */
 export type Words = { context: string[]; relevance: string[]; methods: string[] };
-/** A data layer under a part (a "####" heading: Bedrock Geology, Slope...). */
-export type DataLayer = { id: string; name: string };
+/** A data layer under a part (a "####" heading: Bedrock Geology, Slope...),
+ *  with its words, for a story's section about it. */
+export type DataLayer = Words & { id: string; name: string };
 /** A part of a topic (a "###" heading: Geology, Topography...), with its data layers. */
 export type Part = Words & { id: string; name: string; layers: DataLayer[] };
 /** A topic (a "##" heading: Physiography...), with its parts. */
@@ -99,7 +100,7 @@ export function readDocs(): Section[] {
     if (!n.name) continue;
     // A data layer: only its name, under the part it sits in.
     if (n.level === 4) {
-      topic?.parts.at(-1)?.layers.push({ id: unique(n.name), name: n.name });
+      topic?.parts.at(-1)?.layers.push({ id: unique(n.name), name: n.name, ...wordsOf(n.lines) });
       continue;
     }
     const words = wordsOf(n.lines);

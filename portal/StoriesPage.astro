@@ -8,41 +8,39 @@ import { asset } from '../shared/lib/paths';
 import { firstPage, LOGO, moduleHref, on, SEARCHABLE } from '../shared/lib/portal';
 import { listStories } from '../shared/story/files';
 import { parseStory } from '../shared/story/parse';
+import Catalogue from '../shared/components/Catalogue.astro';
+import { previewOf, readCatalogue, type CatalogueItem } from '../shared/lib/catalogue';
 
-/** A card's few lines: the story's first paragraph of plain words (not a
- *  photo, video or caption). */
-const stories = listStories()
-  .filter((s) => s.listed)
-  .map((s) => {
-    const { steps } = parseStory(s.text);
-    const first = steps.flatMap((x) => x.text).find((p) => !p.startsWith('<'));
-    return { ...s, blurb: first?.replace(/<[^>]+>/g, '') ?? '', cards: steps.length };
-  })
-  .sort((a, b) => a.name.localeCompare(b.name));
-/** Each card edged as a story's parts are (shared/story/render.ts), in turn. */
+/** Every story, a card each, in the themes <portal>/ecotour.md gives them
+ *  (shared/lib/catalogue.ts); without it, every listed story in one row. A
+ *  card's few lines are the story's first paragraph of plain words. */
 const EDGES = ['#FDD205', '#8FAD3D', '#8AC3C7'];
+const items: CatalogueItem[] = listStories().map((s, i) => {
+  const { steps } = parseStory(s.text);
+  const first = steps.flatMap((x) => x.text).find((p) => !p.startsWith('<'));
+  const parts = steps.filter((x) => x.kind === 'act').length;
+  return {
+    key: s.slug,
+    href: moduleHref('ecotour', `${s.slug}/`),
+    name: s.name,
+    blurb: first?.replace(/<[^>]+>/g, '') ?? '',
+    over: `Story · ${steps.length} cards${parts > 1 ? ` · ${parts} parts` : ''}`,
+    colour: EDGES[i % EDGES.length],
+    listed: s.listed,
+    ...previewOf(s.slug, s.text, `/media/stories/${s.slug}/`),
+  };
+});
+// The file may name an unlisted story too (`listed: no` keeps it off the
+// list without the file).
+const cat = readCatalogue('ecotour.md', items, {
+  title: 'Stories',
+  lede: 'Each story walks you through part of the landscape, told over the map as you scroll. Pick one to begin.',
+  row: 'Every story',
+}, items.filter((x) => x.listed).sort((a, b) => a.name.localeCompare(b.name)));
 ---
 <Shell title="Stories · EcoScapes" description="The stories told over the EcoScapes map: pick one and scroll." noindex={!SEARCHABLE}>
   <main class="stories">
-    <header>
-      <a class="logo" href={asset('/')} aria-label="EcoScapes Home"><img src={LOGO} alt="EcoScapes" width="800" height="184" /></a>
-      <h1>Stories</h1>
-      <p class="lede">Each story walks you through part of the landscape, told over the map as you scroll. Pick one to begin.</p>
-    </header>
-
-    <ul class="list">
-      {stories.map((s, i) => (
-        <li style={`--c:${EDGES[i % EDGES.length]}`}>
-          <a class="card" href={moduleHref('ecotour', `${s.slug}/`)}>
-            <span class="over">Story<span class="count">{s.cards} cards</span></span>
-            <h2>{s.name}</h2>
-            {s.blurb && <p class="blurb">{s.blurb}</p>}
-            <span class="go">Read the story</span>
-          </a>
-        </li>
-      ))}
-    </ul>
-    {stories.length === 0 && <p class="lede">No stories yet.</p>}
+    <Catalogue cat={cat} go="Read the story" />
 
     <nav class="more" aria-label="The rest of EcoScapes">
       <a class="pill gold" href={asset('/map/')}>Open the Map</a>
@@ -65,7 +63,8 @@ const EDGES = ['#FDD205', '#8FAD3D', '#8AC3C7'];
   :global(html) { height: auto; overflow: auto; }
   :global(body) { height: auto; overflow: visible; }
   :global(body) { margin: 0; background: var(--brand-bg); color: var(--brand-ink); font: 400 16px/1.65 var(--brand-font); }
-  .stories { max-width: 60rem; margin: 0 auto; padding: calc(var(--safe-t) + 28px) 16px calc(var(--safe-b) + 56px); }
+  .stories { padding-bottom: calc(var(--safe-b) + 56px); }
+  .more { max-width: 72rem; margin: 40px auto 0 !important; padding: 0 24px; }
   .logo img { display: block; width: 170px; height: auto; }
   h1 { margin: 44px 0 10px; font-size: clamp(40px, 7vw, 60px); font-weight: 800; line-height: 1; color: #fff; }
   .lede { margin: 0 0 32px; max-width: 38rem; color: #c3ced6; }

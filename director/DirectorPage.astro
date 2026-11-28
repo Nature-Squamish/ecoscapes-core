@@ -12,8 +12,8 @@ import { asset } from '../shared/lib/paths';
 import { LAYERS, mapLayers, OUTLINES } from '../shared/lib/layers';
 import { COLOUR_SETS, PALETTES, rgb } from '../shared/lib/palettes';
 import themes from '@portal/themes.json';
-import { STORY_FILE } from '../portal/lib/story';
-import { HAS_HOME } from '../shared/lib/portal';
+import { readOntology, STORY_FILE } from '../portal/lib/story';
+import { HAS_HOME, portalHas } from '../shared/lib/portal';
 import { listPostStories, listStories } from '../shared/story/files';
 
 const homeStory = HAS_HOME ? readFileSync(resolve(STORY_FILE), 'utf8') : '';
@@ -39,7 +39,19 @@ const schemes = [
 ];
 /** The same template as a Google Doc: its make-a-copy link, so each writer gets their own to edit. */
 const TEMPLATE_DOC = 'https://docs.google.com/document/d/107R85b7ZFxKj0AOIE5behPYrbGzWKZqLbfzaFERq_SM/copy';
-const config = { hasHome: HAS_HOME, stories, preview: asset('/director/preview/'), viewer: asset('/director/viewer/'), template: asset('/downloads/ecoscapes-story-template.docx'), templateDoc: TEMPLATE_DOC, layers, schemes, portalDir: __PORTAL_DIR__ };
+/** The ontology's story arcs, for a card's Story arc section: what
+ *  threatens each concept and what protects it (as Home's arcs have them). */
+const arcs = (() => {
+  if (!portalHas('ontology/ontology.json')) return undefined;
+  const ont = readOntology();
+  const press: Record<string, string[]> = {}, help: Record<string, string[]> = {};
+  for (const [id, a] of Object.entries(ont.arcs)) {
+    press[id] = a.vulnerable_to.filter((x) => x !== id);
+    help[id] = [...new Set([...a.buffered_by, ...a.reinforces])].filter((x) => x !== id);
+  }
+  return { names: Object.fromEntries(ont.nodes.map((n) => [n.id, n.name])), press, help };
+})();
+const config = { hasHome: HAS_HOME, stories, ...(arcs ? { arcs } : {}), preview: asset('/director/preview/'), viewer: asset('/director/viewer/'), template: asset('/downloads/ecoscapes-story-template.docx'), templateDoc: TEMPLATE_DOC, layers, schemes, portalDir: __PORTAL_DIR__ };
 
 const ICON = (d: string) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const I = {
@@ -382,6 +394,14 @@ const I = {
   .f-note { margin: 8px 16px 0; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; background: rgba(255, 255, 255, 0.05); color: var(--sd-dim); }
   .f-note.warn { background: rgba(240, 162, 74, 0.12); color: #f6c48c; }
   .f-note.warn ul { margin: 0; padding-left: 18px; }
+  /* A card's story arc: its threats and protections, as the page colours them. */
+  :global(.arc-h) { margin: 10px 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--sd-ink-dim, #9aa); }
+  :global(.arc-h.press b) { color: #F2A33A; }
+  :global(.arc-h.help b) { color: #8AC3C7; }
+  :global(.arc-list) { margin: 0; padding-left: 16px; display: grid; gap: 3px; font-size: 13px; }
+  :global(.arc-list.press li::marker) { color: #F2A33A; }
+  :global(.arc-list.help li::marker) { color: #8AC3C7; }
+  :global(.arc-list li.dim) { opacity: 0.55; }
   .f-sec { margin: 0 16px; padding: 16px 0; border-bottom: 1px solid var(--sd-line); }
   .f-sec > summary .q { margin-left: 2px; }
   .f-sec > h3, .f-sec > summary { margin: 0 0 10px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sd-dim); }

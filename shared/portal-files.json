@@ -80,6 +80,11 @@
       "need": "home",
       "what": "Home's story. Without it there's no Home, and the portal's first page is its tour called home (ecotour/home.md), or the map"
     },
+    "home-concepts.md": {
+      "need": "home",
+      "what": "Home's big ideas, in place of the network of concepts on its second screen: a # title and a line or two, then a ## heading per idea with its words (go: the story card it opens, colour: as a part's). Left out, the network shows",
+      "default": ""
+    },
     "header/wp-nav.html": {
       "need": "home",
       "what": "The WordPress site's header, written by `portal/tools/extract-wp-nav.py` (Nature Squamish only)",
