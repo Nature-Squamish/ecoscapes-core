@@ -2,6 +2,19 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.8.0 (2026-11-27)
+
+- **EcoScapes is open source.** The core is released under the MIT licence, © 2026 Nature Squamish (`LICENSE`). Map data isn't part of it: it belongs to its sources, and each portal's own words, pictures and data stay its own. Nothing for portals to change.
+- **Catalogue pages for stories and posts.** `/ecotour/` and `/ecosite/` now show their stories in themes, each a row of cards that scrolls sideways, with a picture (a story's first photo, else a poster of its phone clips, whose clip plays when a card is pointed at) and an orbiting 3D map of the region down the right. A portal sets the themes in `ecotour.md` and `ecosite.md` in its root: a `#` title and a line or two, then a `##` heading per theme with its stories' addresses under it (docs/CONTENT.md). Without the file, every listed story shows in one row, as before.
+- **Home's big ideas.** A portal can replace the network of concepts on Home's second screen with a few cards of its own big ideas, from `home-concepts.md` in its root (a `##` heading per idea, `go:` the card it opens, `colour:`). Without it, the network shows as before.
+- **Story arcs in the Story Director.** A card with a concept number gets a Story arc section listing what threatens it and what protects it, each a link to its card, and the preview shows Explore Its Arc as the live page does.
+- **Maps still to come.** A card can say `map: coming <its name>`: readers see the bare land and a note saying "Map coming: …" instead of "Map data pending". A map that fails to load now says which layer, and why. The Director reads and keeps the line.
+- **Connections from the ontology.** Where a portal's ontology workbook has a Connections sheet (each concept's "Vulnerable to", "Adaptive Capacity" and "Related Concepts"), `npm run ontology` now writes `connections.json`'s links from it: every layer linked to the layers of those concepts. Its names and starts are kept as written. Run it after updating the workbook.
+- **Learn more goes deeper.** A story section's Learn more can now come from a `####` heading of the documentation, so cards about a single layer (Elevation, Grizzly Bear) find their words.
+- **Faster links into a story.** Opening a story at a card's address (`/#s-1-1`) goes straight there, without racing through every card before it and loading their maps.
+- **The Map's first-visit tour** now waits until the visitor is on the map itself (past the search, and the location question), and the search offers "or take a tour of the map".
+- **Fixes.** A story arc's card no longer has the story's own card showing through it; the story bar's arc title is cut short instead of running into its dots. Nature Squamish's header menu reads Biodiversity, not Biology.
+
 ## v2.7.2 (2026-11-27)
 
 - **One set of map tools everywhere.** The Map, Home and every tour have the same buttons in the bottom right: 3D, the light map, Save, a pad to move the map (hold it to glide) and zoom in and out. On tours, previous and next sit above them, with a line between. On a touch screen the pad and zoom are left out, as fingers do that.
