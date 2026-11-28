@@ -23,6 +23,7 @@ import { wordsUnder } from '../portal/lib/docs';
 import targetsJson from '@portal/targets.json';
 import { LOGO, OWN_LOGO, portalFile, portalRel } from '../shared/lib/portal';
 import { checkNames, classesOf, readTemplate, type Block, type Problem } from './lib/template';
+import release from '../shared/content/version.json';
 
 const FILE = portalRel('reports/biodiversity-profile.md');
 const fail = (p: Problem) => {
@@ -82,6 +83,7 @@ const config = {
             reads: m.reads,
             ...(m.within ? { within: m.within } : {}),
             indicator: m.indicator,
+            ...(m.none ? { none: m.none } : {}),
             ...(m.target !== undefined ? { target: m.target } : {}),
             ...(m.targetFrom ? { targetFrom: m.targetFrom } : {}),
           },
@@ -90,8 +92,10 @@ const config = {
     ),
     pending: s.pending,
     unfolded: s.unfolded,
+    // Every layer it counts or draws; and every other with a sample, for the
+    // maps a reader adds at its end ({{extra-maps}}).
     layers: Object.fromEntries(
-      [...used].map((id) => {
+      [...new Set([...used, ...(r.tags.some((t) => t.name === 'extra-maps') ? Object.values(all).filter((l) => l.sample && !pending.has(l.id)).map((l) => l.id) : [])])].map((id) => {
         const l = all[id];
         return [id, { id, name: l.name, kind: l.kind, source: l.source, legend: l.legend, enc: l.enc, colours: l.colours, labels: l.labels, values: l.values, src: tile(l.src), sample: { ...l.sample!, src: tile(l.sample!.src) }, ...(l.count ? { count: { ...l.count, src: tile(l.count.src) } } : {}) }];
       }),
@@ -110,6 +114,8 @@ const config = {
       ]),
     ),
     study: studyArea,
+    // The EcoScapes it was made with, for the report to say.
+    version: `${release.version}, build ${release.build}`,
     // The grid the layers' counting copies are on, which reports count on.
     ...(COUNT_GRID ? { grid: COUNT_GRID } : {}),
   },
@@ -119,11 +125,16 @@ const config = {
   terrain: tile('/tiles/terrain.pmtiles'),
   map: asset('/map/'),
 };
+// The loader's squares: a little map being counted, in the report's
+// colours (forest, wetland, water, meadow, the target gold).
+const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9fd6', '#1f5c34', '#d9a400', '#7fd1a6'][(i * 7 + Math.floor(i / 5)) % 6]);
 ---
 <Shell title={`${s.title} · EcoScapes`} description="What EcoScapes knows about an area, target by target." noindex>
   <!-- The panel's look from the first paint, not after the report's script. -->
   <script is:inline>
     if (/(^|[#&])embed=1(&|$)/.test(location.hash) && window.parent !== window) document.documentElement.classList.add('r-panel');
+    // The paper report made out of sight for the panel's PDF: laid out as the PDF's pages.
+    else if (/(^|[#&])print=1(&|$)/.test(location.hash) && window.parent !== window) document.documentElement.classList.add('r-pdf');
     // The page on its own: dark on screen unless the reader chose light (the
     // PDF is always the white paper).
     else {
@@ -160,8 +171,10 @@ const config = {
       <img class="r-logo-dark" src={LOGO} alt="EcoScapes" width="190" />
       <span>EcoScapes Knowledge Hub · Nature Squamish</span>
     </header>
-    <div id="r-body"><p class="r-wait">Counting the area…</p></div>
+    <div id="r-body"><div class="r-loader"><div class="r-pixels" aria-hidden="true">{PIXELS.map((c, i) => <i style={`--c:${c};--i:${i}`} />)}</div><p class="r-loader-msg" role="status">Counting the pixels</p><p class="r-loader-sub"></p></div></div>
   </main>
+  <!-- While the PDF is made: the same loader, over the report. -->
+  <div class="r-busy" id="r-busy" hidden><div class="r-loader"><div class="r-pixels" aria-hidden="true">{PIXELS.map((c, i) => <i style={`--c:${c};--i:${i}`} />)}</div><p class="r-loader-msg" role="status">Opening a fresh copy</p><p class="r-loader-sub"></p></div></div>
   <!-- The panel's foot: the report as a PDF, made out of sight. -->
   <footer class="r-foot" id="r-foot" hidden>
     <button class="r-save" id="r-save" type="button" disabled>Save report<small id="r-save-say">The full report, as a PDF</small></button>
@@ -196,6 +209,25 @@ const config = {
   .r-head img { display: block; height: auto; }
   .r-head span { font-size: 11px; color: #555; }
   .r-wait { padding: 60px 0; text-align: center; color: #555; }
+  /* The loader, while the report is counted and while its PDF is made: a
+     little map of squares lighting up in turn, as if being counted, and a
+     line that changes every couple of seconds; under it, where it's really
+     got to. */
+  .r-loader { display: grid; justify-items: center; gap: 10px; padding: 70px 16px; text-align: center; }
+  .r-pixels { display: grid; grid-template-columns: repeat(5, 12px); gap: 4px; margin-bottom: 8px; }
+  .r-pixels i { width: 12px; height: 12px; border-radius: 3px; background: var(--c); opacity: 0.15; transform: scale(0.6); animation: r-px 2.6s ease-in-out calc(var(--i) * 60ms) infinite; }
+  @keyframes r-px {
+    0%, 100% { opacity: 0.15; transform: scale(0.6); }
+    18% { opacity: 1; transform: scale(1.1); }
+    30%, 62% { opacity: 1; transform: scale(1); }
+    80% { opacity: 0.15; transform: scale(0.6); }
+  }
+  .r-loader-msg { margin: 0; font-size: 15px; font-weight: 600; color: var(--brand-panel); transition: opacity 0.25s, transform 0.25s; }
+  .r-loader-msg.out { opacity: 0; transform: translateY(4px); }
+  .r-loader-sub { margin: 0; min-height: 1.4em; font-size: 12px; color: #778; }
+  .r-busy { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(3px); }
+  .r-busy[hidden] { display: none; }
+  @media (prefers-reduced-motion: reduce) { .r-pixels i { animation: none; opacity: 0.7; transform: none; } .r-loader-msg { transition: none; } }
   .r-page h1 { margin: 18px 0 2px; font-size: 26px; line-height: 1.2; font-weight: 700; color: var(--brand-panel); }
   .r-page h2 { margin: 16px 0 8px; padding: 6px 12px; background: var(--brand-button); color: #fff; font-size: 16px; font-weight: 600; border-radius: 3px; }
   .r-page h1 + h2 { margin-top: 6px; padding: 0; background: none; color: #111; font-size: 18px; }
@@ -237,7 +269,38 @@ const config = {
   .r-page .r-fold > summary h2 { flex: 1; margin: 0; padding: 8px 0; background: none; }
   .r-badge { flex: none; padding: 2px 10px; border-radius: 20px; background: rgba(255, 255, 255, 0.16); font-size: 12px; white-space: nowrap; }
   .r-badge b { font-weight: 700; }
-  .r-badge.met { background: #2f7d4a; }
+  /* Where the reading stands: the pill and its mark one colour, green at or
+     past the target (the diamond, well past, glinting), amber close, rust
+     short. */
+  .r-badge.over, .r-badge.met { background: rgba(74, 222, 128, 0.2); box-shadow: inset 0 0 0 1px rgba(74, 222, 128, 0.6); }
+  .r-badge.near { background: rgba(255, 193, 77, 0.2); box-shadow: inset 0 0 0 1px rgba(255, 193, 77, 0.65); }
+  .r-badge.short { background: rgba(255, 122, 89, 0.2); box-shadow: inset 0 0 0 1px rgba(255, 122, 89, 0.65); }
+  /* Not counted: the area has none of what the target counts. Plain grey. */
+  .r-badge.none { font-weight: 500; opacity: 0.85; }
+  .r-none { display: block; margin-top: 6px; padding: 6px 10px; border-left: 3px solid #9aa8b4; background: rgba(154, 168, 180, 0.12); font-size: 11.5px; font-weight: 400; line-height: 1.45; }
+  .r-na { color: #778; font-weight: 500; }
+  .r-pdf .r-badge.none { background: #f0f3f5; color: #556; box-shadow: inset 0 0 0 1px #cdd6de; }
+  .r-stand { position: relative; display: inline-block; margin-right: 6px; font-style: normal; font-size: 11px; }
+  .r-stand.over, .r-stand.met { color: #4ade80; }
+  .r-stand.near { color: #ffc14d; }
+  .r-stand.short { color: #ff7a59; }
+  /* Three glints of light about the diamond, each a soft four-pointed star:
+     a point of light with two fading rays, opening, turning a little and
+     closing. Each on its own clock (2.9s, 4.3s, 6.1s, none a multiple of
+     another), so they come singly, together or not at all, never in turn. */
+  .r-glint { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; opacity: 0; pointer-events: none; background: radial-gradient(circle, #fff 0 12%, rgba(255, 255, 255, 0.55) 22%, transparent 55%); }
+  .r-glint::before, .r-glint::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.95) 50%, transparent) center / 100% 1px no-repeat; }
+  .r-glint::after { transform: rotate(90deg); }
+  .r-glint.a { top: 2px; left: 100%; animation: r-glint 2.9s ease-in-out 0.3s infinite; }
+  .r-glint.b { top: 88%; left: 8%; width: 6px; height: 6px; margin: -3px 0 0 -3px; animation: r-glint 4.3s ease-in-out 1.6s infinite; }
+  .r-glint.c { top: 20%; left: 30%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; animation: r-glint 6.1s ease-in-out 3.2s infinite; }
+  @keyframes r-glint {
+    0%, 58%, 100% { opacity: 0; transform: scale(0.2) rotate(0deg); }
+    68% { opacity: 1; transform: scale(1) rotate(12deg); }
+    76% { opacity: 0.7; transform: scale(0.85) rotate(20deg); }
+    86% { opacity: 0; transform: scale(0.3) rotate(28deg); }
+  }
+  @media (prefers-reduced-motion: reduce) { .r-glint { animation: none; } }
   .r-fold > div { padding-top: 4px; }
   .r-page h3 { margin: 16px 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brand-button); }
   .r-page h3:first-child { margin-top: 10px; }
@@ -245,20 +308,53 @@ const config = {
   .r-map + p { break-before: avoid; }
 
   .r-map { margin: 12px 0 16px; break-inside: avoid; }
-  .r-shot { aspect-ratio: 5 / 2; background: #eef1f4 center / cover no-repeat; border: 1px solid #d5dde3; border-radius: 4px; }
+  /* The map's whole picture (drawn 3:2, snapshot.ts), not a strip of it. */
+  .r-shot { aspect-ratio: 3 / 2; background: #eef1f4 center / cover no-repeat; border: 1px solid #d5dde3; border-radius: 4px; }
   .r-shot:empty::after { content: 'Drawing the map…'; display: grid; place-items: center; height: 100%; color: #889; font-size: 12px; }
   .r-shot img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 4px; }
   .r-inset { float: right; width: 26%; margin: 0 0 4px 18px; }
   .r-inset .r-shot { aspect-ratio: 1 / 1; }
+  /* The locator (Report area): the whole study area as tall as a page's map
+     can be, the area boxed, its call-out close up in a corner. */
+  .r-locator .r-shot { position: relative; aspect-ratio: 900 / 1050; }
+  /* The reader's own maps (More maps): featured layers as chips, a search of
+     the rest, then each map a page, its name over it and its key under. */
+  .r-extra-pick { margin: 4px 0 14px; }
+  .r-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
+  .r-chip { padding: 5px 12px; border: 1px solid #c5ced6; border-radius: 20px; background: #fff; color: #1b2a36; font: 500 12px var(--brand-font); cursor: pointer; }
+  .r-chip:hover { border-color: var(--brand-button); }
+  .r-chip.on { border-color: #2f7d4a; background: #e4f5ea; color: #1d5e36; }
+  .r-extra-search { position: relative; max-width: 420px; }
+  .r-extra-search input { box-sizing: border-box; width: 100%; padding: 8px 12px; border: 1px solid #c5ced6; border-radius: 20px; font: inherit; font-size: 13px; }
+  .r-extra-results { position: absolute; z-index: 3; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 6px; list-style: none; background: #fff; border: 1px solid #d5dde3; border-radius: 10px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12); }
+  .r-extra-results li { padding: 2px 0; }
+  .r-extra-results .r-chip { width: 100%; text-align: left; border: 0; border-radius: 6px; }
+  .r-extra-results .r-chip:hover { background: #eef3f7; }
+  .r-extra { margin: 18px 0; }
+  .r-extra-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .r-extra-head h3 { margin: 0 0 8px; }
+  .r-extra-remove { padding: 3px 10px; border: 1px solid #d5dde3; border-radius: 20px; background: none; color: #667; font: 12px var(--brand-font); cursor: pointer; }
+  .r-extra .r-shot { aspect-ratio: 1 / 1; }
+  .r-extra-note { margin: 6px 0 0; font-size: 11px; color: #667; }
+  /* In the PDF: no chooser; each map its page; no section at all if none. */
+  .r-pdf .r-extra-pick, .r-pdf .r-extra-remove { display: none; }
+  .r-pdf .r-section:has(.r-extra-pick):not(:has(.r-extra)) { display: none; }
+  .r-pdf .r-extra { margin: 0; }
+  .r-pdf .r-extra .r-shot { width: 100%; }
+  .r-callout-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .r-callout-lines rect { fill: none; stroke: #b37d00; stroke-width: 0.5; vector-effect: non-scaling-stroke; }
+  .r-callout-lines rect, .r-callout-lines line { stroke: #b37d00; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+  .r-callout { position: absolute; object-fit: cover; border: 2px solid #b37d00; border-radius: 4px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); background: #fff; }
+  .r-pdf .r-locator .r-shot { width: 100%; }
   .r-map figcaption { margin-top: 6px; font-size: 11px; color: #444; }
   .r-key b { display: block; margin-bottom: 2px; font-size: 11.5px; color: #111; }
   .r-key span { color: #666; }
   /* A chart beside the documentation's words. */
   .r-beside { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 18px; align-items: start; break-inside: avoid; }
   .r-beside > * { margin-top: 4px; }
-  .r-beside .r-grid { grid-template-columns: auto auto; }
+  .r-beside .r-grid { grid-template-columns: auto auto; justify-content: start; }
   .r-beside .r-grid figcaption { grid-row: 3; grid-column: 1 / -1; }
-  .r-beside .r-bars li, .r-beside .r-value li { grid-template-columns: minmax(0, 9em) 1fr 3.4em; }
+  .r-beside .r-bars li, .r-beside .r-value li { grid-template-columns: minmax(0, 12em) 1fr 3.4em; }
   .r-docs p { font-size: 10.5px; line-height: 1.5; }
   .r-key ul, .r-over { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; padding: 0; list-style: none; }
   .r-key li, .r-over li { display: flex; align-items: center; gap: 5px; }
@@ -274,7 +370,12 @@ const config = {
   .r-gauge svg { width: 150px; }
   .r-gauge-n { font: 700 26px var(--brand-font); fill: var(--brand-panel); }
   .r-gauge.met .r-gauge-n { fill: #2f7d4a; }
-  .r-gauge-t { font: 600 10px var(--brand-font); fill: #8a6a00; }
+  .r-gauge.met .r-g-val { stroke: #2f7d4a; }
+  .r-gauge.near .r-g-val { stroke: #d99a00; }
+  .r-gauge.near .r-gauge-n { fill: #a87700; }
+  .r-gauge.short .r-g-val { stroke: #c4552f; }
+  .r-gauge.short .r-gauge-n { fill: #a8441f; }
+  .r-gauge-t { font: 700 20px var(--brand-font); fill: #8a6a00; }
   .r-gauge figcaption { font-size: 12.5px; font-weight: 600; color: #222; }
   .r-gauge figcaption > span { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 11.5px; font-weight: 400; color: #444; }
   .r-gauge figcaption > span.w { color: #777; font-size: 11px; }
@@ -301,35 +402,43 @@ const config = {
   .r-met { color: #2f7d4a; font-weight: 600; }
   .r-short { color: #a33a1f; font-weight: 600; }
   .r-set-note { clear: both; font-size: 11px; color: #555; }
-  .r-tgt.mine { padding: 0 4px; border-radius: 3px; background: #fff8e0; box-shadow: inset 0 0 0 1px #d9a400; }
-  .r-targets { clear: both; margin: 4px 0 12px; }
+  .r-words-table { clear: both; margin: 8px 0 10px; border-collapse: collapse; font-size: 12px; }
+  .r-list { margin: -4px 0 12px; padding-left: 22px; }
+  .r-list li { margin: 3px 0; padding-left: 2px; }
+  .r-words-table th { padding: 4px 10px; border-bottom: 1.5px solid var(--brand-panel); text-align: left; color: var(--brand-panel); font-weight: 600; }
+  .r-words-table td { padding: 4px 10px; border-bottom: 1px solid #e2e7ec; }
+  .r-words-table :is(th, td):not(:first-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .r-targets { clear: both; margin: 6px 0 12px; }
   .r-targets > summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--brand-panel); }
-  .r-set-boxes { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 6px; font-size: 11.5px; }
-  .r-set-boxes .r-set b { margin-right: 4px; }
   .r-reset { margin-left: 4px; padding: 2px 10px; border: 1px solid #d9a400; border-radius: 20px; background: #fff8e0; font: inherit; color: #6b5200; cursor: pointer; }
 
   .r-bars, .r-value { margin: 8px 0 14px; break-inside: avoid; }
   .r-bars figcaption, .r-value figcaption { margin-bottom: 6px; font-size: 11.5px; color: #333; }
-  .r-bars ul, .r-value ul { margin: 0; padding: 0; list-style: none; }
-  .r-bars li, .r-value li { display: grid; grid-template-columns: minmax(0, 13em) 1fr 4.2em; align-items: center; gap: 10px; padding: 2px 0; font-size: 11.5px; }
+  /* Every row as tall as the tallest (a label over two lines), so the bars are evenly spaced. */
+  .r-bars ul, .r-value ul { display: grid; grid-auto-rows: 1fr; margin: 0; padding: 0; list-style: none; }
+  .r-bars li, .r-value li { display: grid; grid-template-columns: minmax(0, 17em) 1fr 4.2em; align-items: center; gap: 10px; padding: 2px 0; font-size: 11.5px; }
   .r-bars li > span:last-child, .r-value li > span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
-  .r-track { height: 10px; background: #f0f3f5; border-radius: 0 3px 3px 0; }
-  .r-track i { display: block; height: 100%; min-width: 2px; background: var(--k); border-radius: 0 3px 3px 0; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.2); }
+  .r-track { height: 16px; background: #f0f3f5; border-radius: 0 4px 4px 0; }
+  .r-track i { display: block; height: 100%; min-width: 2px; background: var(--k); border-radius: 0 4px 4px 0; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.2); }
   .r-pair { display: grid; gap: 2px; }
-  .r-pair i { display: block; height: 7px; min-width: 2px; border-radius: 0 3px 3px 0; }
+  .r-pair i { display: block; height: 11px; min-width: 2px; border-radius: 0 4px 4px 0; }
   .r-value .w i, .r-pair i.w { background: #1f5c34; }
   .r-value .a i, .r-pair i.a { background: #8aac34; }
   .r-value figcaption { display: flex; gap: 16px; }
   .r-value figcaption i { display: inline-block; width: 12px; height: 8px; margin-right: 5px; vertical-align: middle; border-radius: 2px; }
   .r-value li small { display: block; color: #777; }
 
-  .r-grid { display: grid; grid-template-columns: auto auto 1fr; grid-template-rows: auto auto; gap: 4px 8px; align-items: center; margin: 8px 0 14px; break-inside: avoid; }
+  /* Kept to its own width, at the left: the axis names hug the squares. */
+  .r-grid { display: grid; grid-template-columns: auto auto 1fr; grid-template-rows: auto auto; justify-content: start; gap: 6px 8px; align-items: center; margin: 8px 0 14px; break-inside: avoid; }
   .r-grid-y { grid-row: 1; grid-column: 1; writing-mode: vertical-rl; transform: rotate(180deg); font-size: 11px; color: #333; text-align: center; }
   .r-grid-x { grid-row: 2; grid-column: 2; font-size: 11px; color: #333; text-align: center; }
   .r-grid span { color: #888; }
-  .r-cells { grid-row: 1; grid-column: 2; display: grid; grid-template-columns: repeat(3, 62px); grid-auto-rows: 44px; gap: 2px; }
-  .r-cell { display: grid; place-items: center; background: var(--k); font-size: 11.5px; }
-  .r-cell b { padding: 1px 5px; border-radius: 8px; background: rgba(255, 255, 255, 0.78); }
+  /* The 3x3 key: each square its colour, its share written straight on it,
+     white on the dark squares and dark on the light ones. */
+  .r-cells { grid-row: 1; grid-column: 2; display: grid; grid-template-columns: repeat(3, 70px); grid-auto-rows: 46px; gap: 3px; border-radius: 6px; overflow: hidden; }
+  .r-cell { display: grid; place-items: center; background: var(--k); font-size: 13px; }
+  .r-cell b { font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); font-variant-numeric: tabular-nums; }
+  .r-cell.light b { color: #1b2a36; text-shadow: none; }
   .r-grid figcaption { grid-row: 1; grid-column: 3; font-size: 11px; color: #555; }
 
   .r-align { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid #88c3c7; background: #f4f8f9; font-size: 12px; }
@@ -342,6 +451,14 @@ const config = {
   /* ---- The analysis panel (embed=1): the map's own look, dark, in a column
      a third of the screen wide. Never printed: the PDF comes from print=1. */
   .r-panel, .r-panel body { height: 100%; overflow: hidden; background: var(--bg); }
+  .r-panel .r-loader-msg { color: var(--ink); }
+  .r-panel .r-chip { background: var(--bg-lift); border-color: var(--line); color: var(--ink); }
+  .r-panel .r-chip.on { border-color: var(--accent); color: var(--accent); background: rgba(127, 209, 166, 0.12); }
+  .r-panel .r-extra-search input { background: var(--bg); border-color: var(--line); color: var(--ink); }
+  .r-panel .r-extra-results { background: var(--bg-lift); border-color: var(--line); }
+  .r-panel .r-extra .r-shot { aspect-ratio: auto; }
+  .r-panel .r-loader-sub { color: var(--ink-dim); }
+  .r-panel .r-busy { background: rgba(12, 18, 16, 0.9); }
   .r-panel body { display: flex; flex-direction: column; color: var(--ink); font: 400 13px/1.55 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; }
   .r-panel .r-cover, .r-panel .r-head, .r-panel .r-back, .r-panel .r-print { display: none; }
   .r-panel .r-bar { position: static; flex: none; gap: 10px; padding: 12px 14px 10px 16px; background: var(--bg); border-bottom: 1px solid var(--line); font-size: 12px; }
@@ -372,13 +489,13 @@ const config = {
   .r-panel .r-fold > div { padding: 0 14px 14px; }
   .r-panel .r-badge { background: rgba(255, 255, 255, 0.07); color: var(--ink-dim); font-size: 11.5px; }
   .r-panel .r-badge b { color: var(--ink); }
-  .r-panel .r-badge.met { background: rgba(127, 209, 166, 0.16); color: var(--accent); }
-  .r-panel .r-badge.met b { color: var(--accent); }
+  .r-panel .r-badge:is(.over, .met, .near, .short) { color: var(--ink); }
   .r-panel .r-page h3 { color: var(--accent); font-size: 0.66rem; letter-spacing: 0.12em; }
   .r-panel .r-align { border-left-color: var(--accent); background: rgba(127, 209, 166, 0.06); }
   .r-panel .r-align ul, .r-panel .r-docs, .r-panel .r-sources, .r-panel .r-set-note { color: var(--ink-dim); }
+  .r-panel .r-words-table th { border-bottom-color: var(--line); color: var(--ink-dim); font-weight: 500; }
+  .r-panel .r-words-table td { border-bottom-color: var(--line); }
   .r-panel .r-targets > summary { color: var(--ink); }
-  .r-panel .r-tgt.mine { background: rgba(217, 164, 0, 0.12); }
   .r-panel .r-docs p { font-size: 12px; }
   .r-panel .r-docs-head { color: var(--ink-dim) !important; }
   .r-panel .r-coming { background: rgba(255, 255, 255, 0.07); color: var(--ink-dim); }
@@ -392,12 +509,16 @@ const config = {
   .r-panel .r-radar-v, .r-panel .r-radar-s { fill: var(--ink-dim); }
   .r-panel .r-radar figcaption { color: var(--ink-dim); }
   .r-panel .r-radar .here i { background: rgba(127, 209, 166, 0.22); border-color: var(--accent); }
-  .r-panel .r-gauge svg { width: 132px; }
+  .r-panel .r-gauge svg { width: 160px; }
   .r-panel .r-g-bg { stroke: #26322d; }
   .r-panel .r-g-val { stroke: #6fb3e0; }
-  .r-panel .r-gauge.met .r-g-val { stroke: var(--accent); }
+  .r-panel .r-gauge.met .r-g-val { stroke: #4ade80; }
+  .r-panel .r-gauge.near .r-g-val { stroke: #ffc14d; }
+  .r-panel .r-gauge.near .r-gauge-n { fill: #ffc14d; }
+  .r-panel .r-gauge.short .r-g-val { stroke: #ff7a59; }
+  .r-panel .r-gauge.short .r-gauge-n { fill: #ff7a59; }
   .r-panel .r-gauge-n { fill: var(--ink); }
-  .r-panel .r-gauge.met .r-gauge-n { fill: var(--accent); }
+  .r-panel .r-gauge.met .r-gauge-n { fill: #4ade80; }
   .r-panel .r-gauge-t { fill: #e7c14d; }
   .r-panel .r-gauge figcaption { color: var(--ink); font-size: 12px; }
   .r-panel .r-gauge figcaption > span { color: var(--ink-dim); }
@@ -449,13 +570,68 @@ const config = {
   .r-save:disabled { opacity: 0.55; cursor: progress; }
   .r-panel .r-tab { flex: none; color: var(--ink-dim); font-size: 12px; text-decoration: none; }
   .r-panel .r-tab:hover { color: var(--ink); text-decoration: underline; }
+  /* ---- The PDF (pdf.ts): the paper report as its pages are drawn. White,
+     the panel's look (a card for each section's heading, its reading in a
+     pill coloured by where it stands), at the page's width (7.5in inside
+     half-inch margins), the cover a Letter page of its own. Nothing to
+     click: the folds open, the target boxes plain numbers. */
+  html.r-pdf, html.r-pdf body { background: #fff; }
+  .r-pdf .r-bar, .r-pdf .r-foot, .r-pdf .r-glint, .r-pdf .r-reset, .r-pdf .r-targets > summary, .r-pdf .r-set-note { display: none; }
+  .r-pdf .r-cover { width: 816px; height: 1056px; aspect-ratio: auto; margin: 0; box-shadow: none; }
+  .r-pdf .r-cover h1 { font-size: 40px; }
+  .r-pdf .r-cover-name { font-size: 20px; }
+  .r-pdf .r-cover-meta { font-size: 13px; }
+  .r-pdf .r-page { width: 720px; margin: 0; padding: 0; box-shadow: none; }
+  .r-pdf .r-page h2, .r-pdf .r-fold > summary { background: #f2f6f9; border: 1px solid #dbe3ea; border-left: 4px solid var(--brand-button); border-radius: 8px; color: var(--brand-panel); }
+  .r-pdf .r-page h2 { padding: 9px 14px; }
+  .r-pdf .r-page h1 + h2 { background: none; border: 0; padding: 0; border-radius: 0; color: #111; }
+  .r-pdf .r-fold > summary { padding: 0 12px 0 0; }
+  .r-pdf .r-fold > summary::before { display: none; }
+  .r-pdf .r-page .r-fold > summary h2 { padding: 9px 14px; border: 0; background: none; color: var(--brand-panel); }
+  .r-pdf .r-badge { background: #fff; color: #3b4a56; box-shadow: inset 0 0 0 1px #cdd6de; }
+  .r-pdf .r-badge.over, .r-pdf .r-badge.met { background: #e4f5ea; color: #1d5e36; box-shadow: inset 0 0 0 1px #8fd0a8; }
+  .r-pdf .r-badge.near { background: #fff4d9; color: #6e4b00; box-shadow: inset 0 0 0 1px #e6bd5c; }
+  .r-pdf .r-badge.short { background: #fde7df; color: #7f2f14; box-shadow: inset 0 0 0 1px #eba48b; }
+  .r-pdf .r-stand.over, .r-pdf .r-stand.met { color: #1f9d55; }
+  .r-pdf .r-stand.near { color: #c98a00; }
+  .r-pdf .r-stand.short { color: #c4552f; }
+  .r-pdf .r-set input { width: 2.6em; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: right; -moz-appearance: textfield; }
+  .r-pdf .r-set input::-webkit-inner-spin-button { display: none; }
+  .r-pdf .r-set { gap: 0; }
+  /* At a glance on one page: the inset and the radar smaller, the targets
+     table tighter. */
+  .r-pdf .r-inset { width: 22%; }
+  .r-pdf .r-radar { width: 34%; }
+  .r-pdf .r-table { font-size: 10.5px; margin: 6px 0; }
+  .r-pdf .r-table th, .r-pdf .r-table td { padding: 3px 6px; }
+  .r-pdf .r-table td small { font-size: 9.5px; }
+  .r-pdf .r-map { margin: 8px 0 10px; }
+  /* The PDF's contents page (pdf.ts): a line a section, in the report's own
+     text, dotted to its page number. */
+  .r-toc { box-sizing: border-box; padding: 0 0 8px; background: #fff; color: #111; font: 400 12.5px/1.5 var(--brand-font); }
+  .r-toc h1 { margin: 0 0 18px; font-size: 26px; line-height: 1.2; font-weight: 700; color: var(--brand-panel); }
+  .r-toc ol { margin: 0; padding: 0; list-style: none; }
+  .r-toc li { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; }
+  .r-toc-name { flex: none; white-space: nowrap; }
+  .r-toc-dots { flex: 1; min-width: 20px; border-bottom: 1px dotted #9aa8b4; }
+  .r-toc-page { flex: none; min-width: 1.6em; text-align: right; font-variant-numeric: tabular-nums; }
+  /* Type a touch smaller than on screen, as print reads. */
+  .r-pdf body { font-size: 12.5px; line-height: 1.5; }
+  .r-pdf .r-radar { width: 30%; }
+  /* Charts beside their words: the chart the wider, its labels on one line
+     where they can be, its rows only as tall as they need. */
+  .r-pdf .r-beside { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+  .r-pdf .r-beside .r-bars li, .r-pdf .r-beside .r-value li { grid-template-columns: minmax(0, 15em) 1fr 3.4em; }
+  .r-pdf .r-bars ul, .r-pdf .r-value ul { grid-auto-rows: auto; }
+  .r-pdf .r-bars li, .r-pdf .r-value li { padding: 1px 0; font-size: 11px; }
+
   /* The paper report the PDF is made from: out of sight, but laid out and
      drawn (a frame off the screen might not be). */
   .r-printframe { position: fixed; left: 0; top: 0; width: 8.5in; height: 11in; border: 0; opacity: 0; pointer-events: none; z-index: -1; }
 
   /* ---- Dark, on screen (the page on its own, by default): the site's navy.
      Printing is always the white paper. */
-  .r-logo-dark { display: none; }
+  .r-logo-dark, .r-head .r-logo-dark { display: none; }
   .r-theme { padding: 6px 14px; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 30px; background: none; color: #fff; font: 600 12.5px var(--brand-font); cursor: pointer; }
   .r-theme:hover { background: rgba(255, 255, 255, 0.12); }
   .r-panel .r-theme { display: none; }
@@ -466,10 +642,12 @@ const config = {
     .r-dark .r-bar { background: #0b2a44; border-bottom: 1px solid #1d3d57; }
     .r-dark .r-page { background: #0e2131; box-shadow: 0 4px 30px rgba(0, 0, 0, 0.45); }
     .r-dark .r-cover { box-shadow: 0 4px 30px rgba(0, 0, 0, 0.45); }
-    .r-dark .r-logo { display: none; }
-    .r-dark .r-logo-dark { display: block; }
+    .r-dark .r-head .r-logo { display: none; }
+    .r-dark .r-head .r-logo-dark { display: block; }
     .r-dark .r-head { border-bottom-color: #2a4a63; }
-    .r-dark .r-head span, .r-dark .r-wait { color: #93a8b8; }
+    .r-dark .r-head span, .r-dark .r-wait, .r-dark .r-loader-sub { color: #93a8b8; }
+    .r-dark .r-loader-msg { color: #e2eaf0; }
+    .r-dark .r-busy { background: rgba(7, 21, 33, 0.9); }
     .r-dark .r-page h1 { color: #fff; }
     .r-dark .r-page h1 + h2 { color: var(--brand-accent); }
     .r-dark .r-page b { color: #fff; }
@@ -493,6 +671,10 @@ const config = {
     .r-dark .r-g-bg { stroke: #1d3649; }
     .r-dark .r-g-val { stroke: #4f9fd6; }
     .r-dark .r-gauge.met .r-g-val { stroke: #4fae78; }
+    .r-dark .r-gauge.near .r-g-val { stroke: #ffc14d; }
+    .r-dark .r-gauge.near .r-gauge-n { fill: #ffc14d; }
+    .r-dark .r-gauge.short .r-g-val { stroke: #ff7a59; }
+    .r-dark .r-gauge.short .r-gauge-n { fill: #ff7a59; }
     .r-dark .r-r-ring { stroke: #24425a; }
     .r-dark .r-r-here { fill: #4f9fd6; fill-opacity: 0.25; stroke: #6fb6e6; }
     .r-dark .r-r-dot { fill: #6fb6e6; }
@@ -500,8 +682,9 @@ const config = {
     .r-dark .r-radar-v, .r-dark .r-radar-s, .r-dark .r-radar figcaption { fill: #93a8b8; color: #93a8b8; }
     .r-dark .r-radar .here i { background: rgba(79, 159, 214, 0.3); border-color: #6fb6e6; }
     .r-dark .r-table th { border-bottom-color: #4f9fd6; color: #8cc8f0; }
+    .r-dark .r-words-table th { border-bottom-color: #4f9fd6; color: #8cc8f0; }
+    .r-dark .r-words-table td { border-bottom-color: #1f3a50; }
     .r-dark .r-targets > summary { color: #8cc8f0; }
-    .r-dark .r-tgt.mine { background: rgba(217, 164, 0, 0.14); }
     .r-dark .r-table td { border-bottom-color: #1f3a50; }
     .r-dark .r-set input { border-color: #2a4a63; background: #0a1a27; color: #e2eaf0; }
     .r-dark .r-set.mine input { border-color: #d9a400; background: rgba(217, 164, 0, 0.14); }
@@ -512,7 +695,6 @@ const config = {
     .r-dark .r-track { background: #16303f; }
     .r-dark .r-track i { box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.2); }
     .r-dark .r-value .w i, .r-dark .r-pair i.w { background: #3f9a62; }
-    .r-dark .r-cell b { background: rgba(7, 21, 33, 0.72); color: #fff; }
     .r-dark .r-align { border-left-color: #4f9fd6; background: #122a3c; }
     .r-dark .r-docs-head { color: #6fb6e6; }
   }
@@ -521,7 +703,7 @@ const config = {
   @page { size: letter; margin: 14mm 14mm 16mm; @bottom-center { content: 'EcoScapes · Biodiversity Profile Report · ' counter(page) ' of ' counter(pages); font: 8pt var(--brand-font); color: #777; } }
   @media print {
     html, body { background: #fff; }
-    .r-bar, .r-reset, .r-targets { display: none; }
+    .r-bar, .r-reset { display: none; }
     .r-fold > summary { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     .r-fold > summary::before { display: none; }
     .r-set input { width: 2.4em; padding: 0; border: 0; background: none !important; }
@@ -539,14 +721,15 @@ const config = {
     .r-inset, .r-radar { float: none; width: auto; margin: 10px 0; }
     .r-bar { flex-wrap: wrap; }
     .r-table { display: block; overflow-x: auto; }
-    .r-bars li, .r-value li { grid-template-columns: minmax(0, 8em) 1fr 3.6em; }
+    .r-bars li, .r-value li { grid-template-columns: minmax(0, 11.5em) minmax(4em, 1fr) 3.6em; }
   }
 </style>
 
 <script>
   import { decodeShape } from '../map/lib/area';
   import { makeReport, type MapAsk, type ReportConfig, type Targets } from './lib/render';
-  import { COVER_CREDIT, coverShot, snapshots } from './lib/snapshot';
+  import { COVER_CREDIT, coverShot, snapshots, type Callout } from './lib/snapshot';
+  import { download, pdfName, reportPdf } from './lib/pdf';
   import { hectares, type Shape } from '../shared/lib/area-count';
 
   type LngLat = [number, number];
@@ -568,8 +751,52 @@ const config = {
    *  panel too, for its Save report button. */
   const say = (text: string) => {
     state.textContent = text;
+    // Under the loader's line too, wherever one is showing.
+    document.querySelectorAll('.r-loader-sub').forEach((p) => (p.textContent = text));
     if (printing) tell({ progress: text });
   };
+  // ---- The loader's lines ----------------------------------------------------
+  // A new one every couple of seconds while it shows, faded across.
+  const LINES = {
+    count: ['Counting the pixels', 'Weighing up the wetlands', 'Tracing the corridors', 'Checking the protected areas', 'Sorting the land cover', 'Tallying the targets', 'Building the gauges', 'Drafting the text'],
+    pdf: [
+      'Opening a fresh copy', 'Drawing the maps', 'Moving the cat off my keyboard', 'Framing the call-out',
+      'Was that Sasquatch?', 'Setting the type', "Oooh, I just heard a Say's Phoebe!", 'Laying out the pages',
+      'Sharpening the coloured pencils', 'Waiting for the bear to cross', 'Numbering the pages',
+      'Refilling the thermos', 'Asking a raven to hop off the map', 'Binding the PDF',
+    ],
+  };
+  function rotate(loader: Element, lines: string[]) {
+    const msg = loader.querySelector('.r-loader-msg')!;
+    let k = 0;
+    msg.textContent = lines[0];
+    const id = setInterval(() => {
+      if (!loader.isConnected) return clearInterval(id);
+      if (loader.closest('[hidden]')) return;
+      k = (k + 1) % lines.length;
+      msg.classList.add('out');
+      setTimeout(() => {
+        msg.textContent = lines[k];
+        msg.classList.remove('out');
+      }, 250);
+    }, 2200);
+    return () => clearInterval(id);
+  }
+  const counting = body.querySelector('.r-loader');
+  if (counting) rotate(counting, LINES.count);
+  /** The PDF's loader over the report, while it's made (not in the copy made
+   *  out of sight: nobody sees it). */
+  const busyEl = document.getElementById('r-busy')!;
+  let stopBusy = () => {};
+  function busy(on: boolean) {
+    if (printing) return;
+    stopBusy();
+    busyEl.hidden = !on;
+    if (on) {
+      busyEl.querySelector('.r-loader-sub')!.textContent = '';
+      stopBusy = rotate(busyEl.querySelector('.r-loader')!, LINES.pdf);
+    }
+  }
   if (panel) {
     const c = document.getElementById('r-close')!;
     c.hidden = false;
@@ -589,6 +816,8 @@ const config = {
     const [k, v] = kv.split(':');
     if (cfg.report.measures[k] && Number(v) >= 0 && Number(v) <= 100) targets[k] = Number(v);
   }
+  // The maps the reader added at the end, kept in the address too (`x=`).
+  let extras: string[] = (q.get('x') ?? '').split(',').filter((id) => cfg.report.layers[id]);
   /** The paper report's address, with the targets as they are. */
   let paper = '';
   function keepAddress() {
@@ -596,6 +825,8 @@ const config = {
     const t = Object.entries(targets).filter(([k, v]) => v !== cfg.report.measures[k].target);
     if (t.length) h.set('t', t.map(([k, v]) => `${k}:${v}`).join(','));
     else h.delete('t');
+    if (extras.length) h.set('x', extras.join(','));
+    else h.delete('x');
     history.replaceState(null, '', `#${h.toString()}`);
     const own = new URLSearchParams(h);
     own.delete('embed');
@@ -609,13 +840,68 @@ const config = {
   // ---- Printing --------------------------------------------------------------
   // Every focus section open on paper, and back as they were after.
   let wereOpen: boolean[] = [];
-  const sections = () => [...body.querySelectorAll<HTMLDetailsElement>('details.r-fold')];
+  // The folding sections, and the target table, which folds the same way.
+  const sections = () => [...body.querySelectorAll<HTMLDetailsElement>('details.r-fold, details.r-targets')];
   addEventListener('beforeprint', () => {
     wereOpen = sections().map((d) => d.open);
     sections().forEach((d) => (d.open = true));
   });
   addEventListener('afterprint', () => sections().forEach((d, k) => (d.open = wereOpen[k] ?? d.open)));
-  print.addEventListener('click', () => window.print());
+  // ---- The PDF ---------------------------------------------------------------
+  /** The report as a PDF file: laid out as paper (white, every section open,
+   *  the page's width), drawn page by page, then put back as it was. */
+  const pdfTitle = () => `${cfg.report.title} – ${name}`;
+  /** When the report was made, once it is: on the cover and every page. */
+  let made = '';
+  async function makePdf() {
+    const html = document.documentElement;
+    const was = { dark: html.classList.contains('r-dark'), pdf: html.classList.contains('r-pdf'), open: sections().map((d) => d.open) };
+    html.classList.remove('r-dark');
+    html.classList.add('r-pdf');
+    sections().forEach((d) => (d.open = true));
+    // The target boxes as plain numbers: a browser draws a number box's
+    // arrows into the picture whatever the page's styles say.
+    const boxes = [...document.querySelectorAll<HTMLInputElement>('.r-set input')];
+    const plain = boxes.map((i) => {
+      const t = Object.assign(document.createElement('span'), { className: 'r-set-v', textContent: i.value });
+      i.after(t);
+      i.hidden = true;
+      return t;
+    });
+    await document.fonts.ready;
+    await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
+    // Laid out again before it's measured (a timer, not a frame: a page out of
+    // sight gets no frames).
+    await new Promise((r) => setTimeout(r, 60));
+    try {
+      // The foot of each page: the area's name over the report's own line (a
+      // drawn area has no name of its own: the report's line alone).
+      const own = q.get('name') ? name : '';
+      return await reportPdf(document.querySelector<HTMLElement>('.r-cover'), el, pdfTitle(), [own, `${cfg.report.title} · EcoScapes ${cfg.report.version} · made ${made}`], say);
+    } finally {
+      if (was.dark) html.classList.add('r-dark');
+      if (!was.pdf) html.classList.remove('r-pdf');
+      sections().forEach((d, k) => (d.open = was.open[k] ?? d.open));
+      plain.forEach((t) => t.remove());
+      boxes.forEach((i) => (i.hidden = false));
+    }
+  }
+  print.addEventListener('click', async () => {
+    print.disabled = true;
+    const before = state.textContent;
+    busy(true);
+    try {
+      download(await makePdf(), pdfName(pdfTitle()));
+    } catch (e) {
+      console.error(e);
+      state.textContent = "The PDF couldn't be made just now";
+      return void (print.disabled = false);
+    } finally {
+      busy(false);
+    }
+    state.textContent = before;
+    print.disabled = false;
+  });
   // Dark or light on screen, kept for next time.
   const themeBtn = document.getElementById('r-theme')!;
   const markTheme = () => (themeBtn.textContent = document.documentElement.classList.contains('r-dark') ? 'Light' : 'Dark');
@@ -631,40 +917,57 @@ const config = {
   });
 
   // ---- Save report (the panel) -------------------------------------------------
-  // The paper report, in a frame out of sight: its maps drawn, then printed
-  // (to a PDF, or paper). Kept, so saving again with nothing changed is at
-  // once.
+  // The paper report, in a frame out of sight: counted, its maps drawn, then
+  // made into a PDF (pdf.ts). Made when Save report is pressed (not ahead:
+  // that would count and draw every report twice, and slow the page while
+  // it did); kept, so saving again with nothing changed is at once.
   const save = document.getElementById('r-save') as HTMLButtonElement;
   const saveSay = document.getElementById('r-save-say')!;
   let frame: HTMLIFrameElement | null = null;
   let frameFor = '';
-  let frameReady = false;
-  save.addEventListener('click', () => {
-    if (frame && frameFor === paper && frameReady) return frame.contentWindow!.print();
+  let file: Blob | null = null;
+  /** Whether the reader is waiting for it: downloaded the moment it's made. */
+  let wanted = false;
+  function prepare() {
+    if (frame && frameFor === paper) return;
+    file = null;
     frame?.remove();
     frame = document.createElement('iframe');
     frame.className = 'r-printframe';
     frame.setAttribute('aria-hidden', 'true');
     frame.tabIndex = -1;
     frameFor = paper;
-    frameReady = false;
     frame.src = `${paper}&print=1`;
     document.body.append(frame);
+  }
+  save.addEventListener('click', () => {
+    if (frame && frameFor === paper && file) return download(file, pdfName(pdfTitle()));
+    wanted = true;
+    prepare();
+    busy(true);
     save.disabled = true;
     saveSay.textContent = 'Making the report…';
   });
   addEventListener('message', (e) => {
     if (e.origin !== location.origin || !frame || e.source !== frame.contentWindow || !e.data?.ecoscapesReport) return;
-    if (e.data.progress) saveSay.textContent = String(e.data.progress);
-    if (e.data.printable) {
-      frameReady = true;
+    if (e.data.progress && wanted) {
+      saveSay.textContent = String(e.data.progress);
+      busyEl.querySelector('.r-loader-sub')!.textContent = String(e.data.progress);
+    }
+    if (e.data.pdf instanceof Blob) {
+      file = e.data.pdf;
       save.disabled = false;
       saveSay.textContent = 'The full report, as a PDF';
-      frame.contentWindow!.print();
+      if (wanted) download(e.data.pdf, pdfName(pdfTitle()));
+      wanted = false;
+      busy(false);
     }
     if (e.data.failed) {
       save.disabled = false;
-      saveSay.textContent = "It couldn't be made just now";
+      if (wanted) saveSay.textContent = "It couldn't be made just now";
+      wanted = false;
+      busy(false);
+      frameFor = '';
     }
   });
 
@@ -675,15 +978,33 @@ const config = {
     const area: Shape = shape;
     document.title = `${cfg.report.title}: ${name} · EcoScapes`;
     document.getElementById('r-cover-name')!.textContent = name;
-    document.getElementById('r-cover-meta')!.textContent =
-      new Date().toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric' });
     const report = makeReport(cfg.report, area, name);
+    made = report.made;
+    document.getElementById('r-cover-meta')!.textContent = `Made ${report.made} with EcoScapes ${cfg.report.version}`;
     /** The maps' pictures, by their place in the report, once drawn: put
      *  back each time it's written again. */
-    const drawn: string[] = [];
-    const fill = (k: number, url: string) => {
+    /** Each map's picture, by what it shows, so one added at the end leaves
+     *  the others as they were drawn. */
+    const drawn = new Map<string, { url: string; callout?: Callout }>();
+    const sig = (a: MapAsk) => JSON.stringify(a);
+    /** A map's picture in its place. The locator's comes with its call-out:
+     *  the area close up in the corner farthest from it, a box round the area
+     *  on the big map, and lines from the box to the call-out. */
+    const fill = (k: number, url: string, callout?: Callout) => {
       const at = body.querySelector<HTMLElement>(`[data-map="${k}"] .r-shot`);
-      if (at) at.innerHTML = `<img src="${url}" alt="" />`;
+      if (!at) return;
+      if (!callout) return void (at.innerHTML = `<img src="${url}" alt="" />`);
+      const [x0, y0, x1, y1] = callout.box.map((v) => v * 100);
+      const W = 42, M = 3;
+      const right = (x0 + x1) / 2 < 50, below = (y0 + y1) / 2 < 50;
+      const cx0 = right ? 100 - M - W : M, cy0 = below ? 100 - M - W : M, cx1 = cx0 + W, cy1 = cy0 + W;
+      const [bx, cx] = right ? [x1, cx0] : [x0, cx1];
+      at.innerHTML =
+        `<img src="${url}" alt="" />` +
+        `<svg class="r-callout-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">` +
+        `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" />` +
+        `<line x1="${bx}" y1="${y0}" x2="${cx}" y2="${cy0}" /><line x1="${bx}" y1="${y1}" x2="${cx}" y2="${cy1}" /></svg>` +
+        `<img class="r-callout" src="${callout.zoom}" alt="The report area, close up" style="left:${cx0}%;top:${cy0}%;width:${W}%;height:${W}%" />`;
     };
 
     // ---- The maps, in the panel: on the map itself ----------------------------
@@ -728,9 +1049,8 @@ const config = {
      *  opened as they were, the maps put back, the box being typed in kept. */
     async function write() {
       const open = sections().map((d) => d.open);
-      const setting = body.querySelector<HTMLDetailsElement>('details.r-targets')?.open ?? false;
       const typing = (document.activeElement as HTMLElement | null)?.dataset?.target;
-      const { html, maps } = await report.render(targets);
+      const { html, maps } = await report.render(targets, extras);
       const scroll = el.scrollTop;
       body.innerHTML = html;
       asks = maps;
@@ -738,14 +1058,57 @@ const config = {
       // the start. Safari doesn't wait on beforeprint for a frame printed by
       // its parent, so opening them then leaves the PDF all headings.
       sections().forEach((d, k) => (d.open = printing || (open[k] ?? false)));
-      const targetsBox = body.querySelector<HTMLDetailsElement>('details.r-targets');
-      if (targetsBox) targetsBox.open = setting;
       if (panel) buttons();
-      else drawn.forEach((url, k) => url && fill(k, url));
+      else maps.forEach((a, k) => {
+        const d = drawn.get(sig(a));
+        if (d) fill(k, d.url, d.callout);
+      });
       el.scrollTop = scroll;
       if (typing) body.querySelector<HTMLInputElement>(`[data-target="${typing}"]`)?.focus();
       return maps;
     }
+    /** The maps not drawn yet, drawn and put in their places. */
+    async function drawMissing(maps: MapAsk[]) {
+      const todo = maps.map((a, k) => ({ a, k })).filter(({ a }) => !drawn.has(sig(a)));
+      if (!todo.length) return;
+      say('Drawing the maps…');
+      await snapshots(todo.map((t) => t.a), { layers: cfg.report.layers, basemap: cfg.basemap, glyphs: cfg.glyphs, limit: cfg.limit, study: cfg.report.study, area }, (j, url, callout) => {
+        const { a, k } = todo[j];
+        drawn.set(sig(a), { url, callout });
+        fill(k, url, callout);
+        say(`Drawing the maps… ${j + 1} of ${todo.length}`);
+      });
+    }
+    // A map added at the end, or taken out: the report written again, the
+    // new map drawn.
+    body.addEventListener('click', async (e) => {
+      const b = (e.target as Element).closest<HTMLElement>('[data-extra-toggle]');
+      if (!b) return;
+      const id = b.dataset.extraToggle!;
+      const adding = !extras.includes(id);
+      extras = adding ? [...extras, id] : extras.filter((x) => x !== id);
+      keepAddress();
+      const maps = await write();
+      if (!panel) {
+        await drawMissing(maps);
+        state.textContent = `${Math.round(hectares(area)).toLocaleString('en-CA')} ha`;
+      }
+      if (adding) body.querySelector(`.r-extra:last-of-type`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    // The search: every layer whose name has the words typed.
+    body.addEventListener('input', (e) => {
+      const box = e.target as HTMLInputElement;
+      if (!box.matches?.('[data-extra-search]')) return;
+      const words = box.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const list = box.parentElement!.querySelector<HTMLElement>('.r-extra-results')!;
+      let shown = 0;
+      list.querySelectorAll<HTMLElement>('li').forEach((li) => {
+        const hit = words.length > 0 && words.every((w) => li.dataset.name!.includes(w)) && shown < 12;
+        li.hidden = !hit;
+        if (hit) shown++;
+      });
+      list.hidden = shown === 0;
+    });
     // A target changed: the report reads against it throughout.
     body.addEventListener('change', async (e) => {
       const box = (e.target as Element).closest<HTMLInputElement>('input[data-target]');
@@ -784,16 +1147,13 @@ const config = {
         save.disabled = false;
       } else {
         say(maps.length ? 'Drawing the maps…' : '');
-        await snapshots(maps, { layers: cfg.report.layers, basemap: cfg.basemap, glyphs: cfg.glyphs, limit: cfg.limit, study: cfg.report.study, area }, (k, url) => {
-          drawn[k] = url;
-          fill(k, url);
-          say(`Drawing the maps… ${k + 1} of ${maps.length}`);
-        });
+        await drawMissing(maps);
         state.textContent = size;
         print.disabled = false;
         // Its pictures decoded before the panel prints it.
         await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
-        if (printing) tell({ printable: true });
+        // Made out of sight for the panel: the PDF, handed back to it.
+        if (printing) tell({ pdf: await makePdf() });
       }
     } catch (e) {
       console.error(e);

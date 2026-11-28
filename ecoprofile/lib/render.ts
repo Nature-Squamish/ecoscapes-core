@@ -48,13 +48,17 @@ export type ReportConfig = {
   docs: Record<string, string[]>;
   targets: Record<string, ReportTarget>;
   study: Shape;
+  /** The EcoScapes version it was made with ("2.8.1, build 189"). */
+  version: string;
   /** The grid the layers' counting copies are on (area-count.ts CountGrid). */
   grid?: CountGrid;
 };
 /** A map the report shows, for snapshot.ts to draw: its layers, bottom first
  *  (those `over` it drawn as outlines, protected areas hatched), and whether
- *  it's the inset (the whole study area, the area marked on it). */
-export type MapAsk = { layers: string[]; over: string[]; inset?: boolean };
+ *  it's the inset (the whole study area, the area marked on it), or the
+ *  locator (the whole study area large, the area boxed, a call-out of it
+ *  close up). */
+export type MapAsk = { layers: string[]; over: string[]; inset?: boolean; locator?: boolean; page?: boolean };
 export type ReportMeasure = {
   layer: string;
   classes: number[];
@@ -64,6 +68,8 @@ export type ReportMeasure = {
   /** For `reads: within`: the measure whose ground it's read as a share of. */
   within?: string;
   indicator: string;
+  /** Its words for when the area has none of what it counts. */
+  none?: string;
   target?: number;
   targetFrom?: string;
 };
@@ -82,6 +88,26 @@ const howCounted = (c: Joint) => {
   return `Counted from every ${px} pixel of the layers' own data (${+g.ha.toFixed(4)} ha each), as the data's authors count it.`;
 };
 const COMING = '<span class="r-coming">data coming</span>';
+/** A list item's line, as template.ts keeps it ("- ", "* " or "1. "): here
+ *  too, so the page doesn't load the template reader (and its YAML). */
+const LIST_ITEM = /^(?:[-*]|\d+\.)\s+/;
+
+/** A tile, asked for again (up to three times, a moment apart) when it comes
+ *  back empty or cut short: a server under load can answer a range with too
+ *  few bytes, which would stop the whole report as a picture that can't be
+ *  decoded. A WebP says its own length (RIFF, then the size of the rest). */
+const whole = (d: ArrayBuffer) => {
+  if (d.byteLength < 12) return false;
+  const v = new DataView(d);
+  return v.getUint32(0) !== 0x52494646 /* not RIFF: not ours to judge */ || v.getUint32(4, true) + 8 === d.byteLength;
+};
+async function getTile(pm: PMTiles, z: number, x: number, y: number) {
+  for (let k = 0; ; k++) {
+    const t = await pm.getZxy(z, x, y);
+    if (!t || whole(t.data) || k === 3) return t;
+    await new Promise((r) => setTimeout(r, 200 * (k + 1)));
+  }
+}
 
 /** The report for an area: `render` writes it, with the targets given (any
  *  not given are the template's), counting on the first call only. */
@@ -100,14 +126,11 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
       let totals: Promise<Record<string, number[]>> | undefined;
       s = {
         sample: l.sample!,
-        tile: async (x, y) => {
-          const t = await pm.getZxy(12, x, y);
-          return t?.data ?? null;
-        },
+        tile: async (x, y) => (await getTile(pm, 12, x, y))?.data ?? null,
         ...(cp
           ? {
               count: {
-                piece: async (x: number, y: number) => (await cp.getZxy(l.count!.z, x, y))?.data ?? null,
+                piece: async (x: number, y: number) => (await getTile(cp, l.count!.z, x, y))?.data ?? null,
                 totals: () =>
                   (totals ??= cp.getMetadata().then((m) => ((m as { counting?: { totals?: Record<string, number[]> } }).counting?.totals ?? {}))),
               },
@@ -209,6 +232,19 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
     }
     return all ? inIt / all : 0;
   }
+  /** What a measure counts from, if the area has (next to) none of it: the
+   *  ground it's a share of (for T3, its best habitat; for T2, the degraded
+   *  ground). Then its reading is 0% for want of anything to count, not
+   *  because the area falls short, and the report says so. Null when there's
+   *  enough to count. */
+  async function nothing(mid: string): Promise<string | null> {
+    const m = cfg.measures[mid];
+    if (!m || m.pending) return null;
+    const base = m.reads === 'within' ? m.within : m.reads === 'protected' ? mid : null;
+    if (!base) return null;
+    const s = await share(base, 'here');
+    return s !== null && s < 0.0005 ? cfg.measures[base].says : null;
+  }
   /** A measure as it's read against its target. */
   const read = (mid: string, of: 'here' | 'whole') => {
     const r = cfg.measures[mid]?.reads;
@@ -221,8 +257,12 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
     return ha;
   };
 
-  return { render };
-  async function render(set: Targets = {}) {
+  /** When the report was made: the day and the time. */
+  const made = new Date().toLocaleString('en-CA', { dateStyle: 'long', timeStyle: 'short' });
+  return { render, made };
+  /** `extras`: the maps the reader added at its end (`{{extra-maps}}`), by
+   *  layer id, in the order added. */
+  async function render(set: Targets = {}, extras: string[] = []) {
     /** A measure's target as a share (0-1), or null with none. */
     const targetOf = (mid: string) => {
       const t = set[mid] ?? cfg.measures[mid]?.target;
@@ -242,6 +282,8 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
           return esc(cfg.title);
         case 'date':
           return new Date().toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric' });
+        case 'made':
+          return `${esc(made)}, with EcoScapes ${esc(cfg.version)}`;
         case 'area':
           return a === 'name' ? esc(name) : a === 'hectares' ? ground(counts.area) : pct(counts.area / studyArea);
         case 'says':
@@ -271,10 +313,32 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
         }
         case 'gap': {
           const s = await read(a, 'here'), g = targetOf(a);
+          if (await nothing(a)) return 'not measured against this target: it has none of the ground the target counts';
           return s === null || g === null ? COMING : gapWords(s, g);
         }
       }
       return '';
+    }
+    /** A markdown table: its first row the heading, a |---| row under it
+     *  left out, every cell's words and tags written as a paragraph's are. */
+    async function table(text: string, line: number) {
+      const rows = text
+        .split('\n')
+        .filter((r) => !/^\|[\s:|-]+\|?$/.test(r))
+        .map((r) => r.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim()));
+      const cells = async (r: string[], tag: 'th' | 'td') => (await Promise.all(r.map(async (c) => `<${tag}>${await words(c, line)}</${tag}>`))).join('');
+      const [head, ...body] = rows;
+      return `<table class="r-words-table"><thead><tr>${await cells(head, 'th')}</tr></thead><tbody>${(await Promise.all(body.map(async (r) => `<tr>${await cells(r, 'td')}</tr>`))).join('')}</tbody></table>`;
+    }
+    /** A paragraph with a list in it: its words before the list as a
+     *  paragraph, then the items (bulleted, or numbered where they're 1., 2.),
+     *  every item's words and tags written as a paragraph's are. */
+    async function listed(text: string, line: number) {
+      const [lead, ...rest] = text.split('\n');
+      const items = LIST_ITEM.test(lead) ? [lead, ...rest] : rest;
+      const numbered = /^\d+\./.test(items[0]);
+      const lis = await Promise.all(items.map(async (i) => `<li>${await words(i.replace(LIST_ITEM, ''), line)}</li>`));
+      return (LIST_ITEM.test(lead) ? '' : `<p>${await words(lead, line)}</p>`) + `<${numbered ? 'ol' : 'ul'} class="r-list">${lis.join('')}</${numbered ? 'ol' : 'ul'}>`;
     }
     async function words(text: string, line: number) {
       const parts = text.split(/(\{\{[^}]*\}\})/);
@@ -283,7 +347,10 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
         const m = p.match(/^\{\{\s*([^}]*?)\s*\}\}$/);
         if (m) {
           const [name, ...args] = m[1].split(/\s+/);
-          out.push(await inlineTag({ name, args, line }));
+          let v = await inlineTag({ name, args, line });
+          // A name starting "The" (the area drawn) mid-sentence: "the".
+          if (name === 'area' && args[0] === 'name' && /^The\s/.test(v) && /[^.!?:\s]\s*$/.test(out.join('').replace(/<[^>]*>/g, ''))) v = `t${v.slice(1)}`;
+          out.push(v);
         } else out.push(inline(p));
       }
       return out.join('');
@@ -291,31 +358,67 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
 
     // ---- What draws ------------------------------------------------------------
     const maps: MapAsk[] = [];
+    /** A map's key: each layer's colours (a two-measure layer's are its
+     *  grid, below), then what's drawn over it. */
+    const keyOf = (main: string[], over: string[]) => {
+      const nine = (l: ReportLayer) => l.legend.length === 9 && l.legend.every((e) => paired(e.label));
+      const key = main
+        .map((id) => cfg.layers[id])
+        .map((l) => `<div class="r-key"><b>${esc(l.name)}</b>${nine(l) && main.length && maps.at(-1)?.page !== true ? '<span>Coloured as in the grid below.</span>' : `<ul>${l.legend.map((e) => `<li><i style="--k:${esc(e.colour)}"></i>${esc(e.label)}</li>`).join('')}</ul>`}</div>`)
+        .join('');
+      const overKey = over.length ? `<ul class="r-over">${over.map((id) => `<li class="${id === PROTECTED ? 'hatch' : 'edge'}"><i></i>${esc(cfg.layers[id].name)}</li>`).join('')}</ul>` : '';
+      return key + overKey;
+    };
     async function blockTag(t: Tag): Promise<string> {
       const a = t.args;
       switch (t.name) {
+        case 'area-map':
+          maps.push({ layers: [], over: [], inset: true, locator: true });
+          return `<figure class="r-map r-locator" data-map="${maps.length - 1}"><div class="r-shot"></div><figcaption>The report area (boxed, and close up) in the EcoScapes study area.</figcaption></figure>`;
         case 'inset-map':
           maps.push({ layers: [], over: [], inset: true });
           return `<figure class="r-map r-inset" data-map="${maps.length - 1}"><div class="r-shot"></div><figcaption>The area, in the EcoScapes study area.</figcaption></figure>`;
+        case 'extra-maps': {
+          // The reader's own maps, a page each at the report's end: a few
+          // featured layers to tick, a search of every other, and the maps
+          // added so far, each with a way to take it out again.
+          const on = new Set(extras);
+          const chip = (id: string) =>
+            `<button type="button" class="r-chip${on.has(id) ? ' on' : ''}" data-extra-toggle="${esc(id)}" aria-pressed="${on.has(id)}">${on.has(id) ? '✓ ' : '+ '}${esc(cfg.layers[id].name)}</button>`;
+          const featured = a.filter((id) => built(id));
+          const others = Object.values(cfg.layers)
+            .filter((l) => built(l.id) && l.sample)
+            .sort((p, q) => p.name.localeCompare(q.name));
+          const pick =
+            `<div class="r-extra-pick"><p>Add a full-page map of any layer, centred on this area. They go at the end of the report and in its PDF.</p>` +
+            (featured.length ? `<div class="r-chips">${featured.map(chip).join('')}</div>` : '') +
+            `<div class="r-extra-search"><input type="search" placeholder="Search every map layer" aria-label="Search every map layer" data-extra-search autocomplete="off" />` +
+            `<ul class="r-extra-results" hidden>${others.map((l) => `<li data-name="${esc(l.name.toLowerCase())}">${chip(l.id)}</li>`).join('')}</ul></div></div>`;
+          const pages = extras
+            .filter((id) => built(id))
+            .map((id) => {
+              maps.push({ layers: [id], over: [], page: true });
+              return (
+                `<figure class="r-map r-extra" data-map="${maps.length - 1}"><div class="r-extra-head"><h3>${esc(cfg.layers[id].name)}</h3>` +
+                `<button type="button" class="r-extra-remove" data-extra-toggle="${esc(id)}">Remove</button></div>` +
+                `<div class="r-shot"></div><figcaption>${keyOf([id], [])}<p class="r-extra-note">Centred on ${esc(name)}, outlined.${cfg.layers[id].source ? ` Data: ${esc(cfg.layers[id].source!)}.` : ''}</p></figcaption></figure>`
+              );
+            })
+            .join('');
+          return pick + pages;
+        }
         case 'map': {
           const k = a.indexOf('over');
           const main = (k < 0 ? a : a.slice(0, k)).filter(built), over = (k < 0 ? [] : a.slice(k + 1)).filter(built);
           if (!(k < 0 ? a : a.slice(0, k)).every(built)) return `<figure class="r-map r-pending"><p>${esc(cfg.layers[a[0]]?.name ?? a[0])}: ${COMING}</p></figure>`;
           maps.push({ layers: main, over });
-          // Two measures against each other: their grid (below) is the key.
-          const nine = (l: ReportLayer) => l.legend.length === 9 && l.legend.every((e) => paired(e.label));
-          const key = main
-            .map((id) => cfg.layers[id])
-            .map((l) => `<div class="r-key"><b>${esc(l.name)}</b>${nine(l) ? '<span>Coloured as in the grid below.</span>' : `<ul>${l.legend.map((e) => `<li><i style="--k:${esc(e.colour)}"></i>${esc(e.label)}</li>`).join('')}</ul>`}</div>`)
-            .join('');
-          const overKey = over.length ? `<ul class="r-over">${over.map((id) => `<li class="${id === PROTECTED ? 'hatch' : 'edge'}"><i></i>${esc(cfg.layers[id].name)}</li>`).join('')}</ul>` : '';
-          return `<figure class="r-map" data-map="${maps.length - 1}"><div class="r-shot"></div><figcaption>${key}${overKey}</figcaption></figure>`;
+          return `<figure class="r-map" data-map="${maps.length - 1}"><div class="r-shot"></div><figcaption>${keyOf(main, over)}</figcaption></figure>`;
         }
         case 'gauge': {
           const m = cfg.measures[a[0]];
           const s = await read(a[0], 'here'), w = await read(a[0], 'whole');
           if (s === null) return `<div class="r-gauge r-pending"><p><b>${esc(label(a[0]))}</b>: ${esc(m.indicator)}, ${COMING}</p></div>`;
-          return gauge(s, w, targetOf(a[0]), m, changed(a[0]));
+          return gauge(s, w, targetOf(a[0]), m, changed(a[0]), await nothing(a[0]));
         }
         case 'radar': {
           // A measure written with a * after it (T2*) is labelled so, for a
@@ -329,33 +432,27 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
           return radar(rows);
         }
         case 'target-table': {
-          // The targets are the reader's to change, under Set your own
-          // targets below the table (folded until opened): each a box, and
-          // the report written again when one changes (ReportPage.astro).
-          const rows = await Promise.all(a.map(async (m) => ({ m, here: await read(m, 'here'), whole: await read(m, 'whole'), target: targetOf(m) })));
+          // The targets are the reader's to change, here: each a box, and the
+          // report written again when one changes (ReportPage.astro). The
+          // whole table folds away under its heading, closed until opened
+          // (open when printed).
+          const rows = await Promise.all(a.map(async (m) => ({ m, here: await read(m, 'here'), whole: await read(m, 'whole'), target: targetOf(m), none: await nothing(m) })));
           const any = a.some(changed);
           return (
-            '<table class="r-table"><thead><tr><th>Target</th><th>Indicator</th><th>Here</th><th>Study area</th><th>Target</th><th>Gap</th></tr></thead><tbody>' +
+            '<details class="r-targets"><summary>Targets: here, across the study area, and your own</summary><table class="r-table"><thead><tr><th>Target</th><th>Indicator</th><th>Here</th><th>Study area</th><th>Target</th><th>Gap</th></tr></thead><tbody>' +
             rows
-              .map(({ m, here: h, whole: w, target: g }) => {
+              .map(({ m, here: h, whole: w, target: g, none }) => {
                 const me = cfg.measures[m], t = cfg.targets[m.replace(/-.*/, '')];
                 const from = changed(m) ? 'Set for this report' : me.targetFrom ?? '';
-                const box = g === null ? '' : `<span class="r-tgt${changed(m) ? ' mine' : ''}">${pct(g)}</span>`;
+                const box = g === null ? '' : `<label class="r-set${changed(m) ? ' mine' : ''}"><input type="number" min="0" max="100" step="1" inputmode="numeric" data-target="${esc(m)}" value="${Math.round(g * 100)}" aria-label="${esc(`${label(m)} target, percent`)}" />%</label>`;
                 return (
                   `<tr><td><b>${esc(label(m))}</b> ${esc(t?.name ?? '')}</td><td>${esc(me.indicator)}${from ? `<small>Target: ${esc(from)}</small>` : ''}</td>` +
-                  `<td>${h === null ? COMING : `<b>${pct(h)}</b>`}</td><td>${w === null ? '' : pct(w)}</td><td>${box}</td><td>${h === null || g === null ? '' : gapCell(h, g)}</td></tr>`
+                  `<td>${h === null ? COMING : `<b>${pct(h)}</b>`}</td><td>${w === null ? '' : pct(w)}</td><td>${box}</td><td>${none ? `<span class="r-na" title="This area has none of the ground this target counts">n/a</span>` : h === null || g === null ? '' : gapCell(h, g)}</td></tr>`
                 );
               })
               .join('') +
             '</tbody></table>' +
-            `<details class="r-targets"><summary>Set your own targets</summary>` +
-            `<p class="r-set-note">${any ? 'Some targets here are your own, not the framework\'s; the report reads against them throughout. <button type="button" class="r-reset" data-reset>Back to the framework\'s targets</button>' : 'The targets are the Kunming-Montreal Global Biodiversity Framework\'s where it sets a number, and placeholders (30%) where it doesn\'t. Change any to one that fits this place; the report reads against yours throughout, and keeps them in its link.'}</p>` +
-            `<div class="r-set-boxes">` +
-            rows
-              .filter((r) => r.target !== null)
-              .map(({ m, target: g }) => `<label class="r-set${changed(m) ? ' mine' : ''}"><b>${esc(label(m))}</b><input type="number" min="0" max="100" step="1" inputmode="numeric" data-target="${esc(m)}" value="${Math.round(g! * 100)}" aria-label="${esc(`${label(m)} target, percent`)}" />%</label>`)
-              .join('') +
-            `</div></details>`
+            `<p class="r-set-note">${any ? 'Some targets here are your own, not the framework\'s; the report reads against them throughout. <button type="button" class="r-reset" data-reset>Back to the framework\'s targets</button>' : 'The targets are the Kunming-Montreal Global Biodiversity Framework\'s where it sets a number, and placeholders (30%) where it doesn\'t. Change any to one that fits this place; the report reads against yours throughout, and keeps them in its link.'}</p></details>`
           );
         }
         case 'bars': {
@@ -435,7 +532,7 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
               const g = bs.slice(i + 1, end < 0 ? undefined : end).find((x) => x.kind === 'tag' && x.tag.name === 'gauge') as { tag: Tag } | undefined;
               if (g) {
                 const s = await read(g.tag.args[0], 'here'), t = targetOf(g.tag.args[0]);
-                badge = s === null ? '<span class="r-badge">data coming</span>' : `<span class="r-badge${t !== null && gapOf(s, t) >= 0 ? ' met' : ''}"><b>${pct(s)}</b>${t === null ? '' : ` of ${pct(t)}`}</span>`;
+                badge = (await nothing(g.tag.args[0])) ? '<span class="r-badge none" title="This area has none of the ground this target counts">Not counted here</span>' : s === null ? '<span class="r-badge">data coming</span>' : `<span class="r-badge${t === null ? '' : ` ${standingOf(s, t)}`}">${t === null ? '' : standing(s, t)}<b>${pct(s)}</b>${t === null ? '' : ` of ${pct(t)}`}</span>`;
               }
               out.push(`<details class="r-section r-fold" data-fold="${folds++}"><summary><h2>${h}</h2>${badge}</summary><div>`);
               open = 'details';
@@ -443,7 +540,9 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
             continue;
           }
           out.push(`<h${b.level}>${h}</h${b.level}>`);
-        } else if (b.kind === 'para') out.push(`<p>${await words(b.text, b.line)}</p>`);
+        } else if (b.kind === 'para' && b.text.startsWith('|')) out.push(await table(b.text, b.line));
+        else if (b.kind === 'para' && b.text.split('\n').some((l) => LIST_ITEM.test(l))) out.push(await listed(b.text, b.line));
+        else if (b.kind === 'para') out.push(`<p>${await words(b.text, b.line)}</p>`);
         else if (b.kind === 'tag') out.push(await blockTag(b.tag));
         else if (b.kind === 'if') {
           const there = b.layers.every(built) && (await Promise.all(b.layers.map(haOf))).every((ha) => ha > 0);
@@ -470,6 +569,21 @@ const label = (mid: string) => mid.replace(/-.*/, '');
 const gapOf = (s: number, g: number) =>
   Math.min(s, g) < 0.1 && Math.min(s, g) > 0 ? (Math.round(s * 1000) - Math.round(g * 1000)) / 10 : Math.round(s * 100) - Math.round(g * 100);
 /** How far a reading is from its target, in words. */
+/** Where a reading stands against its target, as a mark before it: a
+ *  diamond more than a tenth past it (past 33% for 30%), a tick at it or up
+ *  to a tenth past, amber within a tenth short (27% for 30%), rust further
+ *  short. Read at the whole percents shown, as gapOf is. */
+function standingOf(s: number, g: number) {
+  const v = Math.round(s * 100), t = Math.round(g * 100);
+  return gapOf(s, g) >= 0 ? (v > t * 1.1 ? 'over' : 'met') : v >= t * 0.9 ? 'near' : 'short';
+}
+const STANDING = { over: ['💎', 'Well past the target'], met: ['✓', 'Target met'], near: ['▲', 'Close to the target'], short: ['▼', 'Short of the target'] };
+function standing(s: number, g: number) {
+  const k = standingOf(s, g), [mark, says] = STANDING[k];
+  // Well past it: three glints of light about the diamond (ReportPage.astro).
+  const glints = k === 'over' ? '<span class="r-glint a"></span><span class="r-glint b"></span><span class="r-glint c"></span>' : '';
+  return `<i class="r-stand ${k}" role="img" aria-label="${says}" title="${says}">${mark}${glints}</i>`;
+}
 function gapWords(s: number, g: number) {
   const d = gapOf(s, g);
   const pts = (n: number) => `<b>${n} point${n === 1 ? '' : 's'}</b>`;
@@ -487,25 +601,31 @@ const GOLD = '#d9a400';
 
 /** The half-circle gauge: the reading here, its target marked on the
  *  arc in gold, and how far off it is; the study area's in the words. */
-function gauge(s: number, whole: number | null, g: number | null, m: ReportMeasure, mine: boolean) {
+function gauge(s: number, whole: number | null, g: number | null, m: ReportMeasure, mine: boolean, none: string | null = null) {
   const r = 70, cx = 90, cy = 86;
   const at = (f: number, rr = r) => [cx - rr * Math.cos(Math.PI * Math.min(1, f)), cy - rr * Math.sin(Math.PI * Math.min(1, f))];
   const [x1, y1] = at(Math.min(0.9999, s));
   const mark = g === null ? '' : (() => {
-    const [ix, iy] = at(g, r - 15), [ox, oy] = at(g, r + 15), [tx, ty] = at(g, r + 24);
+    const [ix, iy] = at(g, r - 15), [ox, oy] = at(g, r + 15), [tx, ty] = at(g, r + 30);
     return `<line x1="${ix.toFixed(1)}" y1="${iy.toFixed(1)}" x2="${ox.toFixed(1)}" y2="${oy.toFixed(1)}" stroke="${GOLD}" stroke-width="3.5" stroke-linecap="round" />` +
-      `<text x="${tx.toFixed(1)}" y="${(ty + 3).toFixed(1)}" text-anchor="${g < 0.4 ? 'end' : g > 0.6 ? 'start' : 'middle'}" class="r-gauge-t">${pct(g)}</text>`;
+      `<text x="${tx.toFixed(1)}" y="${(ty + 7).toFixed(1)}" text-anchor="${g < 0.4 ? 'end' : g > 0.6 ? 'start' : 'middle'}" class="r-gauge-t">${pct(g)}</text>`;
   })();
   const met = g !== null && gapOf(s, g) >= 0;
   return (
-    `<figure class="r-gauge${met ? ' met' : ''}"><svg viewBox="-14 -8 208 108" role="img" aria-label="${esc(`${pct(s)} ${m.indicator}${g === null ? '' : `, against a target of ${pct(g)}`}.`)}">` +
+    // Coloured by where it stands, as its heading's mark is: green at or
+    // past the target, amber close, rust short.
+    `<figure class="r-gauge${none ? ' none' : g === null ? '' : ` ${standingOf(s, g)}`}${met && !none ? ' met' : ''}"><svg viewBox="-30 -22 240 122" role="img" aria-label="${esc(`${pct(s)} ${m.indicator}${g === null ? '' : `, against a target of ${pct(g)}`}.`)}">` +
     `<path class="r-g-bg" d="M${cx - r},${cy} A${r},${r} 0 0 1 ${cx + r},${cy}" fill="none" stroke="${LINE}" stroke-width="22" />` +
     (s > 0 ? `<path class="r-g-val" d="M${cx - r},${cy} A${r},${r} 0 0 1 ${x1.toFixed(1)},${y1.toFixed(1)}" fill="none" stroke="${met ? '#2f7d4a' : NAVY}" stroke-width="22" />` : '') +
     mark +
     `<text x="${cx}" y="${cy - 6}" text-anchor="middle" class="r-gauge-n">${pct(s)}</text></svg>` +
-    `<figcaption>${esc(m.indicator)}` +
-    (g === null ? '' : `<span><i></i><span>Target ${pct(g)}${mine ? ' (yours)' : m.targetFrom ? `: ${esc(m.targetFrom)}` : ''}. This area is ${gapWords(s, g)}.</span></span>`) +
+    `<figcaption><b>${pct(s)}</b> ${esc(m.indicator)}` +
+    // The target's own name ("Kunming-Montreal Target 3, 30% by 2030"), its
+    // number added where the name hasn't one; the gap is said in the words.
+    (g === null ? '' : `<span><i></i><span>${mine ? `Your target, ${pct(g)}` : !m.targetFrom ? `Target ${pct(g)}` : m.targetFrom.includes('%') ? esc(m.targetFrom) : `Target ${pct(g)}, ${esc(m.targetFrom)}`}</span></span>`) +
     (whole === null ? '' : `<span class="w">Across the study area: ${pct(whole)}</span>`) +
+    // A 0% for want of anything to count, said so.
+    (none ? `<span class="r-none">${inline(m.none ?? "This area has none of the ground this target counts (see the table below), so there's nothing here to measure. Its 0% doesn't mean it falls short.")}</span>` : '') +
     `</figcaption></figure>`
   );
 }
@@ -546,6 +666,20 @@ function radar(rows: { m: string; here: number | null; target: number | null }[]
 
 /** A nine-class layer as its 3x3 key, each cell its share of the area: the
  *  first measure across, low to high, the second up. */
+/** An axis's name as its key writes it ("RipSensitivity", "Buffer"), made
+ *  readable: words split, the short ones spelled out, sentence case. */
+const SHORT: Record<string, string> = { rip: 'riparian', med: 'moderate', eco: 'ecosystem', hab: 'habitat' };
+function axisName(n: string) {
+  const w = n.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim().toLowerCase().split(/\s+/).map((x) => SHORT[x] ?? x).join(' ');
+  return w.charAt(0).toUpperCase() + w.slice(1);
+}
+/** Whether a colour is light enough to want dark words on it. */
+function light(c: string) {
+  const m = c.match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i);
+  if (!m) return false;
+  const [r, g, b] = m.slice(1).map((h) => parseInt(h, 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.72;
+}
 function grid(l: ReportLayer, c: Joint) {
   const r = barsOf({ ...l, kind: 'classes' }, l.legend, c);
   const cells = r.bars.map((b) => {
@@ -553,17 +687,17 @@ function grid(l: ReportLayer, c: Joint) {
     return p ? { ...p, b } : null;
   });
   if (cells.some((c) => !c)) return '';
-  const [xName, yName] = [cells[0]!.xName, cells[0]!.yName];
+  const [xName, yName] = [axisName(cells[0]!.xName), axisName(cells[0]!.yName)];
   const at = (x: number, y: number) => cells.find((c) => c!.x === x && c!.y === y)!.b;
   let rows = '';
   for (let y = 2; y >= 0; y--)
     for (let x = 0; x < 3; x++) {
       const b = at(x, y);
-      rows += `<div class="r-cell" style="--k:${esc(b.colour)}" title="${esc(b.label)}"><b>${pct(b.share)}</b></div>`;
+      rows += `<div class="r-cell${light(b.colour) ? ' light' : ''}" style="--k:${esc(b.colour)}" title="${esc(b.label)}"><b>${pct(b.share)}</b></div>`;
     }
   return (
     `<figure class="r-grid"><div class="r-grid-y">${esc(yName)} <span>low → high</span></div><div class="r-cells">${rows}</div>` +
-    `<div class="r-grid-x">${esc(xName)} <span>low → high</span></div><figcaption>Each square's share of the area. The top-right four are moderate to high on both.</figcaption></figure>`
+    `<div class="r-grid-x">${esc(xName)} <span>low → high</span></div></figure>`
   );
 }
 

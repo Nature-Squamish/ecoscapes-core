@@ -164,6 +164,10 @@ Squamish: use it, change it and share it, keeping the copyright notice. The map
 data isn't part of it: it belongs to its sources, credited on each layer, and
 each portal's own words, pictures and data are its own.
 
+Some interface icons are from [Lucide](https://lucide.dev), under the
+[ISC licence](https://lucide.dev/license): © Lucide Contributors 2022 (icons
+from Feather © 2013-2022 Cole Bemis). Each one is marked where it's used.
+
 ## Credits
 
 EcoScapes is a [Nature Squamish](https://naturesquamish.ca) project. The base

@@ -128,7 +128,16 @@ export async function coverShot(o: ShotOpts & { terrain: string }): Promise<stri
 
 /** Each map asked for, drawn in turn, its picture handed to `put` as it's
  *  ready. */
-export async function snapshots(asks: MapAsk[], o: ShotOpts, put: (k: number, url: string) => void) {
+/** The locator's call-out: the area close up, and where its box sits on the
+ *  study-area picture (fractions of its width and height, left, top, right,
+ *  bottom). */
+export type Callout = { zoom: string; box: [number, number, number, number] };
+/** The locator's size, drawn: as tall as a page's map can be. */
+const LOCATOR = { w: 900, h: 1050 };
+/** A map added at the report's end: a page of its own, square, so the first
+ *  fits under its section's heading with its key. */
+const PAGE = { w: 900, h: 900 };
+export async function snapshots(asks: MapAsk[], o: ShotOpts, put: (k: number, url: string, callout?: Callout) => void) {
   if (!asks.length) return;
   const protocol = setUp();
   const tables = new Map<string, Uint8ClampedArray>();
@@ -175,6 +184,37 @@ export async function snapshots(asks: MapAsk[], o: ShotOpts, put: (k: number, ur
 
   for (const [k, a] of asks.entries()) {
     clear();
+    if (a.locator) {
+      // The whole study area, large, the area in it; then the area close up.
+      box.style.width = `${LOCATOR.w}px`;
+      box.style.height = `${LOCATOR.h}px`;
+      map.resize();
+      map.addLayer({ id: 'r-study-line', type: 'line', source: 'r-study', paint: { 'line-color': '#0b4577', 'line-width': 1.6 } });
+      map.addLayer({ id: 'r-area-fill', type: 'fill', source: 'r-area', paint: { 'fill-color': '#e8a400', 'fill-opacity': 0.45 } });
+      map.addLayer({ id: 'r-edge', type: 'line', source: 'r-area', paint: { 'line-color': '#b37d00', 'line-width': 2 } });
+      map.fitBounds(boxOf(o.study), { padding: 30, duration: 0 });
+      await settle();
+      const whole = map.getCanvas().toDataURL('image/jpeg', 0.9);
+      const [sw, ne] = boxOf(o.area);
+      const a0 = map.project(sw), a1 = map.project(ne);
+      const pad = 6;
+      const bx: [number, number, number, number] = [
+        Math.max(0, (Math.min(a0.x, a1.x) - pad) / LOCATOR.w),
+        Math.max(0, (Math.min(a0.y, a1.y) - pad) / LOCATOR.h),
+        Math.min(1, (Math.max(a0.x, a1.x) + pad) / LOCATOR.w),
+        Math.min(1, (Math.max(a0.y, a1.y) + pad) / LOCATOR.h),
+      ];
+      clear();
+      map.addLayer({ id: 'r-mask-fill', type: 'fill', source: 'r-mask', paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.55 } });
+      map.addLayer({ id: 'r-edge', type: 'line', source: 'r-area', paint: { 'line-color': '#b37d00', 'line-width': 3 } });
+      map.fitBounds(boxOf(o.area), { padding: 60, duration: 0, maxZoom: 14 });
+      await settle();
+      put(k, whole, { zoom: map.getCanvas().toDataURL('image/jpeg', 0.9), box: bx });
+      box.style.width = '960px';
+      box.style.height = '640px';
+      map.resize();
+      continue;
+    }
     if (a.inset) {
       map.addLayer({ id: 'r-study-line', type: 'line', source: 'r-study', paint: { 'line-color': '#0b4577', 'line-width': 1.2 } });
       map.addLayer({ id: 'r-area-fill', type: 'fill', source: 'r-area', paint: { 'fill-color': '#1f75a6', 'fill-opacity': 0.55 } });
@@ -187,18 +227,32 @@ export async function snapshots(asks: MapAsk[], o: ShotOpts, put: (k: number, ur
         map.addLayer({ id: sid, type: 'raster', source: sid, paint: { 'raster-resampling': 'nearest', 'raster-opacity': 0.9, 'raster-fade-duration': 0 } });
         drawn.push(sid);
       }
+      if (a.page) {
+        box.style.width = `${PAGE.w}px`;
+        box.style.height = `${PAGE.h}px`;
+        map.resize();
+      }
       for (const id of a.over) {
         const l = o.layers[id], sid = `r-over-${id}`;
         map.addSource(sid, { type: 'raster', tiles: [`pmline://${abs(l.src)}#${id === PROTECTED ? 'hatch' : 'edge'}/{z}/{x}/{y}`], tileSize: 256, minzoom: 6, maxzoom: 12 });
         map.addLayer({ id: sid, type: 'raster', source: sid, paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } });
         drawn.push(sid);
       }
-      map.addLayer({ id: 'r-mask-fill', type: 'fill', source: 'r-mask', paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.72 } });
-      map.addLayer({ id: 'r-edge', type: 'line', source: 'r-area', paint: { 'line-color': '#0b4577', 'line-width': 2.5 } });
-      map.fitBounds(boxOf(o.area), { padding: 40, duration: 0, maxZoom: 15 });
+      // A page map: the land around left as it is, barely faded, and the
+      // area's edge drawn clear (a white halo under a dark line), not filled.
+      map.addLayer({ id: 'r-mask-fill', type: 'fill', source: 'r-mask', paint: { 'fill-color': '#ffffff', 'fill-opacity': a.page ? 0.25 : 0.72 } });
+      if (a.page) map.addLayer({ id: 'r-halo', type: 'line', source: 'r-area', paint: { 'line-color': '#ffffff', 'line-width': 6, 'line-opacity': 0.9 } });
+      map.addLayer({ id: 'r-edge', type: 'line', source: 'r-area', paint: { 'line-color': '#0b4577', 'line-width': a.page ? 2.6 : 2.5 } });
+      map.fitBounds(boxOf(o.area), { padding: a.page ? 70 : 40, duration: 0, maxZoom: 15 });
     }
     await settle();
     put(k, map.getCanvas().toDataURL('image/jpeg', 0.9));
+    if (a.page) {
+      if (map.getLayer('r-halo')) map.removeLayer('r-halo');
+      box.style.width = '960px';
+      box.style.height = '640px';
+      map.resize();
+    }
   }
   map.remove();
   box.remove();

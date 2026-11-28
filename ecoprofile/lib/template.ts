@@ -20,6 +20,9 @@ export type Measure = {
   /** For `reads: within`: the measure whose ground it's read as a share of. */
   within?: string;
   indicator: string;
+  /** Words for when the area has none of the ground the measure counts, so
+   *  its 0% isn't a shortfall: some context, not a reason assumed. */
+  none?: string;
   /** The policy target, a percentage; and where it comes from. */
   target?: number;
   targetFrom?: string;
@@ -41,10 +44,12 @@ export type Block =
 export type Problem = { line: number; message: string };
 
 /** Tags that stand on a line of their own: they draw something. */
-export const BLOCK_TAGS = ['inset-map', 'radar', 'target-table', 'gauge', 'bars', 'grid', 'value-by', 'map', 'docs', 'align', 'sources'] as const;
+export const BLOCK_TAGS = ['inset-map', 'area-map', 'extra-maps', 'radar', 'target-table', 'gauge', 'bars', 'grid', 'value-by', 'map', 'docs', 'align', 'sources'] as const;
 /** Tags among the words: they write a number or a few words. */
-export const INLINE_TAGS = ['title', 'area', 'date', 'share', 'region-share', 'says', 'protected', 'of-protected', 'region-of-protected', 'value', 'region-value', 'target', 'gap'] as const;
+export const INLINE_TAGS = ['title', 'area', 'date', 'made', 'share', 'region-share', 'says', 'protected', 'of-protected', 'region-of-protected', 'value', 'region-value', 'target', 'gap'] as const;
 const AREA = ['name', 'hectares', 'share'];
+/** A list item's line: "- ", "* " or "1. " at its start. */
+export const LIST_ITEM = /^(?:[-*]|\d+\.)\s+/;
 const LEVELS: Level[] = ['low', 'moderate', 'high'];
 
 const tagsIn = (s: string, line: number): Tag[] =>
@@ -87,6 +92,7 @@ export function readTemplate(text: string) {
         reads: (m.reads ?? 'share') as Reads,
         ...(typeof m.within === 'string' ? { within: m.within } : {}),
         indicator: String(m.indicator ?? m.says ?? ''),
+        ...(m.none !== undefined ? { none: String(m.none) } : {}),
         ...(m.target !== undefined ? { target: Number(m.target) } : {}),
         ...(m['target-from'] !== undefined ? { targetFrom: String(m['target-from']) } : {}),
       };
@@ -105,17 +111,22 @@ export function readTemplate(text: string) {
   let into = root, open: Extract<Block, { kind: 'if' }> | null = null;
   const paras: { text: string; line: number }[] = [];
   let cur: { text: string[]; line: number } | null = null;
+  // A table's lines (each starting with |) kept apart, one row a line.
+  // A paragraph's lines run together; but a table's (each starting with |)
+  // and a list's items (- , * or 1. ) each keep a line of their own.
+  const joined = (ls: string[]) =>
+    ls.every((x) => x.startsWith('|')) ? ls.join('\n') : ls.map((x, k) => (k === 0 ? x : `${LIST_ITEM.test(x) ? '\n' : ' '}${x}`)).join('');
   body.split('\n').forEach((l, k) => {
     const line = first + k;
-    if (!l.trim()) return void (cur && (paras.push({ text: cur.text.join(' '), line: cur.line }), (cur = null)));
+    if (!l.trim()) return void (cur && (paras.push({ text: joined(cur.text), line: cur.line }), (cur = null)));
     // A heading, an {{if}} or {{end}}, or a tag that draws, is a paragraph of its own.
     const alone = /^#{1,3}\s/.test(l) || /^\s*\{\{\s*(if|end)\b/.test(l) || BLOCK_TAGS.some((t) => new RegExp(`^\\s*\\{\\{\\s*${t}\\b[^}]*\\}\\}\\s*$`).test(l));
     if (alone) {
-      if (cur) paras.push({ text: cur.text.join(' '), line: cur.line }), (cur = null);
+      if (cur) paras.push({ text: joined(cur.text), line: cur.line }), (cur = null);
       paras.push({ text: l.trim(), line });
     } else (cur ??= { text: [], line }).text.push(l.trim());
   });
-  if (cur) paras.push({ text: (cur as { text: string[] }).text.join(' '), line: (cur as { line: number }).line });
+  if (cur) paras.push({ text: joined((cur as { text: string[] }).text), line: (cur as { line: number }).line });
 
   for (const { text: p, line } of paras) {
     const h = p.match(/^(#{1,3})\s+(.*)$/);
@@ -219,7 +230,7 @@ export function checkNames(
     else if (['gauge', 'says', 'protected', 'of-protected', 'region-of-protected', 'target-table', 'value', 'region-value', 'target', 'gap'].includes(t.name)) t.args.forEach((a) => measure(t, a));
     else if (t.name === 'share' || t.name === 'region-share') t.args.forEach((a) => (s.measures[a] ? null : layer(t, a)));
     else if (['bars', 'grid'].includes(t.name)) t.args.forEach((a) => layer(t, a));
-    else if (t.name === 'value-by') t.args.forEach((a) => layer(t, a));
+    else if (t.name === 'value-by' || t.name === 'extra-maps') t.args.forEach((a) => layer(t, a));
     else if (t.name === 'map') t.args.filter((a) => a !== 'over').forEach((a) => layer(t, a));
     else if (t.name === 'align') t.args.forEach((a) => !targets.has(a) && out.push({ line: t.line, message: `{{align}}: no target ${a} in ${__PORTAL_DIR__}/targets.json` }));
     else if (t.name === 'docs') {

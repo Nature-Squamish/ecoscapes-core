@@ -123,6 +123,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | --- | --- |
 | `ecoprofile/ReportPage.astro` | The Biodiversity Profile Report for an area drawn on the map, at /ecoprofile/#area=...: its template (&lt;portal>/reports/) read and checked here, when the site is built, and filled in for the area in the browser -- nothing about the area leaves it. |
 | `ecoprofile/lib/paired.ts` | Reads a two-measure class's label ("Low Resilience/Med Criticality") into its halves. |
+| `ecoprofile/lib/pdf.ts` | The report as a PDF file, made in the browser: its cover and then its pages, each drawn as a picture of the paper report (modern-screenshot) and put on a US Letter page (jsPDF), with a line at the foot of each. |
 | `ecoprofile/lib/render.ts` | Fills a report template in for one area, in the browser: counts each layer it names inside the area (and across the study area, to compare), then writes its words, numbers and charts, and leaves a place for each map. |
 | `ecoprofile/lib/snapshot.ts` | The report's maps: each drawn once on a hidden map -- the light base map, the layer in its makers' colours, everything outside the area faded, the area outlined -- and kept as a picture, sharp enough to print. |
 | `ecoprofile/lib/template.ts` | Reads a report template (&lt;portal>/reports/*.md) -- its settings block, then its words with {{tags}} for every number, map and chart -- into plain data, and lists anything wrong with it by line. |

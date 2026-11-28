@@ -106,6 +106,16 @@ addEventListener('message', (e) => {
   if (d.show) showForReport(d.show);
   if (typeof d.targets === 'string') reportTargets = d.targets;
 });
+// The report's X, heard here as well: the frame is the site's own page, so
+// its clicks can be listened to directly. Messages alone weren't always
+// heard (reported from Safari).
+reportFrame.addEventListener('load', () => {
+  try {
+    reportFrame.contentDocument?.addEventListener('click', (e) => (e.target as Element).closest?.('#r-close') && closeReport());
+  } catch {
+    // Not the site's own page (it can't be): the message does it.
+  }
+});
 addEventListener('keydown', (e: KeyboardEvent) => e.key === 'Escape' && !analysis.hidden && !(e.target as Element).closest?.('input, textarea, [contenteditable]') && closeReport());
 /** The area moved while it's being analysed: counted again, a moment
  *  after the last change. */
