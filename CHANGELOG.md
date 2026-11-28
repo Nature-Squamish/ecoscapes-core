@@ -2,6 +2,17 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.7.2 (2026-11-27)
+
+- **One set of map tools everywhere.** The Map, Home and every tour have the same buttons in the bottom right: 3D, the light map, Save, a pad to move the map (hold it to glide) and zoom in and out. On tours, previous and next sit above them, with a line between. On a touch screen the pad and zoom are left out, as fingers do that.
+- **Advanced tools on the Map.** Satellite, Inspect, Measure, Locate, the area report and Clear are behind an **Advanced** button, which shows them up the column (beside it on a short screen) and then reads **Basic** to put them away. It's remembered in each browser.
+- **Save on tours.** The same choices as the Map: a finished map of the whole area or of what's on screen, with the card's keys, a screengrab, or a link to the card.
+- **Help tours.** The first time someone opens the Map or a story on a computer, a short tour lights up each part of the screen with a few words on it. It sets the page up first, so everything it points at is showing, then goes back to where the person was. The Map's **?** button, a story's **Help?** and the **?** key bring it back. A portal can choose the page each tour sets up with `tour:` in its `portal.md` (`map:` and `story:` addresses; docs/NEW-PORTAL.md); without it, a tour shows the page as it is.
+- **What's here opens in place.** Clicking the What's here chip on the Map now opens it upwards, over the pin, with the layer's description and where its data is from, instead of opening a side card with every class listed.
+- **Area reports count the data's own pixels.** Each layer now has a counting copy (`<id>.count.pmtiles`) on the grid of its own data, such as 30 m BC Albers, and reports count every pixel of it at the area its authors give it (0.09 ha a 30 m pixel), so a report's numbers match the data's own analysis. Layers on another grid are fitted onto it. Large areas are counted from each piece's totals, so they're quick. Portals: run `npm run layer -- sync` to make and upload the counting copies (only the copies are made, no tiles are rebuilt), then commit `layers.index.json`; until then, reports count as before. The CLI sync now uploads with the portal's own Cloudflare token (`~/.config/ecoscapes/<id>.env`), as the layers app does.
+- **Smooth edges on the Map (S).** Press S to round off a layer's square pixels when zoomed right in: 2x finer at the data's deepest zoom, then 4x and 8x deeper, never blending classes; S again shows the raw data. Off to start with, and remembered.
+- **Fixes.** Layers of many categories (Forest Ecosystems, IUCN categories, wetland classes) now draw each category in its own colour; their colours had been blended. The logo's shadow no longer shows as a square behind it.
+
 ## v2.7.1 (2026-11-27)
 
 - The address bar now follows the reader through a story: each card's own address (`/#s-1-1`) as it comes into view, and the story's plain address back at the top. A copied address links to the card being read. The browser's Back still leaves the story rather than stepping through its cards. Nothing for portals to change. How card addresses are made: docs/CONTENT.md, "Linking to a card".
