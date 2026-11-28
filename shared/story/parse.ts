@@ -120,6 +120,9 @@ export type Step = View & Walked & {
   node: string;
   name: string;
   map?: string | null;
+  /** A map still to come (map: coming <its name>): no map yet, and while it
+   *  shows, the note over the map names what it's waiting for. */
+  coming?: string;
   /** Its chart (chart:): a layer's id, or "yes" for the card's own map,
    *  then " in view" to count what's on screen rather than the study area.
    *  Chapters and sections only. */
@@ -396,6 +399,10 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
         if (y === 'yes' || y === 'all') s.years = 'yes';
         else if (/^\d{4}(\s*,\s*\d{4})*$/.test(y)) s.years = y.split(',').map((x) => x.trim()).join(',');
         else problem('"years:" wants yes (every year its map has) or years, like 1985, 2005, 2022');
+      } else if (key === 'map' && /^coming\b/i.test(v.trim())) {
+        // A map that isn't here yet: bare land, and its name on the note.
+        s.map = null;
+        s.coming = v.trim().replace(/^coming\s*/i, '').replace(/[_]+/g, ' ').replace(/\s*;\s*/g, ', ').trim() || 'its data';
       } else if (key === 'map') {
         const m = mapLine(v, s.map);
         if (m === false) problem(MAP_WANTS);

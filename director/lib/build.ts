@@ -38,6 +38,8 @@ export type Card = {
   set: Partial<Record<Exclude<Key, 'map'>, string>>;
   /** Its map: null for none written (it keeps the one before), 'none' for the bare land. */
   map: MapLayer[] | 'none' | null;
+  /** A map still to come (map: coming <its name>): bare land until then. */
+  coming?: string;
   /** Its words as written, notes and all, without the blank lines round them. */
   words: string;
 };
@@ -67,7 +69,7 @@ export function readCards(text: string): Card[] {
       else if (m[k].trim()) break;
     }
     const set: Card['set'] = {};
-    let map: Card['map'] = null;
+    let map: Card['map'] = null, coming: string | undefined;
     for (let k = h.line + 1; k < setEnd; k++) {
       const s = m[k].match(SETTING);
       if (!s) continue;
@@ -76,7 +78,10 @@ export function readCards(text: string): Card[] {
         const [id, ...rest] = v.trim().split(/\s+/);
         const year = rest.find((x) => /^\d{4}$/.test(x)), more = rest.filter((x) => x !== year);
         if (id === 'none') map = 'none';
-        else if (id) {
+        else if (id.toLowerCase() === 'coming') {
+          map = 'none';
+          coming = rest.join(' ');
+        } else if (id) {
           // An outline's look (a colour, fill...) kept whole, as parse.ts does.
           const s = more.findIndex((x) => OUTLINE_LOOK.test(x)), plain = s >= 0 ? more.slice(0, s) : more;
           const op = plain.find((x) => /^[\d.]+$/.test(x)), look = s >= 0 ? more.slice(s).join(' ') : plain.find((x) => !/^[\d.]+$/.test(x));
@@ -87,7 +92,7 @@ export function readCards(text: string): Card[] {
     const words = lines.slice(setEnd, end);
     while (words.length && !words[0].trim()) words.shift();
     while (words.length && !words.at(-1)!.trim()) words.pop();
-    return { n, kind: KINDS[h.level - 1], head: h.line, setEnd, end, treeEnd, name: h.name, num: h.num, set, map, words: words.join('\n') };
+    return { n, kind: KINDS[h.level - 1], head: h.line, setEnd, end, treeEnd, name: h.name, num: h.num, set, map, ...(coming !== undefined ? { coming } : {}), words: words.join('\n') };
   });
 }
 
@@ -104,7 +109,8 @@ function writeSettings(lines: string[], c: Card, set: Card['set'], map: Card['ma
   const out: string[] = [];
   for (const key of ORDER) {
     if (key === 'map') {
-      if (map === 'none') out.push('map: none');
+      // Still bare land: a map to come keeps its line.
+      if (map === 'none') out.push(c.coming !== undefined && c.map === 'none' ? `map: coming ${c.coming}`.trimEnd() : 'map: none');
       else for (const l of map ?? []) out.push(['map:', l.id, l.year, l.opacity, l.look].filter((x) => x !== undefined && x !== '').join(' '));
     } else if (set[key] !== undefined && set[key] !== '') out.push(`${key}: ${set[key]}`);
   }

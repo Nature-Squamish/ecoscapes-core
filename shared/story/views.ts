@@ -56,7 +56,7 @@ export function shownOf(steps: Step[]): Shown[] {
     const upAt = s.kind === 'section' ? s.chapter : s.kind === 'stop' ? s.section : -1;
     const map = (maps[i] = s.kind === 'act' ? (s.map ?? null) : s.map !== undefined ? s.map : (maps[upAt] ?? null));
     const view = s.kind === 'act' ? { ...ACT_VIEW, ...s } : s.kind === 'stop' && !s.at ? { ...up, ...s, at: up?.at } : s;
-    return { kind: s.kind, id: s.id, node: s.node, map, at: view.at, pitch: view.pitch ?? TILT, bearing: view.bearing ?? 0, ...areaOf(s), orbit: s.orbit ?? (s.kind === 'act' || s.kind === 'stop'), ...(s.orbitDir ? { orbitDir: s.orbitDir } : {}), centre: view.centre ?? false, ...(s.lightbox ? { lightbox: true } : {}), chart: null as Chart | null, years: s.years ?? null, pano: s.pano ?? null, ...(s.present ? { present: s.present } : {}), notes: s.kind === 'stop' ? '' : paras(s.text) };
+    return { kind: s.kind, id: s.id, node: s.node, map, at: view.at, pitch: view.pitch ?? TILT, bearing: view.bearing ?? 0, ...areaOf(s), orbit: s.orbit ?? (s.kind === 'act' || s.kind === 'stop'), ...(s.orbitDir ? { orbitDir: s.orbitDir } : {}), centre: view.centre ?? false, ...(s.lightbox ? { lightbox: true } : {}), chart: null as Chart | null, years: s.years ?? null, pano: s.pano ?? null, ...(s.present ? { present: s.present } : {}), ...(s.coming && !map ? { coming: s.coming } : {}), notes: s.kind === 'stop' ? '' : paras(s.text) };
   }).map((x, i, all) => {
     // A closer look keeps its card's chart (one in view counts where it looks).
     const s = steps[i], c = s.kind === 'stop' ? steps[s.section].chart : s.chart;

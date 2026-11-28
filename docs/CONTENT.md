@@ -245,6 +245,10 @@ colour: moss                     (a part only: its colour on its cards, the
 map: land-cover                  (a layers.json id, or none; an outline
                                   can take a line colour and a fill:
                                   map: study-area-outline #ffffff fill 0.2)
+map: coming BEC zones            (a map not here yet: bare land, and the
+                                  note over the map says "Map coming: BEC
+                                  zones"; a map that fails to load says
+                                  which layer, and why)
 at: -123.14, 49.68, 12.5         (lon, lat, zoom)
 pitch: 55
 bearing: -30

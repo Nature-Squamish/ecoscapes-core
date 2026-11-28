@@ -153,9 +153,11 @@ body.rail-1 .d-track { display: none; }
 /* Off on an arc: its stops over the card it left from, a stem down to it. */
 .lab-sarc { bottom: 92px; left: 16px; display: flex; align-items: flex-end; gap: 16px; padding: 9px 8px 10px 16px; }
 .sa-stem { position: absolute; left: var(--tx, 50%); bottom: -10px; width: 2px; height: 10px; margin-left: -1px; background: #fff; }
-.sa-title { display: grid; max-width: 220px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); white-space: nowrap; }
-.sa-title b { overflow: hidden; text-overflow: ellipsis; font-size: 15px; letter-spacing: 0; text-transform: none; color: #fff; }
-.sa-dots { display: flex; align-items: flex-end; gap: 12px; }
+/* Its idea and the stop it's at, each cut short with … where a long name
+   would run into the dots beside it. */
+.sa-title { display: block; flex: 0 1 auto; min-width: 0; max-width: 260px; overflow: hidden; text-overflow: ellipsis; font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); white-space: nowrap; }
+.sa-title b { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 15px; letter-spacing: 0; text-transform: none; color: #fff; }
+.sa-dots { display: flex; flex: none; align-items: flex-end; gap: 12px; }
 .sa-g { display: grid; gap: 5px; }
 .sa-g em { font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-dim); white-space: nowrap; }
 .sa-g.press em { color: var(--press); }

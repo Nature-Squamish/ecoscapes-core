@@ -239,6 +239,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
       (inherits ? `<button type="button" data-act="map-inherit" aria-pressed="${mode === 'inherit'}">Its ${from.replace('’s', '')}’s</button>` : '') +
       `<button type="button" data-act="map-bare" aria-pressed="${mode === 'bare'}">Bare land</button></div>` +
       (prev ? `<button type="button" class="pill sm" data-act="map-prev" title="Copy the map from “${esc(prev.name)}”">Same as previous</button>` : '') + '</div>';
+    if (c.coming !== undefined && bare) h += `<div class="f-note">Map coming: <b>${esc(c.coming.replace(/_+/g, ' ') || 'its data')}</b>. Readers see bare land and a note saying so until it's here; pick its layer under Its own once it is.</div>`;
     if (mode === 'inherit') h += `<p class="hint">This card uses the same map as its ${from.replace('’s', '')}.</p>`;
     if (mode === 'bare') h += '<p class="hint">Just the land, with no layer on top.</p>';
     if (own) {

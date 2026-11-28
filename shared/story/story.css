@@ -623,6 +623,8 @@ p.caption { margin-top: -4px; }
 .years button[aria-pressed='true'] { background: var(--blue); color: #fff; }
 .years .y-play { width: 34px; padding: 6px 0; font-size: 12px; }
 .pending span { color: rgba(255, 255, 255, 0.75); font: 400 15px/1 var(--brand-font); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7); }
+/* A map that couldn't be loaded: said in the threats' orange. */
+.pending.failed span { color: #F2A33A; }
 .map .maplibregl-ctrl-attrib { background: var(--panel); color: var(--ink-dim); font-size: 0.68rem; }
 .map .maplibregl-ctrl-attrib a { color: var(--ink-dim); }
 .map .maplibregl-ctrl-attrib-button { filter: invert(1); background-color: transparent; }
@@ -794,6 +796,9 @@ body.overlay-open .map-tools { visibility: hidden; }
 /* The story's cards stand aside for the arc's own, in the same place: at
    the top, just under the header, as theirs are. */
 body.detour .steps { visibility: hidden; }
+/* Its card and words too: the card showing sets itself visible
+   (body.in-story .beat.now > .stack), which would show it through the arc. */
+body.detour .steps .beat > :is(.stack, .act-words, .card-more), body.detour.in-story .steps .beat.now > :is(.stack, .act-words) { visibility: hidden; }
 div.detour {
   position: fixed; inset: 0; z-index: 3; display: flex; align-items: flex-start; pointer-events: none;
   padding: calc(var(--nav-h, 0px) + var(--card-top)) clamp(16px, 8vw, 120px) 40px calc(var(--rail-x) + var(--rail-w) + 16px);

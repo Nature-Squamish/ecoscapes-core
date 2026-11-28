@@ -159,8 +159,10 @@ you'd like to change the code, start with
 
 ## Licence
 
-The licence is being finalised, and this repo is private until it is. Map data
-belongs to its sources, credited on each layer.
+The code is open source under the [MIT licence](LICENSE), © 2026 Nature
+Squamish: use it, change it and share it, keeping the copyright notice. The map
+data isn't part of it: it belongs to its sources, credited on each layer, and
+each portal's own words, pictures and data are its own.
 
 ## Credits
 

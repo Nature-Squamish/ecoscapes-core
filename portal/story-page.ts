@@ -39,7 +39,7 @@ import { presentMode, type Shot, type Steer } from '../shared/story/present';
 /** A layer as the page has it; an outline (outlineLayers) has `outline` and no file of values. */
 type Layer = ReturnType<typeof mapLayers>[number] & { outline?: { layer: string; colour: string; width: number; fields: { field: string; label: string }[] } };
 type LngLat = [number, number];
-type Shown = Area & { kind: 'act' | 'chapter' | 'section' | 'stop'; id: string; node: string; map: string | null; at?: [number, number, number]; pitch: number; bearing: number; orbit: boolean; orbitDir?: -1; centre?: boolean; lightbox?: boolean; chart: { id: string; view: boolean } | null; years: string | null; pano: { id: string; height?: number } | null; present?: string; notes: string };
+type Shown = Area & { kind: 'act' | 'chapter' | 'section' | 'stop'; id: string; node: string; map: string | null; at?: [number, number, number]; pitch: number; bearing: number; orbit: boolean; orbitDir?: -1; centre?: boolean; lightbox?: boolean; chart: { id: string; view: boolean } | null; years: string | null; pano: { id: string; height?: number } | null; present?: string; coming?: string; notes: string };
 /** Where the map looks for a thing told: its layer, place and tilt. */
 type View = Area & { map: string | null; at?: [number, number, number]; pitch: number; bearing: number; pin?: [number, number]; orbit?: boolean; orbitDir?: -1; centre?: boolean; years?: string | null };
 type Told = View & { name: string; html: string; anchor: string };
@@ -828,9 +828,28 @@ function resumeAt(s: Omit<View, 'map'>, turning: boolean, orbits = turning) {
 const keyEl = document.getElementById('map-key')!;
 const showKey = (i: number) => showKeyOf(cfg.steps[i]?.map ?? null);
 // A part's title shows the bare land on purpose; anything else without a
-// map is waiting on its data.
+// map is waiting on its data, and says which where the story names it (map:
+// coming <its name>). A map that fails to load says so, and why.
 const pendingEl = document.getElementById('pending')!;
-const noMap = (on: boolean) => (pendingEl.hidden = !on);
+const pendingText = pendingEl.querySelector('span')!;
+const noMap = (on: boolean, coming?: string) => {
+  pendingEl.hidden = !on;
+  pendingEl.classList.remove('failed');
+  if (on) pendingText.textContent = coming ? `Map coming: ${coming}` : 'Map data pending';
+};
+/** A layer of the card's map that couldn't be drawn: named, and why. */
+map.on('error', (ev) => {
+  const e = ev as unknown as { sourceId?: string; error?: Error };
+  const sid = e.sourceId;
+  if (!sid || !(sid.startsWith('story-'))) return;
+  // Only the card's own map, as drawn now or on its way in.
+  const drawn = [...(currentLayer ?? []), ...(pending ?? [])].find((g) => g.lid === sid);
+  if (!drawn) return;
+  const name = cfg.layers[drawn.id]?.name || drawn.id;
+  pendingEl.hidden = false;
+  pendingEl.classList.add('failed');
+  pendingText.textContent = `Couldn't load ${name}: ${e.error?.message ?? 'its map files'}`;
+});
 /** The key to a map: each of its layers, the top one first, as you see
  *  them; and the same layers, at the same opacities, in the Map. */
 /** The key in full, for a card's Legend tab; and its layers alone, no
@@ -1230,7 +1249,7 @@ function enter(i: number) {
   if (s.pano && cfg.panos?.[s.pano.id]) putOn(null);
   else if (pano.active()) setTimeout(() => current === i && putOn(cardMap(i)), pano.OUT + 2000);
   else putOn(cardMap(i));
-  noMap(s.kind !== 'act' && !s.map && !s.pano);
+  noMap(s.kind !== 'act' && !s.map && !s.pano, s.coming);
   fly(i);
   // A panorama a card or two on: made ready once the camera here is still,
   // so its photo isn't loading in the middle of the flight to it.
@@ -2261,7 +2280,7 @@ function restoreCard() {
   putOn(cardMap(current));
   if (yearsPlaying && yearStep === current && yearNow !== null) toYear(yearList.indexOf(yearNow));
   showKey(current);
-  noMap(cfg.steps[current].kind !== 'act' && !cfg.steps[current].map);
+  noMap(cfg.steps[current].kind !== 'act' && !cfg.steps[current].map, cfg.steps[current].coming);
   shade.classList.toggle('act', cfg.steps[current].kind === 'act');
   fly(current);
 }

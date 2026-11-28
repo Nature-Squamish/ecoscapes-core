@@ -251,9 +251,10 @@ of it; what portals rely on, so a release doesn't break them, is
 | Deploy hooks | `DEPLOY_HOOK_<ID>` secrets in the core repo | Start a build of one portal. Anyone with the URL can, so keep it secret |
 | `sources.json` | `~/.config/ecoscapes/` on your Mac | Not a secret, but machine paths (a Drive folder's path has an email address in it), so never in a repo |
 
-Both repos are private until the licence is settled. Then the core goes
-public and `CORE_TOKEN` is no longer needed; each portal decides about its
-own repo.
+The core is MIT licensed (`LICENSE`, © 2026 Nature Squamish). It's private
+until it's made public; then `CORE_TOKEN` is no longer needed. Each portal
+decides about its own repo and its own licence: its words, pictures and data
+are its own, not the core's.
 
 ## What's not done yet
 
