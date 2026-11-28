@@ -1,7 +1,7 @@
 // In short: Drawing an area on the map -- a site, a watershed, anywhere -- for
 // a report on what EcoScapes knows about it; or uploading one from a file,
-// or picking a boundary EcoScapes has (the biosphere region, the Squamish
-// Estuary, the District of Squamish). Its corners placed one click at a
+// or picking a boundary EcoScapes has (the whole study area, the biosphere
+// region, the Squamish Estuary, the District of Squamish). Its corners placed one click at a
 // time, dragged to adjust, its size and how much of it is in the study area
 // shown beside its button, and the shape kept in the map's address.
 /** The area tool, under its button in the map's column.

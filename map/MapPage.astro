@@ -183,13 +183,15 @@ const config = {
   grid: sampleGrid,
   // None when EcoProfiles is off, and the area tool with it (page/area.ts).
   report: on('ecoprofile') ? moduleHref('ecoprofile') : '',
-  // Boundaries an area can be picked from, for its report: the biosphere
-  // region (<portal>/boundaries.geojson), and the Squamish Estuary
-  // and the District of Squamish (<portal>/report-areas.geojson), to about 10 m.
+  // Boundaries an area can be picked from, for its report: the whole study
+  // area and the biosphere region (<portal>/boundaries.geojson), and the
+  // portal's own (<portal>/report-areas.geojson, here the Squamish Estuary
+  // and the District of Squamish), to about 10 m; the study area to about
+  // 100 m, as it's large and its report counts from the samples anyway.
   boundaries: [
-    ...(JSON.parse(boundariesJson).features as AreaFeature[]).filter((f) => ['biosphere-region'].includes(f.properties.id)),
+    ...['study-area', 'biosphere-region'].flatMap((id) => (JSON.parse(boundariesJson).features as AreaFeature[]).filter((f) => f.properties.id === id)),
     ...(JSON.parse(reportAreasJson).features as AreaFeature[]),
-  ].map((f) => ({ id: f.properties.id, name: f.properties.name, shape: simplify(f.geometry.coordinates, 0.0001) })),
+  ].map((f) => ({ id: f.properties.id, name: f.properties.name, shape: simplify(f.geometry.coordinates, f.properties.id === 'study-area' ? 0.001 : 0.0001) })),
   bear: {
     title: data.bear.title,
     body: data.bear.body,
