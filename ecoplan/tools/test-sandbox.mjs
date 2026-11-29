@@ -116,9 +116,11 @@ await settle();
 // One layer alone.
 await page.keyboard.press('Escape');
 const before = await text('#pct');
+const kmBefore = await text('#km');
 await page.locator('.crit').first().locator('button[data-act="solo"]').click();
 await settle();
-check('one layer alone changes the numbers', (await text('#pct')) !== before || (await text('#km')) !== '', await text('#key-solo'));
+// The percentage or the area under it moves: one layer alone isn't the model.
+check('one layer alone changes the numbers', (await text('#pct')) !== before || (await text('#km')) !== kmBefore, `${before} / ${kmBefore} -> ${await text('#pct')} / ${await text('#km')}`);
 check('solo note shown', await page.locator('#key-solo').isVisible());
 await page.click('#solo-off');
 await settle();
@@ -126,9 +128,15 @@ check('back to the whole model', (await text('#pct')) === before, `${before} -> 
 
 // This view.
 await page.click('#scope button[data-scope="view"]');
-await page.evaluate(() => window.__sandbox.map.jumpTo({ center: [-123.13, 49.72], zoom: 11 }));
+await page.evaluate(() => window.__sandbox.map.jumpTo({ center: [-123.13, 49.72], zoom: 11, bearing: 0 }));
 await settle();
 check('"This view" counts the view', /in view/.test(await text('#key-foot')), await text('#key-foot'));
+// Turned right round, the same place on screen is still counted (not "No data").
+const viewPct = await text('#pct');
+await page.evaluate(() => window.__sandbox.map.jumpTo({ bearing: 180 }));
+await settle();
+check('a turned view still counts what is on screen', /^\d+%$/.test(await text('#pct')), `${viewPct} -> ${await text('#pct')}`);
+await page.evaluate(() => window.__sandbox.map.jumpTo({ bearing: 0 }));
 await page.click('#scope button[data-scope="region"]');
 
 // A categorical layer, which is patchy too: protected areas.
@@ -162,6 +170,9 @@ await page.waitForTimeout(400);
 const link = page.url();
 check('the address carries the model', /#[mz]=/.test(link));
 const numbers = await text('#pct');
+// Every layer's settings, as the panel shows them: the round trip keeps them all.
+const settings = (p) => p.locator('.crit').evaluateAll((els) => els.map((e) => [...e.querySelectorAll('input, select')].map((i) => (i.type === 'checkbox' ? i.checked : i.value)).join('|')));
+const want = await settings(page);
 const page2 = await context.newPage();
 await page2.goto(link);
 await page2.waitForFunction(() => document.querySelectorAll('.crit').length > 0, null, { timeout: 30000 });
@@ -171,6 +182,7 @@ check(
   (await page2.locator('.crit').count()) === (await page.locator('.crit').count()) && (await page2.locator('#pct').innerText()).trim() === numbers,
   `${await page2.locator('#pct').innerText()} vs ${numbers}`,
 );
+check('a shared link keeps every layer\'s settings', JSON.stringify(await settings(page2)) === JSON.stringify(want));
 await page2.close();
 
 // Downloads.

@@ -55,6 +55,12 @@ function load(src: string, z: number, x: number, y: number) {
     p = archive(src)
       .getZxy(z, x, y)
       .then((t) => (t ? grey(new Blob([t.data], { type: 'image/webp' })) : null))
+      // A tile that decodes to another size (a damaged file that still reads)
+      // can't go on the map's 256 by 256 texture: treated as failed.
+      .then((d) => {
+        if (d && d.length !== 256 * 256) throw new Error('A tile of the wrong size');
+        return d;
+      })
       .catch(() => {
         // A fetch that failed (a dropped connection) is not a tile with no
         // data: forgotten, so the next time the view wants it, it is asked

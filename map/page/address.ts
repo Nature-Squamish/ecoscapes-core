@@ -22,6 +22,9 @@ import { config, el, type LngLat } from './setup';
 //   /map/#layers=a,b&opacity=a:0.6&fewer=a&view=-123.15,49.7,11.2,30,55
 // A link is anyone's to write: an id the map does not have is dropped, and
 // a number out of range is put back in it.
+// The page writes its own address with replaceState, which fires no
+// hashchange: one is a link pasted or followed into this tab, read afresh.
+addEventListener('hashchange', () => location.reload());
 export const shared = (() => {
   const q = new URLSearchParams(location.hash.slice(1));
   const ids = new Set(config.layers.map((l) => l.id));

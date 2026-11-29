@@ -62,19 +62,22 @@ function menus(html: string) {
 
 /** `menu` re-made for one act: the same markup, its own link, name and
  *  chapters. */
+/** Text for the menu's HTML. */
+const escHtml = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 function remake(menu: string, s: Section, name: string) {
   const sub = menu.match(/<li[^>]*><a href="[^"]*" class="menu-link">[\s\S]*?<\/li>/)![0].replace(/ id="menu-item-\d+"/, '');
   const items = s.topics
     .map((t) =>
       sub
-        .replace(/href="[^"]*"/, `href="${t.href}"`)
-        .replace(/(<\/svg><\/span>)[^<]*(<\/a>)/, `$1${t.name.replace(/&/g, '&amp;')}$2`),
+        // Replaced by function, so a $ in a name or address is kept as it is.
+        .replace(/href="[^"]*"/, () => `href="${escHtml(t.href)}"`)
+        .replace(/(<\/svg><\/span>)[^<]*(<\/a>)/, (_, a: string, b: string) => `${a}${escHtml(t.name)}${b}`),
     )
     .join('\n');
   return menu
     .replace(/ id="menu-item-\d+"/, '')
-    .replace(/(<a role="button"[^>]*href=")[^"]*("[^>]*>)[^<]*/, `$1${s.href}$2${name}`)
-    .replace(/(<ul class="sub-menu">)[\s\S]*(<\/ul>)/, `$1\n${items}\n$2`);
+    .replace(/(<a role="button"[^>]*href=")[^"]*("[^>]*>)[^<]*/, (_, a: string, b: string) => `${a}${escHtml(s.href)}${b}${escHtml(name)}`)
+    .replace(/(<ul class="sub-menu">)[\s\S]*(<\/ul>)/, (_, a: string, b: string) => `${a}\n${items}\n${b}`);
 }
 
 /** Learning's dropdown folded into Resources' (after Resources' own), and

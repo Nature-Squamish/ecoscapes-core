@@ -48,7 +48,7 @@ const hero = portal && {
           <li style={`--c:${x.colour}`}>
             <a class="cat-card" href={x.href}>
               <span class="cat-pic">
-                {x.image ? <img src={asset(x.image)} alt="" loading="lazy" decoding="async" /> : <span class="cat-plain" aria-hidden="true" />}
+                {x.image ? <img src={/^(https?:)?\/\//.test(x.image) ? x.image : asset(x.image)} alt="" loading="lazy" decoding="async" /> : <span class="cat-plain" aria-hidden="true" />}
                 {x.video && <video data-src={asset(x.video)} muted loop playsinline preload="none" aria-hidden="true" />}
               </span>
               <span class="cat-copy">

@@ -467,7 +467,10 @@ const { prompt, shareTo, title, prev, next } = Astro.props;
       document.querySelector(onward)?.scrollIntoView({ behavior: 'smooth' });
     };
 
-    document.getElementById('cap-retake')!.addEventListener('click', reset);
+    let sending = false;
+    // Not while one is sending: a photo taken then would be wiped by the
+    // clear-up after the send.
+    document.getElementById('cap-retake')!.addEventListener('click', () => !sending && reset());
 
     // The caption button owns the sheet now: writing something is a step of its
     // own that can be skipped, rather than a gate on the way to sending.
@@ -520,7 +523,6 @@ const { prompt, shareTo, title, prev, next } = Astro.props;
       closeSheet();
     });
 
-    let sending = false;
     send.addEventListener('click', async () => {
       // A second tap while the first is still sending would run it all twice.
       if (!file || sending) return;

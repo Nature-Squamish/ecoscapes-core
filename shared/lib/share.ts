@@ -24,6 +24,8 @@ export type Saved = {
   i: [string, number, number, number, 0 | 1, (Record<number, number> | null)?, string?][];
   /** A drawn area, when there is one. */
   d?: [number, number][];
+  /** Counting in the drawn area, rather than the whole study area. */
+  sc?: 'area';
   /** How steady is showing. */
   s?: 1;
   /** The two-score key's nine colours, when not the Sandbox's own: row-major
@@ -50,6 +52,29 @@ export async function encodeSaved(saved: Saved) {
   return `m=${toB64(json)}`;
 }
 
+/** A packed link unpacked, up to a size no real model comes near (1 MB): a
+ *  few hand-made bytes can unpack to gigabytes, and take the tab down. */
+const UNPACKED_MAX = 1 << 20;
+async function inflateCapped(bytes: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
+  const reader = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > UNPACKED_MAX) {
+      await reader.cancel();
+      throw new Error('This link holds more than a model could');
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) (out.set(p, at), (at += p.byteLength));
+  return out;
+}
+
 /** The model in an address's hash, or null if there is none or it cannot be
  *  read. Only unpacked here: a link is anyone's to write, so what is in it is
  *  checked by whoever uses it. */
@@ -58,7 +83,7 @@ export async function decodeSaved(hash: string): Promise<Saved | null> {
   if (!m) return null;
   try {
     let bytes = fromB64(m[2]);
-    if (m[1] === 'z') bytes = await through(bytes, new DecompressionStream('deflate-raw'));
+    if (m[1] === 'z') bytes = await inflateCapped(bytes);
     const saved = JSON.parse(new TextDecoder().decode(bytes)) as Saved;
     return saved?.v === 1 && Array.isArray(saved.i) ? saved : null;
   } catch {

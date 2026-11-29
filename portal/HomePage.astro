@@ -23,7 +23,7 @@ import { inline, paras as mdParas, partColour, slug as slugOf } from '../shared/
 import { mapStack } from '../shared/story/map-stack';
 import { sectionNav } from './lib/nav';
 import { AWAY, renderBeats, renderRail, storyModel, type Extras } from '../shared/story/render';
-import { paras as storyParas, parseStory } from '../shared/story/parse';
+import { paras as storyParas, parseStory, plainText } from '../shared/story/parse';
 import { listPostStories, listStories, POST_STORIES_DIR, type StoryFile } from '../shared/story/files';
 import { mapProblems, shownOf, storyConfig, viewOf } from '../shared/story/views';
 import '../shared/story/story.css';
@@ -124,6 +124,9 @@ for (const s of steps) {
   if (!s.pano || panos[s.pano.id]) continue;
   const p = await getEntry('locations', s.pano.id);
   if (!p) throw new Error(`${file}:${s.line}: pano: "${s.pano.id}" isn't a post (a file in ${__PORTAL_DIR__}/ecosite/)`);
+  // An unpublished post's photo is taken out of a build (ecosite/tools/unpublished.mjs):
+  // a card using it would show nothing there, so the build says so instead.
+  if (!import.meta.env.DEV && !p.data.published) throw new Error(`${file}:${s.line}: pano: "${s.pano.id}" is a post marked published: false, so its photo isn't in the site`);
   const d = p.data;
   // Where the drone was, where the post knows (its photos' own data); else the post's own spot.
   const at = d.pano.drone;
@@ -306,7 +309,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
 <Shell
   bodyClass={`${bodyClass.trim()}${preview ? ' story-preview' : ''}${own ? ' story-page' : ''}`}
   title={own ? `${own.name} · EcoScapes` : preview ? 'Story preview' : 'EcoScapes Home'}
-  description={own ? (steps.find((x) => x.text.length)?.text[0].replace(/<[^>]+>/g, '') ?? own.name) : 'Explore how our wild places are changing, and what we must do to protect them for future generations.'}
+  description={own ? (plainText(steps.find((x) => x.text.length)?.text[0] ?? '') || own.name) : 'Explore how our wild places are changing, and what we must do to protect them for future generations.'}
   noindex={unlisted || !SEARCHABLE}
 >
   {/* The director's preview filmed for phones (Export to Mobile): a clock
@@ -390,7 +393,10 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
   )}
 
   <section class="hero" id="hero" aria-label="Welcome">
-    <video autoplay loop muted playsinline poster="">
+    {/* Not autoplay, nor fetched ahead: on a phone the hero is hidden and the
+        story's script never runs, so it's never downloaded there; on a
+        computer the story (story-page.ts) plays it while it shows. */}
+    <video loop muted playsinline preload="none" poster="">
       <source src="https://ecoscapes.naturesquamish.ca/wp-content/uploads/2026/02/EcoScapes-Home-Page-Hero-optimised.mp4" type="video/mp4" />
     </video>
     <div class="hero-text">
@@ -749,7 +755,12 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
   // on a phone not loaded at all (no map, none of its data): the note
   // (.phone-note) shows instead, its Email me a link written here.
   const story = document.getElementById('story');
-  const phone = matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 500px)').matches;
+  const phoneSize = matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 500px)');
+  const phone = phoneSize.matches;
+  // Crossing that line later (a window widened, a phone turned or unfolded):
+  // the page made afresh as the other one, rather than the story's markup
+  // shown with no story behind it, or the other way round.
+  if (story?.dataset.preview === undefined) phoneSize.addEventListener('change', () => location.reload());
   // Filmed for phones (?render, shared/tools/render-story.mjs): at a phone's
   // size, but the live story, so the phone's version taken away.
   const filming = new URLSearchParams(location.search).has('render');
@@ -793,11 +804,18 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
   // arrows, and the header's height for the page to leave room for.
   const body = document.body;
   const head = document.getElementById('masthead');
+  const burger = head?.querySelector('.menu-toggle');
   const wide = matchMedia('(min-width: 922px)');
+  /** The phone's menu shut: its button and the page told, the bar's height fitted. */
+  const closeMenu = () => {
+    body.classList.remove('ast-main-header-nav-open');
+    burger?.classList.remove('toggled');
+    burger?.setAttribute('aria-expanded', 'false');
+  };
   const fit = () => {
     body.classList.toggle('ast-desktop', wide.matches);
     body.classList.toggle('ast-header-break-point', !wide.matches);
-    if (wide.matches) body.classList.remove('ast-main-header-nav-open');
+    if (wide.matches) closeMenu();
     // A story's own page has its slim header with the logo in place of the nav.
     const h = head
       ? (head.querySelector<HTMLElement>(wide.matches ? '#ast-desktop-header' : '#ast-mobile-header .ast-main-header-wrap')?.offsetHeight ?? 0)
@@ -809,7 +827,6 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
   addEventListener('resize', fit);
   addEventListener('load', fit);
 
-  const burger = head?.querySelector('.menu-toggle');
   burger?.addEventListener('click', () => {
     const open = burger.classList.toggle('toggled');
     burger.setAttribute('aria-expanded', String(open));
@@ -819,8 +836,18 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
   // A menu link into the story closes the mobile menu on its way there.
   head?.addEventListener('click', (e) => {
     if (!(e.target as Element).closest('a[href^="#"]')) return;
-    body.classList.remove('ast-main-header-nav-open');
-    burger?.classList.remove('toggled');
+    closeMenu();
+    fit();
+  });
+  // Escape: the phone's menu shut, and a desktop dropdown opened from the
+  // keyboard let go (focus off the menu, so it doesn't open it again).
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !head) return;
+    if (body.classList.contains('ast-main-header-nav-open')) (closeMenu(), fit(), (burger as HTMLElement | null)?.focus());
+    const open = head.querySelectorAll('#ast-desktop-header .menu-item.focus');
+    if (!open.length) return;
+    open.forEach((item) => item.classList.remove('focus'));
+    if (head.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
   });
   // Mobile: each parent's arrow opens its submenu.
   head?.querySelectorAll('#ast-mobile-header .menu-item-has-children > .menu-link').forEach((link) => {
@@ -838,7 +865,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
     });
   });
   // Desktop: keyboard focus opens a submenu as hovering does.
-  head?.querySelectorAll('#ast-desktop-header .menu-item-has-children').forEach((item) => {
+  head?.querySelectorAll<HTMLElement>('#ast-desktop-header .menu-item-has-children').forEach((item) => {
     // From the item's foot to the bar's, for its dropdown to start there.
     const bar = item.closest<HTMLElement>('.ast-primary-header-bar');
     const gap = () => bar && item.style.setProperty('--sub-gap', `${Math.max(0, bar.getBoundingClientRect().bottom - item.getBoundingClientRect().bottom)}px`);

@@ -24,7 +24,9 @@ const flag = (name, dflt) => {
   const k = args.indexOf(`--${name}`);
   return k >= 0 ? args[k + 1] : dflt;
 };
-const slug = args.find((a, k) => !a.startsWith('--') && !args[k - 1]?.startsWith('--'));
+// The flags that take a value; --force takes none, so a name after it is the story.
+const VALUED = new Set(['--fps', '--only', '--url', '--widths']);
+const slug = args.find((a, k) => !a.startsWith('--') && !VALUED.has(args[k - 1]));
 if (!slug) {
   console.error('usage: npm run render:story -- <story> [--only 1,2,5] [--fps 30] [--url http://localhost:4321] [--force]');
   process.exit(1);
@@ -175,7 +177,7 @@ async function hold(step, rec) {
   return null;
 }
 
-const viewOf = (s) => s && { map: s.map, years: s.years, orbit: s.orbit, ...(s.orbitDir === -1 ? { orbitDir: -1 } : {}), pano: s.pano, at: s.at, kind: s.kind };
+const viewOf = (s) => s && { map: s.map, years: s.years, orbit: s.orbit, ...(s.orbitDir === -1 ? { orbitDir: -1 } : {}), pano: s.pano, at: s.at, kind: s.kind, ...(s.pitch != null ? { pitch: s.pitch } : {}), ...(s.bearing != null ? { bearing: s.bearing } : {}), ...(s.centre ? { centre: true } : {}) };
 const want = ONLY?.length ? ONLY : steps.map((s) => s.i);
 const t0 = Date.now();
 for (const i of want) {

@@ -55,6 +55,8 @@ export function storyCards(slug: string): { name: string; cards: CardPage[]; med
     steps = read.steps;
   }
   const shown = shownOf(steps);
+  // A story of no cards would leave the post's page pointing at nothing.
+  if (!shown.length) throw new Error(`${story.file}: the story has no cards yet: give it at least one heading`);
   const layers = Object.fromEntries(mapLayers().map((l) => [l.id, l]));
   const dir = `/media/stories/${slug}/phone`;
   const file = mediaFile(`${dir}/clips.json`);

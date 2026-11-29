@@ -118,6 +118,9 @@ def layers(pid):
         keys = [f"{t['folder']}values/{e['id']}.pmtiles", f"{t['folder']}values/{e['id']}.sample.webp"]
         keys += [f"{t['folder']}values/{e['id']}/{y}.pmtiles" for y in years]
         b = e.get("built") or {}
+        # Its counting copy too, where it has one: reports count from it.
+        if b.get("count"):
+            keys.append(f"{t['folder']}values/{e['id']}.count.pmtiles")
         out.append({
             "id": e["id"], "name": e.get("name"), "kind": e.get("kind"), "credit": e.get("credit"),
             "source": (e.get("build") or {}).get("source"), "years": years or None, "map": e.get("map"),
@@ -208,25 +211,42 @@ def start(pid, step, ids, flags):
         cmd.append("--no-open")
     shown = f"PORTAL_DIR={shown_dir(d)} python3 shared/tools/layer.py " + " ".join([step, *ids, *flags])
     rid = f"{int(time.time() * 1000)}"
-    run = {"lines": [], "done": None, "cmd": shown, "cond": threading.Condition(), "ask": None, "step": step, "ids": ids}
+    run = {"lines": [], "done": None, "cmd": shown, "cond": threading.Condition(), "ask": None, "step": step, "ids": ids,
+           "portal": str(d), "ended": None}
     with runs_lock:
+        # One run at a time on a portal: two would write its layers.index.json
+        # and its tiles together (two tabs, or one left from a reload).
+        if any(r["portal"] == str(d) and r["done"] is None for r in runs.values()):
+            raise ValueError("Something is already running on this portal: wait for it to finish")
+        # Runs over for ten minutes let go.
+        for k in [k for k, r in runs.items() if r["ended"] and time.time() - r["ended"] > 600]:
+            del runs[k]
         runs[rid] = run
 
     def go():
-        p = subprocess.Popen(cmd, env=env_for(pid), cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                             stdin=subprocess.DEVNULL, text=True, bufsize=1)
-        for line in p.stdout:
-            line = ANSI.sub("", line.rstrip("\n"))
+        code = 1
+        try:
+            p = subprocess.Popen(cmd, env=env_for(pid), cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                 stdin=subprocess.DEVNULL, text=True, bufsize=1)
+            for line in p.stdout:
+                line = ANSI.sub("", line.rstrip("\n"))
+                with run["cond"]:
+                    if line.startswith("ASK "):
+                        run["ask"] = line[4:]
+                    else:
+                        run["lines"].append([time.strftime("%H:%M:%S"), line])
+                    run["cond"].notify_all()
+            code = p.wait()
+        except Exception as e:
+            # It couldn't start or stopped reading: said, and the run ended, so
+            # the page isn't left waiting on it for ever.
             with run["cond"]:
-                if line.startswith("ASK "):
-                    run["ask"] = line[4:]
-                else:
-                    run["lines"].append([time.strftime("%H:%M:%S"), line])
+                run["lines"].append([time.strftime("%H:%M:%S"), f"The tool couldn't run: {e}"])
+        finally:
+            with run["cond"]:
+                run["done"] = code
+                run["ended"] = time.time()
                 run["cond"].notify_all()
-        code = p.wait()
-        with run["cond"]:
-            run["done"] = code
-            run["cond"].notify_all()
     threading.Thread(target=go, daemon=True).start()
     return rid
 
@@ -244,7 +264,14 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def local(self):
+        """Asked for at this app's own address: a page elsewhere that has
+        pointed its name at this machine (DNS rebinding) gets nothing."""
+        return self.headers.get("Host") in (f"localhost:{PORT}", f"127.0.0.1:{PORT}")
+
     def do_GET(self):
+        if not self.local():
+            return self.send(403, {"error": "only from this app"})
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         try:
@@ -267,8 +294,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send(404, {"error": "not here"})
         except ValueError as e:
             self.send(400, {"error": str(e)})
+        except Exception as e:
+            self.send(500, {"error": f"Something went wrong: {e}"})
 
     def do_POST(self):
+        if not self.local():
+            return self.send(403, {"error": "only from this app"})
         if self.headers.get("Origin") not in (None, f"http://localhost:{PORT}", f"http://127.0.0.1:{PORT}"):
             return self.send(403, {"error": "only from this app"})
         try:
@@ -285,6 +316,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(404, {"error": "not here"})
         except ValueError as e:
             self.send(400, {"error": str(e)})
+        except Exception as e:
+            self.send(500, {"error": f"Something went wrong: {e}"})
 
     def stream(self, rid):
         """A run's lines as they come (server-sent events), then how it ended."""
@@ -295,7 +328,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        sent = 0
+        # Picked up where a dropped connection left off (each line has its
+        # number as its id), rather than the whole console again.
+        try:
+            sent = max(0, int(self.headers.get("Last-Event-ID") or 0))
+        except ValueError:
+            sent = 0
         try:
             while True:
                 with run["cond"]:
@@ -304,8 +342,8 @@ class Handler(BaseHTTPRequestHandler):
                         if sent == len(run["lines"]) and run["done"] is None:
                             break
                     new, done, ask = run["lines"][sent:], run["done"], run["ask"]
-                for t, line in new:
-                    self.wfile.write(f"data: {json.dumps({'t': t, 'line': line})}\n\n".encode())
+                for k, (t, line) in enumerate(new, sent + 1):
+                    self.wfile.write(f"id: {k}\ndata: {json.dumps({'t': t, 'line': line})}\n\n".encode())
                 sent += len(new)
                 if not new and done is None:
                     self.wfile.write(b": still going\n\n")

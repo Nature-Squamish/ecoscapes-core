@@ -26,7 +26,8 @@ declare function postMessage(message: unknown, transfer?: Transferable[]): void;
 export type Grid = { x0: number; y0: number; w: number; h: number; step: number; z: number };
 /** `miss`: no data left out (0), scored as the layer's absent value -- its
  *  table's entry 0 -- (1), or ruling the place out (2): model.ts missCode. */
-export type StatsLayer = { src: string; weight: number; axis: 0 | 1; miss: 0 | 1 | 2 };
+/** `check`: what its sample's bytes add up to as built (grey.ts readsAsBuilt). */
+export type StatsLayer = { src: string; weight: number; axis: 0 | 1; miss: 0 | 1 | 2; check?: number };
 export type Kind = 'region' | 'view' | 'area';
 export type StatsRequest = {
   seq: number;
@@ -136,6 +137,9 @@ self.onmessage = (e: MessageEvent<StatsRequest | { warm: string[]; checks?: (num
     for (const src of warm) load(src).catch(() => {});
     return;
   }
+  // Every layer's check known before its sample is read, however it was added
+  // (not only the examples warmed on a hover).
+  for (const l of e.data.layers) if (l.check !== undefined) checks.set(l.src, l.check);
   latest[e.data.kind] = e.data;
   if (e.data.scope) viewing = e.data.scope;
   if (!busy) run();
@@ -144,6 +148,9 @@ self.onmessage = (e: MessageEvent<StatsRequest | { warm: string[]; checks?: (num
 async function run() {
   busy = true;
   for (;;) {
+    // A turn of the event loop first, so requests sent meanwhile are in
+    // `latest` and a count already out of date is skipped, not run in full.
+    await new Promise((ok) => setTimeout(ok, 0));
     // What is on screen first; the rest, the region included, still follow.
     const req = latest[viewing] ?? latest.region ?? latest.area ?? latest.view;
     if (!req) break;

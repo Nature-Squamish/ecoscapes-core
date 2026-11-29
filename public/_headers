@@ -1,0 +1,17 @@
+# How long browsers keep the site's files (Cloudflare Pages reads this).
+# The build's scripts and styles have their contents' hash in their names, so
+# a copy never goes out of date: kept a year, never asked about again.
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The offline worker: always checked, so a new release reaches readers.
+/sw.js
+  Cache-Control: no-cache
+
+# Photos and icons keep their names when they're replaced, so only an hour.
+# Clips (/media/) are left as Cloudflare has them, checked every time: the
+# offline worker keeps its own copies, and must fetch a replaced clip afresh.
+/img/*
+  Cache-Control: public, max-age=3600
+/icons/*
+  Cache-Control: public, max-age=3600

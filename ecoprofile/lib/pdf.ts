@@ -62,10 +62,15 @@ function cuts(page: HTMLElement, height: number) {
     let k = i - 1;
     while (k >= 0 && blocks[k].head && blocks[k].y0 > from + 1) at = blocks[k--].y0;
     if (forced) at = Math.min(at, sections.find((y) => y > from + 1 && y <= b.y0 + 2) ?? at);
-    if (at <= from + 1) continue;
-    starts.push(at);
-    from = at;
+    if (at > from + 1) {
+      starts.push(at);
+      from = at;
+    }
+    // A block taller than a page (a long list, a map with a long legend) is
+    // cut where the page ends, rather than its middle left out.
+    while (b.y1 - from > height + 1) starts.push((from += height));
   }
+  while (end - from > height + 1) starts.push((from += height));
   return starts.map((y, k) => ({ y, h: Math.min(height, (starts[k + 1] ?? end) - y) })).filter((p) => p.h > 4);
 }
 
@@ -74,7 +79,16 @@ function cuts(page: HTMLElement, height: number) {
  *  and with the page laid out in the real one, every paragraph keeps the
  *  real one's height and the spacing goes uneven. The Latin faces of the
  *  stylesheets the page links (the portal's font, from Google Fonts). */
-async function fontCss() {
+let fontsMade: Promise<string> | null = null;
+/** Made once a visit (they don't change), every file fetched at once. */
+function fontCss() {
+  fontsMade ??= fontCssNow().catch((e) => {
+    fontsMade = null;
+    throw e;
+  });
+  return fontsMade;
+}
+async function fontCssNow() {
   const blob64 = (b: Blob) => new Promise<string>((ok, no) => {
     const r = new FileReader();
     r.onload = () => ok(String(r.result));
@@ -87,13 +101,16 @@ async function fontCss() {
     // Each face: its subset's comment, then the rule. The Latin ones only.
     const faces = [...text.matchAll(/\/\*\s*([\w-]+)\s*\*\/\s*(@font-face\s*{[^}]*})/g)];
     const keep = faces.length ? faces.filter((f) => f[1] === 'latin' || f[1] === 'latin-ext').map((f) => f[2]) : [...text.matchAll(/@font-face\s*{[^}]*}/g)].map((f) => f[0]);
-    for (let face of keep) {
-      for (const [, url] of [...face.matchAll(/url\(([^)]+)\)/g)]) {
-        const u = url.replace(/^['"]|['"]$/g, '');
-        face = face.replace(url, `"${await blob64(await (await fetch(u)).blob())}"`);
-      }
-      css.push(face);
-    }
+    css.push(
+      ...(await Promise.all(
+        keep.map(async (face) => {
+          const urls = [...face.matchAll(/url\(([^)]+)\)/g)].map((m) => m[1]);
+          const data = await Promise.all(urls.map(async (url) => blob64(await (await fetch(url.replace(/^['"]|['"]$/g, ''))).blob())));
+          urls.forEach((url, k) => (face = face.replace(url, `"${data[k]}"`)));
+          return face;
+        }),
+      )),
+    );
   }
   return css.join('\n');
 }
@@ -238,7 +255,10 @@ export async function reportPdf(cover: HTMLElement | null, page: HTMLElement, ti
       pdf.addPage('letter');
       add(one, MARGIN.x, MARGIN.top, width * PT, p.h * PT);
       foot(k + first);
+      // Let go at once (Safari holds canvases' memory until their size is 0).
+      one.width = one.height = 0;
     }
+    all.width = all.height = 0;
   }
   return pdf.output('blob');
 }

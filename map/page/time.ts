@@ -122,7 +122,8 @@ export function timeSeries(
    *  then the year showing faded in, if it is not already. */
   const load = (done?: () => void) => {
     const s = active;
-    if (!s || !map.getLayer(s.layer)) return;
+    // Settled either way: a goTo waiting on it (a recording) mustn't wait for ever.
+    if (!s || !map.getLayer(s.layer)) return done?.();
     const want = s.years[index];
     const keep = new Set([index - 2, index - 1, index, index + 1, index + 2].filter((i) => i >= 0 && i < s.years.length).map((i) => s.years[i]));
     if (shown !== undefined) keep.add(shown);
@@ -145,7 +146,7 @@ export function timeSeries(
     const on = idOf(s, want);
     const land = () => {
       // Moved on again, or put away, before its tiles were in.
-      if (active !== s || s.years[index] !== want) return;
+      if (active !== s || s.years[index] !== want) return done?.();
       // To the top of the years first, so it fades in over the one showing
       // (not under it, then that one cut away -- the flash).
       map.moveLayer(on, s.layer);

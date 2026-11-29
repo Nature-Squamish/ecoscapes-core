@@ -3,7 +3,8 @@
 // faded, the area outlined -- and kept as a picture, sharp enough to print.
 import * as maplibregl from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { PMTiles, Protocol } from 'pmtiles';
+import { PMTiles, type Protocol } from 'pmtiles';
+import { pmtilesAction, pmtilesProtocol } from '../../shared/lib/pmtiles';
 import { studyStyle } from '../../shared/lib/study-style';
 import { ownTable, valueProtocol } from '../../shared/lib/value-tiles';
 import { grey, type Shape } from '../../shared/lib/area-count';
@@ -67,10 +68,19 @@ let protocol: Protocol | undefined;
 function setUp() {
   if (protocol) return protocol;
   maplibregl.setWorkerUrl(workerUrl);
-  protocol = new Protocol();
-  maplibregl.addProtocol('pmtiles', protocol.tile);
+  protocol = pmtilesProtocol();
+  maplibregl.addProtocol('pmtiles', pmtilesAction(protocol));
   return protocol;
 }
+
+/** The map's style in, or given up on after a while: a style that fails
+ *  (the base map unreachable) never fires 'load', and the report would wait
+ *  on "Drawing..." for ever. */
+const loaded = (map: maplibregl.Map) =>
+  new Promise<void>((ok, no) => {
+    const late = setTimeout(() => no(new Error('The map took too long to load')), 30000);
+    map.once('load', () => (clearTimeout(late), ok()));
+  });
 
 /** The cover's picture: the area from the air, tilted so the mountains stand
  *  up -- the Sentinel-2 cloudless picture of the year over the 3D ground, on
@@ -93,7 +103,7 @@ export async function coverShot(o: ShotOpts & { terrain: string }): Promise<stri
     canvasContextAttributes: { preserveDrawingBuffer: true },
   });
   try {
-    await new Promise((r) => map.once('load', r));
+    await loaded(map);
     const dem = { type: 'raster-dem', url: `pmtiles://${o.terrain}`, encoding: 'terrarium', tileSize: 512 } as const;
     map.addSource('terrain', dem);
     map.addSource('relief', dem);
@@ -161,99 +171,104 @@ export async function snapshots(asks: MapAsk[], o: ShotOpts, put: (k: number, ur
     fadeDuration: 0,
     canvasContextAttributes: { preserveDrawingBuffer: true },
   });
-  await new Promise((r) => map.once('load', r));
-  const settle = () => new Promise<void>((r) => {
-    const done = () => (clearTimeout(late), r());
-    const late = setTimeout(done, 20000);
-    map.once('idle', done);
-  });
+  // Taken down however it ends: a failure part-way would otherwise leave a
+  // WebGL map (and its canvas) behind for each try.
+  try {
+    await loaded(map);
+    const settle = () => new Promise<void>((r) => {
+      const done = () => (clearTimeout(late), r());
+      const late = setTimeout(done, 20000);
+      map.once('idle', done);
+    });
 
-  // The area: everything outside it faded, its edge drawn. The world as one
-  // ring, the area cut out of it (maskOf).
-  map.addSource('r-area', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: o.area } } });
-  map.addSource('r-mask', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: maskOf(o.area) } } });
-  map.addSource('r-study', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: o.study } } });
-  const drawn: string[] = [];
-  const clear = () => {
-    for (const id of drawn.splice(0)) {
-      if (map.getLayer(id)) map.removeLayer(id);
-      if (map.getSource(id)) map.removeSource(id);
-    }
-    for (const id of ['r-mask-fill', 'r-edge', 'r-study-line', 'r-area-fill']) if (map.getLayer(id)) map.removeLayer(id);
-  };
-
-  for (const [k, a] of asks.entries()) {
-    clear();
-    if (a.locator) {
-      // The whole study area, large, the area in it; then the area close up.
-      box.style.width = `${LOCATOR.w}px`;
-      box.style.height = `${LOCATOR.h}px`;
-      map.resize();
-      map.addLayer({ id: 'r-study-line', type: 'line', source: 'r-study', paint: { 'line-color': '#0b4577', 'line-width': 1.6 } });
-      map.addLayer({ id: 'r-area-fill', type: 'fill', source: 'r-area', paint: { 'fill-color': '#e8a400', 'fill-opacity': 0.45 } });
-      map.addLayer({ id: 'r-edge', type: 'line', source: 'r-area', paint: { 'line-color': '#b37d00', 'line-width': 2 } });
-      map.fitBounds(boxOf(o.study), { padding: 30, duration: 0 });
-      await settle();
-      const whole = map.getCanvas().toDataURL('image/jpeg', 0.9);
-      const [sw, ne] = boxOf(o.area);
-      const a0 = map.project(sw), a1 = map.project(ne);
-      const pad = 6;
-      const bx: [number, number, number, number] = [
-        Math.max(0, (Math.min(a0.x, a1.x) - pad) / LOCATOR.w),
-        Math.max(0, (Math.min(a0.y, a1.y) - pad) / LOCATOR.h),
-        Math.min(1, (Math.max(a0.x, a1.x) + pad) / LOCATOR.w),
-        Math.min(1, (Math.max(a0.y, a1.y) + pad) / LOCATOR.h),
-      ];
-      clear();
-      map.addLayer({ id: 'r-mask-fill', type: 'fill', source: 'r-mask', paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.55 } });
-      map.addLayer({ id: 'r-edge', type: 'line', source: 'r-area', paint: { 'line-color': '#b37d00', 'line-width': 3 } });
-      map.fitBounds(boxOf(o.area), { padding: 60, duration: 0, maxZoom: 14 });
-      await settle();
-      put(k, whole, { zoom: map.getCanvas().toDataURL('image/jpeg', 0.9), box: bx });
-      box.style.width = '960px';
-      box.style.height = '640px';
-      map.resize();
-      continue;
-    }
-    if (a.inset) {
-      map.addLayer({ id: 'r-study-line', type: 'line', source: 'r-study', paint: { 'line-color': '#0b4577', 'line-width': 1.2 } });
-      map.addLayer({ id: 'r-area-fill', type: 'fill', source: 'r-area', paint: { 'fill-color': '#1f75a6', 'fill-opacity': 0.55 } });
-      map.addLayer({ id: 'r-edge', type: 'line', source: 'r-area', paint: { 'line-color': '#0b4577', 'line-width': 2 } });
-      map.fitBounds(boxOf(o.study), { padding: 24, duration: 0 });
-    } else {
-      for (const id of a.layers) {
-        const l = o.layers[id], sid = `r-${id}`;
-        map.addSource(sid, { type: 'raster', url: valueUrl(l), tileSize: 256 });
-        map.addLayer({ id: sid, type: 'raster', source: sid, paint: { 'raster-resampling': 'nearest', 'raster-opacity': 0.9, 'raster-fade-duration': 0 } });
-        drawn.push(sid);
+    // The area: everything outside it faded, its edge drawn. The world as one
+    // ring, the area cut out of it (maskOf).
+    map.addSource('r-area', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: o.area } } });
+    map.addSource('r-mask', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: maskOf(o.area) } } });
+    map.addSource('r-study', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: o.study } } });
+    const drawn: string[] = [];
+    const clear = () => {
+      for (const id of drawn.splice(0)) {
+        if (map.getLayer(id)) map.removeLayer(id);
+        if (map.getSource(id)) map.removeSource(id);
       }
+      for (const id of ['r-mask-fill', 'r-edge', 'r-study-line', 'r-area-fill']) if (map.getLayer(id)) map.removeLayer(id);
+    };
+
+    for (const [k, a] of asks.entries()) {
+      clear();
+      if (a.locator) {
+        // The whole study area, large, the area in it; then the area close up.
+        box.style.width = `${LOCATOR.w}px`;
+        box.style.height = `${LOCATOR.h}px`;
+        map.resize();
+        map.addLayer({ id: 'r-study-line', type: 'line', source: 'r-study', paint: { 'line-color': '#0b4577', 'line-width': 1.6 } });
+        map.addLayer({ id: 'r-area-fill', type: 'fill', source: 'r-area', paint: { 'fill-color': '#e8a400', 'fill-opacity': 0.45 } });
+        map.addLayer({ id: 'r-edge', type: 'line', source: 'r-area', paint: { 'line-color': '#b37d00', 'line-width': 2 } });
+        map.fitBounds(boxOf(o.study), { padding: 30, duration: 0 });
+        await settle();
+        const whole = map.getCanvas().toDataURL('image/jpeg', 0.9);
+        const [sw, ne] = boxOf(o.area);
+        const a0 = map.project(sw), a1 = map.project(ne);
+        const pad = 6;
+        const bx: [number, number, number, number] = [
+          Math.max(0, (Math.min(a0.x, a1.x) - pad) / LOCATOR.w),
+          Math.max(0, (Math.min(a0.y, a1.y) - pad) / LOCATOR.h),
+          Math.min(1, (Math.max(a0.x, a1.x) + pad) / LOCATOR.w),
+          Math.min(1, (Math.max(a0.y, a1.y) + pad) / LOCATOR.h),
+        ];
+        clear();
+        map.addLayer({ id: 'r-mask-fill', type: 'fill', source: 'r-mask', paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.55 } });
+        map.addLayer({ id: 'r-edge', type: 'line', source: 'r-area', paint: { 'line-color': '#b37d00', 'line-width': 3 } });
+        map.fitBounds(boxOf(o.area), { padding: 60, duration: 0, maxZoom: 14 });
+        await settle();
+        put(k, whole, { zoom: map.getCanvas().toDataURL('image/jpeg', 0.9), box: bx });
+        box.style.width = '960px';
+        box.style.height = '640px';
+        map.resize();
+        continue;
+      }
+      if (a.inset) {
+        map.addLayer({ id: 'r-study-line', type: 'line', source: 'r-study', paint: { 'line-color': '#0b4577', 'line-width': 1.2 } });
+        map.addLayer({ id: 'r-area-fill', type: 'fill', source: 'r-area', paint: { 'fill-color': '#1f75a6', 'fill-opacity': 0.55 } });
+        map.addLayer({ id: 'r-edge', type: 'line', source: 'r-area', paint: { 'line-color': '#0b4577', 'line-width': 2 } });
+        map.fitBounds(boxOf(o.study), { padding: 24, duration: 0 });
+      } else {
+        for (const id of a.layers) {
+          const l = o.layers[id], sid = `r-${id}`;
+          map.addSource(sid, { type: 'raster', url: valueUrl(l), tileSize: 256 });
+          map.addLayer({ id: sid, type: 'raster', source: sid, paint: { 'raster-resampling': 'nearest', 'raster-opacity': 0.9, 'raster-fade-duration': 0 } });
+          drawn.push(sid);
+        }
+        if (a.page) {
+          box.style.width = `${PAGE.w}px`;
+          box.style.height = `${PAGE.h}px`;
+          map.resize();
+        }
+        for (const id of a.over) {
+          const l = o.layers[id], sid = `r-over-${id}`;
+          map.addSource(sid, { type: 'raster', tiles: [`pmline://${abs(l.src)}#${id === PROTECTED ? 'hatch' : 'edge'}/{z}/{x}/{y}`], tileSize: 256, minzoom: 6, maxzoom: 12 });
+          map.addLayer({ id: sid, type: 'raster', source: sid, paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } });
+          drawn.push(sid);
+        }
+        // A page map: the land around left as it is, barely faded, and the
+        // area's edge drawn clear (a white halo under a dark line), not filled.
+        map.addLayer({ id: 'r-mask-fill', type: 'fill', source: 'r-mask', paint: { 'fill-color': '#ffffff', 'fill-opacity': a.page ? 0.25 : 0.72 } });
+        if (a.page) map.addLayer({ id: 'r-halo', type: 'line', source: 'r-area', paint: { 'line-color': '#ffffff', 'line-width': 6, 'line-opacity': 0.9 } });
+        map.addLayer({ id: 'r-edge', type: 'line', source: 'r-area', paint: { 'line-color': '#0b4577', 'line-width': a.page ? 2.6 : 2.5 } });
+        map.fitBounds(boxOf(o.area), { padding: a.page ? 70 : 40, duration: 0, maxZoom: 15 });
+      }
+      await settle();
+      put(k, map.getCanvas().toDataURL('image/jpeg', 0.9));
       if (a.page) {
-        box.style.width = `${PAGE.w}px`;
-        box.style.height = `${PAGE.h}px`;
+        if (map.getLayer('r-halo')) map.removeLayer('r-halo');
+        box.style.width = '960px';
+        box.style.height = '640px';
         map.resize();
       }
-      for (const id of a.over) {
-        const l = o.layers[id], sid = `r-over-${id}`;
-        map.addSource(sid, { type: 'raster', tiles: [`pmline://${abs(l.src)}#${id === PROTECTED ? 'hatch' : 'edge'}/{z}/{x}/{y}`], tileSize: 256, minzoom: 6, maxzoom: 12 });
-        map.addLayer({ id: sid, type: 'raster', source: sid, paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } });
-        drawn.push(sid);
-      }
-      // A page map: the land around left as it is, barely faded, and the
-      // area's edge drawn clear (a white halo under a dark line), not filled.
-      map.addLayer({ id: 'r-mask-fill', type: 'fill', source: 'r-mask', paint: { 'fill-color': '#ffffff', 'fill-opacity': a.page ? 0.25 : 0.72 } });
-      if (a.page) map.addLayer({ id: 'r-halo', type: 'line', source: 'r-area', paint: { 'line-color': '#ffffff', 'line-width': 6, 'line-opacity': 0.9 } });
-      map.addLayer({ id: 'r-edge', type: 'line', source: 'r-area', paint: { 'line-color': '#0b4577', 'line-width': a.page ? 2.6 : 2.5 } });
-      map.fitBounds(boxOf(o.area), { padding: a.page ? 70 : 40, duration: 0, maxZoom: 15 });
     }
-    await settle();
-    put(k, map.getCanvas().toDataURL('image/jpeg', 0.9));
-    if (a.page) {
-      if (map.getLayer('r-halo')) map.removeLayer('r-halo');
-      box.style.width = '960px';
-      box.style.height = '640px';
-      map.resize();
-    }
+  } finally {
+    map.remove();
+    box.remove();
   }
-  map.remove();
-  box.remove();
 }

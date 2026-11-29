@@ -16,7 +16,7 @@ const levelOf = (k: Kind) => KINDS.indexOf(k) + 1;
 /** The settings, in the order the tab writes them. */
 const ORDER = ['display', 'map', 'pano', 'chart', 'chart-desc', 'years', 'at', 'pitch', 'bearing', 'pin', 'orbit', 'centre', 'area', 'label', 'label-at', 'label-style', 'story', 'lightbox', 'tuck', 'colour', 'doc', 'present'] as const;
 type Key = (typeof ORDER)[number];
-const SETTING = /^(map|chart-desc|chart|years|at|pitch|bearing|doc|pin|orbit|centre|colour|story|lightbox|tuck|area|label|label-at|label-style|display|pano|present):\s*(.*)$/;
+const SETTING = /^(map|chart-desc|chart|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|label|label-at|label-style|display|pano|present):\s*(.*)$/;
 
 /** A layer on a card's map; `year`, for a layer with years, the one it shows. */
 export type MapLayer = { id: string; year?: number; opacity?: number; look?: string };
@@ -87,7 +87,7 @@ export function readCards(text: string): Card[] {
           const op = plain.find((x) => /^[\d.]+$/.test(x)), look = s >= 0 ? more.slice(s).join(' ') : plain.find((x) => !/^[\d.]+$/.test(x));
           (map = map === 'none' || !map ? [] : map).push({ id, year: year ? Number(year) : undefined, opacity: op === undefined ? undefined : Number(op), look });
         }
-      } else set[key as Exclude<Key, 'map'>] = v.trim();
+      } else set[(key === 'center' ? 'centre' : key === 'color' ? 'colour' : key) as Exclude<Key, 'map'>] = v.trim(); // the US spellings read as ours, as parse.ts does
     }
     const words = lines.slice(setEnd, end);
     while (words.length && !words[0].trim()) words.shift();
@@ -238,6 +238,17 @@ export function dropCard(lines: string[], c: Card, target: Card, where: 'before'
   if (where === 'before' && lc < lt) return null;
   const at = where === 'before' ? target.head : lc <= lt ? target.treeEnd : target.end;
   if (at >= c.head && at <= c.treeEnd) return null;
+  // The card that would come straight after it: deeper than it, and it would
+  // be taken in as its own (a section put after a closer look, with another
+  // look of the chapter before still to come). Not a place it can go.
+  const m = masked(lines);
+  for (let k = at; k < m.length; k++) {
+    if (k >= c.head && k < c.treeEnd) continue;
+    const h = m[k].match(/^(#{1,5})\s/);
+    if (!h) continue;
+    if (h[1].length > lc) return null;
+    break;
+  }
   const block = lines.slice(c.head, c.treeEnd);
   while (block.length && !block.at(-1)!.trim()) block.pop();
   // The lines between, kept; the block put in with a blank line either side.

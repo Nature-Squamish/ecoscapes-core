@@ -14,7 +14,11 @@ const tilesBase = (import.meta.env.PUBLIC_TILES_BASE ?? '').replace(/\/$/, '');
  *  after an upload asks for it at an address nothing has cached, so a page
  *  never reads an old file with the new build's settings for it. */
 const tilesVersion = (import.meta.env.PUBLIC_TILES_VERSION ?? '') as string;
-const onHost = (path: string) => `${tilesBase}/${path}${tilesVersion ? `?v=${tilesVersion}` : ''}`;
+/** A file on the tile host. Only the layers' and outlines' files carry the
+ *  version: they keep their names when replaced. The base map, terrain and
+ *  fonts get a new name when they change (a new base map, a new file), so
+ *  they keep one address -- and their cached copies -- whatever is uploaded. */
+const onHost = (path: string, versioned = false) => `${tilesBase}/${path}${versioned && tilesVersion ? `?v=${tilesVersion}` : ''}`;
 
 /** Where this version's layer files sit on the tile host: their own folder
  *  (portal.md's tiles: folder, v2/; v1's, at values/, were taken off on 31
@@ -32,8 +36,8 @@ export const OUTLINES_ON_HOST = `${__TILES_FOLDER__}outlines/`;
 export const tile = (p: string) => {
   if (!tilesBase || !p.startsWith('/tiles/')) return asset(p);
   const rest = p.slice('/tiles/'.length);
-  if (rest.startsWith('values/')) return onHost(`${VALUES_ON_HOST}${rest.slice('values/'.length)}`);
-  if (rest.startsWith('outlines/')) return onHost(`${OUTLINES_ON_HOST}${rest.slice('outlines/'.length)}`);
+  if (rest.startsWith('values/')) return onHost(`${VALUES_ON_HOST}${rest.slice('values/'.length)}`, true);
+  if (rest.startsWith('outlines/')) return onHost(`${OUTLINES_ON_HOST}${rest.slice('outlines/'.length)}`, true);
   return onHost(rest);
 };
 

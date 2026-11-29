@@ -429,7 +429,17 @@ export function createForm(el: HTMLElement, x: FormCtx) {
       if (f === 'label' && areaN === c.n) drawing(areaN, areaHow);
       return;
     }
-    if (f === 'at' || f === 'pitch' || f === 'bearing') return x.make(B.setSetting(lines, c, f, v.trim() || null), { view: true });
+    if (f === 'at' || f === 'pitch' || f === 'bearing') {
+      // Numbers only, as the box says: anything else isn't written to the
+      // file, and the box goes back to what the card has. Tilt held to 0-75.
+      let t = v.trim();
+      if (t) {
+        const ns = t.split(',').map((p) => Number(p.trim()));
+        if (f === 'at' ? ns.length !== 3 || !ns.every(Number.isFinite) : ns.length !== 1 || !Number.isFinite(ns[0])) return draw();
+        if (f === 'pitch') t = String(Math.max(0, Math.min(75, ns[0])));
+      }
+      return x.make(B.setSetting(lines, c, f, t || null), { view: true });
+    }
     if (f === 'label-style') {
       x.make(B.setSetting(lines, c, 'label-style', v || null));
       if (areaN === c.n) drawing(areaN, areaHow);

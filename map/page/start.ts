@@ -38,7 +38,7 @@ webCard.innerHTML =
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>` +
   `<p class="eyebrow">How every map connects</p>` +
   `<h2 id="web-title">One landscape, woven together</h2>` +
-  `<p>Every map in the EcoScapes Platform illustrated with it's connections to other maps. Mouse-over each one to highlight it's connections. Select one to start exploring.</p>`;
+  `<p>Every map in the EcoScapes Platform illustrated with its connections to other maps. Mouse-over each one to highlight its connections. Select one to start exploring.</p>`;
 // The emblem for the web's middle, from the one in the top corner.
 export const emblemMark = document.querySelector('#brand #Emblem')?.outerHTML.replace(' id="Emblem"', '');
 const cardWeb = web({

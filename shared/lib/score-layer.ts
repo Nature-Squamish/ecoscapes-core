@@ -323,7 +323,24 @@ export class ScoreLayer implements CustomLayerInterface {
     this.op = op;
     this.criteria.forEach((c, i) => this.lut.set(criterionLut(c), i * 256));
     this.lutDirty = true;
+    this.dropUnused();
     this.map?.triggerRepaint();
+  }
+  /** The tiles of layers taken out of the model let go now, rather than held
+   *  until 700 tiles have built up. Keys are <layer id>/<z>/<x>/<y>. */
+  private dropUnused() {
+    const ids = new Set(this.criteria.map((c) => c.layer.id));
+    let dropped = false;
+    for (const [k, t] of this.textures) {
+      if (ids.has(k.split('/').slice(0, -3).join('/'))) continue;
+      if (t.tex !== this.empty) {
+        if (this.free.length < FREE) this.free.push(t.tex);
+        else this.gl.deleteTexture(t.tex);
+      }
+      this.textures.delete(k);
+      dropped = true;
+    }
+    if (dropped) this.texVer++;
   }
   /** Two scores (bivariate) with these settings, or one score with null. */
   setBivariate(bi: Bivariate | null) {
@@ -608,6 +625,13 @@ export class ScoreLayer implements CustomLayerInterface {
     gl.deleteBuffer(this.buf);
     gl.deleteVertexArray(this.vao);
     this.worker.terminate();
+    // Its retry let go (it would ask a removed map to draw), and any "why"
+    // reading still waiting answered as nothing, rather than never.
+    clearTimeout(this.retryTimer);
+    this.retryTimer = 0;
+    for (const w of this.byId.values()) w.resolve?.(0);
+    this.byId.clear();
+    this.inflight.clear();
   }
 
   /** Least recently drawn textures go once there are too many. */

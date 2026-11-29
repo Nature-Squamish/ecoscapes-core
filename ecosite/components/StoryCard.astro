@@ -337,12 +337,15 @@ const preload = first ? 'auto' : 'metadata';
     });
 
     new IntersectionObserver(
-      ([e]) => {
+      (es) => {
+        // The newest entry: a fast swipe can bring in and out together.
+        const e = es[es.length - 1];
         if (e.isIntersecting) {
           start();
           // The next card's flight, ready for when it's come to.
           const after = panels[panels.indexOf(page) + 1];
-          after?.querySelectorAll<HTMLVideoElement>('video').forEach((v) => (v.preload = 'auto'));
+          // Its own films only: a video in its words is hidden here, never fetched.
+          after?.querySelectorAll<HTMLVideoElement>('video.sc-film').forEach((v) => (v.preload = 'auto'));
         } else stop();
       },
       { threshold: 0.55 },

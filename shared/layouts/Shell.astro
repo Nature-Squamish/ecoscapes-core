@@ -57,6 +57,9 @@ if (!g.__brandWarned) {
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content={app.short} />
+    {/* The font's two hosts opened while the page is still read, so its CSS and files come sooner. */}
+    {fontHref(brand).startsWith('https://fonts.googleapis.com') && <link rel="preconnect" href="https://fonts.googleapis.com" />}
+    {fontHref(brand).startsWith('https://fonts.googleapis.com') && <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />}
   </head>
   <body class={bodyClass}>
     <!-- The brand's font. Here, not in the head: a stylesheet there moves

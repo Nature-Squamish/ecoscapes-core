@@ -280,7 +280,7 @@ sunBar.querySelector('.sun-close')!.addEventListener('click', () => openSun(fals
 document.addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement;
   if (e.metaKey || e.ctrlKey || e.altKey || t.closest('input:not([type="range"]), textarea, select, [contenteditable]')) return;
-  if (e.key === 'l' || e.key === 'L') openSun(!!sunBar.hidden);
+  if ((e.key === 'l' || e.key === 'L') && !e.repeat) openSun(!!sunBar.hidden);
   else if (e.key === 'Escape' && !sunBar.hidden) openSun(false);
 });
 // T: everything pinned to the map put away, and back -- the dots, the pins
@@ -288,7 +288,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement;
   if (e.metaKey || e.ctrlKey || e.altKey || t.closest('input:not([type="range"]), textarea, select, [contenteditable]')) return;
-  if (e.key === 't' || e.key === 'T') {
+  if ((e.key === 't' || e.key === 'T') && !e.repeat) {
     townsOn = !el.closest('.map-page')!.classList.toggle('markers-off');
     showTowns();
   }

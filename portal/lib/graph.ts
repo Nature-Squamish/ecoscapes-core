@@ -209,8 +209,9 @@ export class Graph {
     if (on === this.running) return;
     this.running = on;
     if (on) {
-      // Kept warm so it goes on breathing, but only just.
-      this.sim.alphaTarget(this.reduce ? 0 : 0.02).alpha(Math.max(this.sim.alpha(), 0.3)).restart();
+      // Settled and then still (the dots don't sway): no frames spent once
+      // it's at rest. A resize warms it again (a choice only relights it).
+      this.sim.alphaTarget(0).alpha(Math.max(this.sim.alpha(), 0.3)).restart();
     } else this.sim.stop();
   }
 

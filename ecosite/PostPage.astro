@@ -376,7 +376,11 @@ const coords = `${Math.abs(data.lat).toFixed(2)}°${data.lat >= 0 ? 'N' : 'S'} $
   else document.addEventListener('pano:settled', preloadClips, { once: true });
 
   const stage = document.querySelector<HTMLElement>('[data-assets]');
-  if (stage?.dataset.assets && 'serviceWorker' in navigator) {
+  // Not where the reader has asked to save data (or is on a slow 2G/3G link):
+  // the whole post kept offline is tens of MB they didn't ask for.
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  const sparing = !!conn?.saveData || /(^|-)(2g|3g)$/.test(conn?.effectiveType ?? '');
+  if (stage?.dataset.assets && 'serviceWorker' in navigator && !sparing) {
     const all: string[] = JSON.parse(stage.dataset.assets);
     const path = (u: string) => new URL(u, location.href).pathname;
 

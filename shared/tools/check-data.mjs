@@ -110,6 +110,8 @@ for (const l of layers) {
   onHost(`${tiles.folder}values/${l.id}.pmtiles`);
   // Its area sample: the Sandbox counts from it, and the map's charts and reports.
   if (l.sandbox || l.built.sample) onHost(`${tiles.folder}values/${l.id}.sample.webp`);
+  // Its counting copy: a report counts from it, so missing, every report fails.
+  if (l.built.count) onHost(`${tiles.folder}values/${l.id}.count.pmtiles`);
   for (const y of l.series?.built ?? []) onHost(`${tiles.folder}values/${l.id}/${y}.pmtiles`);
   // And the very files that were built: layers.json holds what each one's
   // values mean (lo, hi, its sample's grid), which is only true of the file

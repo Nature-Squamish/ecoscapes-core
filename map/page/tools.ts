@@ -162,7 +162,12 @@ const tourSetup = async () => {
   openTag(true);
   await new Promise((r) => setTimeout(r, 400));
 };
-const startTour = () => startHelp('map', config.tourAt, tourSetup);
+/** The tour over: its pin, its tag and the inspector put away. */
+const tourDone = () => {
+  openTag(false);
+  inspect(false);
+};
+const startTour = () => startHelp('map', config.tourAt, tourSetup, tourDone);
 document.getElementById('tour-btn')!.addEventListener('click', startTour);
 // On the landing's search, under its way straight in: the tour instead.
 if (helpFits())
@@ -171,7 +176,7 @@ document.querySelector('#explore .ex-tour')?.addEventListener('click', startTour
 // A first visit's tour: once the person is on the map itself -- the
 // landing's search put away, and the browser's question about their
 // location answered (or eight seconds gone by).
-if (!resumeHelp('map', tourSetup) && !helpSeen('map') && !new URLSearchParams(location.search).has('render')) {
+if (!resumeHelp('map', tourSetup, tourDone) && !helpSeen('map') && !new URLSearchParams(location.search).has('render')) {
   let since = 0;
   const wait = setInterval(async () => {
     if (document.getElementById('land-dim')?.dataset.level || document.querySelector('.help-tour')) return void (since = 0);
@@ -193,6 +198,7 @@ document.addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement;
   if (e.metaKey || e.ctrlKey || e.altKey || t.closest('input:not([type="range"]), textarea, select, [contenteditable]')) return;
   if (e.key !== 's' && e.key !== 'S') return;
+  if (e.repeat) return; // held down: once, not thirty times a second
   setSmooth(!smoothOn);
   say(smoothOn ? 'Smooth edges on. Zoom right in to see them.' : 'Smooth edges off.');
 });

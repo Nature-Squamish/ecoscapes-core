@@ -156,7 +156,8 @@ export async function renderHero(slug, { force = false } = {}) {
 
   const image = sharp(src);
   const { width: EW, height: EH } = await image.metadata();
-  const eq = await image.raw().toColourspace('srgb').toBuffer();
+  // Three bytes a pixel, as reproject reads them: a PNG panorama's alpha taken off.
+  const eq = await image.removeAlpha().raw().toColourspace('srgb').toBuffer();
 
   const pixels = reproject(eq, EW, EH, opts);
   await mkdir(path.dirname(out), { recursive: true });

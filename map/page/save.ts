@@ -53,6 +53,11 @@ saveMenu.addEventListener('click', async (e) => {
   try {
     await (b.dataset.save === 'full' ? saveFull() : saveView());
     showSave(false);
+  } catch (err) {
+    // Too big for this screen's graphics, most often: said, not left silent.
+    console.error(err);
+    say('The map couldn’t be saved just now. Try a smaller view.');
+    showSave(false);
   } finally {
     saving = false;
     for (const x of all) x.disabled = false;
@@ -224,20 +229,39 @@ document.addEventListener('keydown', (e) => {
 // Put away from under it: nothing left to record.
 new MutationObserver(() => framing === 'years' && !recording && !years.active() && endFrame()).observe(document.getElementById('ts-bar')!, { attributes: true, attributeFilter: ['hidden'] });
 
+/** Recording, with a way out: a throw outside the drawing's own try (the
+ *  logo, the encoder's set-up, finishing the file) would leave the page
+ *  stuck as recording, Record dimmed, until a reload. */
 async function recordYears() {
+  try {
+    await recordYearsNow();
+  } catch (err) {
+    console.error(err);
+    say(`The video could not be made: ${(err as Error).message}`);
+    recording = false;
+    mapPage.classList.remove('rec-busy');
+    recSay.textContent = RECORD_HINT;
+    recGo.disabled = false;
+  }
+}
+async function recordYearsNow() {
   const now = years.active();
   if (!now || recording) return;
+  // Taken before the first wait, so a second click can't start a second
+  // recording alongside (two lots of frames, the map left at a high ratio).
+  recording = true;
+  recGo.disabled = true;
   const s = now.series;
   const back = s.years.indexOf(now.year);
   const W = REC_W, H = (REC_W * 3) / 4;
-  const mb = await import('mediabunny');
-  if (!(await mb.canEncodeVideo('avc', { width: W, height: H, bitrate: mb.QUALITY_HIGH }))) {
+  const mb = await import('mediabunny').catch(() => null);
+  if (!mb || !(await mb.canEncodeVideo('avc', { width: W, height: H, bitrate: mb.QUALITY_HIGH }))) {
     recSay.textContent = 'This browser cannot make videos. Chrome or Safari on a computer can.';
+    recording = false;
+    recGo.disabled = false;
     return;
   }
-  recording = true;
   recCancel = false;
-  recGo.disabled = true;
   mapPage.classList.add('rec-busy');
   const ratio = map.getPixelRatio();
   const box = recBox.getBoundingClientRect(), at0 = el.getBoundingClientRect();

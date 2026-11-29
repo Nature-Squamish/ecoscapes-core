@@ -176,13 +176,25 @@ export type Pinned = Area & { name: string; line: number; pin?: [number, number]
 /** Something wrong in the file, and the line it's on, from 1. */
 export type Problem = { line: number; message: string };
 
+/** A paragraph's HTML as plain words: tags out, esc() undone, for text that
+ *  is escaped again where it's used (a page's description, a card's blurb). */
+export const plainText = (html: string) =>
+  html.replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, (_, e: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[e]!);
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+/** A link's address that's safe to follow: the web, mail, a phone, or a
+ *  path on the site. Not javascript: or data:, which a story file could use
+ *  to run script. The address has already been through esc(). */
+const safeHref = (url: string) => {
+  // Control characters taken out first, as a browser does before reading it.
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(url.replace(/&amp;/g, '&').replace(/[\u0000-\u001f\u007f]/g, ''));
+  return !scheme || ['http', 'https', 'mailto', 'tel'].includes(scheme[1].toLowerCase());
+};
 /** The few bits of markdown the story uses, in a paragraph already escaped. */
 export const inline = (s: string) =>
   esc(s)
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>')
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, text: string, url: string) => (safeHref(url) ? `<a href="${url}">${text}</a>` : text))
     .replace(/\(\((.+?)\)\)/g, '<span class="caption">$1</span>');
 
 /** A caption, ((in double brackets)), on a line of its own: under the photo
@@ -211,7 +223,7 @@ export function mediaOf(p: string, base = ''): string | null {
         const url = esc(/^(https?:)?\/\//.test(src) || src.startsWith('/') ? src : `${base}${src}`);
         const cap = credit ? `<figcaption>${inline(credit)}</figcaption>` : '';
         return VIDEO.test(src)
-          ? `<figure class="media media-video"><video src="${url}" muted loop playsinline preload="auto"${alt ? ` aria-label="${esc(alt)}"` : ''}></video>${cap}</figure>`
+          ? `<figure class="media media-video"><video src="${url}" muted loop playsinline preload="none"${alt ? ` aria-label="${esc(alt)}"` : ''}></video>${cap}</figure>`
           : `<figure class="media media-photo"><button type="button" class="media-zoom" aria-label="Show larger${alt ? `: ${esc(alt)}` : ''}"><img src="${url}" alt="${esc(alt)}" loading="lazy" /></button>${cap}</figure>`;
       })
       .join('');
@@ -231,7 +243,7 @@ function undisplayed(text: string): string {
       // Its settings: straight under it, up to the first words.
       for (let j = k + 1; j < lines.length && !/^#{1,5}\s/.test(lines[j]); j++) {
         if (/^display:\s*(false|no|off)\s*$/i.test(lines[j])) { hideLevel = h[1].length; break; }
-        if (lines[j].trim() && !/^[a-z]+:/.test(lines[j])) break;
+        if (lines[j].trim() && !/^[a-z-]+:/.test(lines[j])) break;
       }
     }
     if (hideLevel) lines[k] = '';
@@ -251,6 +263,9 @@ export const slug = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^
  *  optional and a heading without one tells a name made from its words.
  *  A line in error is left out and the rest read on. */
 export function parseStory(text: string, known?: (id: string) => boolean, opts: { media?: string } = {}): { steps: Step[]; problems: Problem[] } {
+  // Windows line endings as plain ones: a \r left on each line would stop
+  // every setting being read (they'd show as words in the card).
+  text = text.replace(/\r\n?/g, '\n');
   // The notes in <!-- --> left out, but their lines kept, so problems give
   // the line in the file.
   text = text.replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, ''));
@@ -441,7 +456,13 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
       } else if (AREA_KEYS.includes(key)) {
         const wrong = s.kind === 'act' ? `"${key}:" doesn't go on a part's title: an area goes on a chapter, section, closer look or pinned card` : areaSetting(s, key, v);
         if (wrong) problem(wrong);
-      } else s[key as 'pitch' | 'bearing'] = Number(v);
+      } else {
+        // Tilt and turn: numbers, or the camera is given NaN. A tilt past
+        // what the map allows (85) is held to it.
+        const n = v.trim() === '' ? NaN : Number(v);
+        if (isNaN(n)) problem(`"${key}:" wants a number of degrees`);
+        else s[key as 'pitch' | 'bearing'] = key === 'pitch' ? Math.max(0, Math.min(85, n)) : n;
+      }
       continue;
     }
     if (line.trim()) inBody = true;
@@ -462,6 +483,6 @@ export function storyTitle(text: string) {
  *  replaced, or a new one put first. */
 export function withTitle(text: string, name: string) {
   const line = `title: ${name}`;
-  if (storyTitle(text) !== null) return text.replace(/^title:.*$/m, line);
+  if (storyTitle(text) !== null) return text.replace(/^title:.*$/m, () => line); // a function, so a $ in the title is kept as it is
   return `${line}\n\n${text}`;
 }

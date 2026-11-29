@@ -480,12 +480,15 @@ export function explore(opts: {
   };
   addEventListener('keydown', onKey);
 
+  /** The close's fade, ended by hiding it -- unless it's opened again first. */
+  let hiding: ReturnType<typeof setTimeout> | undefined;
   function close() {
     if (root.hidden) return;
     root.classList.add('leaving');
     turning(false);
     asking(false);
-    setTimeout(() => {
+    clearTimeout(hiding);
+    hiding = setTimeout(() => {
       root.hidden = true;
       root.classList.remove('leaving');
     }, 220);
@@ -494,6 +497,8 @@ export function explore(opts: {
    *  own button, the Web having a button of its own beside it -- and the
    *  Web as a way in only when the map opens fresh. */
   function open(modes = true) {
+    clearTimeout(hiding);
+    root.classList.remove('leaving');
     root.hidden = false;
     root.classList.toggle('search-only', !modes);
     widen();

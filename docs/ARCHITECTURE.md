@@ -168,8 +168,10 @@ The map reads small byte ranges out of a few large PMTiles files: the
 basemap, the terrain, and one or more files a layer. They're made by the
 layer tool (`npm run layer`) into the core's `public/tiles/`, then uploaded to
 the portal's R2 bucket. `layers.index.json` records each uploaded file's
-hash; every address the site asks for carries a version made from it
-(`?v=…`), so a new upload is never confused with an old one in a cache.
+hash; every layer and outline address the site asks for carries a version
+made from it (`?v=…`), so a new upload is never confused with an old one in a
+cache. The base map, terrain and fonts carry none: they get a new file name
+when they change, so an upload of layers doesn't make anyone fetch them again.
 
 `portal.md` says where they are:
 
@@ -223,6 +225,17 @@ stills, `render:story`, `render:backdrop`, `prepare-pano.sh`) write into
 of the build.
 
 Media is in git for now. When it outgrows that, it moves to R2 too.
+
+A story's videos wait until their card (or the card before it) is reached
+before they download, so opening a story doesn't fetch every clip in it.
+
+How long browsers keep the site's files is in `public/_headers`: the build's
+scripts and styles (`/_astro/`, named by their contents' hash) for a year,
+photos and icons for an hour; clips and the offline worker (`sw.js`) are
+checked every time.
+An address that isn't on the site gets the 404 page (`src/pages/404.astro`):
+without one, Cloudflare Pages would answer with the home page, and the offline
+worker could keep it in place of a missing file.
 
 ## Versions and releases
 

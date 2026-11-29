@@ -4,7 +4,7 @@
 // cache version; and, in dev, reloading a story's page when its file is saved.
 import { defineConfig } from 'astro/config';
 import { createHash } from 'node:crypto';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 
 import heroes from './ecosite/tools/hero-integration.mjs';
@@ -45,7 +45,12 @@ const site = process.env.PUBLIC_SITE_URL || portalSettings().site || 'http://loc
  *  @param {string} folder @param {string} from @param {string} to */
 const movedEach = (folder, from, to) =>
   !portalHas(folder) ? {} : Object.fromEntries(
-    readdirSync(portalPath(folder)).filter((f) => f.endsWith('.md')).map((f) => f.replace(/\.md$/, ''))
+    readdirSync(portalPath(folder))
+      // Pages only: not a README or a _draft, a name a _redirects line can
+      // hold (no spaces), and not a post switched off (published: false).
+      .filter((f) => /^[\w-]+\.md$/.test(f) && !/^readme\.md$/i.test(f) && !f.startsWith('_'))
+      .filter((f) => !/^published:\s*false\s*$/m.test(readFileSync(path.join(portalPath(folder), f), 'utf8').split(/^---\s*$/m)[1] ?? ''))
+      .map((f) => f.replace(/\.md$/, ''))
       .map((slug) => [`${from}${slug}`, `${to}${slug}`]),
   );
 // Which upload of the map files this build goes with: what's in the bucket, as
@@ -113,6 +118,10 @@ export default defineConfig({
     // server (shared/tools/dev-portals.mjs). Dev only, never built.
     plugins: [portalFiles(), devPortals()],
     optimizeDeps: { include: ['qrcode-generator', 'mediabunny', '@photo-sphere-viewer/core'], exclude: ['@jsquash/webp'] },
+    // The workers' files named as the pages' are (name.hash), so a file both
+    // use -- the WebP decoder, 138 KB -- is one file, fetched and kept once,
+    // rather than a second copy under name-hash.
+    worker: { rollupOptions: { output: { assetFileNames: '_astro/[name].[hash][extname]' } } },
     define: { 'import.meta.env.PUBLIC_TILES_VERSION': JSON.stringify(tilesVersion),
       'import.meta.env.PUBLIC_LIVE_COMMIT': JSON.stringify(liveCommit),
       // The day this site was built, for the version line's "Updated".

@@ -938,6 +938,11 @@ const hasIntro = Astro.slots.has('intro');
           gyroBtn.disabled = true;
         }, 1200);
       });
+      // Scrolled on to another panel: motion off, so the phone isn't kept
+      // drawing a panorama no one can see (the battery). On again by its button.
+      new IntersectionObserver((es) => {
+        if (on && !es[es.length - 1].isIntersecting) (gyro.stop(), setState(false));
+      }, { threshold: 0.1 }).observe(document.getElementById('view')!);
     };
 
     // A viewer that never boots (its script failed to arrive) must not leave

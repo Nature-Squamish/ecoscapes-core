@@ -12,6 +12,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | --- | --- |
 | `src/content.config.ts` | The rulebook for the words files. |
 | `src/env.d.ts` | Types for the values the build puts into the code (the portal folder, its tiles folder, its protected areas layer), and for the portal files it may fill in. |
+| `src/pages/404.astro` | the page for an address that isn't on the site. |
 | `src/pages/[director]/index.astro` | /director/: the Story Director (director/DirectorPage.astro). |
 | `src/pages/[director]/preview.astro` | /director/preview/: the story being written, drawn by portal/HomePage.astro. |
 | `src/pages/[director]/viewer.astro` | /director/viewer/: the Story Viewer (director/viewer/ViewerPage.astro). |
@@ -116,7 +117,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `ecosite/tools/hero.mjs` | Makes the opening picture of a post by cutting a flat photo out of its 360 panorama at the angle the post asks for. |
 | `ecosite/tools/make-story-wall.py` | Takes a folder of repeat photos, crops them all to one shape and names each by the day it was taken, ready for the closing panel's wall. |
 | `ecosite/tools/prepare-pano.sh` | Shrinks a big panorama from the stitcher to a size a phone can load on a weak signal. |
-| `ecosite/tools/unpublished.mjs` | If a post is switched off (published: false), this also removes its photos and videos from the finished site. |
+| `ecosite/tools/unpublished.mjs` | If a post is switched off (published: false), this also removes its photos and videos from the finished site, and its story's filmed clips. |
 
 ## EcoProfiles (`ecoprofile/`)
 
@@ -171,6 +172,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/lib/palettes.ts` | The colour ramps the Sandbox can paint a score in. |
 | `shared/lib/paths.ts` | Builds every file address in one place, so the site works at the top of a domain or under a folder, and big map files come from the tile host. |
 | `shared/lib/phone.ts` | The one test for 'is this a phone'. |
+| `shared/lib/pmtiles.ts` | The map files' reader for the pages (PMTiles), mended so a file whose first piece failed to arrive is asked for again, not failed for the rest of the visit. |
 | `shared/lib/portal.ts` | The portal this site is built for, as the pages see it. |
 | `shared/lib/posts.ts` | Decides which posts show: all of them while developing, only published ones in the real site. |
 | `shared/lib/save.ts` | What the map and the Sandbox share for saving a picture of the map. |

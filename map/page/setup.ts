@@ -6,7 +6,7 @@
  *  `export`, and names what it uses of the others below. */
 import * as maplibregl from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { Protocol } from 'pmtiles';
+import { pmtilesAction, pmtilesProtocol } from '../../shared/lib/pmtiles';
 import type { WebNet } from '../lib/web';
 import type { Shape, Grid } from '../../shared/lib/area-count';
 import { type Series } from './time';
@@ -72,5 +72,5 @@ export const config: Config = JSON.parse(el.dataset.config!);
 
 maplibregl.setWorkerUrl(workerUrl);
 
-export const protocol = new Protocol();
-maplibregl.addProtocol('pmtiles', protocol.tile);
+export const protocol = pmtilesProtocol();
+maplibregl.addProtocol('pmtiles', pmtilesAction(protocol));

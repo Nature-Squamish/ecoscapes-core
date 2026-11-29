@@ -2,6 +2,7 @@
 // In short: The list of field posts, a card each: /ecosite/, laid out and
 // dressed as the list of stories is (portal/StoriesPage.astro). It is also the page
 // an installed app opens on (still at `/` too, until that address is decided).
+import { getCollection } from 'astro:content';
 import { livePosts } from '../shared/lib/posts';
 import Shell from '../shared/layouts/Shell.astro';
 import SiteFooter from '../shared/components/SiteFooter.astro';
@@ -16,6 +17,9 @@ import { readCatalogue, type CatalogueItem } from '../shared/lib/catalogue';
 // one, and a single post's page would be the wrong home for someone who scans a
 // second post somewhere else.
 const locations = (await livePosts()).sort((a, b) => a.data.title.localeCompare(b.data.title));
+// The posts not shown in this build (published: false), passed over if
+// ecosite.md lists them.
+const unpublished = new Set((await getCollection('locations')).map((p) => p.id).filter((id) => !locations.some((l) => l.id === id)));
 /** Each card edged as a story's parts are (shared/story/render.ts), in turn;
  *  in the themes <portal>/ecosite.md gives them (shared/lib/catalogue.ts),
  *  else every post in one row. */
@@ -33,7 +37,7 @@ const cat = readCatalogue('ecosite.md', items, {
   title: 'Posts',
   lede: 'Every post carries a QR code. Scan it and you get the view from where you are standing, the same ground seen from orbit since 1984, and a way to add your own photograph to the record.',
   row: 'Every post',
-});
+}, items, unpublished);
 ---
 <Shell title="Posts · EcoScapes" bodyClass="like-story">
   <main class="posts">

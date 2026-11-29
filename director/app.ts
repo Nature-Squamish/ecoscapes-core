@@ -73,6 +73,11 @@ function listVersions() {
 
 // ---- The story file: the one copy ----
 let saveSoon = 0, showSoon = 0;
+// Leaving (the tab closed, reloaded or put away) inside the wait before a
+// save: saved now, so the last few words typed aren't lost.
+const saveNow = () => saveSoon && (clearTimeout(saveSoon), (saveSoon = 0), save());
+addEventListener('pagehide', saveNow);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && saveNow());
 const editor = createEditor($('editor'), draft.text, {
   change() {
     clearTimeout(saveSoon);
@@ -500,7 +505,7 @@ $('download-btn').addEventListener('click', () => {
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
   a.download = file;
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000); // long enough for a big file to start saving (Safari)
   const where = isHome ? `${cfg.portalDir}/home.md` : `${cfg.portalDir}/ecotour/${file}`;
   dlg.innerHTML =
     `<div class="d-in"><h2>Downloaded ${esc(file)}</h2><p>Your story is saved to your computer. Nobody else can see it until it’s added to the site. Here’s how:</p><ol>` +
@@ -589,7 +594,7 @@ async function runFilm(name: string, had: Manifest | null) {
     a.href = URL.createObjectURL(got.zip);
     a.download = got.file;
     a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000); // long enough for a big file to start saving (Safari)
     const mb = (got.bytes / 1048576).toFixed(1);
     dlg.innerHTML =
       `<div class="d-in"><h2>Downloaded ${esc(got.file)}</h2>` +
@@ -746,6 +751,8 @@ addEventListener('keydown', (e) => {
   }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if ((e.target as Element).closest('input, textarea, select, [contenteditable], .cm-editor')) return;
+  // Not behind an open dialog or menu: the keys are for the page.
+  if (dlg.open || pop.isOpen()) return;
   if (e.key === 'x' || e.key === 'X') (e.preventDefault(), framingN >= 0 ? frame(null) : picked() && picked()!.kind !== 'pinned' && frame(picked()));
   if (e.key === 'e' || e.key === 'E') (e.preventDefault(), toggleFile());
   if (e.key === '?' && !dlg.open) (e.preventDefault(), guide());

@@ -5,7 +5,8 @@
 // maps and data are too much for one.
 import * as maplibregl from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { PMTiles, Protocol } from 'pmtiles';
+import { PMTiles } from 'pmtiles';
+import { pmtilesAction, pmtilesProtocol } from '../shared/lib/pmtiles';
 import { BASEMAPS, setStudyBase, studyStyle, type Basemap } from '../shared/lib/study-style';
 import { addRelief, EXAGGERATION } from '../shared/lib/terrain';
 import { panoStage, type PanoSpot } from '../shared/story/pano';
@@ -115,7 +116,7 @@ const arcFromGraph = (node: string) => {
 const introEl = document.getElementById('graph-intro');
 const intro = introEl ? new Graph(introEl, cfg.nodes, cfg.arcs, { open: goTo, arc: arcFromGraph, card: document.getElementById('card-intro')! }) : null;
 const big = new Graph(document.getElementById('graph-overlay')!, cfg.nodes, cfg.arcs, { open: goTo, arc: arcFromGraph, card: document.getElementById('card-overlay')! });
-if (intro) new IntersectionObserver(([e]) => intro.run(e.isIntersecting)).observe(document.getElementById('connect')!);
+if (intro) new IntersectionObserver((es) => intro.run(es[es.length - 1].isIntersecting)).observe(document.getElementById('connect')!);
 document.querySelectorAll<HTMLButtonElement>('[data-try]').forEach((b) => b.addEventListener('click', () => intro?.choose(b.dataset.try!)));
 
 const overlay = document.getElementById('overlay')!;
@@ -144,8 +145,8 @@ document.addEventListener('click', (e) => {
 
 // ---- The map ---------------------------------------------------------------------
 maplibregl.setWorkerUrl(workerUrl);
-const protocol = new Protocol();
-maplibregl.addProtocol('pmtiles', protocol.tile);
+const protocol = pmtilesProtocol();
+maplibregl.addProtocol('pmtiles', pmtilesAction(protocol));
 const tables = new Map<string, Uint8ClampedArray>();
 const valueTiles = valueProtocol(protocol, (key) => tables.get(key));
 maplibregl.addProtocol('pmvalue', valueTiles as unknown as maplibregl.AddProtocolAction);
@@ -283,10 +284,16 @@ function drawSeen() {
   const half = Math.atan((Math.tan((map.getVerticalFieldOfView() * Math.PI) / 360) * c.clientWidth) / c.clientHeight);
   const x = (R * Math.sin(half)).toFixed(1), y = (-R * Math.cos(half)).toFixed(1);
   mmCone.setAttribute('d', `M0 0 L${-x} ${y} A${R} ${R} 0 0 1 ${x} ${y} Z`);
-  mmEye.setAttribute('transform', `translate(${mmEl.clientWidth / 2} ${mmEl.clientHeight / 2}) rotate(${map.getBearing().toFixed(1)})`);
+  mmEye.setAttribute('transform', `translate(${mmSize.w / 2} ${mmSize.h / 2}) rotate(${map.getBearing().toFixed(1)})`);
 }
+/** The minimap's size, read when it changes (not every frame of a move,
+ *  which would make the page lay itself out each frame). */
+const mmSize = { w: 0, h: 0 };
+const measureMm = () => mmEl && ((mmSize.w = mmEl.clientWidth), (mmSize.h = mmEl.clientHeight));
 const redrawSeen = () => { if (!mmFrame) mmFrame = requestAnimationFrame(drawSeen); };
 if (mm) {
+  measureMm();
+  new ResizeObserver(() => (measureMm(), redrawSeen())).observe(mmEl);
   map.on('move', redrawSeen);
   map.on('resize', redrawSeen);
   mm.on('load', redrawSeen);
@@ -435,6 +442,16 @@ saveMenu.addEventListener('click', async (e) => {
       await drawSheet(s, info, `ecoscapes-map-full-${stamp()}.png`);
     }
     showSaveMenu(false);
+  } catch (err) {
+    // Too big for this screen's graphics, most often: said on the button
+    // pressed (as Copy link says Copied), the menu left open to try another.
+    console.error(err);
+    const small = b.querySelector('small');
+    if (small) {
+      const was = small.textContent;
+      small.textContent = 'Couldn’t be made just now: try a smaller window, or Screengrab';
+      setTimeout(() => (small.textContent = was), 4000);
+    }
   } finally {
     saving = false;
     for (const x of all) x.disabled = false;
@@ -715,11 +732,18 @@ function warm(v: { map: string | null; at?: [number, number, number]; pitch?: nu
 }
 /** The card you're on first, then the next one along with a different map. */
 let warmLater = 0;
+/** A card's videos fetched: the story's videos wait (preload="none", in
+ *  parse.ts) until their card, or the card before it, is come to, rather
+ *  than every clip in the story downloading as the page opens. */
+const fetchVideos = (i: number) =>
+  beatOf(i)?.querySelectorAll<HTMLVideoElement>('.media video').forEach((v) => v.preload !== 'auto' && (v.preload = 'auto'));
 function warmAround(i: number) {
   const s = cfg.steps[i];
   if (s) warm(s, s.kind === 'act');
+  fetchVideos(i);
   clearTimeout(warmLater);
   warmLater = window.setTimeout(() => {
+    fetchVideos(i + 1);
     for (let j = i + 1; j < Math.min(cfg.steps.length, i + 4); j++) {
       const n = cfg.steps[j];
       if (n.map && n.map !== s?.map) return warm(n, n.kind === 'act');
@@ -738,6 +762,7 @@ const spinKey = (s: Omit<View, 'map'>, turning: boolean) => JSON.stringify([s.at
 /** Round slowly: clockwise (the bearing growing), or anticlockwise (dir -1, orbit: true a). */
 const spin = (dir: 1 | -1 = 1) => {
   if (reduce || (northLocked && !directing)) return;
+  clearTimeout(orbit); // only ever one turn going
   map.easeTo({ bearing: map.getBearing() + 30 * dir, duration: 30000, easing: (t) => t });
   orbit = window.setTimeout(() => spin(dir), 30000);
 };
@@ -1676,12 +1701,28 @@ for (const id of ['hero', 'connect']) atTop.observe(document.getElementById(id)!
 // Words that come into view fade up a little ahead of being "the" step.
 const reveal = new IntersectionObserver((entries) => entries.forEach((e) => e.isIntersecting && e.target.classList.add('seen')), { rootMargin: '0px 0px -20% 0px' });
 stepEls.forEach((el) => reveal.observe(el));
-new IntersectionObserver(([e]) => document.body.classList.toggle('in-story', e.isIntersecting), { rootMargin: '-50% 0px -50% 0px' }).observe(story);
+new IntersectionObserver((es) => document.body.classList.toggle('in-story', es[es.length - 1].isIntersecting), { rootMargin: '-50% 0px -50% 0px' }).observe(story);
 
 // The hero's video only while it shows.
 const video = document.querySelector<HTMLVideoElement>('.hero video');
-new IntersectionObserver(([e]) => (e.isIntersecting ? video?.play().catch(() => {}) : video?.pause())).observe(document.getElementById('hero')!);
-addEventListener('resize', () => !shownKey && !exploring && current >= 0 && fly(current));
+// The newest entry: a busy moment can bring in and out together.
+new IntersectionObserver((es) => (es[es.length - 1].isIntersecting ? video?.play().catch(() => {}) : video?.pause())).observe(document.getElementById('hero')!);
+// The window's size settled (a drag sends dozens of these; Present mode and
+// the rail send their own) and really changed: the card framed again. Not a
+// panorama already showing, which would fly in all over again.
+let resized = 0, sizeWas = `${innerWidth}x${innerHeight}`;
+addEventListener('resize', () => {
+  clearTimeout(resized);
+  resized = window.setTimeout(() => {
+    const size = `${innerWidth}x${innerHeight}`;
+    if (size === sizeWas) return;
+    sizeWas = size;
+    if (shownKey || exploring || current < 0) return;
+    const p = cfg.steps[current]?.pano, spot = p && cfg.panos?.[p.id];
+    if (spot && pano.showing(spot)) return;
+    fly(current);
+  }, 200);
+});
 
 // ---- Back and on: one scroll, one step ------------------------------------------
 // The hero, the graph, then each card in turn. A wheel or trackpad goes on
@@ -2985,7 +3026,7 @@ if (new URLSearchParams(location.search).has('render')) {
   let atStep: (() => void) | null = null;
   Object.assign(window, {
     __render: {
-      steps: () => cfg.steps.map((s, i) => ({ i, id: s.id, kind: s.kind, node: s.node, map: s.map, years: s.years, orbit: s.orbit, orbitDir: s.orbitDir ?? 1, pano: s.pano?.id ?? null, at: s.at ?? null })),
+      steps: () => cfg.steps.map((s, i) => ({ i, id: s.id, kind: s.kind, node: s.node, map: s.map, years: s.years, orbit: s.orbit, orbitDir: s.orbitDir ?? 1, pano: s.pano?.id ?? null, at: s.at ?? null, pitch: s.pitch, bearing: s.bearing, centre: s.centre })),
       /** To step i, as the director's preview goes: straight to its card, the flight from where the camera is. */
       go(i: number) {
         arrived = false;

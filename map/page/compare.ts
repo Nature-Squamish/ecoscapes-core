@@ -323,11 +323,19 @@ function paneLoad(p: Pane) {
     return;
   }
   const old = p.shown;
-  m.addSource(id, { type: 'raster', url: tileUrl(l.id, src, !!year), tileSize: 256 });
-  m.addLayer(
-    { id, type: 'raster', source: id, paint: { 'raster-opacity': shownOpacity(l.id), 'raster-resampling': resampling, 'raster-fade-duration': 150 } },
-    m.getLayer('light') ? 'light' : p.road,
-  );
+  if (m.getLayer(id)) {
+    // Still on, waiting to be let go (turned away and straight back): taken
+    // up again where it is rather than added twice, which MapLibre refuses.
+    m.moveLayer(id, m.getLayer('light') ? 'light' : p.road);
+    m.setPaintProperty(id, 'raster-opacity', shownOpacity(l.id));
+  } else {
+    if (m.getSource(id)) m.removeSource(id);
+    m.addSource(id, { type: 'raster', url: tileUrl(l.id, src, !!year), tileSize: 256 });
+    m.addLayer(
+      { id, type: 'raster', source: id, paint: { 'raster-opacity': shownOpacity(l.id), 'raster-resampling': resampling, 'raster-fade-duration': 150 } },
+      m.getLayer('light') ? 'light' : p.road,
+    );
+  }
   p.shown = id;
   // The one before let go once the new one is drawn over it, so a year
   // moving on doesn't flash the ground between them.

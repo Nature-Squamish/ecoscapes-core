@@ -85,7 +85,7 @@ const howCounted = (c: Joint) => {
   if (!g.ha) return 'Counted from every pixel of the layers\' own data, each at the ground it covers.';
   const [sx, sy] = g.size;
   const px = sx === sy ? `${+sx.toFixed(2)} m` : `${+sx.toFixed(2)} by ${+sy.toFixed(2)} m`;
-  return `Counted from every ${px} pixel of the layers' own data (${+g.ha.toFixed(4)} ha each), as the data's authors count it.`;
+  return `Counted from every ${px} pixel of the layers' own data (${+g.ha.toFixed(4)} ha each), as the data's authors count it. Figures that set two maps against each other (the protected share, what lies within another map) over a large area are counted from a grid of points about 200 m apart instead.`;
 };
 const COMING = '<span class="r-coming">data coming</span>';
 /** A list item's line, as template.ts keeps it ("- ", "* " or "1. "): here
@@ -272,7 +272,11 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
     // ---- The words -----------------------------------------------------------
     // The ground counted, here and across the study area: any layer's counts
     // carry it.
-    const any = Object.keys(cfg.layers).find(built)!;
+    // One with a counting copy where there is one, so the area is counted as
+    // the gauges are (pixel by pixel), not from a sample.
+    const ids = Object.keys(cfg.layers).filter(built);
+    const any = ids.find((id) => cfg.layers[id].count) ?? ids[0];
+    if (!any) throw new Error('None of the report\'s layers is ready yet');
     const studyArea = (await whole(any)).area;
     const counts = await here(any);
     async function inlineTag(t: Tag): Promise<string> {
@@ -635,7 +639,9 @@ function gauge(s: number, whole: number | null, g: number | null, m: ReportMeasu
  *  isn't a speck in the middle. */
 function radar(rows: { m: string; here: number | null; target: number | null }[]) {
   const n = rows.length, cx = 140, cy = 128, R = 88;
-  const top = Math.min(1, Math.ceil((Math.max(0.1, ...rows.flatMap((r) => [r.here ?? 0, r.target ?? 0])) * 1.1) / 0.1) * 0.1);
+  // A fifth at a time, so its quarter rings land on whole percents (5%, 10%...)
+  // and their labels say exactly where they're drawn.
+  const top = Math.min(1, Math.ceil(Math.round((Math.max(0.1, ...rows.flatMap((r) => [r.here ?? 0, r.target ?? 0])) * 1.1) / 0.2 * 1e9) / 1e9) * 0.2);
   const pt = (k: number, v: number) => {
     const a = -Math.PI / 2 + (2 * Math.PI * k) / n;
     return [cx + (R * Math.min(v, top)) / top * Math.cos(a), cy + (R * Math.min(v, top)) / top * Math.sin(a)];

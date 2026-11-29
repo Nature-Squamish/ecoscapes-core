@@ -164,7 +164,7 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
           h.on('drag', () => {
             const { lng, lat } = h.getLngLat();
             pts[k] = [lng, lat];
-            redraw();
+            redrawSoon();
             cancelAnimationFrame(sizing);
             sizing = requestAnimationFrame(render);
             o.changed();
@@ -250,10 +250,14 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
     redraw();
     render();
   });
+  /** Drawn again once a frame at most: a mouse sends moves faster than the
+   *  screen shows them, and each draw re-tiles the lines. */
+  let redrawing = 0;
+  const redrawSoon = () => (redrawing ||= requestAnimationFrame(() => ((redrawing = 0), redraw())));
   map.on('mousemove', (e) => {
     if (!drawing || !pts.length) return;
     pointer = [e.lngLat.lng, e.lngLat.lat];
-    redraw();
+    redrawSoon();
   });
   addEventListener('keydown', (e: KeyboardEvent) => {
     if (!drawing || (e.target as Element)?.closest?.('input, textarea')) return;
@@ -357,7 +361,9 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
         map.fitBounds(b, { padding: 60, duration: 700 });
       }
     };
-    if (map.loaded()) run();
+    // Not map.loaded(): that is false whenever tiles are loading, long after
+    // the one 'load' there will ever be. Ours on, it can be drawn now.
+    if (ready() || map.isStyleLoaded()) run();
     else map.once('load', run);
     render();
     o.changed();

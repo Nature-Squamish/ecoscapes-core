@@ -63,9 +63,13 @@ export function barsOf(l: ChartLayer, key: Spec['legend'], c: Counts) {
  *  (the Sandbox's own line, for the same reason). */
 const ROUGH = 2000;
 
-export const pct = (x: number) => (x <= 0 ? '0%' : x < 0.001 ? '<0.1%' : x < 0.1 ? `${(x * 100).toFixed(1)}%` : `${Math.round(x * 100)}%`);
+export const pct = (x: number) => (x <= 0 ? '0%' : x < 0.001 ? '<0.1%' : x < 0.0995 ? `${(x * 100).toFixed(1)}%` : `${Math.round(x * 100)}%`);
+/** An area in words: hectares under 1 km², then km² -- to a tenth under
+ *  10 km², so 149 ha reads 1.5 km² rather than 1 km². */
 export const ground = (ha: number) =>
-  ha >= 100 ? `${Math.round(ha / 100).toLocaleString('en-CA')} km²` : `${ha < 10 ? ha.toFixed(1) : Math.round(ha).toLocaleString('en-CA')} ha`;
+  ha >= 1000 ? `${Math.round(ha / 100).toLocaleString('en-CA')} km²`
+  : Math.round(ha) >= 100 ? `${(ha / 100).toFixed(1)} km²` // 99.6 ha too: not "100 ha"
+  : `${ha < 10 ? ha.toFixed(1) : Math.round(ha).toLocaleString('en-CA')} ha`;
 
 /** The chart, as the inside of its card: the layer's name and the area
  *  counted, a bar a class -- or, for a layer of one class, its share as one

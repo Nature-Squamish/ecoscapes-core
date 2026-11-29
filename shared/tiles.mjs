@@ -22,7 +22,10 @@ export function portalTiles(dir = PORTAL_ABS) {
   const md = path.join(dir, 'portal.md');
   const m = existsSync(md) && readFileSync(md, 'utf8').match(/^---\r?\n([\s\S]*?)\r?\n---/);
   const t = (m && parse(m[1])?.tiles) || {};
-  const folder = (t.folder ?? 'v2/').replace(/^\/+/, '').replace(/\/?$/, '/');
+  // folder: '' (or '/') is the bucket's top; left out, v2/. The same rule as
+  // shared/tools/portal.py.
+  const f = String(t.folder ?? 'v2/').replace(/^\/+|\/+$/g, '');
+  const folder = f ? `${f}/` : '';
   return { host: (t.host ?? '').replace(/\/$/, ''), bucket: t.bucket ?? null, folder };
 }
 

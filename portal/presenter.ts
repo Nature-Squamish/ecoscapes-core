@@ -7,7 +7,10 @@ import { channelOf, openSlides, slidesUrl, type Shot, type Steer, type ToNotes, 
 
 export function presenterNotes() {
   const $ = (id: string) => document.getElementById(id)!;
-  const story = new URLSearchParams(location.search).get('story') ?? '/';
+  // The story's address: a page on this site only. From the address bar, so
+  // anyone's to write: a javascript: or another site's address isn't followed.
+  const asked = new URLSearchParams(location.search).get('story') ?? '/';
+  const story = asked.startsWith('/') && !asked.startsWith('//') && !asked.startsWith('/\\') ? asked : '/';
   const linkEl = $('pn-link'), linkWords = $('pn-link-words');
   // Back to the story as it was; and the slides opened again, if they were
   // closed or the browser stopped them (a click here is allowed a pop-up).
@@ -18,7 +21,7 @@ export function presenterNotes() {
   $('pn-sure-no').addEventListener('click', () => sure.close());
   sure.addEventListener('click', (e) => e.target === sure && sure.close());
   $('pn-sure-yes').addEventListener('click', () => {
-    send({ kind: 'close' });
+    closeSlides?.();
     setTimeout(() => location.assign(story), 150);
   });
   // At the card last shown, so slides closed mid-talk open where it was.
@@ -28,12 +31,16 @@ export function presenterNotes() {
     $('pn-blocked').hidden = !!w;
   });
 
+  // Set once the windows can talk (not before: Back uses it, and a browser
+  // that can't link them must still be able to go back).
+  let closeSlides: (() => void) | undefined;
   if (!('BroadcastChannel' in window)) {
     linkWords.textContent = 'This browser can\'t link the windows';
     return;
   }
   const channel = new BroadcastChannel(channelOf(story));
   const send = (m: ToStory) => channel.postMessage(m);
+  closeSlides = () => send({ kind: 'close' });
   // The clock, and its plan's names taking the slides to their cards.
   const timer = talkTimer(story, (id) => linked && send({ kind: 'go', id }));
 
@@ -193,6 +200,9 @@ export function presenterNotes() {
     // On a key entry, Enter and Space pick it out rather than step.
     const li = (e.target as Element).closest<HTMLElement>('li[data-k]');
     if (li && (e.key === 'Enter' || e.key === ' ')) return void (e.preventDefault(), li.click());
+    // On a button or link, Enter and Space press it (Start, Reset, Back...),
+    // as they would anywhere; a clicker's page keys and the arrows still step.
+    if ((e.key === 'Enter' || e.key === ' ') && (e.target as Element).closest('button, a, summary, input, select, textarea')) return;
     const dir = KEY[e.key];
     if (dir) {
       e.preventDefault();

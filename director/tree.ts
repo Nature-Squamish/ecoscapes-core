@@ -28,7 +28,10 @@ const SHORT: Record<B.Kind, string> = { part: '', chapter: '', section: '', look
 export function createTree(el: HTMLElement, x: TreeCtx) {
   const FOLDED = 'ecoscapes-director-folded';
   const folded = new Set<string>(store.get<string[]>(FOLDED, []));
-  const key = (c: B.Card) => `${c.kind}|${c.name}`;
+  // By its place as well as its name (the cards it sits under), so two
+  // sections both called "Introduction" fold apart.
+  const key = (c: B.Card) =>
+    [...x.cards().filter((up) => up.head < c.head && c.head < up.treeEnd).map((up) => up.name), `${c.kind}|${c.name}`].join(' › ');
   const hasKids = (c: B.Card) => { const cs = x.cards(); return !!cs[c.n + 1] && cs[c.n + 1].head < c.treeEnd; };
   const kidsOf = (c: B.Card) => x.cards().filter((y) => y.head > c.head && y.head < c.treeEnd).length;
   function visible() {
@@ -56,7 +59,10 @@ export function createTree(el: HTMLElement, x: TreeCtx) {
     let k = 0;
     for (const c of x.cards()) {
       if (c.kind !== 'part') continue;
-      out[c.n] = c.set.colour ? (partColour(c.set.colour) ?? c.set.colour) : isOpening(c) ? '#efe7cf' : PART_COLOURS[k % 3];
+      // Only a real colour goes into the row's style: anything else on a
+      // colour: line is the file's own text, and could close the attribute.
+      const own = c.set.colour ? partColour(c.set.colour) : null;
+      out[c.n] = own ?? (isOpening(c) ? '#efe7cf' : PART_COLOURS[k % 3]);
       if (!isOpening(c)) k++;
     }
     return out;

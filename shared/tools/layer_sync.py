@@ -86,6 +86,12 @@ def scan(data):
         if None in L["tifs"] and len(L["tifs"]) > 1:
             problems.append((L["dir"], f"'{lid}' is there both with and without years: years only, or one file"))
             del layers[lid]
+            continue
+        # A series' years all end the same way (.tif, or .tiff): the build
+        # makes each year's name from one pattern.
+        if len({os.path.splitext(p)[1].lower() for p in L["tifs"].values()}) > 1:
+            problems.append((L["dir"], f"'{lid}' has years ending .tif and years ending .tiff: name them all one way"))
+            del layers[lid]
     return layers, problems
 
 
@@ -137,7 +143,7 @@ def entry(L, style, data, ontology=False):
     e["map"] = {"theme": slug(tn, tname), "subtheme": slug(sn, sname), "about": style["about"], "opacity": style["opacity"]}
     if years:
         e["series"] = {"name": name, "about": f"{name}, {{year}}.", "years": [years[0], years[-1]], "at": years,
-                       "build": {"source": os.path.join(L["dir"], L["id"] + "_{year}.tif")}}
+                       "build": {"source": os.path.join(L["dir"], L["id"] + "_{year}" + os.path.splitext(L["tifs"][years[0]])[1])}}
     return e
 
 

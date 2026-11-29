@@ -728,8 +728,17 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
 <script>
   import { decodeShape } from '../map/lib/area';
   import { makeReport, type MapAsk, type ReportConfig, type Targets } from './lib/render';
-  import { COVER_CREDIT, coverShot, snapshots, type Callout } from './lib/snapshot';
-  import { download, pdfName, reportPdf } from './lib/pdf';
+  import type { Callout } from './lib/snapshot';
+  // The map drawing (MapLibre) and the PDF maker (jsPDF, the screenshot
+  // library) only when they're used: the panel's own copy of the report never
+  // draws maps or makes a PDF itself, and needn't download them.
+  const snap = () => import('./lib/snapshot');
+  const pdf = () => import('./lib/pdf');
+  /** The PDF saved under the report's title, as a file name. */
+  const savePdf = async (file: Blob, title: string) => {
+    const m = await pdf();
+    m.download(file, m.pdfName(title));
+  };
   import { hectares, type Shape } from '../shared/lib/area-count';
 
   type LngLat = [number, number];
@@ -814,10 +823,11 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
   const targets: Targets = {};
   for (const kv of (q.get('t') ?? '').split(',')) {
     const [k, v] = kv.split(':');
-    if (cfg.report.measures[k] && Number(v) >= 0 && Number(v) <= 100) targets[k] = Number(v);
+    // Object.hasOwn: an address's x=constructor or t=toString isn't one of ours.
+    if (Object.hasOwn(cfg.report.measures, k) && v !== '' && Number(v) >= 0 && Number(v) <= 100) targets[k] = Number(v);
   }
   // The maps the reader added at the end, kept in the address too (`x=`).
-  let extras: string[] = (q.get('x') ?? '').split(',').filter((id) => cfg.report.layers[id]);
+  let extras: string[] = (q.get('x') ?? '').split(',').filter((id) => Object.hasOwn(cfg.report.layers, id));
   /** The paper report's address, with the targets as they are. */
   let paper = '';
   function keepAddress() {
@@ -877,7 +887,7 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
       // The foot of each page: the area's name over the report's own line (a
       // drawn area has no name of its own: the report's line alone).
       const own = q.get('name') ? name : '';
-      return await reportPdf(document.querySelector<HTMLElement>('.r-cover'), el, pdfTitle(), [own, `${cfg.report.title} · EcoScapes ${cfg.report.version} · made ${made}`], say);
+      return await (await pdf()).reportPdf(document.querySelector<HTMLElement>('.r-cover'), el, pdfTitle(), [own, `${cfg.report.title} · EcoScapes ${cfg.report.version} · made ${made}`], say);
     } finally {
       if (was.dark) html.classList.add('r-dark');
       if (!was.pdf) html.classList.remove('r-pdf');
@@ -891,7 +901,7 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
     const before = state.textContent;
     busy(true);
     try {
-      download(await makePdf(), pdfName(pdfTitle()));
+      await savePdf(await makePdf(), pdfTitle());
     } catch (e) {
       console.error(e);
       state.textContent = "The PDF couldn't be made just now";
@@ -941,7 +951,7 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
     document.body.append(frame);
   }
   save.addEventListener('click', () => {
-    if (frame && frameFor === paper && file) return download(file, pdfName(pdfTitle()));
+    if (frameFor === paper && file) return void savePdf(file, pdfTitle());
     wanted = true;
     prepare();
     busy(true);
@@ -956,9 +966,13 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
     }
     if (e.data.pdf instanceof Blob) {
       file = e.data.pdf;
+      // The PDF in hand: the frame (a whole second report, its maps and
+      // counts) let go. Saved again with nothing changed, the file is kept.
+      frame.remove();
+      frame = null;
       save.disabled = false;
       saveSay.textContent = 'The full report, as a PDF';
-      if (wanted) download(e.data.pdf, pdfName(pdfTitle()));
+      if (wanted) void savePdf(e.data.pdf, pdfTitle());
       wanted = false;
       busy(false);
     }
@@ -1068,11 +1082,13 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
       return maps;
     }
     /** The maps not drawn yet, drawn and put in their places. */
+    /** The report's rewrites and drawings, in turn. */
+    let turn: Promise<unknown> = Promise.resolve();
     async function drawMissing(maps: MapAsk[]) {
       const todo = maps.map((a, k) => ({ a, k })).filter(({ a }) => !drawn.has(sig(a)));
       if (!todo.length) return;
       say('Drawing the maps…');
-      await snapshots(todo.map((t) => t.a), { layers: cfg.report.layers, basemap: cfg.basemap, glyphs: cfg.glyphs, limit: cfg.limit, study: cfg.report.study, area }, (j, url, callout) => {
+      await (await snap()).snapshots(todo.map((t) => t.a), { layers: cfg.report.layers, basemap: cfg.basemap, glyphs: cfg.glyphs, limit: cfg.limit, study: cfg.report.study, area }, (j, url, callout) => {
         const { a, k } = todo[j];
         drawn.set(sig(a), { url, callout });
         fill(k, url, callout);
@@ -1088,11 +1104,19 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
       const adding = !extras.includes(id);
       extras = adding ? [...extras, id] : extras.filter((x) => x !== id);
       keepAddress();
-      const maps = await write();
-      if (!panel) {
-        await drawMissing(maps);
-        state.textContent = `${Math.round(hectares(area)).toLocaleString('en-CA')} ha`;
-      }
+      // One at a time: two quick clicks would draw two lots of maps at once
+      // (the second's protocol replacing the first's, so its maps come out
+      // blank) into a report the second has already written over.
+      turn = turn
+        .then(async () => {
+          const maps = await write();
+          if (!panel) {
+            await drawMissing(maps);
+            state.textContent = `${Math.round(hectares(area)).toLocaleString('en-CA')} ha`;
+          }
+        })
+        .catch((err) => console.error(err));
+      await turn;
       if (adding) body.querySelector(`.r-extra:last-of-type`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
     // The search: every layer whose name has the words typed.
@@ -1130,6 +1154,7 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
         say('Drawing the cover…');
         const cover = document.getElementById('r-cover-shot')!;
         try {
+          const { coverShot, COVER_CREDIT } = await snap();
           cover.innerHTML = `<img src="${await coverShot({ layers: cfg.report.layers, basemap: cfg.basemap, glyphs: cfg.glyphs, limit: cfg.limit, study: cfg.report.study, area, terrain: cfg.terrain })}" alt="" />`;
           document.getElementById('r-cover-credit')!.textContent = `Imagery: ${COVER_CREDIT}`;
         } catch (e) {
@@ -1157,7 +1182,9 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
       }
     } catch (e) {
       console.error(e);
-      body.innerHTML = `<p class="r-wait">The report couldn't be made just now (${String((e as Error).message ?? e)}).</p>`;
+      // The error's words as text: they can carry what was in the address.
+      const p = Object.assign(document.createElement('p'), { className: 'r-wait', textContent: `The report couldn't be made just now (${String((e as Error).message ?? e)}).` });
+      body.replaceChildren(p);
       state.textContent = '';
       if (printing) tell({ failed: true });
     }

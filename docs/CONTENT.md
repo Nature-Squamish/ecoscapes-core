@@ -273,7 +273,9 @@ present: The valley is mostly forest.
                                   Any card, closer look or pinned card; left
                                   out, the title alone)
 
-Two or three short sentences. **bold**, *italic* and [links](https://…) work.
+Two or three short sentences. **bold**, *italic* and [links](https://…) work
+(web, `mailto:` and `tel:` links, or a path on the site; any other kind shows
+as plain words).
 
 ![What it shows](grizzly-hwy99.mp4 "Video: who made it")
                                  (a photo or video, a paragraph of its own, in

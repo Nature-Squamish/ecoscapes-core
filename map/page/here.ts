@@ -30,6 +30,9 @@ const spots: HTMLElement[] = [];
 /** The card kept on the map: above its pin, or below one near the top of
  *  the map, and nudged in from the sides. */
 const fitSpot = (wrap: HTMLElement) => {
+  // Its picture, now it's wanted.
+  const img = wrap.querySelector<HTMLImageElement>('img[data-src]');
+  if (img) (img.src = img.dataset.src!), img.removeAttribute('data-src');
   const card = wrap.querySelector<HTMLElement>('.spot-card')!;
   const box = el.getBoundingClientRect();
   const at = wrap.getBoundingClientRect();
@@ -46,7 +49,10 @@ for (const s of config.spots) {
     `<a class="spot-pin" href="${esc(s.href)}" aria-label="${esc(`${WHAT[s.kind]}: ${s.title}`)}">` +
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[s.kind]}</svg></a>` +
     `<div class="spot-card"><div class="spot-in">` +
-    (s.image ? `<img src="${esc(s.image)}" alt="" loading="lazy">` : '') +
+    // The picture fetched the first time its card opens (fitSpot): a hidden
+    // card still has its place on the page, and lazy loading would fetch
+    // every pin's picture near the view at once.
+    (s.image ? `<img data-src="${esc(s.image)}" alt="">` : '') +
     `<p class="eyebrow">${WHAT[s.kind]}</p><h3>${esc(s.title)}</h3>` +
     (s.text ? `<p>${esc(s.text)}</p>` : '') +
     `<a class="spot-go" href="${esc(s.href)}" tabindex="-1">Open the ${WHAT[s.kind].toLowerCase()}</a>` +

@@ -63,7 +63,12 @@ export default function devTiles(base = '/') {
         const { folder } = portalTiles();
         logger.info(remote ? `map files not in public/tiles come from ${remote}` : 'map files from public/tiles only (portal.md names no tiles: host, nor a site: with a bucket)');
         server.middlewares.use(async (req, res, next) => {
-          const url = decodeURIComponent((req.url || '').split('?')[0]);
+          let url;
+          try {
+            url = decodeURIComponent((req.url || '').split('?')[0]);
+          } catch {
+            return next(); // a malformed address: not ours, and not a crash
+          }
           if (!remote || !url.startsWith(prefix) || (req.method !== 'GET' && req.method !== 'HEAD')) return next();
           const rest = url.slice(prefix.length);
           if (rest.startsWith('fonts/')) return next();

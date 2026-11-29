@@ -226,15 +226,19 @@ export function talkTimer(story: string, go: (id: string) => void) {
     draw();
   }
   // Time goes to the card showing while it runs (a part's title: to the talk alone).
+  // Four times a second is enough for a clock read in whole seconds; kept
+  // (sessionStorage) as each second turns, not every tick.
+  let keptAt = -1;
   setInterval(() => {
     if (running) {
       const now = Date.now();
       run((now - lastTick) / 1000, card);
       lastTick = now;
-      keep();
+      const second = Math.floor(elapsed);
+      if (second !== keptAt) (keptAt = second), keep();
     }
     draw();
-  }, 100);
+  }, 250);
 
   document.addEventListener('click', (e) => {
     const t = (e.target as Element).closest<HTMLElement>('[data-t]')?.dataset.t;

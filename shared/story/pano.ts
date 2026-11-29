@@ -64,8 +64,14 @@ export function panoStage({ map, el, mix, exaggeration, reduce }: Opts) {
    *  reader's slider: 1 the photo, 0 the map). */
   const tune = { east: 0, south: 0, height: 0, north: 0, tilt: 0, fov: PANO_FOV };
   let photo = 1;
+  /** When the photo's last fade-out ends (performance.now()). */
+  let fadedAt = 0;
 
   // ---- The photo's viewer ------------------------------------------------
+  /** How long a panorama has to load before it's given up on, in ms. */
+  const PANO_WAIT = 20000;
+  const timed = <T>(job: Promise<T>) =>
+    Promise.race([job, new Promise<never>((_, no) => setTimeout(() => no(new Error('Panorama took too long')), PANO_WAIT))]);
   /** The viewer, with this panorama in it, its photo loaded. One at a time:
    *  a second asked for waits for the first. */
   function viewerFor(p: PanoSpot): Promise<any> {
@@ -90,18 +96,33 @@ export function panoStage({ map, el, mix, exaggeration, reduce }: Opts) {
             defaultZoomLvl: 50,
             sphereCorrection: { pan: rad(p.north) },
           });
-          await new Promise<void>((ok) => viewer.addEventListener('panorama-loaded', () => ok(), { once: true }));
+          // Loaded, or given up on: a photo that won't come (gone, or the
+          // signal lost) mustn't hold every panorama after it in the queue.
+          await timed(
+            new Promise<void>((ok, no) => {
+              viewer.addEventListener('panorama-loaded', () => ok(), { once: true });
+              viewer.addEventListener('panorama-error', (e: any) => no(e.error ?? new Error(`Panorama ${p.src}`)), { once: true });
+            }),
+          );
           // Held to what the map can show, so the map behind it can follow.
           viewer.addEventListener('before-rotate', (e: any) => (e.position.pitch = Math.max(rad(LOOK_DOWN), Math.min(rad(LOOK_UP), e.position.pitch))));
           loaded = p.src;
           // Looking round the photo, the map looks round with it underneath.
           viewer.addEventListener('position-updated', () => on && follow());
           viewer.addEventListener('zoom-updated', () => on && follow());
-        })();
+        })().catch((err) => {
+          // Started again next time, from nothing.
+          viewer?.destroy();
+          viewer = null;
+          making = null;
+          loaded = '';
+          throw err;
+        });
         await making;
       } else if (loaded !== p.src) {
         el.hidden = false;
-        await viewer.setPanorama(p.src, { showLoader: false, transition: false, position: { yaw: rad(p.yaw), pitch: rad(p.pitch) }, sphereCorrection: { pan: rad(p.north) } });
+        loaded = '';
+        await timed(viewer.setPanorama(p.src, { showLoader: false, transition: false, position: { yaw: rad(p.yaw), pitch: rad(p.pitch) }, sphereCorrection: { pan: rad(p.north) } }));
         loaded = p.src;
       }
       return viewer;
@@ -114,9 +135,16 @@ export function panoStage({ map, el, mix, exaggeration, reduce }: Opts) {
    *  of that lands in the middle of the flight to it. */
   function prepare(p: PanoSpot) {
     if (spot || loaded === p.src) return;
+    // The photo before still fading out: readied once it's gone, rather than
+    // the fade cut short and the new picture swapped in under it.
+    const fading = fadedAt - performance.now();
+    if (fading > 0) return void setTimeout(() => prepare(p), fading + 20);
     el.style.transition = 'none';
     el.style.opacity = '0';
-    viewerFor(p).then(() => !spot && (el.hidden = true), () => {});
+    // Put away after, loaded or not: left up, unseen, it would sit over the
+    // map and take its clicks and drags.
+    const away = () => !spot && (el.hidden = true);
+    viewerFor(p).then(away, away);
   }
 
   // ---- The map's camera at the drone ---------------------------------------
@@ -215,7 +243,18 @@ export function panoStage({ map, el, mix, exaggeration, reduce }: Opts) {
     await landed(fly);
     if (me !== token) return;
     // There, on the map, a moment before the photo (and the photo in hand).
-    const vw = await Promise.all([ready, wait(fast ? 0 : HOLD)]).then(([v]) => v);
+    let vw: any;
+    try {
+      vw = await Promise.all([ready, wait(fast ? 0 : HOLD)]).then(([v]) => v);
+    } catch (err) {
+      // No photo: the card stays on the map at the drone's spot, with its
+      // own map put on, rather than an empty view waiting for ever.
+      console.warn(err);
+      if (me !== token) return;
+      el.hidden = true;
+      covered?.();
+      return;
+    }
     if (me !== token) return;
     // A story height (over the ground) is surer now the ground is in close.
     if (height !== undefined) map.jumpTo({ ...cameraAt(p, p.yaw, p.pitch), padding: NO_PAD });
@@ -239,6 +278,7 @@ export function panoStage({ map, el, mix, exaggeration, reduce }: Opts) {
     on = false;
     spot = null;
     show(false, OUT);
+    fadedAt = performance.now() + OUT;
     panel?.update();
     setTimeout(() => {
       if (me !== token) return;

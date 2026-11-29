@@ -129,7 +129,7 @@ export function measureTool(map: maplibregl.Map, btn: HTMLElement, o: MeasureOpt
         const { lng, lat } = h.getLngLat();
         pts[k] = [lng, lat];
         pointer = null;
-        redraw();
+        redrawSoon();
       });
       // The last point clicked again: finished.
       if (k === pts.length - 1) el.addEventListener('click', (e) => (e.stopPropagation(), finish()));
@@ -219,10 +219,14 @@ export function measureTool(map: maplibregl.Map, btn: HTMLElement, o: MeasureOpt
     }
     finish();
   });
+  /** Drawn again once a frame at most: a mouse sends moves faster than the
+   *  screen shows them, and each draw re-tiles the lines. */
+  let redrawing = 0;
+  const redrawSoon = () => (redrawing ||= requestAnimationFrame(() => ((redrawing = 0), redraw())));
   map.on('mousemove', (e) => {
     if (!on || !pts.length) return;
     pointer = [e.lngLat.lng, e.lngLat.lat];
-    redraw();
+    redrawSoon();
   });
   // Off the map (over a panel): the line stops at its last point.
   map.getCanvasContainer().addEventListener('mouseleave', () => {

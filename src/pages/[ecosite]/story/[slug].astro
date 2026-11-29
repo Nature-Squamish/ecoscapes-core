@@ -8,10 +8,16 @@
 import HomePage from '../../../../portal/HomePage.astro';
 import { on } from '../../../../shared/lib/portal';
 import { listPostStories, type StoryFile } from '../../../../shared/story/files';
+import { getCollection } from 'astro:content';
 
-export function getStaticPaths() {
+export async function getStaticPaths() {
   if (!on('ecosite')) return [];
-  return listPostStories().map((story) => ({ params: { ecosite: 'ecosite', slug: story.slug }, props: { story } }));
+  // In a build, a story told only by unpublished posts is left out with them
+  // (its clips too: ecosite/tools/unpublished.mjs).
+  const posts = await getCollection('locations');
+  const told = new Set(posts.filter((p) => import.meta.env.DEV || p.data.published).map((p) => p.data.story));
+  const hidden = new Set(posts.map((p) => p.data.story).filter((s) => !told.has(s)));
+  return listPostStories().filter((story) => !hidden.has(story.slug)).map((story) => ({ params: { ecosite: 'ecosite', slug: story.slug }, props: { story } }));
 }
 const { story } = Astro.props as { story: StoryFile };
 ---

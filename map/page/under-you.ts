@@ -85,11 +85,19 @@ const pixel = async (layer: Layer, [lng, lat]: LngLat) => {
   const id = year ? `${layer.id}@${year}` : layer.id;
   let pm = archives.get(id);
   if (!pm) {
-    pm = new PMTiles(abs(now!.series.src.replace('{year}', String(year))));
-    protocol.add(pm);
+    // The map's own reader of that year's file, if it has one (it has read
+    // its header and directories already); else a new one, shared with it.
+    const url = abs(now!.series.src.replace('{year}', String(year)));
+    pm = protocol.get(url) ?? new PMTiles(url);
+    if (!protocol.get(url)) protocol.add(pm);
     archives.set(id, pm);
   }
-  const h = await pm.getHeader();
+  const reader = pm;
+  // A header that failed to come: this reader forgotten, so the next tap asks afresh.
+  const h = await reader.getHeader().catch((err) => {
+    if (archives.get(id) === reader) archives.delete(id);
+    throw err;
+  });
   if (lng < h.minLon || lng > h.maxLon || lat < h.minLat || lat > h.maxLat) return null;
   const z = h.maxZoom;
   const n = 2 ** z;

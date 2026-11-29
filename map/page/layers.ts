@@ -28,7 +28,7 @@ export const swatch = (l: Layer) => (l.kind === 'categories' ? l.legend[0] : l.l
 // any portal.md sets `on`. An id the map does not have is ignored.
 //   /map/?layers=connectivity-linkages
 // A link's own list (the address, above) wins over both.
-export const layersAsked = shared.layers ?? new Set((new URLSearchParams(location.search).get('layers') ?? '').split(',').filter(Boolean));
+export const layersAsked = shared.layers ?? new Set((new URLSearchParams(location.search).get('layers') ?? '').split(',').filter((id) => config.layers.some((l) => l.id === id)));
 export const state = new Map(
   config.layers.map((l) => [
     l.id,

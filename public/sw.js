@@ -25,7 +25,10 @@ const TILES_AT = '';
 const TILES_PREFIX = TILES_AT ? new URL(`${TILES_AT.replace(/\/$/, '')}/`, self.location.origin).href : '';
 const SHELL = `ecoscapes-shell-${VERSION}`;
 const MEDIA = `ecoscapes-media-${VERSION}`;
-const TILES = `ecoscapes-tiles-${TILES_VERSION}`;
+// One tile cache, kept from build to build: a layer uploaded no longer costs
+// everyone their kept base map and terrain. What changes is in each key (the
+// address's ?v=, below), and the oldest go as it fills.
+const TILES = 'ecoscapes-tiles';
 const KEEP = new Set([SHELL, MEDIA, TILES]);
 
 // Tiles are small ranges of a few large files: kept up to this many, oldest
@@ -87,12 +90,17 @@ const isTiles = (url) => url.pathname.startsWith(`${BASE}tiles/`);
 // so Origin cannot change the bytes and ignoring Vary is safe.
 const MATCH = { ignoreVary: true };
 
+/** Whether an answer is the file asked for, fit to keep. A web page in place
+ *  of a script, clip or map file is the host's "not found" (or a login page)
+ *  sent with a 200, and kept it would be served in its place from then on. */
+const keepable = (res) => res.ok && !(res.headers.get('content-type') || '').includes('text/html');
+
 async function cacheFirst(request, cacheName) {
   const cache = await caches.open(cacheName);
   const hit = await cache.match(request, MATCH);
   if (hit) return hit;
   const res = await fetch(request);
-  if (res.ok) cache.put(request, res.clone());
+  if (keepable(res)) cache.put(request, res.clone()).catch(() => {});
   return res;
 }
 
@@ -112,7 +120,7 @@ function fillMedia(url) {
         const cache = await caches.open(MEDIA);
         if (await cache.match(key, MATCH)) return;
         const res = await fetch(key);
-        if (!res.ok) throw new Error(`${res.status} ${key}`);
+        if (!keepable(res)) throw new Error(`${res.status} ${key}`);
         await cache.put(key, res);
       })().finally(() => filling.delete(key)),
     );
@@ -173,9 +181,12 @@ async function rangeFromCache(request) {
  * The map's tiles. PMTiles asks for byte ranges of a few big files, and the
  * Cache API keys on the URL alone, so each range is kept under its own key --
  * the URL with the range added. The same range always asks for the same bytes
- * while the file is unchanged, and TILES_VERSION changes when it does.
+ * while the file is unchanged, and its version (?v=) changes when it does.
  */
-let sinceTrim = 0;
+// Started near the trim, not at 0: a worker is stopped after half a minute
+// idle and starts again counting from here, so one that only ever kept a few
+// dozen tiles a life would otherwise never trim.
+let sinceTrim = 90;
 // Opened once. The name is fixed for this worker and is in KEEP, so activate
 // never deletes it from under the promise.
 let tilesOpen;
@@ -183,7 +194,14 @@ const openTiles = () => (tilesOpen ||= caches.open(TILES));
 async function tile(request, event) {
   const cache = await openTiles();
   const range = request.headers.get('range');
-  const key = range ? `${request.url.split('?')[0]}?range=${encodeURIComponent(range)}` : request;
+  // The key: the file, its version and the range. A layer's file keeps its
+  // name when replaced, so its address carries ?v= (shared/lib/paths.ts),
+  // kept here; the base map, terrain and fonts get a new name instead, and
+  // carry none. Map files served by the site itself (no tile host) are
+  // versioned by the build's hash of them.
+  const url = new URL(request.url);
+  const v = url.searchParams.get('v') ?? (TILES_AT ? '' : TILES_VERSION);
+  const key = `${url.origin}${url.pathname}?v=${encodeURIComponent(v)}${range ? `&range=${encodeURIComponent(range)}` : ''}`;
   // PMTiles checks every range against the file's ETag, and when one does not
   // match -- the file was replaced on the tile host before this site's next
   // deploy moved TILES_VERSION -- it asks again with cache 'reload'. That
@@ -199,11 +217,17 @@ async function tile(request, event) {
     return new Response(hit.body, { status: range ? 206 : 200, headers });
   }
   const res = await fetch(request);
-  if (res.ok) {
+  // Only the piece asked for is kept: a range answered whole (a 200), or a
+  // web page, would be handed back later as if it were that piece.
+  if (keepable(res) && res.status === (range ? 206 : 200)) {
     // Handed back at once; keeping a copy happens behind it.
     const copy = res.clone();
     const keep = (async () => {
       const blob = await copy.blob();
+      // A piece cut short on the way (a dropped connection) isn't kept, or it
+      // would be the tile that "could not be decoded" every visit after.
+      const sent = /^bytes (\d+)-(\d+)\//.exec(res.headers.get('content-range') || '');
+      if (sent && blob.size !== Number(sent[2]) - Number(sent[1]) + 1) return;
       const headers = new Headers(res.headers);
       headers.set('x-sw-bytes', String(blob.size));
       await cache.put(key, new Response(blob, { status: 200, headers }));
@@ -275,7 +299,7 @@ self.addEventListener('fetch', (event) => {
           // stand in for the page the next time there is no signal.
           if (res.ok) {
             const copy = res.clone();
-            caches.open(SHELL).then((c) => c.put(request, copy));
+            event.waitUntil(caches.open(SHELL).then((c) => c.put(request, copy)).catch(() => {}));
           }
           return res;
         })

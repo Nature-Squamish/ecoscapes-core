@@ -86,6 +86,13 @@ def headings(cfg):
         return print(f"  --    no layers.index.json yet (npm run layer -- sync): headings left as they are")
     docs = chapters(cfg["documentation"])
     themes, missing = [], []
+    # What's there already, by id: anything set by hand (a heading's own
+    # name) is kept, and only its description written afresh.
+    out = PORTAL / "themes.json"
+    try:
+        had = {t["id"]: t for t in json.loads(out.read_text()) if isinstance(t, dict) and "id" in t}
+    except (OSError, ValueError):
+        had = {}
     for t in json.loads(index.read_text())["themes"]:
         num = ".".join(re.match(r"^\d+(?:-\d+)*", t["id"]).group(0).split("-"))
         name, about = docs.get(num, (None, ""))
@@ -93,7 +100,7 @@ def headings(cfg):
             missing.append(f"{num} {t['name']}")
         elif name.lower() != t["name"].lower():
             print(f"  !     {num}: the folder says {t['name']}, the documentation {name}")
-        themes.append({"id": t["id"], "description": about})
+        themes.append({**had.get(t["id"], {}), "id": t["id"], "description": about})
     (PORTAL / "themes.json").write_text(json.dumps(themes, indent=2, ensure_ascii=False) + "\n")
     print(f"  ok    themes.json: {len(themes) - len(missing)} of {len(themes)} headings described, from {cfg['documentation'].name}")
     for m in missing:

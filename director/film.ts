@@ -16,7 +16,7 @@ const W = 720, H = 1280;
 const TURN_SECONDS = 12;
 const MOST_FRAMES = FPS * 20;
 
-type Step = { i: number; id: string; kind: string; node?: string; map?: unknown; years?: unknown; orbit?: unknown; orbitDir?: number; pano?: string | null; at?: unknown };
+type Step = { i: number; id: string; kind: string; node?: string; map?: unknown; years?: unknown; orbit?: unknown; orbitDir?: number; pano?: string | null; at?: unknown; pitch?: number; bearing?: number; centre?: boolean };
 type State = { ready: boolean; current: number; arrived: boolean; moving: boolean; tiles: boolean; loading: boolean; year: number | null; years: number[] };
 type Render = {
   steps(): Step[];
@@ -60,7 +60,7 @@ const paint = () => new Promise<void>((r) => (requestAnimationFrame(() => r()), 
 class Cancelled extends Error {}
 
 /** As the script's viewOf: what a card's clip depends on. */
-const viewOf = (s?: Step) => s && { map: s.map, years: s.years, orbit: s.orbit, ...(s.orbitDir === -1 ? { orbitDir: -1 } : {}), pano: s.pano, at: s.at, kind: s.kind };
+const viewOf = (s?: Step) => s && { map: s.map, years: s.years, orbit: s.orbit, ...(s.orbitDir === -1 ? { orbitDir: -1 } : {}), pano: s.pano, at: s.at, kind: s.kind, ...(s.pitch != null ? { pitch: s.pitch } : {}), ...(s.bearing != null ? { bearing: s.bearing } : {}), ...(s.centre ? { centre: true } : {}) };
 /** The script's key: the first 12 of a SHA-1 of the card, the one before and how it's filmed. */
 async function keyOf(prev: Step | undefined, step: Step) {
   const text = JSON.stringify([viewOf(prev), viewOf(step), FPS, VIEW, SCALE]);

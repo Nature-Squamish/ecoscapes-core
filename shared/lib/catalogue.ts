@@ -28,8 +28,10 @@ export type Catalogue = { title: string; lede: string; rows: CatalogueRow[] };
 const keyOf = (s: string) => s.trim().replace(/^[-*]\s+/, '').replace(/^https?:\/\/[^/]+/, '').replace(/[#?].*$/, '').replace(/\/+$/, '').split('/').pop() ?? '';
 
 /** The page's catalogue: from `<file>` in the portal, which can name any of
- *  `items`; else one row of those `shown` (the listed ones), as given. */
-export function readCatalogue(file: string, items: CatalogueItem[], fallback: { title: string; lede: string; row: string }, shown = items): Catalogue {
+ *  `items`; else one row of those `shown` (the listed ones), as given.
+ *  `leftOut`: names that are real but not shown in this build (a post marked
+ *  published: false), passed over rather than failing the build. */
+export function readCatalogue(file: string, items: CatalogueItem[], fallback: { title: string; lede: string; row: string }, shown = items, leftOut: ReadonlySet<string> = new Set()): Catalogue {
   const all = (): Catalogue => ({ title: fallback.title, lede: fallback.lede, rows: shown.length ? [{ title: fallback.row, html: '', items: shown }] : [] });
   if (!portalHas(file)) return all();
   const by = new Map(items.map((x) => [x.key, x]));
@@ -45,7 +47,7 @@ export function readCatalogue(file: string, items: CatalogueItem[], fallback: { 
     return {
       title: name.trim(),
       html: words ? paras(words.split(/\n\s*\n/).map(inline)) : '',
-      items: list.map((l) => {
+      items: list.filter((l) => !leftOut.has(keyOf(l))).map((l) => {
         const k = keyOf(l), x = by.get(k);
         if (!x) throw new Error(`${file}: "${l.trim()}" is in "${name.trim()}", but there is no such story here (${[...by.keys()].join(', ')})`);
         return x;

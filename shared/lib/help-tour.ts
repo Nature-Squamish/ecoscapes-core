@@ -33,7 +33,7 @@ const open = () => !!document.querySelector('.help-tour');
 
 /** The tour for `kind`: to its demo first (`demo`, an address), unless the
  *  page is there already; then `setup`, and the tour. */
-export function startHelp(kind: Kind, demo: string | undefined, setup: () => Promise<void>) {
+export function startHelp(kind: Kind, demo: string | undefined, setup: () => Promise<void>, done?: () => void) {
   if (!helpFits() || open()) return;
   const back = location.href;
   if (demo) {
@@ -51,19 +51,19 @@ export function startHelp(kind: Kind, demo: string | undefined, setup: () => Pro
       return;
     }
   }
-  void run(kind, setup, null);
+  void run(kind, setup, null, done);
 }
 
 /** As a page loads: the tour asked for on the way here, if it was. True if
  *  so (the page then opens no other tour). */
-export function resumeHelp(kind: Kind, setup: () => Promise<void>) {
+export function resumeHelp(kind: Kind, setup: () => Promise<void>, done?: () => void) {
   let ask: { kind: Kind; back: string } | null = null;
   try {
     ask = JSON.parse(sessionStorage.getItem(RUN) ?? 'null');
     if (ask?.kind === kind) sessionStorage.removeItem(RUN);
   } catch {}
   if (ask?.kind !== kind) return false;
-  void run(kind, setup, ask.back);
+  void run(kind, setup, ask.back, done);
   return true;
 }
 
@@ -82,7 +82,7 @@ function boxOf(s: HelpStop) {
   return { left, top, right, bottom };
 }
 
-async function run(kind: Kind, setup: () => Promise<void>, back: string | null) {
+async function run(kind: Kind, setup: () => Promise<void>, back: string | null, done?: () => void) {
   if (open()) return;
   const el = document.createElement('div');
   el.className = 'help-tour';
@@ -101,8 +101,10 @@ async function run(kind: Kind, setup: () => Promise<void>, back: string | null) 
   const box = el.querySelector<HTMLElement>('.help-box')!;
   box.querySelector('h3')!.textContent = 'Setting up the tour…';
   const from = document.activeElement as HTMLElement | null;
+  // Set up, or given ten seconds: a set-up that stalls mustn't leave the
+  // cover up with no way out.
   try {
-    await setup();
+    await Promise.race([setup(), new Promise((r) => setTimeout(r, 10000))]);
   } catch {}
   el.classList.remove('setting');
   // The stops whose parts show now; the words-only ones as well.
@@ -136,6 +138,10 @@ async function run(kind: Kind, setup: () => Promise<void>, back: string | null) 
     try {
       localStorage.setItem(SEEN(kind), '1');
     } catch {}
+    // What the set-up put on the page for the tour, taken off again.
+    try {
+      done?.();
+    } catch {}
     // Back to where the tour was asked for.
     if (back && back !== location.href) {
       const reload = new URL(back).pathname === location.pathname;
@@ -147,6 +153,8 @@ async function run(kind: Kind, setup: () => Promise<void>, back: string | null) 
   };
   const keys = (e: KeyboardEvent) => {
     if (e.key === 'Escape') end();
+    // Enter on a button (Skip, Back) presses that button, not Next.
+    else if (e.key === 'Enter' && (e.target as Element | null)?.closest?.('button')) return;
     else if (e.key === 'ArrowRight' || e.key === 'Enter') at === stops.length - 1 ? end() : show(at + 1);
     else if (e.key === 'ArrowLeft') show(at - 1);
     else return;

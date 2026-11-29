@@ -218,7 +218,9 @@ def commonest(q):
     out[m] = b[m]
     m = ~pa & ~pb & pc
     out[m] = c[m]
-    for x in (b, c, d):
+    # a too: a block whose only data is its top-left pixel (three no-data
+    # neighbours agree on 0, and win the vote) keeps that pixel.
+    for x in (a, b, c, d):
         m = out == 0
         out[m] = x[m]
     return out
@@ -1162,9 +1164,11 @@ def cmd_upload(files, yes=False):
     index = json.loads(INDEX.read_text()) if INDEX.exists() else {"layers": [], "themes": [], "files": {}}
     hosted = index.setdefault("files", {})
     heading("To the bucket", f"   {BUCKET}")
+    # Each file hashed once (the base map is hundreds of MB).
+    sums = {f: digest(TILES / f) for f in files}
     table(["file", "MB", "goes to", ""], [[f"public/tiles/{f}", f"{(TILES / f).stat().st_size / 1e6:.1f}", host_key(f),
-                                          "there already" if hosted.get(host_key(f)) == digest(TILES / f) else "to send"] for f in files], right=(1,))
-    go = [f for f in files if hosted.get(host_key(f)) != digest(TILES / f)]
+                                          "there already" if hosted.get(host_key(f)) == sums[f] else "to send"] for f in files], right=(1,))
+    go = [f for f in files if hosted.get(host_key(f)) != sums[f]]
     if not go:
         return say("  Nothing to send.")
     if not ask(f"  Upload {sum((TILES / f).stat().st_size for f in go) / 1e6:.0f} MB to {BUCKET}?", yes):

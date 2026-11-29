@@ -7,7 +7,7 @@ import ScreenNudge from '../shared/components/ScreenNudge.astro';
 import { asset } from '../shared/lib/paths';
 import { firstPage, LOGO, moduleHref, on, SEARCHABLE } from '../shared/lib/portal';
 import { listStories } from '../shared/story/files';
-import { parseStory } from '../shared/story/parse';
+import { parseStory, plainText } from '../shared/story/parse';
 import Catalogue from '../shared/components/Catalogue.astro';
 import { previewOf, readCatalogue, type CatalogueItem } from '../shared/lib/catalogue';
 
@@ -23,7 +23,7 @@ const items: CatalogueItem[] = listStories().map((s, i) => {
     key: s.slug,
     href: moduleHref('ecotour', `${s.slug}/`),
     name: s.name,
-    blurb: first?.replace(/<[^>]+>/g, '') ?? '',
+    blurb: first ? plainText(first) : '',
     over: `Story · ${steps.length} cards${parts > 1 ? ` · ${parts} parts` : ''}`,
     colour: EDGES[i % EDGES.length],
     listed: s.listed,

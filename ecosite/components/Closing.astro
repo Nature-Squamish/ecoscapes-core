@@ -912,7 +912,7 @@ const playlist = [...tiles]
     const panel = document.getElementById('onward');
     if (panel) {
       new IntersectionObserver((e) => {
-        if (!e[0].isIntersecting && isOpen()) shut(false);
+        if (!e[e.length - 1].isIntersecting && isOpen()) shut(false);
       }, { threshold: 0.4 }).observe(panel);
     }
 

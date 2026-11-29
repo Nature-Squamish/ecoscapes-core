@@ -23,7 +23,13 @@ export default {
     if (!url.pathname.startsWith(PREFIX)) return env.ASSETS.fetch(request);
     if (!env.TILES) return new Response('The map files bucket is not bound: in the Pages project, Settings, Bindings, add the R2 bucket as TILES.', { status: 500 });
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
-    const key = decodeURIComponent(url.pathname.slice(PREFIX.length));
+    let key;
+    try {
+      key = decodeURIComponent(url.pathname.slice(PREFIX.length));
+    } catch {
+      return new Response('Bad address', { status: 400 });
+    }
+    if (!key) return new Response('Not found', { status: 404 });
     // One range, as the map asks: bytes=a-b, bytes=a- or bytes=-n.
     const m = /^bytes=([0-9]*)-([0-9]*)$/.exec(request.headers.get('range') || '');
     const range = !m || (!m[1] && !m[2]) ? undefined

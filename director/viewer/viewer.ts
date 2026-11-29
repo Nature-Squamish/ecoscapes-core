@@ -31,7 +31,7 @@ let story: Draft | null = null;
 
 async function open(f: File) {
   if (!/\.(md|markdown|txt)$/i.test(f.name)) return show(null, `“${f.name}” isn’t a story file. Stories end in .md.`);
-  const text = await f.text();
+  const text = (await f.text()).replace(/\r\n?/g, '\n'); // Windows line endings as plain ones
   const name = storyTitle(text) ?? f.name.replace(/\.(md|markdown|txt)$/i, '').replace(/[-_]+/g, ' ');
   story = { name, text, saved: Date.now() };
   show(f.name);

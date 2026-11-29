@@ -291,7 +291,14 @@ function run(step, ids, flags = []) {
         $('#notnow').onclick = () => { box.classList.remove('on'); done({ code, ask }); };
       } else done({ code, ask });
     });
-    es.onerror = () => { /* the browser retries; the run goes on regardless */ };
+    // The browser tries again by itself; given up (the app restarted, the run
+    // gone), the page is freed rather than left busy.
+    es.onerror = () => {
+      if (es.readyState !== EventSource.CLOSED) return;
+      consoleEl.insertAdjacentHTML('beforeend', '<div class="bad">Lost touch with the run. It may still be going: look again in a moment.</div>');
+      setBusy(false);
+      done(null);
+    };
   });
 }
 

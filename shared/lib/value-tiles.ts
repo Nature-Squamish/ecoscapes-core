@@ -229,6 +229,14 @@ export function valueProtocol(
         else p?.fail(new Error(e.data.error));
       }),
   );
+  // A painter that dies (its script not loaded, out of memory) answers
+  // nothing again: its tiles waiting are failed, not left loading for ever.
+  painters.forEach(
+    (w, k) =>
+      (w.onerror = w.onmessageerror = () => {
+        for (const [id, p] of waiting) if (id % painters.length === k) (waiting.delete(id), p.fail(new Error('The tile painter stopped')));
+      }),
+  );
   const paint = (data: Uint8Array, key: string, smooth?: Smoothing, part?: { f: number; x: number; y: number }) =>
     new Promise<ImageBitmap>((done, fail) => {
       const id = ++asks;
@@ -246,6 +254,16 @@ export function valueProtocol(
   // network; painting them again is the quick part. The bytes are small (a
   // few kB a tile), so a good many are kept; the oldest go first.
   const KEEP = 3000;
+  /** And no more than this many bytes held (a continuous layer's tiles are
+   *  tens of kB each, not the few of a class layer's). */
+  const KEEP_BYTES = 64e6;
+  const sizes = new Map<string, number>();
+  let held = 0;
+  const forget = (key: string) => {
+    fetched.delete(key);
+    held -= sizes.get(key) ?? 0;
+    sizes.delete(key);
+  };
   // Each file's deepest zoom, from its description (asked for before its tiles).
   const deepestOf = new Map<string, number>();
   // Smoothed, how many zooms past it the map asks for (smooth.ts).
@@ -265,11 +283,17 @@ export function valueProtocol(
       .tilev4({ url: `pmtiles://${file}${zxy}`, type: 'arrayBuffer' } as Parameters<Protocol['tilev4']>[0], new AbortController())
       .then((res) => {
         const data = res.data as Uint8Array | ArrayBuffer | null;
-        return data && data.byteLength ? new Uint8Array(data as ArrayBuffer) : null;
+        const out = data && data.byteLength ? (data instanceof Uint8Array ? data : new Uint8Array(data)) : null; // not copied again
+        if (out && fetched.get(key) === p) {
+          sizes.set(key, out.byteLength);
+          held += out.byteLength;
+          while (held > KEEP_BYTES && fetched.size > 1) forget(fetched.keys().next().value!);
+        }
+        return out;
       });
-    p.catch(() => fetched.delete(key));
+    p.catch(() => forget(key));
     fetched.set(key, p);
-    while (fetched.size > KEEP) fetched.delete(fetched.keys().next().value!);
+    while (fetched.size > KEEP) forget(fetched.keys().next().value!);
     return p;
   };
   const handle = async (params: { url: string; type?: string }, ac?: AbortController) => {
@@ -327,12 +351,17 @@ export function valueProtocol(
  *  there when it arrives; not exact, and needn't be. */
 export function viewTiles(base: string, view: { lng: number; lat: number; zoom: number; pitch: number }, screen: { w: number; h: number }) {
   const out: string[] = [];
+  const near: number[] = [];
   const add = (z: number, spanX: number, spanY: number, aheadY: number) => {
     const n = 2 ** z;
     const x = mercX(view.lng, n), y = mercY(view.lat, n);
     for (let ty = Math.floor(y - spanY - aheadY); ty <= Math.floor(y + spanY); ty++)
       for (let tx = Math.floor(x - spanX); tx <= Math.floor(x + spanX); tx++)
-        if (ty >= 0 && ty < n) out.push(`${base}/${z}/${((tx % n) + n) % n}/${ty}`);
+        if (ty >= 0 && ty < n) {
+          out.push(`${base}/${z}/${((tx % n) + n) % n}/${ty}`);
+          // How far from the middle, in tiles of the finest level.
+          near.push(Math.hypot(tx + 0.5 - x, ty + 0.5 - y) * 2 ** (12 - z));
+        }
   };
   const z = Math.max(6, Math.min(12, Math.round(view.zoom + 1)));
   const scale = 2 ** (z - view.zoom - 1);
@@ -340,5 +369,6 @@ export function viewTiles(base: string, view: { lng: number; lat: number; zoom: 
   // Tilted, the top of the screen sees further, in tiles a level up.
   add(z, spanX, spanY, view.pitch > 30 ? spanY * 0.5 : 0);
   if (view.pitch > 45 && z > 6) add(z - 1, spanX / 2, spanY / 2, spanY / 2);
-  return out.slice(0, 64);
+  // The 64 nearest the middle, on a big screen: not the first 64 rows down.
+  return out.map((t, k) => [t, near[k]] as const).sort((a, b) => a[1] - b[1]).slice(0, 64).map(([t]) => t);
 }

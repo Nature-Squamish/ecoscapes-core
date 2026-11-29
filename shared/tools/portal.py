@@ -76,7 +76,9 @@ def tiles(portal: Path = PORTAL) -> dict:
     and the folder on the host its layers sit in (v2/). The same rule as
     shared/tiles.mjs."""
     t = settings(portal).get("tiles") or {}
-    folder = (t.get("folder") or "v2/").strip("/") + "/"
+    # folder: "" (or "/") is the bucket's top; left out, v2/.
+    f = str(t["folder"] if t.get("folder") is not None else "v2/").strip("/")
+    folder = f + "/" if f else ""
     return {"host": (t.get("host") or "").rstrip("/"), "bucket": t.get("bucket"), "folder": folder}
 
 

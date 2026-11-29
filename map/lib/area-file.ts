@@ -30,14 +30,24 @@ for (const z of [9, 10, 11]) {
   proj4.defs(`EPSG:326${String(z).padStart(2, '0')}`, `+proj=utm +zone=${z} +datum=WGS84 +units=m +no_defs`);
 }
 
+/** The biggest file read as an area (50 MB). */
+const MAX_BYTES = 50e6;
 /** The area in a file, and a name for it (the file's, without its ending). */
 export async function readAreaFile(file: File): Promise<{ shape: Shape; name: string }> {
   const name = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'The area uploaded';
   const ext = file.name.toLowerCase().split('.').pop();
+  // An area's outline is kilobytes, or a few megabytes at most: a file far
+  // past that is something else, and would hold up the page reading it.
+  if (file.size > MAX_BYTES) throw new Error(`That file is ${Math.round(file.size / 1e6)} MB: an area's outline should be well under ${MAX_BYTES / 1e6} MB. Simplify it first.`);
   const bytes = new Uint8Array(await file.arrayBuffer());
   let polys: Ring[][];
   if (ext === 'zip' || ext === 'kmz') {
-    const files = unzipSync(bytes);
+    // Only the files an area can be in, and none unpacking past the cap.
+    let unpacked = 0;
+    const files = unzipSync(bytes, {
+      filter: (f) => /\.(shp|prj|kml|geojson|json)$/i.test(f.name) && (unpacked += f.originalSize) <= MAX_BYTES * 4,
+    });
+    if (unpacked > MAX_BYTES * 4) throw new Error('The zip unpacks to far more than an area needs.');
     const find = (end: string) => Object.keys(files).find((k) => k.toLowerCase().endsWith(end) && !k.startsWith('__MACOSX'));
     const kml = find('.kml'), shp = find('.shp'), json = find('.geojson') ?? find('.json');
     if (shp) {
@@ -51,9 +61,12 @@ export async function readAreaFile(file: File): Promise<{ shape: Shape; name: st
   else if (ext === 'shp') throw new Error('A shapefile needs its other files with it: zip the .shp, .shx, .dbf and .prj together and upload the zip.');
   else throw new Error('Upload a GeoJSON, a KML or KMZ, or a zipped shapefile.');
 
+  // A polygon whose outer ring is too short to be one goes, holes and all: a
+  // hole kept on its own would become an outline.
   const shape: Shape = polys
-    .map((p) => p.map(close).filter((r) => r.length >= 4))
-    .filter((p) => p.length);
+    .map((p) => p.map(close))
+    .filter((p) => p.length && p[0].length >= 4)
+    .map((p) => [p[0], ...p.slice(1).filter((r) => r.length >= 4)]);
   if (!shape.length) throw new Error('No polygons in the file: an area needs at least one.');
   const all = shape.flat(2);
   if (all.some(([x, y]) => !(Math.abs(x) <= 180 && Math.abs(y) <= 90)))
@@ -107,6 +120,8 @@ function fromKml(text: string): Ring[][] {
   const ring = (el: Element | null): Ring =>
     (el?.querySelector('coordinates')?.textContent ?? '')
       .trim()
+      // "lon, lat" (a space after the comma) is one point, not two halves.
+      .replace(/\s*,\s*/g, ',')
       .split(/\s+/)
       .map((t) => t.split(',').map(Number))
       .filter((c) => c.length >= 2 && Number.isFinite(c[0]) && Number.isFinite(c[1]))
@@ -133,8 +148,11 @@ function fromShp(bytes: Uint8Array, prj: string | null): Ring[][] {
     const len = v.getInt32(at + 4, false) * 2;
     const c = at + 8;
     at = c + len;
+    // A file cut short, or a record that doesn't add up: said plainly.
+    if (len < 4 || at > bytes.byteLength) throw new Error('The shapefile is cut short or damaged.');
     if (v.getInt32(c, true) === 0) continue; // a null shape
     const parts = v.getInt32(c + 36, true), points = v.getInt32(c + 40, true);
+    if (parts < 0 || points < 0 || 44 + parts * 4 + points * 16 > len) throw new Error('The shapefile is cut short or damaged.');
     const starts = Array.from({ length: parts }, (_, k) => v.getInt32(c + 44 + k * 4, true));
     const xy = c + 44 + parts * 4;
     const feature: Ring[] = [];

@@ -152,15 +152,20 @@ export function tilting(map: MlMap, url: string, button: HTMLElement, tilt: HTML
         bearing: b0 + (m.clientX - x0) * 0.8,
         pitch: Math.min(MAX_PITCH, Math.max(0, p0 - (m.clientY - y0) * 0.5)),
       });
-    const up = (u: MouseEvent) => {
-      if (u.button !== 1) return;
+    // Let go -- or the window lost (the button let go over another window,
+    // or the tab changed), when no mouseup will ever come.
+    const up = (u?: MouseEvent) => {
+      if (u && u.button !== 1) return;
       removeEventListener('mousemove', move);
       removeEventListener('mouseup', up);
+      removeEventListener('blur', lost);
       wheeling = false;
       settle();
     };
+    const lost = () => up();
     addEventListener('mousemove', move);
     addEventListener('mouseup', up);
+    addEventListener('blur', lost);
   });
 
   button.addEventListener('click', () => {

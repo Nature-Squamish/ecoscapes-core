@@ -109,8 +109,16 @@ def main():
     run("git", "add", str(VERSION_FILE), str(CHANGELOG))
     run("git", "commit", "--quiet", "-m", f"Release {tag}")
     run("git", "tag", "-a", tag, "-m", f"Release {tag}\n\n{notes}")
-    run("git", "push", "--quiet", "origin", "main", tag)
-    run("git", "push", "--quiet", "origin", f"{tag}^{{commit}}:refs/heads/stable")
+    # One push, all or nothing: stable moves in the same push as the tag (so a
+    # portal build the tag starts never finds the old stable), and a push
+    # that fails leaves nothing half-done on GitHub.
+    push = ["git", "push", "--atomic", "--quiet", "origin", "main", tag, f"{tag}^{{commit}}:refs/heads/stable"]
+    if subprocess.run(push, cwd=ROOT).returncode != 0:
+        sys.exit(
+            f"\n  The push didn't go through, so {tag} is made here but not on GitHub. Don't run the\n"
+            f"  release again (it would make the next version). When you can reach GitHub, push it:\n"
+            f"    {' '.join(push)}"
+        )
     say(f"\n  Released {tag}: main, the tag and stable are on GitHub.")
     say("  GitHub's release Action now makes the release page and rebuilds every portal on stable")
     say("  (github.com/<org>/ecoscapes-core/actions). Portals pinned to a version: change their core.json.")
