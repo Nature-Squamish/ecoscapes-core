@@ -2,6 +2,14 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.9.0 (2026-11-28)
+
+- **Export to Mobile in the Story Director.** A new button beside Download films the story for phones in the browser and downloads a zip (`<story>-phone.zip`) holding `<story>/phone/`, ready to put in `<portal>/media/stories/`. It makes the same clips, posters and `clips.json` as `npm run render:story`, which is still there; give it the last `clips.json` and only the cards that changed are filmed. Chrome or Safari on a computer. Where the browser can't make HEVC (most browsers off a Mac) it makes the H.264 clips only, and the phone pages now play those without asking for an HEVC file that isn't there. `npm run render:story` also knows better when a card's flight has ended (it listens once the flight has begun). Nothing for portals to change.
+- **Home on a phone opens like Home on a computer.** Before the story's filmed cards, a phone now gets Welcome over the hero film, then a screen for each big idea in `home-concepts.md` (Landscapes, Biodiversity, Connectivity for Nature Squamish) over the turning backdrop, each with Start here, then one more swipe into the story. Without `home-concepts.md`, one screen of A Connected Landscape. Nothing for portals to change.
+- **The header follows WordPress's new menus.** Where the WordPress header has Landscapes, Biodiversity and Connectivity menus of its own, Home makes each from the story (its chapters, linking into the story on this site) and leaves the rest as WordPress has it, Learning's menus within menus included; an older header is changed as before. Each menu (desktop and phone) is handled on its own, as WordPress keeps the phone's apart. `portal/tools/extract-wp-nav.py` now takes off the saved page's "current page" mark and keeps our logo fix in `wp-nav.css`. Nature Squamish's `header/wp-nav.html` is updated from the live site.
+- **A dropdown no longer overlaps the header bar.** It starts where the bar ends, so there's no darker line between them.
+- **Home's big idea cards float a little when pointed at.**
+
 ## v2.8.2 (2026-11-28)
 
 - **The whole study area as a report's area.** On the Map's area tool, the boundaries to pick from now start with the whole study area (`study-area` in `boundaries.geojson`), so a report can be made for all of it. Nothing for portals to change.
