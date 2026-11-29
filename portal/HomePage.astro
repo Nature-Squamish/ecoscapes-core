@@ -733,6 +733,11 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
   body { font-family: var(--brand-font); }
   .wp-nav #masthead { position: fixed; top: 0; left: 0; right: 0; z-index: 40; }
   .wp-nav { position: relative; z-index: 40; }
+  /* A dropdown starts where the bar ends, not a pixel or two inside it: its
+     see-through dark over the bar's made a darker line. The gap (--sub-gap,
+     set as it opens) is clear padding, so the pointer still crosses it
+     (padding, not a border, which would round it to a whole pixel). */
+  .wp-nav #ast-desktop-header .main-header-menu > .menu-item > .sub-menu { padding-top: var(--sub-gap, 0px); background-clip: content-box; }
   /* Held still under Connections: on the page itself, not the body, which
      would become a scroller of its own and carry the map's sticky stage away. */
   html:has(body.overlay-open) { overflow: hidden; }
@@ -834,6 +839,11 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
   });
   // Desktop: keyboard focus opens a submenu as hovering does.
   head?.querySelectorAll('#ast-desktop-header .menu-item-has-children').forEach((item) => {
+    // From the item's foot to the bar's, for its dropdown to start there.
+    const bar = item.closest<HTMLElement>('.ast-primary-header-bar');
+    const gap = () => bar && item.style.setProperty('--sub-gap', `${Math.max(0, bar.getBoundingClientRect().bottom - item.getBoundingClientRect().bottom)}px`);
+    item.addEventListener('mouseenter', gap);
+    item.addEventListener('focusin', gap);
     item.addEventListener('focusin', () => item.classList.add('focus'));
     item.addEventListener('focusout', () => item.classList.remove('focus'));
   });

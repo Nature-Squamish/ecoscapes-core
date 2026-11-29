@@ -1,7 +1,7 @@
-// In short: Swaps the WordPress header's Biodiversity and Connectivity menus for the
-// story's three acts (Landscapes, Biodiversity, Connectivity), each opening onto its
-// chapters, folds Learning into Resources, drops Share, hides the search, points the
-// map portal's link at the Map, and adds the Map to the phone menu. Until WordPress has the same menus.
+// In short: Makes the WordPress header's Landscapes, Biodiversity and Connectivity menus the
+// story's three acts, each opening onto its chapters (from an older header without
+// Landscapes, its Biodiversity and Connectivity swapped for them, Learning folded into
+// Resources), drops Share, hides the search, points the map portal's link at the Map, and adds the Map to the phone menu.
 
 /** One menu: an act and its chapters, each with where it links to. */
 export type Section = { name: string; href: string; topics: { name: string; href: string }[] };
@@ -9,9 +9,56 @@ export type Section = { name: string; href: string; topics: { name: string; href
 /** The acts' short names, in the story's order: the header's menus. */
 export const SHORT = ['Landscapes', 'Biodiversity', 'Connectivity'];
 
-/** One top-level menu with a dropdown, as WordPress writes it: from its <li> to
- *  the </li> after its sub-menu (sub-menus go only one deep). */
-const block = (label: string) => new RegExp(`<li[^>]*menu-item-has-children[^>]*><a role="button"[^>]*>${label}<[\\s\\S]*?</ul>\\s*</li>`, 'g');
+/** Each top-level item of the menus (the desktop header's two and the phone's):
+ *  where its <li> starts and its </li> ends, sub-menus (however deep) and all,
+ *  and its name. */
+function topItems(html: string) {
+  const items: { start: number; end: number; label: string }[] = [];
+  const open: { start: number; top: boolean }[] = [];
+  let ul = 0, menu = -1;
+  for (const m of html.matchAll(/<(\/?)(ul|li)\b[^>]*>/g)) {
+    const close = m[1] === '/', at = m.index!;
+    if (m[2] === 'ul') {
+      if (!close && ++ul && menu < 0 && /\bmain-header-menu\b/.test(m[0])) menu = ul;
+      if (close && ul-- === menu) menu = -1;
+    } else if (menu > 0) {
+      if (!close) open.push({ start: at, top: ul === menu });
+      else {
+        const o = open.pop();
+        if (!o?.top) continue;
+        const end = at + m[0].length;
+        const name = html.slice(o.start, end).match(/<a\b[^>]*>([\s\S]*?)(?:<span|<\/a>)/)?.[1] ?? '';
+        items.push({ start: o.start, end, label: name.replace(/<[^>]+>/g, '').trim() });
+      }
+    }
+  }
+  return items;
+}
+/** Each top-level menu called `label`, in every copy of the header, made over by `fn`. */
+function eachTop(html: string, label: string, fn: (item: string, k: number) => string) {
+  const found = topItems(html).filter((x) => x.label === label);
+  let out = html;
+  found.reverse().forEach((x, j) => (out = out.slice(0, x.start) + fn(html.slice(x.start, x.end), found.length - 1 - j) + out.slice(x.end)));
+  return out;
+}
+const hasTop = (html: string, label: string) => topItems(html).some((x) => x.label === label);
+/** Each menu (<ul class="main-header-menu">, the desktop header's two and the
+ *  phone's): where it starts and ends. WordPress keeps the phone's menu apart,
+ *  so it may not be the desktop's. */
+function menus(html: string) {
+  const out: { start: number; end: number }[] = [];
+  let ul = 0, at = -1, depth = 0;
+  for (const m of html.matchAll(/<(\/?)ul\b[^>]*>/g)) {
+    if (!m[1]) {
+      ul++;
+      if (at < 0 && /\bmain-header-menu\b/.test(m[0])) (at = m.index!), (depth = ul);
+      continue;
+    }
+    if (at >= 0 && ul === depth) out.push({ start: at, end: m.index! + m[0].length }), (at = -1);
+    ul--;
+  }
+  return out;
+}
 
 /** `menu` re-made for one act: the same markup, its own link, name and
  *  chapters. */
@@ -33,11 +80,11 @@ function remake(menu: string, s: Section, name: string) {
 /** Learning's dropdown folded into Resources' (after Resources' own), and
  *  Learning gone: each copy of the header in turn. */
 function foldLearning(html: string) {
-  const learning = [...html.matchAll(block('Learning'))].map((m) => m[0].match(/<ul class="sub-menu">([\s\S]*)<\/ul>/)![1]);
-  let k = 0;
-  return html
-    .replace(block('Learning'), '')
-    .replace(block('Resources'), (m) => m.replace(/<\/ul>(\s*<\/li>)$/, `${learning[k++] ?? ''}</ul>$1`));
+  // WordPress's own Learning now holds Resources: left as it is.
+  if (!hasTop(html, 'Resources')) return html;
+  const learning: string[] = [];
+  const without = eachTop(html, 'Learning', (m) => (learning.push(m.match(/<ul class="sub-menu">([\s\S]*)<\/ul>/)?.[1] ?? ''), ''));
+  return eachTop(without, 'Resources', (m, k) => m.replace(/<\/ul>(\s*<\/li>)$/, `${learning[k] ?? ''}</ul>$1`));
 }
 
 /** A menu item that opens a WordPress pop-up (the search, a magnifying glass):
@@ -60,15 +107,26 @@ function phoneMap(html: string, map: string) {
   return `${html.slice(0, end)}<li class="menu-item"><a href="${map}" class="menu-link">Map</a></li>\n${html.slice(end)}`;
 }
 
-/** The header with the acts in place of Biodiversity and Connectivity,
- *  Learning inside Resources, no Share, the search hidden, and the map portal's
+/** The header with the acts' menus made from the story (in place of an
+ *  older header's Biodiversity and Connectivity, Learning inside Resources), no Share, the search hidden, and the map portal's
  *  link going to the Map (its address, `map`), in both its desktop and its
  *  mobile copy; and the Map in the mobile one's menu. */
 export function sectionNav(html: string, sections: Section[], map: string) {
   const make = (menu: string, i: number) => (sections[i] ? remake(menu, sections[i], SHORT[i] ?? sections[i].name) : '');
-  return phoneMap(toMap(foldLearning(html), map), map)
-    .replace(POPUP, '<li aria-hidden="true" style="visibility:hidden"')
-    .replace(block('Share'), '')
-    .replace(block('Biodiversity'), (m) => `${make(m, 0)}\n${make(m, 1)}`)
-    .replace(block('Connectivity'), (m) => make(m, 2));
+  /** One menu made over. Where WordPress has the acts' menus (linking into
+   *  the story here), each made from the story, so its chapters and links are
+   *  this site's; an older menu has its Biodiversity and Connectivity swapped
+   *  for the three. */
+  const oneMenu = (menu: string) => {
+    let out = eachTop(foldLearning(menu), 'Share', () => '');
+    if (hasTop(out, SHORT[0])) {
+      SHORT.forEach((name, i) => (out = eachTop(out, name, (m) => make(m, i))));
+      return out;
+    }
+    out = eachTop(out, 'Biodiversity', (m) => `${make(m, 0)}\n${make(m, 1)}`);
+    return eachTop(out, 'Connectivity', (m) => make(m, 2));
+  };
+  let out = phoneMap(toMap(html, map), map);
+  for (const r of menus(out).reverse()) out = out.slice(0, r.start) + oneMenu(out.slice(r.start, r.end)) + out.slice(r.end);
+  return out.replace(POPUP, '<li aria-hidden="true" style="visibility:hidden"');
 }
