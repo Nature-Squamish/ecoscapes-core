@@ -425,6 +425,11 @@ concepts: a `#` title and a line or two, then a `##` heading for each idea
 with its words, `go:` the part of the story it opens (its heading's words, or
 `#s-...`) and `colour:` as a part's. Without it, the network shows.
 
+On a phone, Home opens the same way, a screen at a time: Welcome over the hero
+film, then a screen for each big idea over the turning backdrop
+(`media/home/backdrop.*`), each with a Start here to its part, then the story's
+filmed cards. Without big ideas, one screen of A Connected Landscape.
+
 ### `<portal>/connections.json`
 
 ```jsonc

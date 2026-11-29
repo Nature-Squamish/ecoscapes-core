@@ -32,6 +32,7 @@ import '../shared/story/rail-lab.css';
 import { studyOutline } from '../shared/lib/study-area';
 import { storyCards } from '../ecosite/lib/story-cards';
 import StoryCard from '../ecosite/components/StoryCard.astro';
+import PanelNav from '../ecosite/components/PanelNav.astro';
 // Present mode's emblem, top right, as on /map.
 import logoSvg from '@portal/brand/ecoscapes-logo.svg?raw';
 import heldClock from '../shared/lib/held-clock.js?raw';
@@ -290,6 +291,16 @@ const conceptsOf = (text: string) => {
   return { title, lead, cards };
 };
 const concepts = !own && !preview && portalHas('home-concepts.md') ? conceptsOf(portalText('home-concepts.md')) : null;
+/** Home on a phone opens as a computer does, a screen at a time: Welcome
+ *  over the hero film, then a screen for each big idea (home-concepts.md)
+ *  over the turning backdrop, then the story's cards. Without big ideas,
+ *  one screen of A Connected Landscape. */
+const HERO_FILM = 'https://ecoscapes.naturesquamish.ca/wp-content/uploads/2026/02/EcoScapes-Home-Page-Hero-optimised.mp4';
+const phoneParts: Concept[] = phoneCards
+  ? (concepts?.cards ?? [{ title: 'A Connected Landscape', html: '<p><strong>ECOSCAPES</strong> are the physical landforms and living systems which evolve over time through interactions between people and the natural environment.</p>', href: `#${steps[0]?.id}`, colour: '#FDD205' }])
+  : [];
+const phonePartsTitle = concepts?.title ?? '';
+const hasBackdrop = portalHas('media/home/backdrop.mp4');
 const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The human footprint'], ['3.1.2', 'Wildlife corridors']].filter(([id]) => byId.has(id));
 ---
 <Shell
@@ -317,6 +328,36 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
        director's preview. -->
   {phoneCards && (
     <main class="deck phone-deck" id="phone-deck" aria-label="The EcoScapes story" data-cards={JSON.stringify(Object.fromEntries(phoneCards.map((c) => [c.step, c.id])))}>
+      <section class="panel ph-open ph-welcome" id="ph-welcome" aria-label="Welcome">
+        <div class="panel-stage">
+          <video class="ph-film" autoplay loop muted playsinline disablepictureinpicture aria-hidden="true" src={HERO_FILM}></video>
+          <div class="ph-words">
+            <h1>Welcome</h1>
+            <p class="ph-lead">Explore how our wild places are changing, and what we must do to protect them for future generations</p>
+            <p class="ph-swipe">Swipe to begin</p>
+          </div>
+          <PanelNav next="#ph-part-1" />
+        </div>
+      </section>
+      {phoneParts.map((p, k) => (
+        <section class="panel ph-open ph-part" id={`ph-part-${k + 1}`} aria-label={p.title} style={`--c:${p.colour}`}>
+          <div class="panel-stage">
+            {hasBackdrop && (
+              <video class="ph-film ph-back" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true" poster={asset('/media/home/backdrop.jpg')}>
+                <source src={asset('/media/home/backdrop.hevc.mp4')} type='video/mp4; codecs="hvc1"' />
+                <source src={asset('/media/home/backdrop.mp4')} type="video/mp4" />
+              </video>
+            )}
+            <div class="ph-words">
+              {phonePartsTitle && <p class="ph-kicker">{phonePartsTitle}{phoneParts.length > 1 && <span>{` · ${k + 1} of ${phoneParts.length}`}</span>}</p>}
+              <h2>{p.title}</h2>
+              <div class="ph-text" set:html={p.html} />
+              <a class="ph-go" href={p.href}>Start here</a>
+            </div>
+            <PanelNav prev={k === 0 ? '#ph-welcome' : `#ph-part-${k}`} next={k === phoneParts.length - 1 ? `#${phoneCards[0]?.id}` : `#ph-part-${k + 2}`} />
+          </div>
+        </section>
+      ))}
       {phoneCards.map((c, i) => (
         <StoryCard
           id={c.id}
@@ -327,7 +368,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
           clips={c.clips}
           full={`${asset('/')}#${c.step}`}
           first={i === 0}
-          prev={i === 0 ? undefined : `#${phoneCards[i - 1].id}`}
+          prev={i === 0 ? `#ph-part-${phoneParts.length}` : `#${phoneCards[i - 1].id}`}
           next={i === phoneCards.length - 1 ? undefined : `#${phoneCards[i + 1].id}`}
         />
       ))}
@@ -720,6 +761,19 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
       document.getElementById(cardOf[hash.slice(1)] ?? '')?.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'start' });
     toCard(location.hash);
     addEventListener('hashchange', () => toCard(location.hash));
+    // The opening's films (Welcome's, and the backdrop behind each big idea)
+    // play only while their screen is showing.
+    const opening = document.querySelectorAll<HTMLElement>('#phone-deck .ph-open');
+    const playing = new IntersectionObserver(
+      (es) => es.forEach((e) => {
+        const v = e.target.querySelector<HTMLVideoElement>('.ph-film');
+        if (!v) return;
+        if (e.isIntersecting) v.play().catch(() => {});
+        else v.pause();
+      }),
+      { threshold: 0.55 },
+    );
+    opening.forEach((el) => playing.observe(el));
     // The same link again: the address doesn't change, so it's said here.
     document.addEventListener('click', (e) => {
       const a = (e.target as Element).closest('a[href^="#"]');

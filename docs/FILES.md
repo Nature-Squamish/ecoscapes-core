@@ -86,6 +86,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | --- | --- |
 | `director/DirectorPage.astro` | The Story Director: the story's cards down the left, the story itself in the middle as readers will see it, and the card picked down the right -- its text, its map, its view and the rest. |
 | `director/app.ts` | The Story Director's workings: the story file (kept in a hidden editor, the one copy, shown by Edit with: Markdown), saved in this browser as it changes, with earlier versions; the cards (./tree), the card picked (./form) and the story itself (./stage) kept in step with it and each other; framing a card's view on the map; opening, starting and downloading a story, and filming it for phones (./film); and the keys. |
+| `director/film.ts` | Films the story being written for phones, in this browser: the Story Director's Export to Mobile. |
 | `director/form.ts` | The card picked, down the right of the director: its title and words, its map (layers picked from a searchable list, each with its year, opacity and colours), its view (framed on the map itself), what marks its place (a pin or an area) and the rest under More options. |
 | `director/lib/build.ts` | The story file as the Build tab sees it -- its cards in order, each with its settings and words -- and the changes the tab makes to it: rename, set a setting, set the map's layers, set the words, add, move and delete a card. |
 | `director/lib/editor.ts` | The story file's editor in the director (CodeMirror): markdown with the headings, settings and notes picked out, the card the preview shows lit, and the few calls the page needs -- the text, changes to it, the line the cursor's on, going to a line. |
@@ -156,6 +157,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/lib/catalogue.ts` | The catalogue of stories or posts (/ecotour/, /ecosite/): themes, each a row of cards, from a file in the portal. |
 | `shared/lib/compass.ts` | Reads the phone's compass. iPhone and Android do it differently, so this smooths that over. |
 | `shared/lib/grey.ts` | Reads a map file's picture back as the values it holds, a byte a pixel, and checks they're the values that were built. |
+| `shared/lib/held-clock.js` | A clock that can be stopped, for filming a page a frame at a time. |
 | `shared/lib/help-stops.mjs` | The help tours' stops, for stories and /map: what each part of the screen is, and where. |
 | `shared/lib/help-tour.ts` | The help tour: the page set up with everything showing, and a light moved over its parts. |
 | `shared/lib/layers.ts` | Reads the layer list (layers.index.json) and gives each page the layers it needs. |
