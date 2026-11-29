@@ -2,6 +2,22 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.9.1 (2026-11-29)
+
+- **A bug-fix release, with lighter loading.** Fixes across the map, the Sandbox, the Story Director, the report, Home and the story pages, plus less memory and fewer downloads. Nothing for portals to change, except where noted below.
+- **Links in stories are checked.** A story's links may go to web addresses (http, https), email (mailto), phone (tel) or a page on the site. Any other kind is shown as plain text. The allowed kinds are listed in docs/CONTENT.md. A Director colour that isn't a real colour is ignored.
+- **Pasted links open.** Pasting a share link into a /map or Sandbox tab that's already open now opens it, rather than the link being ignored and overwritten.
+- **Sandbox.** Old counts no longer show, or go into exports, under a new model. Share links carry the drawn-area setting and say when a layer they name is gone. Long links no longer stop sheets from saving. "This view" is right when the map is turned. The CSV opens properly in Excel.
+- **Story Director.** Tilt, Turn and Centre accept numbers only, and tilt stays within range. Two cards with the same name no longer fold together. A card whose only change is its tilt or turn is filmed again. The draft is saved when the tab is closed or hidden.
+- **Report.** The data note says where figures come from the 200 m sample. The area figure uses a layer's counting copy. Tall sections are split across PDF pages. The map and PDF code load only when they're used.
+- **Panoramas** that fail to load give up after 20 seconds, rather than leaving the story stuck.
+- **Home.** Widening a narrow window (or narrowing a wide one) reloads into the right layout. The phone menu resets, and Escape closes the menus. The hero film isn't downloaded on phones.
+- **A real 404 page.** A missing address now gets "This page isn't here" (`src/pages/404.astro`) instead of the home page. With it, the offline worker can no longer keep a page in place of a missing clip or map file.
+- **Caching.** Built scripts and styles are cached for a year (`public/_headers`). The offline worker keeps only whole, correct answers, which should stop the rare "could not be decoded" terrain error. Uploading a layer no longer makes every visitor download the basemap and terrain again: only value and outline tiles carry the version. A PMTiles file that fails to load is tried again, rather than failing until the page is reloaded.
+- **Stories told only by unpublished posts are hidden.** `ecosite/tools/unpublished.mjs` also removes the story's `media/stories/<story>/` folder.
+- **Tools.** `npm run release` pushes in one all-or-nothing step, and says what to do if it fails. `layer_sync` reads `.tiff` year files. The layers app runs one job per portal at a time and no longer hangs or replays its console. `ontology.py` keeps theme names set by hand.
+- **For portals with filmed stories:** cards with a tilt, turn or centre now film them. Re-run `npm run render:story` (or Export to Mobile) for those stories to bring the phone clips up to date.
+
 ## v2.9.0 (2026-11-28)
 
 - **Export to Mobile in the Story Director.** A new button beside Download films the story for phones in the browser and downloads a zip (`<story>-phone.zip`) holding `<story>/phone/`, ready to put in `<portal>/media/stories/`. It makes the same clips, posters and `clips.json` as `npm run render:story`, which is still there; give it the last `clips.json` and only the cards that changed are filmed. Chrome or Safari on a computer. Where the browser can't make HEVC (most browsers off a Mac) it makes the H.264 clips only, and the phone pages now play those without asking for an HEVC file that isn't there. `npm run render:story` also knows better when a card's flight has ended (it listens once the flight has begun). Nothing for portals to change.
