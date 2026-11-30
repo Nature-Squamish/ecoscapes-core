@@ -43,3 +43,12 @@ export function outlineStyle(look: string | undefined): OutlineStyle {
 /** An outline's look written out, as the map: line has it. */
 export const outlineLook = (s: OutlineStyle) =>
   [s.colour, ...(s.fill ? ['fill', s.fill.colour, String(s.fill.alpha)] : [])].filter(Boolean).join(' ') || undefined;
+
+/** Whether a card plays its map through years (its years: line, and more
+ *  than one of them that its layers have): seen as the Raven then, as the
+ *  Eagle otherwise, even on a layer that has years but shows one of them. */
+export function playsYears(map: string | null, years: string | null | undefined, yearsOf: (id: string) => number[]) {
+  if (!years || !map) return false;
+  const have = new Set(mapStack(map).flatMap((x) => yearsOf(x.id)));
+  return (years === 'yes' ? have.size : years.split(',').map(Number).filter((y) => have.has(y)).length) > 1;
+}

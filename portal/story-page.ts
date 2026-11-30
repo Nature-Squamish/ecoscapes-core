@@ -1240,7 +1240,6 @@ function enter(i: number) {
   beatOf(i)?.classList.add('now');
   swapCards(was, i);
   dispatchEvent(new Event('story:at')); // rail lab
-  seenAs(i);
   next.disabled = i >= cfg.steps.length;
   const toolNext = document.getElementById('tool-next') as HTMLButtonElement | null;
   if (toolNext) toolNext.disabled = next.disabled;
@@ -1365,6 +1364,7 @@ function setYears(list: number[], spec: string | null, key: string) {
   yearKey = key;
   yearsEl.hidden = !yearList.length;
   document.body.classList.toggle('has-years', yearList.length > 0);
+  seenAs(yearList.length > 1);
   if (!yearList.length) return void ((yearNow = null), (yearsPlaying = false));
   yearNow = yearList[0];
   yearsPlaying = true;
@@ -1880,19 +1880,18 @@ addEventListener('wheel', (e: WheelEvent) => {
 
 // ---- The animals ------------------------------------------------------------------
 // With the portal's animals on (portal.md's eagle: and raven:), a pill by the
-// overview names the animal a card is seen through: the Eagle, or the Raven
-// where its map has years. One at a time; the Bear is the map's alone.
+// overview names the animal a card is seen through: the Raven while its map
+// plays through years (the card's, or a closer look's), else the Eagle. One at a time; the Bear is the map's alone.
 // (Declarations only, and the pills looked up each time: enter() can run
 // before the module has got this far.)
 /** An animal's page is open: the story holds still under it. */
 function animalOpen() { return !!document.querySelector('.animal.on'); }
-function seenAs(i: number) {
+/** The Raven while years play on screen (a card's, or a closer look's:
+ *  setYears), the Eagle otherwise. */
+function seenAs(years: boolean) {
   const eagle = document.querySelector<HTMLElement>('.story-animals [data-animal="eagle"]');
   const raven = document.querySelector<HTMLElement>('.story-animals [data-animal="raven"]');
   if (!eagle || !raven) return;
-  const shows = cfg.steps[i]?.map;
-  if (shows === undefined) return; // the end: as the last card was
-  const years = mapStack(shows).some((x) => (cfg.layers[x.id]?.years.length ?? 0) > 1);
   eagle.hidden = years;
   raven.hidden = !years;
 }

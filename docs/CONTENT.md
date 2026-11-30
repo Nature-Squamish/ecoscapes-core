@@ -501,6 +501,8 @@ people add at the posts*.
 `bear:` is the Bear's page on the map (`title`, `body`, an optional
 `image`). Add `eagle:` and `raven:` in the same shape and every story and
 site wears the animals, one at a time: each card shows the Eagle, or the
-Raven where its map has a layer with years. The Bear stays the map's alone.
+Raven while the card, or a closer look open on it, plays its map through
+years (a `years:` line, with more than one year its layers have). A card
+showing one year of a layer that has years is still the Eagle's. The Bear stays the map's alone.
 Leave them out (the demo does) and a site keeps only its own Eagle (the
 view) and Raven (the end).

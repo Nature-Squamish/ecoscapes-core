@@ -7,7 +7,7 @@ import { paras, parseStory, type Step } from '../../shared/story/parse';
 import { readOntology, readStory, STORY_FILE } from '../../portal/lib/story';
 import { shownOf } from '../../shared/story/views';
 import { mediaFile } from '../../shared/media.mjs';
-import { mapStack } from '../../shared/story/map-stack';
+import { mapStack, playsYears } from '../../shared/story/map-stack';
 import { mapLayers } from '../../shared/lib/layers';
 import { MODULES, on } from '../../shared/lib/portal';
 import { themeColour, toHex } from '../../shared/lib/value-tiles';
@@ -26,7 +26,7 @@ export type CardPage = {
   html: string;
   legend: { colour: string; label: string }[];
   clips?: CardClips;
-  /** Its map has a layer with years: seen as the Raven, not the Eagle. */
+  /** It plays its map through years: seen as the Raven, not the Eagle. */
   series: boolean;
 };
 
@@ -96,7 +96,9 @@ export function storyCards(slug: string): { name: string; cards: CardPage[]; med
       html: paras(s.text),
       legend,
       clips,
-      series: mapStack(shown[i].map).some((x) => (layers[x.id]?.years.length ?? 0) > 1),
+      // The years its film plays through, as filmed (a closer look's own
+      // or its card's); a card not filmed yet, by its years: line.
+      series: m ? new Set([...(m.arrive.years ?? []), ...(m.hold?.years ?? [])].map((y) => y.year)).size > 1 : playsYears(shown[i].map, shown[i].years, (id) => layers[id]?.years ?? []),
     };
   });
   return { name: story.name, cards, media, live: home ? '/' : own ? `${MODULES.ecosite.path}story/${slug}/` : on('ecotour') ? `${MODULES.ecotour.path}${slug}/` : null };

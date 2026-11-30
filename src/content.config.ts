@@ -229,8 +229,9 @@ const portal = defineCollection({
       image: z.string().optional(),
     }),
     /** The story animals' pages. With both set, every story and site wears
-     *  the animals, one at a time: the Eagle on a card whose map has no
-     *  years, the Raven on one that does (shared/components/AnimalPills.astro).
+     *  the animals, one at a time: the Raven while a card (or its closer
+     *  look) plays its map through years, the Eagle otherwise
+     *  (shared/components/AnimalPills.astro).
      *  The Bear is the map's alone. Left out, only a site's own
      *  Eagle and Raven show, as before. */
     eagle: z.object({ title: z.string(), body: z.string(), image: z.string().optional() }).optional(),

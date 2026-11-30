@@ -379,7 +379,7 @@ body.charts-off .chart-toggle { position: static; }
   .stack.swap > .card > :not(.card-head) { animation: card-words-in 0.38s ease-out both; }
   .stack.arrive { animation: stack-in 0.45s ease-out both; }
   .stack.depart { visibility: visible; animation: stack-out 0.4s ease-in both; }
-  body.on-part.in-story .dock { opacity: 0; visibility: hidden; transform: translateX(-60px); }
+  body.on-part.in-story :is(.dock, div.animal-pills.story-animals) { opacity: 0; visibility: hidden; transform: translateX(-60px); }
   /* Only the card showing has its Scroll pill (they'd all sit in one place). */
   .beat:not(.now) .card-more { visibility: hidden !important; opacity: 0 !important; }
   /* A part's title pinned in the middle too, the page not seen to scroll:
@@ -400,8 +400,8 @@ body.charts-off .chart-toggle { position: static; }
      at once, or the one before lingers over the next. */
   :is(.steps .beat > *, div.detour > .stack) { transition: translate var(--hide-t) var(--hide-ease); }
   /* The overview and key: their own fades in and out (a part's title) kept. */
-  .dock { transition: translate var(--hide-t) var(--hide-ease), opacity 0.4s, visibility 0.4s, transform 0.4s ease-out; }
-  body.story-hidden :is(.steps .beat > *, div.detour > .stack, .dock) { translate: var(--hide-x) 0; }
+  :is(.dock, div.animal-pills.story-animals) { transition: translate var(--hide-t) var(--hide-ease), opacity 0.4s, visibility 0.4s, transform 0.4s ease-out; }
+  body.story-hidden :is(.steps .beat > *, div.detour > .stack, .dock, div.animal-pills.story-animals) { translate: var(--hide-x) 0; }
 }
 /* Settling top down: in from a little above. */
 @keyframes words-settle { from { opacity: 0; transform: translateY(-18px); } }
@@ -697,7 +697,8 @@ body.overlay-open .dock { opacity: 0; visibility: hidden; }
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); transition: border-color 0.4s;
 }
 /* The animals (shared/components/AnimalPills.astro): beside the overview,
-   at the foot of the open map, in with the story as the overview is. */
+   at the foot of the open map. It goes where the overview goes: in with the
+   story, away on a part's opening card, off with Hide (below). */
 div.animal-pills.story-animals {
   position: fixed; z-index: 29; left: calc(var(--rail-x) + var(--rail-w) + 16px + 460px + 14px); bottom: var(--card-foot);
   opacity: 0; visibility: hidden; transform: translateY(24px); transition: opacity 0.4s, visibility 0.4s, transform 0.4s ease-out;
@@ -1204,7 +1205,7 @@ body.overlay-open .map .maplibregl-ctrl-bottom-right { visibility: hidden; }
   .chart-figure b { font-size: 36px; }
   .look-panel, .leader { display: none !important; }
   /* A closer look's words open where the key sits: the key stands aside. */
-  body:has(.arc-pop:not([hidden])) :is(.side, .dock) { visibility: hidden; }
+  body:has(.arc-pop:not([hidden])) :is(.side, .dock, div.animal-pills.story-animals) { visibility: hidden; }
   /* The rail slimmer, without the parts' names. */
   .progress { left: 4px; width: 18px; gap: 4px; }
   .progress::before { display: none; }
@@ -1274,7 +1275,7 @@ body:is(.story-preview, .story-page) .loop:not([data-copy="1"]) { visibility: hi
    card with no present: line shows its title alone. */
 .present-line { display: none; }
 body.presenting :is(.wp-nav, .story-top, .rail-lab, .progress, .story-back, .map-tools, .map .maplibregl-control-container, .minimap, .probe,
-  .dock, .map-key, .card-head, .card .actions, .card .toc, .card details.doc, .card .explore-arc, .card .howto, .stack > .chart,
+  .dock, .animal-pills, .map-key, .card-head, .card .actions, .card .toc, .card details.doc, .card .explore-arc, .card .howto, .stack > .chart,
   .look-panel .pin-nav, .look-panel .x, .d-explain, .d-words, .d-from, .d-hint, .version-line) { display: none !important; }
 body.presenting :is(.card, .act-words, .look-panel) > p:not(.present-line) { display: none; }
 /* A card's closer-look rows out of sight but kept in the page: the story

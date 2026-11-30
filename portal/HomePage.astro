@@ -144,7 +144,7 @@ const used = new Set([
   ...shown.flatMap((s) => (s.chart ? [s.chart.id] : [])),
 ]);
 /** The portal's animals (portal.md's eagle: and raven:): each card seen
- *  through the Eagle, or the Raven where its map has years (story-page.ts
+ *  through the Eagle, or the Raven where it plays its map through years (story-page.ts
  *  swaps them card by card). The Bear is the map's alone. Not in
  *  the director's preview. */
 const animals = !preview && !!(data.eagle && data.raven);
@@ -354,8 +354,8 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
        deck, as everything after it is put away on a phone. -->
   {animals && (
     <>
-      <Animal animal="eagle" {...data.eagle!} />
-      <Animal animal="raven" {...data.raven!} />
+      <Animal animal="eagle" {...data.eagle!} inCard />
+      <Animal animal="raven" {...data.raven!} inCard />
     </>
   )}
   <!-- On a phone, in place of everything below: the live story's too much for
@@ -673,7 +673,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
     <aside class="probe" id="probe" aria-live="polite"><strong>What's here</strong><p class="probe-hint">Click anywhere on the map to see what's there.</p></aside>
   </div>
   <!-- Beside the overview, at the foot of the open map: the animal the card
-       is seen through (the Eagle, or the Raven where its map has years). -->
+       is seen through (the Eagle, or the Raven where it plays its map through years). -->
   {animals && <AnimalPills both class="story-animals" />}
   <!-- Down the right: room for what a card puts there (nothing yet; a
        card's chart is on its Chart tab). -->

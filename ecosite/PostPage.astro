@@ -107,8 +107,8 @@ const coords = `${Math.abs(data.lat).toFixed(2)}°${data.lat >= 0 ? 'N' : 'S'} $
 
   <!-- The ways of looking, each a page of its own opened from the pill in the
        near corner of the pages that go with it: the Eagle the view (and,
-       with the portal's animals on, a card whose map has no years), the Raven
-       the end (and a card whose map has years). One a page, never two; the
+       with the portal's animals on, any other card), the Raven the end (and
+       a card that plays its map through years). One a page, never two; the
        Bear is the map's alone (map/MapPage.astro). -->
   <Animal animal="eagle" {...data.pano.rail} />
   <Animal animal="raven" {...data.raven} />
