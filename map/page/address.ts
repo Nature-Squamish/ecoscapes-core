@@ -78,6 +78,16 @@ export const map = new maplibregl.Map({
   attributionControl: false,
   dragRotate: false,
   boxZoom: false,
+  // Drawn at twice the screen's pixels at most: a 3x phone would otherwise
+  // draw nine times the map, every frame, for a sharpness nobody sees on a
+  // map of 30 m pixels. Saving a picture raises it for the shot (save.ts).
+  pixelRatio: Math.min(devicePixelRatio, 2),
+  // Each source keeps at most this many tiles it isn't showing, GPU memory
+  // and all. A layer switched off keeps its source (to come back at once),
+  // and MapLibre's own allowance, several screens' worth a source, would
+  // add up to hundreds of MB after a handful tried -- enough for an iPhone
+  // to lose the map.
+  maxTileCacheSize: 96,
   style: studyStyle({ basemap: abs(config.basemap), glyphs: abs(config.glyphs), limit: config.limit }),
 });
 // In dev only, the map to the console, for looking into what is drawn.

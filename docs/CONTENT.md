@@ -80,7 +80,8 @@ Markdown** (`E`) shows to edit by hand; notes in `<!-- -->` are kept. **View
 as: Presentation** shows the cards as Present mode does. The chip beside
 them says whether the story is up to date, refreshing, or has errors (a map
 layer the site doesn't have is one); a click refreshes it. Work is kept in
-the browser as it's written, with earlier versions under **Stories**;
+the browser as it's written, with earlier versions under **Stories** (up
+to 20, fewer for a long story, so they leave room in the browser);
 **Download** gives the file. The **?** at the end of the toolbar (or the `?`
 key) explains it all, step by step.
 
@@ -484,8 +485,9 @@ basemap and `layer.py` are cut to. `here:` takes a layer id, with a
 `label` and a `what` for each: what someone standing in that layer is told.
 
 `closing:` is every post's last page (Take this with you): `eyebrow`,
-`title`, `body`, `note`, and the two buttons' labels, `action` and
-`install`. A post can have its own `closing:` with any of them, each in
+`title`, `body`, `note`, and the buttons' labels: `action` (the map),
+`stories` (the list of posts), `install` and `about`. `about_link` is where
+About goes, and without it there is no About button. A post can have its own `closing:` with any of them, each in
 place of the portal's; any neither says are the house words
 (`ecosite/lib/closing-words.ts`).
 

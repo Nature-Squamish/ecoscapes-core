@@ -118,7 +118,7 @@ const baked = tiles.map((t) => ({ src: asset(t.full), thumb: asset(t.src), taken
 </style>
 
 <script>
-  type Photo = { src: string; thumb: string; taken: string | null; caption: string; mine?: boolean };
+  type Photo = { src: string; thumb: string; taken: string | null; caption: string; mine?: boolean; id?: string };
   const pv = document.getElementById('gallery');
   const opener = document.getElementById('wall-btn') as HTMLButtonElement | null;
   if (pv && opener) {
@@ -189,8 +189,10 @@ const baked = tiles.map((t) => ({ src: asset(t.full), thumb: asset(t.src), taken
       imgs[front].classList.remove('top');
       next.classList.add('top');
       front = 1 - front;
-      // The ones either side, fetched while this one is looked at.
-      for (const j of [i + 1, i - 1]) if (photos[j]) new Image().src = photos[j].src;
+      // The next one, fetched while this one is looked at: the way Play goes,
+      // and the way a swipe mostly goes. Not both sides, which on Play is a
+      // full photo fetched for nothing on every beat.
+      if (photos[i + 1]) new Image().src = photos[i + 1].src;
       return true;
     };
 
@@ -231,15 +233,17 @@ const baked = tiles.map((t) => ({ src: asset(t.full), thumb: asset(t.src), taken
     // ---- Opening and closing.
     const isOpen = () => pv.classList.contains('on');
     let fetched = false;
-    const fetchAdded = async () => {
-      if (!listUrl) return;
+    /** Everyone's photos, from the list; false when it couldn't be had. */
+    const fetchAdded = async (fresh = false) => {
+      if (!listUrl) return false;
       try {
-        const r = await fetch(listUrl, { cache: fetched ? 'no-cache' : 'default' });
-        if (!r.ok) return;
+        const r = await fetch(listUrl, { cache: fetched || fresh ? 'no-cache' : 'default' });
+        if (!r.ok) return false;
         added = await r.json();
         fetched = true;
         if (isOpen()) rebuild();
-      } catch { /* offline: the post's own still show */ }
+        return true;
+      } catch { return false; /* offline: the post's own still show */ }
     };
     const open = () => {
       rebuild();
@@ -273,10 +277,18 @@ const baked = tiles.map((t) => ({ src: asset(t.full), thumb: asset(t.src), taken
 
     // A photo just sent from this phone: in the gallery straight away, here,
     // whether or not it's been checked yet; once live, from the list.
+    // Its copy here is let go (and its address with it) only once the list
+    // has it: if the list can't be had, it stays, rather than vanishing.
     document.addEventListener('photo:sent', (e) => {
-      const d = (e as CustomEvent<{ url: string; caption: string; live: boolean }>).detail;
-      mine.push({ src: d.url, thumb: d.url, taken: new Date().toISOString(), caption: d.caption, mine: true });
-      if (d.live) setTimeout(() => { mine.length = 0; fetchAdded(); }, 1500);
+      const d = (e as CustomEvent<{ url: string; caption: string; live: boolean; id?: string }>).detail;
+      const p: Photo = { src: d.url, thumb: d.url, taken: new Date().toISOString(), caption: d.caption, mine: true, id: d.id };
+      mine.push(p);
+      if (d.live && d.id) setTimeout(async () => {
+        if (!(await fetchAdded(true)) || !added.some((a) => a.id === d.id)) return;
+        mine.splice(mine.indexOf(p), 1);
+        URL.revokeObjectURL(d.url);
+        if (isOpen()) rebuild();
+      }, 1500);
       if (isOpen()) rebuild();
     });
   }

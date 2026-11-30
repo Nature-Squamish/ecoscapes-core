@@ -14,6 +14,12 @@ const closingWords = z.object({
   action: z.string(),
   /** The label on the button that offers to install the app. */
   install: z.string(),
+  /** The label on the button that opens the list of posts. */
+  stories: z.string(),
+  /** The label on the button that goes to the organisation's own page about itself. */
+  about: z.string(),
+  /** Where that button goes. Left out, there is no About button. */
+  about_link: z.string(),
 }).partial();
 import { glob } from 'astro/loaders';
 import { PORTAL_DIR } from '../shared/portal-dir.mjs';

@@ -2,7 +2,12 @@
 // they come from: the post's own closing:, else the portal's (portal.md
 // closing:), else these. Field by field, so a post can change just one.
 
-export type ClosingWords = { eyebrow: string; title: string; body: string; note: string; action: string; install: string };
+export type ClosingWords = {
+  eyebrow: string; title: string; body: string; note: string; action: string; install: string;
+  stories: string; about: string;
+  /** Where the About button goes; no button without one. */
+  about_link?: string;
+};
 
 /** The house words, for a portal that says none of its own. */
 export const HOUSE_CLOSING: ClosingWords = {
@@ -12,6 +17,8 @@ export const HOUSE_CLOSING: ClosingWords = {
   note: 'Keep an eye out for more posts. Each one tells a unique and changing story of this landscape.',
   action: 'Explore the map',
   install: 'Add to home',
+  stories: 'More Stories',
+  about: 'About Us',
 };
 
 /** The words a post's last page shows. */

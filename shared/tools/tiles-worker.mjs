@@ -14,16 +14,25 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { PHOTOS_PATH, portalPhotos, postNames } from '../photos.mjs';
 
+/** The handler's own code with its exports taken off, to sit inside the
+ *  worker (a single file, so it can't import it). Any export, not only the
+ *  one: another added later would otherwise be a syntax error at deploy. */
+const photosCode = () => {
+  const code = readFileSync(new URL('./photos-handler.mjs', import.meta.url), 'utf8');
+  if (/^\s*import\s/m.test(code)) throw new Error('shared/tools/photos-handler.mjs must not import anything: it is copied into _worker.js whole.');
+  return code.replace(/^export\s+(?=(?:async\s+)?function|const|let|class)/gm, '').replace(/^export\s*\{[^}]*\};?\s*$/gm, '');
+};
 /** The photos' part, the handler's own code with its export taken off, and
  *  what this portal has said about them. */
 const PHOTOS_PART = (prefix, photos) => `
 // ---- The photos (shared/tools/photos-handler.mjs) ----
-${readFileSync(new URL('./photos-handler.mjs', import.meta.url), 'utf8').replace(/^export async function handlePhotos/m, 'async function handlePhotos')}
+${photosCode()}
 const PHOTOS_CFG = ${JSON.stringify({ prefix: `${prefix}${PHOTOS_PATH}`, posts: postNames(), review: photos.review, radius: photos.radius })};
 `;
 
 /** The worker: byte ranges (the map reads small pieces of big files), HEAD,
- *  ETags, and a day's caching (each build asks with a new ?v=). */
+ *  ETags, and caching: a year for an address with its version (?v=, a new
+ *  one each upload), a day for the rest (renamed when they change). */
 const WORKER = (prefix, photos, base) => `// Made by the EcoScapes build (shared/tools/tiles-worker.mjs): the map files
 // at ${prefix ?? '(none here)'}/, from the R2 bucket bound as TILES${photos ? ', and the photos at /photos/, from the one bound as PHOTOS' : ''}.
 const PREFIX = ${JSON.stringify(prefix ? `${prefix}/` : null)};
@@ -52,20 +61,31 @@ export default {
       obj = request.method === 'HEAD' ? await env.TILES.head(key)
         : await env.TILES.get(key, { range, onlyIf: request.headers });
     } catch {
-      return new Response(null, { status: 416 });
+      // A range past the file's end is the reader's mistake: a 416 with the
+      // file's size, as PMTiles expects. Anything else is the bucket having a
+      // bad moment, and said so: a bare 416 here PMTiles takes for "the file
+      // was replaced", and it then skips every cache for that file all visit.
+      const head = await env.TILES.head(key).catch(() => null);
+      if (head && range && ('suffix' in range ? false : range.offset >= head.size))
+        return new Response(null, { status: 416, headers: { 'content-range': \`bytes */\${head.size}\` } });
+      return new Response('The map files are not answering just now.', { status: 503, headers: { 'retry-after': '2' } });
     }
     if (!obj) return new Response('Not found', { status: 404 });
     const headers = new Headers();
     obj.writeHttpMetadata(headers);
     headers.set('etag', obj.httpEtag);
     headers.set('accept-ranges', 'bytes');
-    headers.set('cache-control', 'public, max-age=86400');
+    headers.set('cache-control', url.searchParams.has('v') ? 'public, max-age=31536000, immutable' : 'public, max-age=86400');
     if (request.method === 'HEAD') {
       headers.set('content-length', String(obj.size));
       return new Response(null, { headers });
     }
-    // A conditional request the browser's copy still answers.
-    if (!('body' in obj)) return new Response(null, { status: 304, headers });
+    // A condition that stopped the read: the browser's copy still good (304),
+    // or one asked to match that didn't (412).
+    if (!('body' in obj)) {
+      const fresh = request.headers.has('if-none-match') || request.headers.has('if-modified-since');
+      return new Response(null, { status: fresh ? 304 : 412, headers });
+    }
     if (range) {
       const offset = 'suffix' in range ? Math.max(0, obj.size - range.suffix) : range.offset;
       const length = Math.min('suffix' in range ? range.suffix : (range.length ?? obj.size - offset), obj.size - offset);

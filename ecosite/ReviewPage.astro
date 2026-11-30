@@ -1,6 +1,7 @@
 ---
 // In short: Where the photos people add at the posts are checked: each one
 // waiting, with Approve and Remove, and every one already up, with Remove.
+// Newest first, each shown whole with its thumbnail in the corner.
 // Asks for the review key once (the secret PHOTOS_KEY on the Pages project;
 // "dev" in npm run dev), kept in this browser. Not linked from anywhere, and
 // kept out of search engines.
@@ -36,6 +37,12 @@ const names = Object.fromEntries((await getCollection('locations')).map((p) => [
       <ul class="rv-grid" id="rv-grid"></ul>
       <p class="rv-none" id="rv-none" hidden></p>
     </section>
+
+    <!-- A photo full size, over the page. -->
+    <dialog class="rv-big" id="rv-big" aria-label="The photo, full size">
+      <img id="rv-big-img" alt="" />
+      <button type="button" class="rv-btn gold" id="rv-big-close">Close</button>
+    </dialog>
   </main>
 </Shell>
 
@@ -75,8 +82,15 @@ const names = Object.fromEntries((await getCollection('locations')).map((p) => [
   .rv-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
   .rv-card { display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; border: 1px solid var(--brand-line, rgba(255, 255, 255, 0.14)); background: var(--brand-raised); transition: opacity 0.3s; }
   .rv-card.going { opacity: 0.3; pointer-events: none; }
-  .rv-pic { display: block; aspect-ratio: 3 / 2; background: #0b1620; cursor: zoom-in; }
+  .rv-pic { position: relative; display: block; width: 100%; padding: 0; border: 0; aspect-ratio: 3 / 2; background: #0b1620; cursor: zoom-in; }
   .rv-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* The thumbnail too, small in the corner: it's what the Gallery's strip
+     shows, so it's checked as well as the photo. */
+  .rv-pic .rv-thumb { position: absolute; right: 8px; bottom: 8px; width: 64px; height: 46px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.5); }
+  .rv-big { max-width: 96vw; max-height: 96vh; padding: 0; border: 0; border-radius: 12px; background: #0b1620; overflow: hidden; }
+  .rv-big::backdrop { background: rgba(0, 0, 0, 0.8); }
+  .rv-big img { display: block; max-width: 96vw; max-height: calc(96vh - 60px); object-fit: contain; margin: 0 auto; }
+  .rv-big .rv-btn { display: flex; margin: 10px auto; }
   .rv-copy { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px 16px; flex: 1; }
   .rv-post { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brand-accent); }
   .rv-when { font-size: 14px; color: var(--brand-ink-dim, #c3ced6); font-variant-numeric: tabular-nums; }
@@ -100,69 +114,110 @@ const names = Object.fromEntries((await getCollection('locations')).map((p) => [
   const grid = document.getElementById('rv-grid')!;
   const none = document.getElementById('rv-none')!;
   const said = document.getElementById('rv-said')!;
+  const big = document.getElementById('rv-big') as HTMLDialogElement;
+  const bigImg = document.getElementById('rv-big-img') as HTMLImageElement;
   const STORE = 'ecoscapes-photos-key';
   let key = (() => { try { return localStorage.getItem(STORE) || ''; } catch { return ''; } })();
   let tab: 'waiting' | 'live' = 'waiting';
   let data: { waiting: Photo[]; live: Photo[] } = { waiting: [], live: [] };
-  const urls: string[] = [];
+  /** The fetched copies' addresses, by card, let go when the card goes. */
+  const urls = new Map<Element, string[]>();
+  const letGo = (li: Element) => { for (const u of urls.get(li) || []) URL.revokeObjectURL(u); urls.delete(li); };
 
   const call = (path: string, init: RequestInit = {}) =>
     fetch(`${api}${path}`, { ...init, headers: { ...(init.headers || {}), 'x-photos-key': key, 'content-type': 'application/json' } });
   const when = (t: string | null) => (t ? new Date(t).toLocaleString('en-CA', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 
-  /** A waiting photo's file needs the key, which an <img> can't send: fetched, then shown. */
-  const picture = async (img: HTMLImageElement, p: Photo, full = false) => {
-    const src = full ? p.src : p.thumb;
+  /** A file into an <img>: a live one by its address, a waiting one fetched
+   *  with the key first (an <img> can't send it). */
+  const picture = async (li: Element, img: HTMLImageElement, src: string) => {
     if (src.includes('/f/live/')) { img.src = src; return; }
-    const r = await call(src.slice(api.length));
-    if (!r.ok) return;
+    const r = await call(src.slice(api.length)).catch(() => null);
+    if (!r || !r.ok || !li.isConnected) return;
     const u = URL.createObjectURL(await r.blob());
-    urls.push(u);
+    if (!li.isConnected) return URL.revokeObjectURL(u);
+    urls.set(li, [...(urls.get(li) || []), u]);
     img.src = u;
   };
 
-  const draw = () => {
-    const shown = tab === 'waiting' ? [...data.waiting].reverse() : [...data.live].reverse();
+  // A card's files fetched as it comes near the screen, not all at once.
+  const near = new IntersectionObserver((es) => {
+    for (const e of es) {
+      if (!e.isIntersecting) continue;
+      near.unobserve(e.target);
+      const li = e.target as HTMLElement & { photo?: Photo };
+      const p = li.photo!;
+      picture(li, li.querySelector<HTMLImageElement>('.rv-full')!, p.src);
+      picture(li, li.querySelector<HTMLImageElement>('.rv-thumb')!, p.thumb);
+    }
+  }, { rootMargin: '400px 0px' });
+
+  const counts = () => {
     document.getElementById('rv-n-waiting')!.textContent = String(data.waiting.length);
     document.getElementById('rv-n-live')!.textContent = String(data.live.length);
-    document.querySelectorAll<HTMLElement>('.rv-tabs [role="tab"]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-    while (urls.length) URL.revokeObjectURL(urls.pop()!);
+    const shown = tab === 'waiting' ? data.waiting : data.live;
     none.hidden = shown.length > 0;
     none.textContent = tab === 'waiting' ? 'Nothing waiting. All caught up.' : 'No photos on the site yet.';
-    grid.replaceChildren(...shown.map((p) => {
-      const li = document.createElement('li');
-      li.className = 'rv-card';
-      const post = p.key.split('/')[1];
-      li.innerHTML = `<a class="rv-pic" target="_blank" rel="noopener"><img alt="" loading="lazy" /></a>
-        <div class="rv-copy"><span class="rv-post"></span><span class="rv-when"></span><p class="rv-cap"></p>
-        <div class="rv-acts">${tab === 'waiting' ? '<button type="button" class="rv-btn gold" data-do="approve">Approve</button>' : ''}<button type="button" class="rv-btn blue" data-do="remove">Remove</button></div></div>`;
-      li.querySelector('.rv-post')!.textContent = names[post] || post;
-      li.querySelector('.rv-when')!.textContent = when(p.taken);
-      const cap = li.querySelector('.rv-cap')!;
-      cap.textContent = p.caption || 'No caption';
-      cap.classList.toggle('empty', !p.caption);
-      const img = li.querySelector('img')!;
-      picture(img, p);
-      // The large copy, in a new tab (a waiting one fetched with the key first).
-      li.querySelector<HTMLAnchorElement>('.rv-pic')!.addEventListener('click', async (e) => {
-        e.preventDefault();
-        const big = new Image();
-        await picture(big, p, true);
-        if (big.src) open(big.src, '_blank', 'noopener');
-      });
-      li.querySelectorAll<HTMLButtonElement>('[data-do]').forEach((b) => b.addEventListener('click', async () => {
-        const what = b.dataset.do!;
-        if (what === 'remove' && !confirm('Remove this photo for good? It can\'t be brought back.')) return;
-        li.classList.add('going');
-        const r = await call(what, { method: 'POST', body: JSON.stringify({ key: p.key }) });
-        if (!r.ok) { li.classList.remove('going'); return say((await r.json().catch(() => ({}))).error || 'That didn\'t work.'); }
-        await load();
-      }));
-      return li;
+  };
+
+  const card = (p: Photo) => {
+    const li = document.createElement('li') as HTMLLIElement & { photo?: Photo };
+    li.className = 'rv-card';
+    li.photo = p;
+    const post = p.key.split('/')[1];
+    li.innerHTML = `<button type="button" class="rv-pic" aria-label="See it full size"><img class="rv-full" alt="" /><img class="rv-thumb" alt="Its thumbnail" /></button>
+      <div class="rv-copy"><span class="rv-post"></span><span class="rv-when"></span><p class="rv-cap"></p>
+      <div class="rv-acts">${tab === 'waiting' ? '<button type="button" class="rv-btn gold" data-do="approve">Approve</button>' : ''}<button type="button" class="rv-btn blue" data-do="remove">Remove</button></div></div>`;
+    li.querySelector('.rv-post')!.textContent = names[post] || post;
+    li.querySelector('.rv-when')!.textContent = when(p.taken);
+    const cap = li.querySelector('.rv-cap')!;
+    cap.textContent = p.caption || 'No caption';
+    cap.classList.toggle('empty', !p.caption);
+    // Full size, over the page: the copy the card already has.
+    li.querySelector('.rv-pic')!.addEventListener('click', () => {
+      const shown = li.querySelector<HTMLImageElement>('.rv-full')!.src;
+      if (!shown) return;
+      bigImg.src = shown;
+      big.showModal();
+    });
+    li.querySelectorAll<HTMLButtonElement>('[data-do]').forEach((b) => b.addEventListener('click', async () => {
+      const what = b.dataset.do!;
+      if (what === 'remove' && !confirm('Remove this photo for good? It can\'t be brought back.')) return;
+      li.classList.add('going');
+      const r = await call(what, { method: 'POST', body: JSON.stringify({ key: p.key }) }).catch(() => null);
+      if (!r || !r.ok) { li.classList.remove('going'); return say((r && (await r.json().catch(() => ({}))).error) || 'That didn\'t work.'); }
+      // Done: the card goes from here, and the lists are put right without
+      // asking the site for all of them again.
+      const out = await r.json().catch(() => ({}));
+      data.waiting = data.waiting.filter((x) => x.key !== p.key);
+      data.live = data.live.filter((x) => x.key !== p.key);
+      if (what === 'approve' && typeof out.live === 'string') {
+        data.live.push({ ...p, key: out.live, src: p.src.replace('/f/review/', '/f/live/'), thumb: p.thumb.replace('/f/review/', '/f/live/') });
+        data.live.sort((a, b) => (a.taken || '').localeCompare(b.taken || ''));
+      }
+      letGo(li);
+      li.remove();
+      counts();
     }));
+    near.observe(li);
+    return li;
+  };
+
+  const draw = () => {
+    // Newest first: the site lists them oldest first, by when they came in.
+    const shown = [...(tab === 'waiting' ? data.waiting : data.live)].reverse();
+    document.querySelectorAll<HTMLElement>('.rv-tabs [role="tab"]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+    near.disconnect();
+    for (const li of [...urls.keys()]) letGo(li);
+    grid.replaceChildren(...shown.map(card));
+    counts();
   };
 
   const say = (t: string) => { said.textContent = t; said.hidden = !t; };
+
+  document.getElementById('rv-big-close')!.addEventListener('click', () => big.close());
+  big.addEventListener('click', (e) => { if (e.target === big) big.close(); });
+  big.addEventListener('close', () => bigImg.removeAttribute('src'));
 
   async function load() {
     say('');

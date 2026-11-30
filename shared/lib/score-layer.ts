@@ -266,7 +266,9 @@ export class ScoreLayer implements CustomLayerInterface {
   private ramp = new Float32Array(PALETTES[0].stops.flat().map((v) => v / 255));
   private lutDirty = true;
 
-  private worker = new Worker(new URL('./tile-worker.ts', import.meta.url), { type: 'module' });
+  private worker = this.makeWorker();
+  /** How many times the tile worker has been made again after dying. */
+  private remade = 0;
   /** Textures by `layer id/z/x/y`; a tile with no data shares `empty`. */
   private textures = new Map<string, Tex>();
   /** Requests in flight, by key, with the id the worker knows them by. */
@@ -281,7 +283,21 @@ export class ScoreLayer implements CustomLayerInterface {
 
   constructor(id: string) {
     this.id = id;
-    this.worker.onmessage = (e: MessageEvent<TileReply>) => this.reply(e.data);
+  }
+  /** The tile worker. One that dies (its script didn't load -- a tab left
+   *  open across a release -- or it ran out of memory) answers nothing
+   *  again: everything waiting on it is failed, as a dropped connection is,
+   *  so the map isn't left "loading" for ever nor a tap's "why" unanswered,
+   *  and it's made again (twice at most) for the retries. */
+  private makeWorker() {
+    const w = new Worker(new URL('./tile-worker.ts', import.meta.url), { type: 'module' });
+    w.onmessage = (e: MessageEvent<TileReply>) => this.reply(e.data);
+    w.onerror = w.onmessageerror = () => {
+      if (w !== this.worker) return;
+      for (const [id, r] of [...this.byId]) this.reply(r.resolve ? { type: 'value', id, byte: 0, failed: true } : { type: 'tile', id, data: null, failed: true });
+      if (this.remade++ < 2) this.worker = this.makeWorker();
+    };
+    return w;
   }
 
   // ---- State ---------------------------------------------------------------
@@ -318,18 +334,26 @@ export class ScoreLayer implements CustomLayerInterface {
     return this.textures.size;
   }
 
-  setModel(criteria: Criterion[], op: Op) {
+  /** `keep`: every layer in the model, where `criteria` is fewer of them (one
+   *  shown alone): their tiles are kept for when they're all shown again. */
+  setModel(criteria: Criterion[], op: Op, keep?: string[]) {
     this.criteria = criteria.slice(0, MAX_CRITERIA);
     this.op = op;
     this.criteria.forEach((c, i) => this.lut.set(criterionLut(c), i * 256));
     this.lutDirty = true;
-    this.dropUnused();
+    const ids = new Set([...this.criteria.map((c) => c.layer.id), ...(keep ?? [])]);
+    // Only when a layer has gone: not on every slider move.
+    const key = [...ids].sort().join(' ');
+    if (key !== this.modelIds) {
+      this.modelIds = key;
+      this.dropUnused(ids);
+    }
     this.map?.triggerRepaint();
   }
+  private modelIds = '';
   /** The tiles of layers taken out of the model let go now, rather than held
    *  until 700 tiles have built up. Keys are <layer id>/<z>/<x>/<y>. */
-  private dropUnused() {
-    const ids = new Set(this.criteria.map((c) => c.layer.id));
+  private dropUnused(ids: Set<string>) {
     let dropped = false;
     for (const [k, t] of this.textures) {
       if (ids.has(k.split('/').slice(0, -3).join('/'))) continue;
@@ -474,6 +498,14 @@ export class ScoreLayer implements CustomLayerInterface {
     // The same list as last frame has the same keys.
     const lc = this.listCache;
     const keys = lc && lc.list === list ? (lc.keys ??= new Set(list.map((q) => q.key))) : new Set(list.map((q) => q.key));
+    // Everything wanted counts as used this frame, drawn or not: the ring
+    // round the view is never drawn, and nor are the layers after one still
+    // missing in a square, and taken as unused they were evicted, asked for
+    // again, uploaded and evicted again, round and round with the map still.
+    for (const key of keys) {
+      const t = this.textures.get(key);
+      if (t) t.used = this.frame;
+    }
     const drop: number[] = [];
     for (const [key, id] of this.inflight)
       if (!keys.has(key)) {
@@ -815,6 +847,13 @@ export class ScoreLayer implements CustomLayerInterface {
     }
     if (!terrain) g.uniformMatrix4fv(loc.u_matrix, false, opts.defaultProjectionData.mainMatrix as Float32Array);
     g.uniform1iv(loc.u_v, UNITS);
+    // The layers' slots past the model's own given the empty texture: the
+    // shader names all of them, and one left with whatever MapLibre had bound
+    // there can be refused by some drivers (a texture also being drawn to).
+    for (let i = cs.length; i < MAX_CRITERIA; i++) {
+      g.activeTexture(g.TEXTURE0 + i);
+      g.bindTexture(g.TEXTURE_2D, this.empty);
+    }
     g.uniform1i(loc.u_lut, MAX_CRITERIA);
     g.uniform3fv(loc.u_ramp, this.ramp);
     g.uniform1i(loc.u_n, cs.length);

@@ -9,6 +9,7 @@ import Animal from './components/Animal.astro';
 import Capture from './components/Capture.astro';
 import Closing from './components/Closing.astro';
 import StoryCard from './components/StoryCard.astro';
+import SiteMenu from '../shared/components/SiteMenu.astro';
 import { asset, locationAssets } from '../shared/lib/paths';
 import { storyCards } from './lib/story-cards';
 import { closingWords } from './lib/closing-words';
@@ -111,6 +112,10 @@ const coords = `${Math.abs(data.lat).toFixed(2)}°${data.lat >= 0 ? 'N' : 'S'} $
     <a href="#add" data-for="add"><i></i><span class="sr">Add your photograph</span></a>
     <a href="#onward" data-for="onward"><i></i><span class="sr">Take this with you</span></a>
   </nav>
+  <!-- The way to EcoScapes' other parts: a pill top left, under the bar.
+       Not on the last page, which has its own above its Home button
+       (Closing.astro). -->
+  <SiteMenu here="ecosite" look="pill" class="post-menu" />
 
   <!-- The ways of looking, each a page of its own opened from the pill in the
        near corner of the pages that go with it: the Eagle the view (and,
@@ -275,6 +280,17 @@ const coords = `${Math.abs(data.lat).toFixed(2)}°${data.lat >= 0 ? 'N' : 'S'} $
       width: min(30rem, calc(100% - 1.5rem));
     }
   }
+  /* The menu pill (shared/components/SiteMenu.astro): top left, just under
+     the bar, level with a card's year, which moves along to clear it. */
+  :global(.post-menu) {
+    position: fixed;
+    z-index: 6;
+    top: calc(var(--safe-t) + 1.9rem);
+    left: 0.9rem;
+    transition: opacity 0.2s;
+  }
+  :global(body[data-at-end]) :global(.post-menu) { opacity: 0; pointer-events: none; }
+  .deck :global(.sc-top) { padding-left: 6.6rem; }
   .sr {
     position: absolute;
     width: 1px;
@@ -342,6 +358,8 @@ const coords = `${Math.abs(data.lat).toFixed(2)}°${data.lat >= 0 ? 'N' : 'S'} $
     // The pages that are all picture take the lighter edges; see the styles.
     const page = document.getElementById(order[i]);
     document.body.toggleAttribute('data-open-edges', order[i] === 'view' || !!page?.classList.contains('sc-panel'));
+    // The last page has its own menu: the pill over the others steps aside.
+    document.body.toggleAttribute('data-at-end', order[i] === 'onward');
     if (clocked(i)) return;
     // Laid out at empty first, or the browser would see empty and full in the
     // same frame and run from wherever the segment last was.

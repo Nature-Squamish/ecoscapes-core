@@ -11,10 +11,11 @@
 // Needs the dev server running (npm run dev) or a preview of the build.
 // Writes <portal>/media/stories/<story>/phone/: <step id>.arrive.*, .hold.*,
 // and clips.json, which the phone pages read. A step whose view, map and the
-// step before are as they were when last filmed is left alone.
+// step before are as they were when last filmed is left alone, and the clips
+// of a card no longer in the story are deleted.
 import { chromium } from 'playwright';
 import { portalPath } from '../portal-dir.mjs';
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -76,20 +77,43 @@ function master(file) {
   };
 }
 
+/** ffmpeg run to the end, as a promise: the encodes run beside the filming
+ *  rather than taking turns with it. */
+const ffmpeg = (a) => new Promise((ok, no) => {
+  const p = spawn('ffmpeg', ['-y', '-loglevel', 'error', ...a], { stdio: ['ignore', 'inherit', 'inherit'] });
+  p.on('error', no);
+  p.on('close', (c) => (c ? no(new Error(`ffmpeg ${c}`)) : ok()));
+});
+/** At most this many encodes at once: two keep the machine busy while the
+ *  browser films, and more would slow the filming itself. */
+const ENCODES = 2;
+let encoding = 0;
+const waiting = [];
+async function encode(a) {
+  if (encoding >= ENCODES) await new Promise((r) => waiting.push(r));
+  encoding++;
+  try {
+    await ffmpeg(a);
+  } finally {
+    encoding--;
+    waiting.shift()?.();
+  }
+}
+
 /** The two files phones are given, as the posts' clips are (ecosite/tools/encode-walkthrough.sh):
  *  HEVC, small for its quality, and H.264 for browsers without it; a keyframe
  *  a second. HEVC at each of WIDTHS, H.264 at 720. */
-function deliver(src, name) {
-  const run = (a) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', src, '-an', ...a]);
+async function deliver(src, name) {
+  const run = (a) => encode(['-i', src, '-an', ...a]);
   const sizes = {};
   for (const w of WIDTHS) {
     const f = `${name}.${w}.hevc.mp4`;
-    run(['-vf', `scale=${w}:-2:flags=lanczos`, '-c:v', 'libx265', '-preset', 'slow', '-crf', process.env.HEVC_CRF ?? '30', '-tag:v', 'hvc1', '-pix_fmt', 'yuv420p',
+    await run(['-vf', `scale=${w}:-2:flags=lanczos`, '-c:v', 'libx265', '-preset', 'slow', '-crf', process.env.HEVC_CRF ?? '30', '-tag:v', 'hvc1', '-pix_fmt', 'yuv420p',
       '-x265-params', `keyint=${FPS}:min-keyint=${FPS}:scenecut=0:log-level=error`, '-movflags', '+faststart', path.join(out, f)]);
     sizes[f] = fs.statSync(path.join(out, f)).size;
   }
   const f = `${name}.720.mp4`;
-  run(['-vf', 'scale=720:-2:flags=lanczos', '-c:v', 'libx264', '-preset', 'slow', '-crf', process.env.H264_CRF ?? '32', '-pix_fmt', 'yuv420p',
+  await run(['-vf', 'scale=720:-2:flags=lanczos', '-c:v', 'libx264', '-preset', 'slow', '-crf', process.env.H264_CRF ?? '32', '-pix_fmt', 'yuv420p',
     '-g', String(FPS), '-keyint_min', String(FPS), '-sc_threshold', '0', '-movflags', '+faststart', path.join(out, f)]);
   sizes[f] = fs.statSync(path.join(out, f)).size;
   return sizes;
@@ -111,6 +135,26 @@ if (!isHome && !isPost && !fs.existsSync(portalPath('ecotour', `${slug}.md`))) {
 await page.goto(`${BASE}/${isHome ? '' : `${isPost ? `ecosite/story/${slug}` : `ecotour/${slug}`}/`}?render`);
 await page.waitForFunction(() => window.__render?.state().ready, null, { timeout: 60000 });
 const steps = await page.evaluate(() => window.__render.steps());
+// A card taken out of the story (or renamed) leaves its clips behind, and
+// every build copies the whole media folder, so they're dropped here: from
+// clips.json, and the files named for that card. A step id never has a dot
+// in it (parse.ts turns them into dashes), so a clip's id is its name up to
+// the first dot. Only the clip files' own shapes are touched, nothing else.
+// No steps read back would mean the page went wrong, not an empty story:
+// then nothing is deleted.
+if (steps.length) {
+  const ids = new Set(steps.map((s) => s.id));
+  let dropped = 0;
+  for (const id of Object.keys(manifest.steps)) if (!ids.has(id)) (delete manifest.steps[id], dropped++);
+  for (const f of fs.readdirSync(out)) {
+    const m = /^([^.]+)\.(arrive|hold|poster)\./.exec(f);
+    if (m && !ids.has(m[1])) (fs.rmSync(path.join(out, f)), dropped++);
+  }
+  if (dropped) {
+    fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + '\n');
+    console.log(`Dropped the clips of ${dropped === 1 ? 'a card' : 'cards'} no longer in the story.`);
+  }
+}
 const state = () => page.evaluate(() => window.__render.state());
 // Let the page settle on its first view with time running, then stop the clock.
 await page.waitForFunction(() => { const s = window.__render.state(); return s.tiles && !s.loading; }, null, { timeout: 60000, polling: 250 });
@@ -180,6 +224,8 @@ async function hold(step, rec) {
 const viewOf = (s) => s && { map: s.map, years: s.years, orbit: s.orbit, ...(s.orbitDir === -1 ? { orbitDir: -1 } : {}), pano: s.pano, at: s.at, kind: s.kind, ...(s.pitch != null ? { pitch: s.pitch } : {}), ...(s.bearing != null ? { bearing: s.bearing } : {}), ...(s.centre ? { centre: true } : {}) };
 const want = ONLY?.length ? ONLY : steps.map((s) => s.i);
 const t0 = Date.now();
+/** Each filmed step's encodes, still running or done. */
+const encodes = [];
 for (const i of want) {
   const step = steps[i];
   if (!step) continue;
@@ -198,15 +244,36 @@ for (const i of want) {
   const h = master(path.join(out, `${step.id}.hold.master.mp4`));
   const held = await hold(step, h);
   const holdSecs = await h.end();
-  const entry = { key, i, kind: step.kind, arrive: { duration: +arriveSecs.toFixed(3), years: end.yearsSeen, sizes: deliver(path.join(out, `${step.id}.arrive.master.mp4`), `${step.id}.arrive`) } };
-  if (held && holdSecs > 0) entry.hold = { duration: +holdSecs.toFixed(3), loop: held.loop, years: held.years, sizes: deliver(path.join(out, `${step.id}.hold.master.mp4`), `${step.id}.hold`) };
-  // The poster: the last frame of the flight, what shows until the clip plays.
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-sseof', '-0.1', '-i', path.join(out, `${step.id}.arrive.master.mp4`), '-vf', 'scale=720:-2', '-frames:v', '1', '-q:v', '5', path.join(out, `${step.id}.poster.jpg`)]);
-  for (const f of fs.readdirSync(out)) if (f.startsWith(`${step.id}.`) && f.includes('.master.')) fs.rmSync(path.join(out, f));
-  manifest.steps[step.id] = entry;
-  fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + '\n');
-  const kb = (o) => Object.entries(o ?? {}).map(([f, b]) => `${f.split('.').slice(-3).join('.')} ${Math.round(b / 1024)} KB`).join(', ');
-  console.log(`${i} ${step.id}: arrive ${arriveSecs.toFixed(1)} s (${kb(entry.arrive.sizes)})${entry.hold ? `; hold ${holdSecs.toFixed(1)} s (${kb(entry.hold.sizes)})` : ''} -- ${((Date.now() - ts) / 1000).toFixed(0)} s to film`);
+  // The encodes run on while the next step is filmed; the step's entry is
+  // written, and its masters removed, once they're all done.
+  const finish = (async () => {
+    const arriveMaster = path.join(out, `${step.id}.arrive.master.mp4`);
+    const done = await Promise.allSettled([
+      deliver(arriveMaster, `${step.id}.arrive`),
+      held && holdSecs > 0 ? deliver(path.join(out, `${step.id}.hold.master.mp4`), `${step.id}.hold`) : null,
+      // The poster: the last frame of the flight, what shows until the clip plays.
+      encode(['-sseof', '-0.1', '-i', arriveMaster, '-vf', 'scale=720:-2', '-frames:v', '1', '-q:v', '5', path.join(out, `${step.id}.poster.jpg`)]),
+    ]);
+    const bad = done.find((r) => r.status === 'rejected');
+    if (bad) throw bad.reason;
+    const [arriveSizes, holdSizes] = done.map((r) => r.value);
+    const entry = { key, i, kind: step.kind, arrive: { duration: +arriveSecs.toFixed(3), years: end.yearsSeen, sizes: arriveSizes } };
+    if (holdSizes) entry.hold = { duration: +holdSecs.toFixed(3), loop: held.loop, years: held.years, sizes: holdSizes };
+    for (const f of fs.readdirSync(out)) if (f.startsWith(`${step.id}.`) && f.includes('.master.')) fs.rmSync(path.join(out, f));
+    manifest.steps[step.id] = entry;
+    fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + '\n');
+    const kb = (o) => Object.entries(o ?? {}).map(([f, b]) => `${f.split('.').slice(-3).join('.')} ${Math.round(b / 1024)} KB`).join(', ');
+    console.log(`${i} ${step.id}: arrive ${arriveSecs.toFixed(1)} s (${kb(entry.arrive.sizes)})${entry.hold ? `; hold ${holdSecs.toFixed(1)} s (${kb(entry.hold.sizes)})` : ''} -- ${((Date.now() - ts) / 1000).toFixed(0)} s to film and encode`);
+  })();
+  // A failed encode is said at once, and stops the run once the rest are in.
+  finish.catch((e) => console.error(`${i} ${step.id}: ${e.message}`));
+  encodes.push(finish);
+}
+await browser.close();
+// Every encode let finish, even after one fails, so none is left half-written.
+const failed = (await Promise.allSettled(encodes)).filter((r) => r.status === 'rejected');
+if (failed.length) {
+  console.error(`${failed.length} step${failed.length === 1 ? '' : 's'} didn't encode; run it again for ${failed.length === 1 ? 'it' : 'them'}.`);
+  process.exit(1);
 }
 console.log(`Done in ${((Date.now() - t0) / 1000).toFixed(0)} s.`);
-await browser.close();

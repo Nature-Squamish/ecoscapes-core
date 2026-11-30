@@ -26,6 +26,10 @@ closing:
   action: Explore the map
   # The second button, beside it.
   install: Add to home
+  # Under the map's button: the list of posts.
+  stories: More Stories
+  # Under Add to home, where about_link says. Left out, no button.
+  about: About Us
 bear:
   title: Bear
   image: /media/animals/bear.jpg

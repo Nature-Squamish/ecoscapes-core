@@ -375,13 +375,23 @@ function tileBytes(s: Source, x: number, y: number) {
   if (!kept) tileCache.set(s, (kept = new Map()));
   const key = `${x}/${y}`;
   let p = kept.get(key);
-  if (!p) {
-    p = s.tile!(x, y).then((buf) => (buf && buf.byteLength ? grey(new Blob([buf], { type: 'image/webp' })) : null));
-    p.catch(() => kept!.delete(key));
+  if (p) {
+    // The latest last, so the oldest go first (below).
+    kept.delete(key);
     kept.set(key, p);
+    return p;
   }
-  return p;
+  const made = (p = s.tile!(x, y).then((buf) => (buf && buf.byteLength ? grey(new Blob([buf], { type: 'image/webp' })) : null)));
+  made.catch(() => kept!.get(key) === made && kept!.delete(key));
+  kept.set(key, made);
+  // No more than this many a source: a story's chart of the view counts up
+  // to 36 tiles each time the map stops, and someone panning about it all
+  // afternoon would otherwise keep every tile they'd passed (64 kB each).
+  while (kept.size > KEEP_TILES) kept.delete(kept.keys().next().value!);
+  return made;
 }
+/** A source's decoded tiles kept at most: some 16 MB, several views' worth. */
+const KEEP_TILES = 256;
 
 /** Most z12 tiles an area is counted from pixel by pixel; past it, from the
  *  sample. About 400 km² of tiles, where the sample has some 10,000 points. */

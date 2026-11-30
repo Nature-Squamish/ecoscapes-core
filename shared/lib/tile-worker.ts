@@ -45,37 +45,89 @@ const archive = (src: string) => {
 };
 
 
-function load(src: string, z: number, x: number, y: number) {
+/** The tiles being fetched, each with the requests still waiting on it and
+ *  a way to stop its fetch: a tile the map has moved away from is let go
+ *  before it's fetched in full and decoded, where before it went on to the
+ *  end and held the single worker up ahead of the tiles now in view. */
+const fetching = new Map<string, { ac: AbortController; ids: Set<number>; p?: Promise<Uint8Array | null | undefined> }>();
+/** The tile each waiting request is for. */
+const keyOf = new Map<number, string>();
+/** A fetch stopped because nothing wanted it any more. */
+const STOPPED = Symbol('stopped');
+
+/** `id`: the request waiting on it, which a cancel can take back; none for
+ *  a read that's never cancelled (a point explained). */
+function load(src: string, z: number, x: number, y: number, id?: number) {
   const key = `${src}|${z}/${x}/${y}`;
   let p = decoded.get(key);
   if (p) {
     // Most recently used goes to the back.
     decoded.delete(key);
-  } else {
-    p = archive(src)
-      .getZxy(z, x, y)
-      .then((t) => (t ? grey(new Blob([t.data], { type: 'image/webp' })) : null))
-      // A tile that decodes to another size (a damaged file that still reads)
-      // can't go on the map's 256 by 256 texture: treated as failed.
-      .then((d) => {
-        if (d && d.length !== 256 * 256) throw new Error('A tile of the wrong size');
-        return d;
-      })
-      .catch(() => {
-        // A fetch that failed (a dropped connection) is not a tile with no
-        // data: forgotten, so the next time the view wants it, it is asked
-        // for again rather than left blank for the rest of the visit.
-        if (decoded.get(key) === p) decoded.delete(key);
-        // The reader too: PMTiles keeps a header that failed to arrive as a
-        // failure for good, so every tile of the file would fail after it.
-        // A fresh one asks for the header again.
-        archives.delete(src);
-        return undefined;
-      });
+    decoded.set(key, p);
+    if (id !== undefined && fetching.has(key)) (fetching.get(key)!.ids.add(id), keyOf.set(id, key));
+    return p;
   }
+  const ac = new AbortController();
+  const f: { ac: AbortController; ids: Set<number>; p?: Promise<Uint8Array | null | undefined> } = { ac, ids: new Set<number>(id === undefined ? [] : [id]) };
+  // Read for a point, it can't be stopped by the map moving.
+  if (id === undefined) f.ids.add(-1);
+  fetching.set(key, f);
+  if (id !== undefined) keyOf.set(id, key);
+  const made: Promise<Uint8Array | null | undefined> = archive(src)
+    .getZxy(z, x, y, ac.signal)
+    .then(async (t) => {
+      // Fetched, but no one wants it now: not decoded (the costly part).
+      if (!f.ids.size) throw STOPPED;
+      if (!t) return null;
+      const d = await grey(new Blob([t.data], { type: 'image/webp' })).catch(() => {
+        console.warn(`A tile that wouldn't decode: ${key}`);
+        return null;
+      });
+      // A tile that decodes to another size (a damaged file that still
+      // reads) can't go on the map's 256 by 256 texture. Either way it's the
+      // tile, not the file, that's bad: kept as no data for the visit rather
+      // than fetched again every few seconds, and the file's reader kept.
+      if (d && d.length !== 256 * 256) {
+        console.warn(`A tile of the wrong size: ${key}`);
+        return null;
+      }
+      return d;
+    })
+    .catch((err) => {
+      if (decoded.get(key) === made) decoded.delete(key);
+      if (err === STOPPED || ac.signal.aborted) return undefined;
+      // A fetch that failed (a dropped connection) is not a tile with no
+      // data: forgotten, so the next time the view wants it, it is asked
+      // for again rather than left blank for the rest of the visit. The
+      // reader too: PMTiles keeps a header that failed to arrive as a
+      // failure for good, so every tile of the file would fail after it.
+      // A fresh one asks for the header again.
+      archives.delete(src);
+      return undefined;
+    })
+    .finally(() => {
+      if (fetching.get(key) === f) fetching.delete(key);
+      for (const i of f.ids) keyOf.delete(i);
+    });
+  p = f.p = made;
   decoded.set(key, p);
   if (decoded.size > CACHE) decoded.delete(decoded.keys().next().value!);
   return p;
+}
+/** A request taken back: its tile's fetch stopped if it was the last one
+ *  waiting on it. */
+function letGo(id: number) {
+  const key = keyOf.get(id);
+  if (key === undefined) return;
+  keyOf.delete(id);
+  const f = fetching.get(key);
+  if (!f) return;
+  f.ids.delete(id);
+  if (f.ids.size) return;
+  f.ac.abort();
+  // Out of the cache at once, so a request for it that comes next starts
+  // afresh rather than getting the stopped one's "failed".
+  if (decoded.get(key) === f.p) decoded.delete(key);
 }
 
 self.onmessage = async (e: MessageEvent<TileRequest>) => {
@@ -85,7 +137,7 @@ self.onmessage = async (e: MessageEvent<TileRequest>) => {
     return;
   }
   if (m.type === 'cancel') {
-    for (const id of m.ids) cancelled.add(id);
+    for (const id of m.ids) (cancelled.add(id), letGo(id));
     // Ids cancelled after they were answered would linger: forget them in bulk.
     if (cancelled.size > 5000) cancelled.clear();
     return;
@@ -93,7 +145,7 @@ self.onmessage = async (e: MessageEvent<TileRequest>) => {
   if (m.type === 'tile') {
     // A request the page no longer wants, dropped before it costs a fetch.
     if (cancelled.delete(m.id)) return;
-    const data = await load(m.src, m.z, m.x, m.y);
+    const data = await load(m.src, m.z, m.x, m.y, m.id);
     if (cancelled.delete(m.id)) return;
     if (data === undefined) {
       postMessage({ type: 'tile', id: m.id, data: null, failed: true } satisfies TileReply);

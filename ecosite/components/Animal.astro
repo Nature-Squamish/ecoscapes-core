@@ -33,8 +33,10 @@ const hasImage = image ? existsSync(mediaFile(image)) : false;
   aria-labelledby={`animal-${animal}-title`}
   data-no-tap
 >
+  {/* Its picture fetched when the page is first opened (the script below):
+      hidden but over the screen, a lazy picture still loads with the page. */}
   {hasImage ? (
-    <img class="animal-hero" src={asset(image)} alt="" loading="lazy" decoding="async" />
+    <img class="animal-hero" data-src={asset(image)} alt="" decoding="async" />
   ) : (
     <div class="animal-hero animal-hero-empty" aria-hidden="true"></div>
   )}
@@ -173,6 +175,8 @@ const hasImage = image ? existsSync(mediaFile(image)) : false;
       const page = document.getElementById(`animal-${animal}`);
       if (!page) return;
       opener = from;
+      const hero = page.querySelector<HTMLImageElement>('img.animal-hero[data-src]');
+      if (hero && !hero.getAttribute('src')) hero.src = hero.dataset.src!;
       page.classList.add('on');
       // Focus cannot land on something still considered hidden until styles
       // are recalculated; reading a layout property forces that.

@@ -203,7 +203,13 @@ layers on and moves around; about 140 to step through a 25-card tour; none
 for a post page. So the free 100,000 is a few hundred real map visits a day.
 Past it, the map files fail until midnight UTC; nothing is charged. Workers
 Paid ($5 a month) raises it to 10 million a month. The service worker keeps
-tiles a visitor has already fetched, so repeat visits ask for fewer.
+tiles a visitor has already fetched, so repeat visits ask for fewer (in every
+browser: Chrome and Edge on Windows too, whose requests PMTiles marks
+`no-store`). Each file's first piece, its header, is never trimmed from it.
+Through the worker, an address with its version (`?v=`) is kept by browsers
+for a year, the rest for a day; a moment's trouble at the bucket is answered
+503, not as a range out of reach, which PMTiles would take for a replaced
+file.
 
 ## The photos people add
 
@@ -211,17 +217,22 @@ With `photos:` in `portal.md`, Add your photograph sends the photo to the
 site. The phone does the work first (`ecosite/lib/photo-prep.ts`): the
 photo turned the right way up, 2500 px on its long edge, and a 480 px
 thumbnail, both WebP (JPEG in Safari, which can't write WebP from a
-canvas). Redrawn, so the original's EXIF, its GPS included, never leaves
-the phone.
+canvas; tested once, so it's asked for the right one first time). Redrawn,
+so the original's EXIF, its GPS included, never leaves the phone. Made
+ready once: a "Try again" sends the same files under the same id, which the
+phone makes, so a send whose answer was lost isn't kept twice.
 
 Only a photo taken there and then: as it's taken, the phone checks
 (`ecosite/lib/photo-checks.ts`) that the camera took it in the last 15
 minutes (its EXIF DateTimeOriginal, else the file's time) and that the phone
 is within `radius` metres of the post (300 by default, give or take how
 sure the phone is). The location is compared on the phone and never sent;
-the site is told only how far off and how long ago, and refuses anything
-past the limits. Neither check is proof against someone set on faking them;
-they stop the easy ways round (the camera roll, a photo sent from home).
+the site is told only how far off and how long ago (worked out as it's
+sent, not when it was picked), and refuses anything past the limits. Both
+are the phone's word, so neither check is proof against someone set on
+faking them; they stop the easy ways round (the camera roll, a photo sent
+from home). A WAF rate limit in front of the site stops a flood
+(docs/RUNNING-A-PORTAL.md).
 In `npm run dev` the location isn't asked, so it can be tried anywhere.
 
 Before the first photo goes from a phone, it says what happens to it
@@ -232,33 +243,49 @@ them back.
 
 The site's worker takes it in (`shared/tools/photos-handler.mjs`, written
 into `_worker.js` with the map files' part by `shared/tools/tiles-worker.mjs`;
-`_routes.json` sends `/photos/*` to it). It checks the post exists and the
-files are a WebP or JPEG of a sensible size, then keeps them in the R2
-bucket bound as `PHOTOS`:
+`_routes.json` sends `/photos/*` to it). It refuses a body too large by
+its length before reading it, checks the post exists (the post pages' own
+ids, published ones only) and that the files are a WebP or JPEG no larger
+than 2600 px (600 px for the thumbnail), read from their own headers, then
+keeps them in the R2 bucket bound as `PHOTOS`, the photo first:
 
 ```
 review/<post>/<id>.webp   review/<post>/<id>.t.webp    waiting (review: true, the default)
 live/<post>/<id>.webp     live/<post>/<id>.t.webp      on the post's Gallery
 ```
 
-`<id>` is the time it came in and six random letters. The caption, the
-time and the size ride on the photo as custom metadata.
+`<id>` is made by the phone: the time it was sent and eight random
+letters. The caption (base64 of its UTF-8, so any language fits R2's 2 KB
+of metadata), the time it came in and the size ride on the photo as custom
+metadata. Lists are sorted by that time.
 
 | Address | What |
 | --- | --- |
-| `POST /photos/up/<post>` | A photo in (form: `photo`, `thumb`, `caption`, `w`, `h`, `away`, `age`) |
-| `GET /photos/<post>.json` | That post's live photos, oldest first (cached a minute) |
-| `GET /photos/f/live/…` | A live photo or thumbnail (cached a year: a file never changes) |
+| `POST /photos/up/<post>` | A photo in (form: `photo`, `thumb`, `caption`, `id`, `away`, `age`) |
+| `GET /photos/<post>.json` | That post's live photos, oldest first (a minute, at the edge and in browsers) |
+| `GET /photos/f/live/…` | A live photo or thumbnail (a day, at the edge and in browsers) |
 | `GET /photos/review.json`, `/photos/f/review/…` | Waiting and live, for the review page (the key) |
 | `POST /photos/approve`, `/photos/remove` | `{ key }`: waiting to live, or gone (the key) |
 
 "The key" is the `x-photos-key` header, matched against the Pages
-project's secret `PHOTOS_KEY`. The review page, `/ecosite/review/`, asks
-for it once and keeps it in that browser.
+project's secret `PHOTOS_KEY`, compared by their SHA-256 hashes so the
+time it takes says nothing. The review page, `/ecosite/review/`, asks for
+it once and keeps it in that browser. It shows each waiting photo whole,
+its thumbnail in the corner, so both are checked.
+
+The worker keeps the live files and lists in Cloudflare's edge cache
+(`caches.default`): `max-age` alone only reaches browsers, and without it
+every Gallery visit runs the worker and R2 once a photo. An upload (with
+`review: false`), approve or remove clears the post's list there; a remove
+clears the photo's files too. The edge cache is per data centre, so
+elsewhere they last out their max-age. Approve copies the photo, then its
+thumbnail, streamed, and undoes the copy if either fails or the photo was
+removed meanwhile.
 
 The Gallery (`ecosite/components/PhotoViewer.astro`) shows the post's own
 record (its `wall:`) and the live photos together, by date. A photo just
-sent shows there at once on the phone that sent it, even while it waits.
+sent shows there at once on the phone that sent it, even while it waits,
+until the list has it. Play fetches only the next photo ahead.
 
 In dev, `shared/tools/dev-photos.mjs` runs the same handler over a folder,
 `.dev-photos/` in the core (never committed); the review key is `dev`.

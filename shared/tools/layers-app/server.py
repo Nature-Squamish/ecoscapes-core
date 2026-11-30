@@ -26,7 +26,7 @@ a button to go ahead, which runs it again with --yes.
 
 Only this machine can reach it (it listens on 127.0.0.1).
 """
-import argparse, json, os, re, subprocess, sys, threading, time, webbrowser
+import argparse, itertools, json, os, re, subprocess, sys, threading, time, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -46,6 +46,7 @@ ANSI = re.compile(r"\033\[[0-9;]*m")
 
 runs = {}  # run id -> {"lines": [...], "done": code or None, "cmd": [...], "event": Condition}
 runs_lock = threading.Lock()
+run_count = itertools.count(1)
 
 
 # A portal named when the app was started (--portal, or $PORTAL_DIR): found
@@ -142,11 +143,24 @@ def known_sources():
         raise ValueError(f"{SOURCES} can't be read: {e}")
 
 
+# Each folder's count of GeoTIFFs, and when it was made: walking a Drive
+# folder is slow, and the page asks again each time a portal is looked at.
+# Kept TIFS_FOR seconds, so a GeoTIFF just added still shows soon after.
+TIFS_FOR = 30
+_tifs, _tifs_lock = {}, threading.Lock()
+
+
 def count_tifs(folder):
+    with _tifs_lock:
+        had = _tifs.get(folder)
+    if had and time.monotonic() - had[0] < TIFS_FOR:
+        return had[1]
     n = 0
     for _, dirs, names in os.walk(folder):
         dirs[:] = [d for d in dirs if not d.startswith(".")]
         n += sum(1 for f in names if f.lower().endswith((".tif", ".tiff")))
+    with _tifs_lock:
+        _tifs[folder] = (time.monotonic(), n)
     return n
 
 
@@ -185,6 +199,9 @@ def set_data(pid, folder):
     known[name] = "~" + folder[len(home):] if folder.startswith(home + "/") else folder
     SOURCES.parent.mkdir(parents=True, exist_ok=True)
     SOURCES.write_text(json.dumps(known, indent=2) + "\n")
+    # A folder just chosen is counted afresh.
+    with _tifs_lock:
+        _tifs.pop(folder, None)
     return data(pid)
 
 
@@ -210,7 +227,6 @@ def start(pid, step, ids, flags):
     if step == "preview" and "--no-open" not in flags:
         cmd.append("--no-open")
     shown = f"PORTAL_DIR={shown_dir(d)} python3 shared/tools/layer.py " + " ".join([step, *ids, *flags])
-    rid = f"{int(time.time() * 1000)}"
     run = {"lines": [], "done": None, "cmd": shown, "cond": threading.Condition(), "ask": None, "step": step, "ids": ids,
            "portal": str(d), "ended": None}
     with runs_lock:
@@ -221,6 +237,9 @@ def start(pid, step, ids, flags):
         # Runs over for ten minutes let go.
         for k in [k for k, r in runs.items() if r["ended"] and time.time() - r["ended"] > 600]:
             del runs[k]
+        # The time and a count: two runs begun in the same millisecond (two
+        # portals at once) still get ids of their own.
+        rid = f"{int(time.time() * 1000)}-{next(run_count)}"
         runs[rid] = run
 
     def go():

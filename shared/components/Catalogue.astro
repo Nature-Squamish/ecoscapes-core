@@ -73,18 +73,20 @@ const hero = portal && {
   const heroEl = document.querySelector<HTMLElement>('.cat-hero');
   if (heroEl && matchMedia('(min-width: 900px)').matches) {
     void (async () => {
-      const [maplibregl, { default: workerUrl }, { Protocol }, { studyStyle }, { addRelief, EXAGGERATION }] = await Promise.all([
+      const [maplibregl, { default: workerUrl }, { pmtilesAction, pmtilesProtocol }, { studyStyle }, { addRelief, EXAGGERATION }] = await Promise.all([
         import('maplibre-gl'),
         import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'),
-        import('pmtiles'),
+        import('../lib/pmtiles'),
         import('../lib/study-style'),
         import('../lib/terrain'),
         import('maplibre-gl/dist/maplibre-gl.css'),
       ]);
       const o = JSON.parse(heroEl.dataset.hero!);
       maplibregl.setWorkerUrl(workerUrl);
-      const protocol = new Protocol();
-      maplibregl.addProtocol('pmtiles', protocol.tile);
+      // The mended reader (shared/lib/pmtiles.ts): a header that failed to
+      // come is asked for again, not failed for the rest of the visit.
+      const protocol = pmtilesProtocol();
+      maplibregl.addProtocol('pmtiles', pmtilesAction(protocol));
       const abs = (p: string) => (/^https?:/.test(p) ? p : location.origin + p);
       const map = new maplibregl.Map({
         container: heroEl,
@@ -105,9 +107,15 @@ const hero = portal && {
       });
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
       let seen = true, frame = 0, last = 0;
+      // Turned at 30 frames a second, not 60: at two degrees a second the
+      // eye can't tell, and it's a whole 3D map drawn half as often, only
+      // to look nice behind a list.
       const turn = (t: number) => {
-        if (last) map.setBearing(map.getBearing() + ((t - last) / 1000) * 2.2);
-        last = t;
+        if (!last) last = t;
+        else if (t - last >= 30) {
+          map.setBearing(map.getBearing() + ((t - last) / 1000) * 2.2);
+          last = t;
+        }
         frame = requestAnimationFrame(turn);
       };
       const run = () => {
@@ -115,7 +123,8 @@ const hero = portal && {
         last = 0;
         if (!still && seen && !document.hidden) frame = requestAnimationFrame(turn);
       };
-      new IntersectionObserver(([x]) => ((seen = x.isIntersecting), run())).observe(heroEl);
+      // The newest entry: scrolling fast can bring in and out together.
+      new IntersectionObserver((es) => ((seen = es[es.length - 1].isIntersecting), run())).observe(heroEl);
       document.addEventListener('visibilitychange', run);
       map.once('idle', run);
     })();

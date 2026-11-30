@@ -3,7 +3,7 @@
 // faded, the area outlined -- and kept as a picture, sharp enough to print.
 import * as maplibregl from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { PMTiles, type Protocol } from 'pmtiles';
+import type { Protocol } from 'pmtiles';
 import { pmtilesAction, pmtilesProtocol } from '../../shared/lib/pmtiles';
 import { studyStyle } from '../../shared/lib/study-style';
 import { ownTable, valueProtocol } from '../../shared/lib/value-tiles';
@@ -18,18 +18,18 @@ const NAVY = [11, 69, 119], GREEN = [31, 92, 52];
 const PROTECTED = __PROTECTED_LAYER__;
 
 /** A layer drawn over another as lines only: protected areas hatched, as the
- *  poster has them, anything else edged. pmline://<file>#hatch|edge/z/x/y */
-function lineProtocol() {
-  const files = new Map<string, PMTiles>();
-  return async (params: { url: string }) => {
+ *  poster has them, anything else edged. pmline://<file>#hatch|edge/z/x/y
+ *  Its tiles read through the page's mended map-file reader, so a file whose
+ *  header failed to arrive once is asked for again next time (pmtiles.ts). */
+function lineProtocol(protocol: Protocol) {
+  return async (params: { url: string }, ac?: AbortController) => {
     const m = params.url.match(/^pmline:\/\/(.+?)#(hatch|edge)\/(\d+)\/(\d+)\/(\d+)$/);
     if (!m) throw new Error(`not a line layer: ${params.url}`);
     const [, file, how, z, x, y] = m;
-    let pm = files.get(file);
-    if (!pm) files.set(file, (pm = new PMTiles(file)));
-    const t = await pm.getZxy(+z, +x, +y);
-    if (!t?.data?.byteLength) return { data: null };
-    const v = await grey(new Blob([t.data], { type: 'image/webp' }));
+    const t = await protocol.tilev4({ url: `pmtiles://${file}/${z}/${x}/${y}`, type: 'arrayBuffer' } as Parameters<Protocol['tilev4']>[0], ac ?? new AbortController());
+    const data = t.data as ArrayBuffer | Uint8Array | null;
+    if (!data?.byteLength) return { data: null };
+    const v = await grey(new Blob([data as BlobPart], { type: 'image/webp' }));
     const S = Math.round(Math.sqrt(v.length)), px = new Uint8ClampedArray(S * S * 4);
     const [r, g, b] = how === 'hatch' ? NAVY : GREEN;
     for (let j = 0; j < S; j++)
@@ -63,13 +63,21 @@ function maskOf(area: Shape): LngLat[][] {
   return [wind(world) > 0 ? [...world].reverse() : world, ...holes];
 }
 
-/** MapLibre's worker and the map files' protocol, once for every map here. */
+/** MapLibre's worker and the map files' protocols, once for every map here.
+ *  Made once for the page, not once for each set of maps: the layer painter
+ *  (valueProtocol) starts two workers of its own, each keeping up to 64 MB of
+ *  tiles, and was started afresh -- and never stopped -- every time the
+ *  report drew its maps. Its colour tables are kept here with it, one a
+ *  layer, so a layer drawn again is sent nothing new. */
 let protocol: Protocol | undefined;
+const tables = new Map<string, Uint8ClampedArray>();
 function setUp() {
   if (protocol) return protocol;
   maplibregl.setWorkerUrl(workerUrl);
   protocol = pmtilesProtocol();
   maplibregl.addProtocol('pmtiles', pmtilesAction(protocol));
+  maplibregl.addProtocol('pmvalue', valueProtocol(protocol, (key) => tables.get(key)) as unknown as maplibregl.AddProtocolAction);
+  maplibregl.addProtocol('pmline', lineProtocol(protocol) as unknown as maplibregl.AddProtocolAction);
   return protocol;
 }
 
@@ -149,10 +157,7 @@ const LOCATOR = { w: 900, h: 1050 };
 const PAGE = { w: 900, h: 900 };
 export async function snapshots(asks: MapAsk[], o: ShotOpts, put: (k: number, url: string, callout?: Callout) => void) {
   if (!asks.length) return;
-  const protocol = setUp();
-  const tables = new Map<string, Uint8ClampedArray>();
-  maplibregl.addProtocol('pmvalue', valueProtocol(protocol, (key) => tables.get(key)) as unknown as maplibregl.AddProtocolAction);
-  maplibregl.addProtocol('pmline', lineProtocol() as unknown as maplibregl.AddProtocolAction);
+  setUp();
   const valueUrl = (l: ReportLayer) => {
     const key = `${abs(l.src)}#own`;
     if (!tables.has(key)) tables.set(key, ownTable(l));

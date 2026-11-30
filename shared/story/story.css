@@ -1259,6 +1259,8 @@ body:is(.story-preview, .story-page) :is(.wp-nav, .hero, .connect) { display: no
 .story-top img { display: block; width: 150px; height: auto; }
 .story-top .story-name { padding-left: 18px; border-left: 1px solid rgba(255, 255, 255, 0.3); font: 700 13px/1.2 var(--brand-font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink); }
 @media (max-width: 760px) { .story-top .story-name { display: none; } }
+/* The menu of EcoScapes' parts (shared/components/SiteMenu.astro), at its far end. */
+.story-top .story-menu { margin-left: auto; }
 /* Director mode's controls are in the director's panel, not over the map. */
 body.story-preview .map .director { display: none !important; }
 /* Tidy, in the director: the reader's overview, What's here and Help put
@@ -1346,9 +1348,12 @@ body.present-idle, body.present-idle * { cursor: none !important; }
 .phone-note, .phone-deck { display: none; }
 @media (max-width: 760px), (pointer: coarse) and (max-height: 500px) {
   :is(.phone-note, .phone-deck) ~ :not(script, style, link) { display: none !important; }
-  /* Home: its story as filmed for phones, a card to a screen, under the header. */
-  .phone-deck { display: flex; margin-top: var(--nav-h, 0px); height: calc(100dvh - var(--nav-h, 0px)); }
-  .phone-deck > .panel { height: calc(100dvh - var(--nav-h, 0px)); }
+  /* Home: its story as filmed for phones, a card to a screen, the whole
+     screen high so the films and photos show through the header's see-through
+     bar. What sits at a screen's top is set down by --safe-t, which here
+     counts the bar too. */
+  .phone-deck { display: flex; height: 100dvh; --safe-t: calc(env(safe-area-inset-top, 0px) + var(--nav-h, 0px)); }
+  .phone-deck > .panel { height: 100dvh; }
   /* Its opening, before the cards: Welcome over the hero film, then a screen
      for each big idea over the turning backdrop (portal/HomePage.astro). */
   .ph-open { background: #000; color: #fff; font-family: var(--brand-font); }
@@ -1356,13 +1361,22 @@ body.present-idle, body.present-idle * { cursor: none !important; }
   /* The film the opening's words slide over: held where it is under the deck
      (the first thing in it, so every screen paints over it), the screens
      over it see-through. The story's cards are solid and cover it. */
-  .ph-shared { position: fixed; inset: var(--nav-h, 0px) 0 auto; height: calc(100dvh - var(--nav-h, 0px)); z-index: 0; pointer-events: none; }
+  .ph-shared { position: fixed; inset: 0 0 auto; height: 100dvh; z-index: 0; pointer-events: none; }
   .ph-open.ph-over { background: transparent; }
   .phone-deck { background: #000; }
   /* The film's still behind it until it plays (the poster alone waits on
      the video element). */
   .ph-shared { background: #000 var(--ph-still, none) center / cover; }
   .ph-open .panel-stage::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.45) 45%, rgba(0, 0, 0, 0.1) 75%); pointer-events: none; }
+  /* Over the shared film, its shade is the film's own, not each screen's:
+     a screen sliding in is painted a moment after it arrives, and the film
+     behind it showed bright until its shade did. The same shade as a mask,
+     over the deck's black: as dark at each height as the screens' was. */
+  .ph-open.ph-over .panel-stage::after { content: none; }
+  .ph-shared {
+    -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.18) 0%, rgba(0, 0, 0, 0.55) 45%, rgba(0, 0, 0, 0.9) 75%);
+    mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.18) 0%, rgba(0, 0, 0, 0.55) 45%, rgba(0, 0, 0, 0.9) 75%);
+  }
   .ph-words { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; box-sizing: border-box; max-height: 78%; overflow-y: auto; padding: 24px 22px calc(5.2rem + var(--foot, 0px) + var(--ver-h, 0px)); }
   .ph-welcome .ph-words { text-align: center; }
   .ph-welcome h1 { margin: 0 0 12px; font-size: 40px; font-weight: 800; line-height: 1.1; }

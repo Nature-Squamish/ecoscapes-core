@@ -27,6 +27,19 @@ export const download = (name: string, href: string) => {
   if (href.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(href), 60000);
 };
 
+/** A canvas to the visitor's downloads, made into a file off the main
+ *  thread (toBlob) rather than as a data address: a large map's PNG as text
+ *  was a long freeze and a string a third bigger than the file. Resolves
+ *  once the file is made, so the canvas can be emptied after. */
+export const downloadCanvas = (name: string, canvas: HTMLCanvasElement, type = 'image/png', quality?: number) =>
+  new Promise<void>((done, fail) =>
+    canvas.toBlob(
+      (b) => (b ? (download(name, URL.createObjectURL(b)), done()) : fail(new Error('The picture could not be made.'))),
+      type,
+      quality,
+    ),
+  );
+
 /** Today, for a saved file's name and its credits line: 2026-10-05. */
 export const stamp = () => new Date().toISOString().slice(0, 10);
 

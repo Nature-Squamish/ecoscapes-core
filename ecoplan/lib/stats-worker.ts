@@ -67,7 +67,11 @@ export type Tally = {
    *  or more), some, and none of the weight variations. Empty unless asked. */
   steady: number[];
 };
-export type StatsResponse = { seq: number; kind: Kind; tally: Tally; ms: number } | { seq: number; kind: Kind; loading: true };
+export type StatsResponse =
+  | { seq: number; kind: Kind; tally: Tally; ms: number }
+  | { seq: number; kind: Kind; loading: true }
+  /** Can't be counted in this browser: a sample didn't read back as built. */
+  | { seq: number; kind: Kind; failed: 'check' };
 
 const BINS = 20;
 /** Hotspots are found in blocks of this many samples a side (~3 km), and
@@ -82,7 +86,10 @@ const samples = new Map<string, Promise<Uint8Array>>();
  *  the page says when it warms them. */
 const checks = new Map<string, number>();
 
+/** Samples that didn't read back as built in this browser. */
+const badRead = new Set<string>();
 function load(src: string) {
+  if (badRead.has(src)) return Promise.reject(new Error(`${src}: values don't read back as built`));
   let p = samples.get(src);
   if (!p) {
     p = (async () => {
@@ -94,6 +101,9 @@ function load(src: string) {
       // Not the bytes that were built (grey.ts readsAsBuilt): not counted from.
       if (!readsAsBuilt(out, checks.get(src))) {
         console.error(`${src}: its values don't read back as they were built; not counted`);
+        // Kept as failed for the visit: the same browser reads it the same
+        // way, so fetching and decoding it again every few seconds is waste.
+        badRead.add(src);
         throw new Error(`${src}: values don't read back as built`);
       }
       return out;
@@ -161,6 +171,11 @@ async function run() {
     try {
       arrays = await Promise.all(req.layers.map((l) => load(l.src)));
     } catch {
+      // One that read wrongly won't read right next time: said so, not tried again.
+      if (req.layers.some((l) => badRead.has(l.src))) {
+        postMessage({ seq: req.seq, kind: req.kind, failed: 'check' } satisfies StatsResponse);
+        continue;
+      }
       // A sample would not load. Not counted, but the loop carries on: a throw
       // here would leave `busy` set and no count would ever run again. Tried
       // again in a while, unless a newer request has come in meanwhile, so the

@@ -175,7 +175,10 @@ const tourDone = () => {
  *  after, the reader's first map; from the map in use, they come off again,
  *  the reader's own map as they left it. */
 const startTour = (keep = false) => {
-  if (document.querySelector('.help-tour')) return;
+  // Not where the tour can't run (a phone, a small window): startHelp would
+  // refuse it, but only after the demo's layers were already put on, and
+  // with the tour never done they'd come on again every visit.
+  if (!helpFits() || document.querySelector('.help-tour')) return;
   const demo = config.tourAt ? new URL(config.tourAt, location.href) : null;
   const ids = (demo ? new URLSearchParams(demo.hash.slice(1)).get('layers') ?? '' : '').split(',').filter((id) => state.has(id) && !state.get(id)!.on);
   if (search.isOpen()) search.close();
@@ -193,7 +196,7 @@ document.querySelector('#explore .ex-tour')?.addEventListener('click', () => sta
 // A first visit's tour: once the person is on the map itself -- the
 // landing's search put away, and the browser's question about their
 // location answered (or eight seconds gone by).
-if (!resumeHelp('map', tourSetup, tourDone) && !helpSeen('map') && !new URLSearchParams(location.search).has('render')) {
+if (helpFits() && !resumeHelp('map', tourSetup, tourDone) && !helpSeen('map') && !new URLSearchParams(location.search).has('render')) {
   let since = 0;
   const wait = setInterval(async () => {
     if (document.getElementById('land-dim')?.dataset.level || document.querySelector('.help-tour')) return void (since = 0);

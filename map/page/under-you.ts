@@ -87,7 +87,8 @@ const pixel = async (layer: Layer, [lng, lat]: LngLat) => {
   if (!pm) {
     // The map's own reader of that year's file, if it has one (it has read
     // its header and directories already); else a new one, shared with it.
-    const url = abs(now!.series.src.replace('{year}', String(year)));
+    // The year's file, or the layer's own (its reader dropped after a failure).
+    const url = abs(year ? now!.series.src.replace('{year}', String(year)) : layer.src);
     pm = protocol.get(url) ?? new PMTiles(url);
     if (!protocol.get(url)) protocol.add(pm);
     archives.set(id, pm);
@@ -96,6 +97,11 @@ const pixel = async (layer: Layer, [lng, lat]: LngLat) => {
   // A header that failed to come: this reader forgotten, so the next tap asks afresh.
   const h = await reader.getHeader().catch((err) => {
     if (archives.get(id) === reader) archives.delete(id);
+    // And from the map's protocol too, or the same failed reader would be
+    // handed back next time (this header was asked for directly, so the
+    // mended protocol in shared/lib/pmtiles.ts never saw it fail).
+    const src = (reader.source as { getKey?: () => string }).getKey?.();
+    if (src && protocol.get(src) === reader) protocol.tiles.delete(src);
     throw err;
   });
   if (lng < h.minLon || lng > h.maxLon || lat < h.minLat || lat > h.maxLat) return null;

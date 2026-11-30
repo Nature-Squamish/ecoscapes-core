@@ -225,7 +225,7 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
   .r-loader-msg { margin: 0; font-size: 15px; font-weight: 600; color: var(--brand-panel); transition: opacity 0.25s, transform 0.25s; }
   .r-loader-msg.out { opacity: 0; transform: translateY(4px); }
   .r-loader-sub { margin: 0; min-height: 1.4em; font-size: 12px; color: #778; }
-  .r-busy { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(3px); }
+  .r-busy { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(255, 255, 255, 0.92);}
   .r-busy[hidden] { display: none; }
   @media (prefers-reduced-motion: reduce) { .r-pixels i { animation: none; opacity: 0.7; transform: none; } .r-loader-msg { transition: none; } }
   .r-page h1 { margin: 18px 0 2px; font-size: 26px; line-height: 1.2; font-weight: 700; color: var(--brand-panel); }

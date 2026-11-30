@@ -84,7 +84,31 @@ export async function canFilm() {
 
 export async function film(o: FilmOpts): Promise<Film> {
   const mb = await import('mediabunny');
+  const { Zip, ZipDeflate, ZipPassThrough } = await import('fflate');
   const { hevc } = await canFilm();
+  // The zip made as the cards are filmed: each card's files put in as soon
+  // as they're made and let go, the zip's bytes kept as they come, a piece
+  // at a time (as Blobs, which the browser can keep out of the page's
+  // memory). Not every file kept to the end and zipped then, which held the
+  // whole film two or three times over (some 260 MB for Home).
+  const dir = `${o.story}/phone/`;
+  const parts: Blob[] = [];
+  let bytes = 0, zipFailed: Error | null = null, zipDone = false;
+  let zipped: () => void = () => {};
+  const finished = new Promise<void>((r) => (zipped = r));
+  const zip = new Zip((err, chunk, final) => {
+    if (err) return void ((zipFailed = err), zipped());
+    parts.push(new Blob([chunk as BlobPart]));
+    bytes += chunk.byteLength;
+    if (final) ((zipDone = true), zipped());
+  });
+  /** A file into the zip. Videos are packed already: stored, not squeezed again. */
+  const put = (name: string, data: Uint8Array) => {
+    const f = name.endsWith('.json') ? new ZipDeflate(dir + name, { level: 6 }) : new ZipPassThrough(dir + name);
+    zip.add(f);
+    f.push(data, true);
+    if (zipFailed) throw zipFailed;
+  };
   const frame = document.createElement('iframe');
   frame.className = 'film-frame';
   frame.title = 'The story being filmed for phones';
@@ -232,7 +256,6 @@ export async function film(o: FilmOpts): Promise<Film> {
     const manifest: Manifest = { story: o.story, steps: { ...(o.had?.steps ?? {}) } };
     // Cards no longer in the story aren't kept.
     for (const id of Object.keys(manifest.steps)) if (!steps.some((s) => s.id === id)) delete manifest.steps[id];
-    const files: Record<string, Uint8Array> = {};
     let made = 0, kept = 0;
     // The time left: each card still to film guessed at in seconds of film (a
     // flight of about three, a turn of TURN_SECONDS; years can't be known
@@ -275,22 +298,22 @@ export async function film(o: FilmOpts): Promise<Film> {
       const sizes = (f: Record<string, Uint8Array>) => Object.fromEntries(Object.entries(f).map(([n, b]) => [n, b.byteLength]));
       const entry: Entry = { key, i, kind: step.kind, arrive: { duration: +arrived.seconds.toFixed(3), years: yearsSeen, sizes: sizes(arrived.files) } };
       if (held && holding.seconds > 0) entry.hold = { duration: +holding.seconds.toFixed(3), loop: held.loop, ...(held.years ? { years: held.years } : {}), sizes: sizes(holding.files) };
-      Object.assign(files, arrived.files, holding.files);
-      if (poster) files[`${step.id}.poster.jpg`] = new Uint8Array(await poster.arrayBuffer());
+      for (const [n, b] of Object.entries({ ...arrived.files, ...holding.files })) put(n, b);
+      if (poster) put(`${step.id}.poster.jpg`, new Uint8Array(await poster.arrayBuffer()));
       manifest.steps[step.id] = entry;
       made++;
       spent += performance.now() - began;
       guessedDone += guess(step);
     }
-    files['clips.json'] = new TextEncoder().encode(JSON.stringify(manifest, null, 2) + '\n');
-    const dir = `${o.story}/phone/`;
-    const { zip } = await import('fflate');
-    const packed = await new Promise<Uint8Array>((ok, no) =>
-      // Videos are packed already: stored, not squeezed again.
-      zip(Object.fromEntries(Object.entries(files).map(([n, b]) => [dir + n, [b, { level: n.endsWith('.json') ? 6 : 0 }]])), (e, d) => (e ? no(e) : ok(d))),
-    );
-    return { zip: new Blob([packed as BlobPart], { type: 'application/zip' }), file: `${o.story}-phone.zip`, made, kept, hevc, bytes: packed.byteLength };
+    // clips.json last, as the script writes it.
+    put('clips.json', new TextEncoder().encode(JSON.stringify(manifest, null, 2) + '\n'));
+    zip.end();
+    await finished;
+    if (zipFailed) throw zipFailed;
+    return { zip: new Blob(parts, { type: 'application/zip' }), file: `${o.story}-phone.zip`, made, kept, hevc, bytes };
   } finally {
+    // Stopped part-way (cancelled, or a card that failed): the zip let go.
+    if (!zipDone) zip.terminate();
     frame.src = 'about:blank';
     frame.remove();
   }

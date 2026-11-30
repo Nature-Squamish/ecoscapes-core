@@ -362,5 +362,21 @@ export function panoStage({ map, el, mix, exaggeration, reduce }: Opts) {
     panel.update();
   }
 
-  return { enter, leave, prepare, active: () => !!spot, showing: (p: PanoSpot) => spot === p, OUT };
+  /** The viewer let go -- its GL context, its photo on the GPU (tens of MB)
+   *  and its own drawing loop, which runs every frame while it lives --
+   *  when no panorama is near. Made again from nothing the next time one
+   *  is. In the queue, so it never pulls a viewer from under one loading. */
+  function destroy() {
+    queue = queue.then(() => {
+      if (spot || !viewer) return;
+      try {
+        viewer.destroy();
+      } catch {}
+      viewer = null;
+      making = null;
+      loaded = '';
+      el.hidden = true;
+    });
+  }
+  return { enter, leave, prepare, destroy, active: () => !!spot, showing: (p: PanoSpot) => spot === p, OUT };
 }

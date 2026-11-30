@@ -103,15 +103,10 @@ const privacy = photos?.privacy ?? [
     </div>
 
 
-    <!-- The page's controls, in a column in the far corner as on the time
-         series: back, then on. The bottom one is whichever the page is asking
-         for -- carry on without a photograph, or send the one taken. -->
+    <!-- The page's controls, in a column in the far corner: on, then back.
+         The top one is whichever the page is asking for -- carry on without
+         a photograph, or send the one taken. -->
     <div class="cap-side" data-no-tap>
-      {prev && (
-        <a class="step" href={prev} aria-label="Previous section">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-        </a>
-      )}
       {next && (
         <a class="step" id="cap-skip" href={next} aria-label="Carry on without a photograph">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
@@ -122,6 +117,11 @@ const privacy = photos?.privacy ?? [
           <path d="M12 19V5m0 0l-6 6m6-6l6 6" />
         </svg>
       </button>
+      {prev && (
+        <a class="step" href={prev} aria-label="Previous section">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+        </a>
+      )}
     </div>
 
     <!-- Before the first photo is sent from this phone: what happens to it.
@@ -208,6 +208,8 @@ const privacy = photos?.privacy ?? [
   .cap-prompt { margin: 0; font-size: 0.9rem; color: var(--ink-dim); line-height: 1.5; }
   /* The shutter: a ring round a filled disc, in the accent, like the button
      on a camera -- read as "take a picture" before the icon is. */
+  /* Put away while a photo is checked: a second one picked then would race it. */
+  .cap-go[data-busy] { opacity: 0.35; pointer-events: none; }
   .cap-go {
     width: 76px;
     height: 76px;
@@ -373,8 +375,6 @@ const privacy = photos?.privacy ?? [
     border-radius: 16px;
     background: rgba(8, 13, 11, 0.86);
     border: 1px solid rgba(255, 255, 255, 0.16);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
@@ -411,6 +411,7 @@ const privacy = photos?.privacy ?? [
 </style>
 
 <script>
+  import type { Prepared } from '../lib/photo-prep';
   const section = document.getElementById('add');
   if (section) {
     const input = document.getElementById('cap-input') as HTMLInputElement;
@@ -426,6 +427,11 @@ const privacy = photos?.privacy ?? [
     const shareTo = section.dataset.shareTo!;
     let file: File | null = null;
     let url: string | null = null;
+    /** The photo made ready, and the name it's sent under: kept for a "Try
+     *  again", so a retry sends the same thing under the same name (the site
+     *  then knows if the first one did arrive) rather than making it again. */
+    let ready: Prepared | null = null;
+    let sendId: string | null = null;
 
     // ---- The prompt ------------------------------------------------------
     // Asking "add a message" gets you nothing; asking something in particular
@@ -516,6 +522,8 @@ const privacy = photos?.privacy ?? [
     const reset = () => {
       if (url) URL.revokeObjectURL(url);
       url = null; file = null; input.value = ''; checked = null;
+      ready = null; sendId = null;
+      pick += 1; // a check still running is for a photo no longer wanted
       result.hidden = true; empty.hidden = false;
       actions.hidden = true;
       send.hidden = true;
@@ -532,29 +540,54 @@ const privacy = photos?.privacy ?? [
     const refused = document.getElementById('cap-refused')!;
     const postAt = JSON.parse(section.dataset.at || 'null') as [number, number] | null;
     const radius = Number(section.dataset.radius) || 300;
-    let checked: { away: number; age: number } | null = null;
+    let checked: { away: number; taken: number } | null = null;
     const refuse = (why: string) => {
       refused.textContent = why;
       refused.hidden = !why;
     };
+    const go = document.getElementById('cap-go')!;
+    /** Each pick of a photo is a run; only the latest one may finish. */
+    let pick = 0;
+    const busy = (on: boolean) => {
+      // No second photo while one is being checked: the camera is put away.
+      input.disabled = on;
+      go.toggleAttribute('data-busy', on);
+    };
 
     input.addEventListener('change', async () => {
-      file = input.files?.[0] ?? null;
-      if (!file) return;
+      const mine = ++pick;
+      const picked = input.files?.[0] ?? null;
+      if (!picked) return;
       refuse('');
+      let seen: { away: number; taken: number } | null = null;
       if (section.dataset.photos && postAt) {
         refuse('Checking it was taken here…');
-        const { checkPhoto } = await import('../lib/photo-checks');
-        const c = await checkPhoto(file, postAt, radius, import.meta.env.DEV);
-        if (!c.ok) {
-          refuse(c.why);
-          file = null;
-          input.value = '';
+        busy(true);
+        try {
+          const { checkPhoto } = await import('../lib/photo-checks');
+          const c = await checkPhoto(picked, postAt, radius, import.meta.env.DEV);
+          if (mine !== pick) return;
+          if (!c.ok) {
+            refuse(c.why);
+            input.value = '';
+            return;
+          }
+          seen = { away: c.away, taken: c.taken };
+        } catch {
+          // Most likely the site was updated while this page was open, and
+          // the piece that checks is no longer there to load.
+          if (mine === pick) { refuse("Something didn't load. Reload the page and try again."); input.value = ''; }
           return;
+        } finally {
+          busy(false);
         }
         refuse('');
-        checked = { away: c.away, age: c.age };
       }
+      if (url) URL.revokeObjectURL(url);
+      file = picked;
+      checked = seen;
+      ready = null;
+      sendId = null;
       url = URL.createObjectURL(file);
       preview.src = url;
       empty.hidden = true; result.hidden = false;
@@ -636,20 +669,41 @@ const privacy = photos?.privacy ?? [
       barFill.style.transition = 'none';
       barFill.style.width = '0%';
       uploadSaid.textContent = 'Getting it ready…';
+      let prep: typeof import('../lib/photo-prep');
       try {
-        const { preparePhoto, sendPhoto } = await import('../lib/photo-prep');
-        const ready = await preparePhoto(file!);
+        prep = await import('../lib/photo-prep');
+      } catch {
+        upload.setAttribute('data-failed', '');
+        uploadSaid.textContent = "It didn't send. Something didn't load, so reload the page and try again.";
+        return false;
+      }
+      try {
+        if (!ready) {
+          // The full-size preview let go first: on a phone, holding it as
+          // well as the copy being made can be more than the tab is allowed.
+          // It comes back as the smaller copy, the one that's sent.
+          preview.removeAttribute('src');
+          if (url) URL.revokeObjectURL(url);
+          url = null;
+          ready = await prep.preparePhoto(file!);
+          url = URL.createObjectURL(ready.photo);
+          preview.src = url;
+        }
+        sendId ??= prep.uploadId();
         bar(0.08);
         uploadSaid.textContent = `Sending to ${shareTo}…`;
-        const sent = await sendPhoto(`${endpoint}up/${post}`, ready, said, checked ?? { away: 0, age: 0 }, (f) => bar(0.08 + f * 0.9));
+        const sent = await prep.sendPhoto(`${endpoint}up/${post}`, ready, said, checked ?? { away: 0, taken: Date.now() }, sendId, (f) => bar(0.08 + f * 0.9));
         bar(1);
         upload.setAttribute('data-done', '');
         uploadSaid.textContent = sent.live ? 'Sent. Thank you.' : 'Sent. Thank you. It will show once it has been checked.';
-        // The Gallery has it at once, on this phone (Closing.astro).
-        document.dispatchEvent(new CustomEvent('photo:sent', { detail: { url: URL.createObjectURL(ready.photo), caption: said, live: sent.live } }));
+        // The Gallery has it at once, on this phone (PhotoViewer.astro), in
+        // an address of its own that the Gallery lets go when it's done.
+        document.dispatchEvent(new CustomEvent('photo:sent', { detail: { url: URL.createObjectURL(ready.photo), caption: said, live: sent.live, id: sent.id } }));
         await wait(sent.live ? 1100 : 2200);
         return true;
       } catch (e) {
+        // Failed while being made ready: the photo back on screen as it was.
+        if (!url && file) { url = URL.createObjectURL(file); preview.src = url; }
         upload.setAttribute('data-failed', '');
         uploadSaid.textContent = `It didn't send. ${(e as Error).message || ''} Check your signal and try again.`.replace(/\s+/g, ' ');
         return false;

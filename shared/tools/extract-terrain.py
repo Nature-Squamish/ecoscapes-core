@@ -14,26 +14,57 @@ smoothly. Zoom 12 would be about 220 MB.
 
   shared/tools/extract-terrain.py
 
+The box is the portal's (PORTAL_DIR, as every tool); --bbox W,S,E,N for another.
+
 Needs the pmtiles CLI (brew install pmtiles).
 """
 import argparse, os, subprocess
 
-BBOX = "-124.99,48.74,-121.13,51.46"
+from portal import PORTAL, settings
+
+# The fade margin round the study area, as the basemap's (extract-basemap.py).
+MARGIN = (0.3, 0.2)
 OUT = "public/tiles"
+
+
+def study_bbox():
+    """The box to cut: portal.md's `limit` (the portal PORTAL_DIR names) and
+    the margin round it, as W,S,E,N. Nature Squamish's comes to
+    -124.99,48.74,-121.13,51.46."""
+    limit = settings(PORTAL).get("limit")
+    if not limit:
+        raise SystemExit(f"{PORTAL / 'portal.md'} has no limit: [[w, s], [e, n]] to cut to (or give --bbox)")
+    (w, s), (e, n) = limit
+    dx, dy = MARGIN
+    return ",".join(f"{round(x, 4):g}" for x in (w - dx, s - dy, e + dx, n + dy))
+
+
+def extract(src, out, bbox, maxzoom):
+    """pmtiles extract into a file beside `out`, then put in its place: a run
+    stopped part way leaves the old file whole, not half of a new one."""
+    stem, ext = os.path.splitext(out)
+    part = f"{stem}.part{ext}"
+    try:
+        subprocess.run(["pmtiles", "extract", src, part, f"--bbox={bbox}", f"--maxzoom={maxzoom}"], check=True)
+    except BaseException:
+        if os.path.exists(part):
+            os.remove(part)
+        raise
+    os.replace(part, out)
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--bbox", default=BBOX)
+    ap.add_argument("--bbox", help="W,S,E,N to cut to (default: portal.md's limit and the margin round it)")
     ap.add_argument("--maxzoom", type=int, default=11)
     ap.add_argument("--out-file", default="terrain.pmtiles")
     a = ap.parse_args()
 
     os.makedirs(OUT, exist_ok=True)
     out = os.path.join(OUT, a.out_file)
-    subprocess.run(["pmtiles", "extract", "https://download.mapterhorn.com/planet.pmtiles", out,
-                    f"--bbox={a.bbox}", f"--maxzoom={a.maxzoom}"], check=True)
-    print(f"terrain: {os.path.getsize(out) / 1e6:.0f} MB")
+    bbox = a.bbox or study_bbox()
+    extract("https://download.mapterhorn.com/planet.pmtiles", out, bbox, a.maxzoom)
+    print(f"terrain: {bbox}, {os.path.getsize(out) / 1e6:.0f} MB")
 
 
 if __name__ == "__main__":

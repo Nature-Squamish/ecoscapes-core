@@ -6,7 +6,7 @@
 import * as maplibregl from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { PMTiles } from 'pmtiles';
-import { pmtilesAction, pmtilesProtocol } from '../shared/lib/pmtiles';
+import { forgetReader, pmtilesAction, pmtilesProtocol, readerFor } from '../shared/lib/pmtiles';
 import { BASEMAPS, setStudyBase, studyStyle, type Basemap } from '../shared/lib/study-style';
 import { addRelief, EXAGGERATION } from '../shared/lib/terrain';
 import { panoStage, type PanoSpot } from '../shared/story/pano';
@@ -100,7 +100,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 /** To a part of the story, by its concept: the map follows as it scrolls by. */
 const goTo = (node: string) => {
   closeOverlay();
-  document.getElementById(cfg.anchorOf[node] ?? '')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+  glideTo(document.getElementById(cfg.anchorOf[node] ?? ''));
 };
 
 // ---- The graphs ------------------------------------------------------------------
@@ -125,6 +125,7 @@ function openOverlay(node: string | null) {
   document.body.classList.add('overlay-open');
   big.run(true);
   big.choose(node);
+  seenChanged();
   document.getElementById('overlay-x')!.focus();
 }
 function closeOverlay() {
@@ -132,6 +133,7 @@ function closeOverlay() {
   overlay.hidden = true;
   document.body.classList.remove('overlay-open');
   big.run(false);
+  seenChanged();
   opener?.focus({ preventScroll: true });
 }
 document.getElementById('overlay-x')!.addEventListener('click', closeOverlay);
@@ -277,7 +279,14 @@ function drawSeen() {
   mmFrame = 0;
   // Not while the map has no size (shut down, or not laid out yet): the cone would be NaN.
   if (!mm || !map.getCanvas().clientHeight) return;
-  mm.jumpTo({ center: mmCamera ? eyeAt().toLngLat() : map.getCenter(), zoom: mmZoom });
+  // The overview moved only when it shows and its middle really moves: a
+  // jumpTo redraws it, a second map, even to where it already is -- every
+  // frame of a part card's slow turn, where only the bearing (the cone,
+  // below) changes, and where the overview is put away anyway.
+  const hidden = !mapSeen() || document.body.classList.contains('on-part');
+  const at = mmCamera ? eyeAt().toLngLat() : map.getCenter();
+  const off = mm.project(at), mid = { x: mmSize.w / 2, y: mmSize.h / 2 };
+  if (!hidden && (mm.getZoom() !== mmZoom || Math.hypot(off.x - mid.x, off.y - mid.y) > 0.3)) mm.jumpTo({ center: at, zoom: mmZoom });
   const c = map.getCanvas(), R = 38;
   const half = Math.atan((Math.tan((map.getVerticalFieldOfView() * Math.PI) / 360) * c.clientWidth) / c.clientHeight);
   const x = (R * Math.sin(half)).toFixed(1), y = (-R * Math.cos(half)).toFixed(1);
@@ -469,14 +478,21 @@ function fadeTo(m: maplibregl.Map) {
   if (reduce || m.isMoving()) return dress(m);
   const canvas = m.getCanvas();
   m.once('render', () => {
-    const was = new Image();
+    // Copied as it stands, GPU to GPU, rather than made into a PNG: that
+    // froze the page for a few hundred ms at a big screen's size.
+    const was = document.createElement('canvas');
     was.className = 'base-fade';
-    was.src = canvas.toDataURL();
+    was.width = canvas.width;
+    was.height = canvas.height;
+    was.getContext('2d')?.drawImage(canvas, 0, 0);
     canvas.after(was);
     dress(m);
     m.once('idle', () => {
       requestAnimationFrame(() => was.classList.add('gone'));
-      setTimeout(() => was.remove(), 900);
+      setTimeout(() => {
+        was.remove();
+        was.width = was.height = 0;
+      }, 900);
     });
   });
   m.triggerRepaint();
@@ -755,15 +771,42 @@ let orbit = 0;
  *  turning: the next card with the same view (and turning too) carries on
  *  the turn rather than swinging back to its starting bearing. */
 let spinning = '';
-const stopSpin = () => { clearTimeout(orbit); spinning = ''; };
+const stopSpin = () => { clearTimeout(orbit); spinning = ''; spinDir = 0; };
+/** Which way the camera is turning round, 0 for not: kept while the map is
+ *  out of sight, to turn on from there when it's back. */
+let spinDir: 0 | 1 | -1 = 0;
 const spinKey = (s: Omit<View, 'map'>, turning: boolean) => JSON.stringify([s.at ?? null, s.pitch ?? 0, s.bearing ?? 0, turning, s.orbitDir ?? 1]);
 /** Round slowly: clockwise (the bearing growing), or anticlockwise (dir -1, orbit: true a). */
 const spin = (dir: 1 | -1 = 1) => {
   if (reduce || (northLocked && !directing)) return;
   clearTimeout(orbit); // only ever one turn going
+  spinDir = dir;
+  // Out of sight (scrolled up to the top, the graph over it, another tab):
+  // held, not turned, so the map isn't drawn 60 times a second for nobody.
+  if (!mapSeen()) return;
   map.easeTo({ bearing: map.getBearing() + 30 * dir, duration: 30000, easing: (t) => t });
   orbit = window.setTimeout(() => spin(dir), 30000);
 };
+/** Whether the story's map can be seen: the story on screen, the graph's
+ *  overlay not over it, the tab showing. */
+const mapSeen = () => document.body.classList.contains('in-story') && !document.body.classList.contains('overlay-open') && !document.hidden;
+let yearsHeld = false;
+/** The map gone out of sight, or back: its turn and its years held, then
+ *  carried on from where they were. */
+function seenChanged() {
+  if (!mapSeen()) {
+    if (spinDir) (clearTimeout(orbit), map.stop());
+    if (yearsPlaying && yearList.length > 1) (clearTimeout(yearTimer), (afterShown = null), (yearsHeld = true));
+    return;
+  }
+  if (spinDir && !map.isMoving()) spin(spinDir);
+  redrawSeen();
+  if (yearsHeld) {
+    yearsHeld = false;
+    if (yearsPlaying && yearList.length > 1) toYear((yearList.indexOf(yearNow ?? yearList[0]) + 1) % yearList.length);
+  }
+}
+document.addEventListener('visibilitychange', seenChanged);
 /** The whole region filling the screen: zoomed until the study area covers
  *  it edge to edge rather than sitting small in the middle, a little closer
  *  still so its edge stays off screen; centred in what the words leave clear.
@@ -784,6 +827,7 @@ function cover(pad: { top: number; bottom: number; left: number; right: number }
 let resume = previewing ? readResume() : null;
 /** A card that's a panorama: the map flies to where it was taken and fades
  *  into it (shared/story/pano.ts); any other card, off a panorama first. */
+let panoDrop = 0;
 const pano = panoStage({ map, el: document.getElementById('pano-stage')!, mix: document.getElementById('pano-mix')!, exaggeration: EXAGGERATION, reduce });
 const fly = (i: number) => {
   const p = cfg.steps[i]?.pano, spot = p && cfg.panos?.[p.id];
@@ -939,9 +983,17 @@ let probeAt: LngLat | null = null, probeAsk = 0;
 const probeFiles = new Map<string, PMTiles>();
 /** The byte a layer's file holds at a place (0: nothing there). */
 async function byteAt(src: string, [lng, lat]: LngLat) {
+  // The map's own reader of the file, where it has one: its header and
+  // directories (and the tiles' fetches) shared rather than made again.
   let pm = probeFiles.get(src);
-  if (!pm) probeFiles.set(src, (pm = new PMTiles(abs(src))));
-  const h = await pm.getHeader();
+  if (!pm) probeFiles.set(src, (pm = readerFor(protocol, abs(src))));
+  const reader = pm;
+  const h = await reader.getHeader().catch((err) => {
+    // A header that didn't come: asked for afresh next time.
+    if (probeFiles.get(src) === reader) probeFiles.delete(src);
+    forgetReader(protocol, reader);
+    throw err;
+  });
   if (lng < h.minLon || lng > h.maxLon || lat < h.minLat || lat > h.maxLat) return 0;
   const n = 2 ** h.maxZoom, fx = ((lng + 180) / 360) * n, fy = ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n;
   const x = Math.floor(fx), y = Math.floor(fy);
@@ -1073,7 +1125,9 @@ function fitCards() {
   const hs = cards.map((c) => { const s = getComputedStyle(c); return c.scrollHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom); });
   cards.forEach((c, k) => (c.style.setProperty('--card-h', `${hs[k]}px`), (c.style.minHeight = '')));
 }
-addEventListener('resize', fitCards);
+// Once a frame at most while a window is dragged (it sends dozens of these).
+let fitFrame = 0;
+addEventListener('resize', () => (fitFrame ||= requestAnimationFrame(() => ((fitFrame = 0), fitCards()))));
 document.fonts.ready.then(fitCards);
 showCharts();
 document.addEventListener('click', (e) => {
@@ -1089,24 +1143,44 @@ document.addEventListener('click', (e) => {
  *  has scrolled to the end. The pill scrolls it on. It sits beside the card
  *  in its stack, not in it, so it stays put while the words move. */
 const moreCards = [...document.querySelectorAll<HTMLElement>('.stack > .card')];
+/** What each card's pill was last set to, so a scroll frame that changes
+ *  nothing writes nothing: the two sizes are inherited by everything in
+ *  the stack, and setting them, even unchanged, styles it all again. */
+const moreWas = new WeakMap<HTMLElement, string>();
 const moreOf = (c: HTMLElement) => {
+  // Everything read first, then written: a read after a write makes the
+  // page lay itself out again in between.
   const on = c.scrollHeight - c.clientHeight - c.scrollTop > 6, stack = c.parentElement!;
+  const foot = on ? `${c.offsetTop + c.offsetHeight}px` : '', w = on ? `${c.offsetWidth}px` : '';
+  const now = `${on}|${foot}|${w}`;
+  if (moreWas.get(c) === now) return;
+  moreWas.set(c, now);
   stack.classList.toggle('has-more', on);
   if (!on) return;
-  stack.style.setProperty('--more-foot', `${c.offsetTop + c.offsetHeight}px`);
-  stack.style.setProperty('--more-w', `${c.offsetWidth}px`);
+  stack.style.setProperty('--more-foot', foot);
+  stack.style.setProperty('--more-w', w);
+};
+/** A card looked at again on its next frame, once however often it's asked. */
+const moreSoon = new Set<HTMLElement>();
+const moreLater = (c: HTMLElement) => {
+  if (!moreSoon.size) requestAnimationFrame(() => {
+    const all = [...moreSoon];
+    moreSoon.clear();
+    all.forEach(moreOf);
+  });
+  moreSoon.add(c);
 };
 // A card taken off the page (the director's words put in afresh) is let be.
 const moreRo = new ResizeObserver((es) => es.forEach((e) => {
   const card = (e.target as HTMLElement).closest('.stack')?.querySelector<HTMLElement>(':scope > .card');
-  if (card) moreOf(card);
+  if (card) moreLater(card);
 }));
 for (const c of moreCards) {
   const pill = document.createElement('div');
   pill.className = 'card-more';
   pill.innerHTML = '<button type="button" tabindex="-1">Scroll <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>';
   c.after(pill);
-  c.addEventListener('scroll', () => moreOf(c), { passive: true });
+  c.addEventListener('scroll', () => moreLater(c), { passive: true });
   moreRo.observe(c);
   for (const k of c.children) moreRo.observe(k);
 }
@@ -1134,8 +1208,22 @@ const sources = new Map<string, Source>();
 const sourceOf = (l: Layer): Source => {
   let s = sources.get(l.id);
   if (!s) {
-    const pm = new PMTiles(abs(l.src));
-    s = { sample: l.sample!, tile: async (x, y) => (await pm.getZxy(12, x, y))?.data ?? null };
+    const pm = readerFor(protocol, abs(l.src));
+    const made: Source = {
+      sample: l.sample!,
+      tile: async (x, y) => {
+        try {
+          return (await pm.getZxy(12, x, y))?.data ?? null;
+        } catch (err) {
+          // Its reader let go (a failed header stays failed): the next count
+          // makes a fresh one.
+          if (sources.get(l.id) === made) sources.delete(l.id);
+          forgetReader(protocol, pm);
+          throw err;
+        }
+      },
+    };
+    s = made;
     sources.set(l.id, s);
   }
   return s;
@@ -1145,13 +1233,24 @@ const sourceOf = (l: Layer): Source => {
 // under the card, shown or hidden with the rest.
 const docked = !!mm;
 let chartAsk = 0;
+const studyCounts = new Map<string, ReturnType<typeof countAll>>();
 async function drawChart(i: number) {
   const c = cfg.steps[i]?.chart, l = c && cfg.layers[c.id];
   const fig = document.querySelector<HTMLElement>(`${docked ? '.card-chart > .chart' : '.stack > .chart'}[data-chart="${cardOf(i)}"]`), body = fig?.querySelector<HTMLElement>('.chart-body');
   if (!c || !l?.sample || !fig || !body || (!docked && !chartsOn)) return;
   const ask = ++chartAsk;
   try {
-    const counts = await countAll([sourceOf(l)], c.view ? [cfg.study, onScreen()] : [cfg.study]);
+    // A chart of the study area counts the same every time: counted once.
+    let counts: Awaited<ReturnType<typeof countAll>>;
+    if (c.view) counts = await countAll([sourceOf(l)], [cfg.study, onScreen()]);
+    else {
+      let p = studyCounts.get(c.id);
+      if (!p) {
+        studyCounts.set(c.id, (p = countAll([sourceOf(l)], [cfg.study])));
+        p.catch(() => studyCounts.get(c.id) === p && studyCounts.delete(c.id));
+      }
+      counts = await p;
+    }
     if (ask !== chartAsk) return;
     // In the colours the card's map draws it in.
     const look = mapStack(cfg.steps[cardOf(i)].map).find((x) => x.id === c.id)?.look;
@@ -1231,6 +1330,7 @@ function swapCards(was: number, i: number) {
   if (to) play(to, from ? 'swap' : 'arrive');
   else if (from) play(from, 'depart');
   document.body.classList.toggle('on-part', !to);
+  redrawSeen();
 }
 function enter(i: number) {
   if (i === current || detour) return;
@@ -1266,7 +1366,10 @@ function enter(i: number) {
   startYears(i);
   pauseVideos(beatOf(i));
   showKey(i);
-  for (const el of [side, railEl, document.getElementById('dock')!, probeDot, document.getElementById('lightbox')!]) el.style.setProperty('--c', getComputedStyle(beatOf(i) ?? story).getPropertyValue('--c') || '#fff');
+  // The card's colour read once, before any is set: read between the sets,
+  // each read made the page work out its styles again.
+  const colour = getComputedStyle(beatOf(i) ?? story).getPropertyValue('--c') || '#fff';
+  for (const el of [side, railEl, document.getElementById('dock')!, probeDot, document.getElementById('lightbox')!]) el.style.setProperty('--c', colour);
   closePop(false);
   cardArea();
   // Down to a panorama over the bare land: its own map goes on once the
@@ -1282,6 +1385,10 @@ function enter(i: number) {
   // so its photo isn't loading in the middle of the flight to it.
   const soon = cfg.steps.slice(i + 1, i + 3).find((x) => x.pano)?.pano, ahead = soon && cfg.panos?.[soon.id];
   if (ahead) map.isMoving() ? map.once('moveend', () => current === i && pano.prepare(ahead)) : pano.prepare(ahead);
+  // No panorama here or near (a card back, three on): its viewer let go
+  // after a while, rather than kept drawing unseen for the rest of the visit.
+  clearTimeout(panoDrop);
+  if (!cfg.steps.slice(Math.max(0, i - 1), i + 4).some((x) => x.pano && cfg.panos?.[x.pano.id])) panoDrop = window.setTimeout(() => !pano.active() && pano.destroy(), 10000);
   // The card's video (if it has one) once the camera is there.
   const playHere = () => current === i && !shownKey && playVideos(beatOf(i));
   map.isMoving() ? map.once('moveend', playHere) : playHere();
@@ -1348,6 +1455,7 @@ function toYear(k: number, hold = YEAR_HOLD) {
   if (yearsLive()) {
     afterShown = () => {
       if (!yearsPlaying) return;
+      if (!mapSeen()) return void (yearsHeld = true);
       // Round again from the first, the last held a little longer.
       if (yearList.length > 1) yearTimer = window.setTimeout(() => toYear((k + 1) % yearList.length), k + 1 < yearList.length ? hold : hold * 2);
     };
@@ -1359,6 +1467,7 @@ function toYear(k: number, hold = YEAR_HOLD) {
 function setYears(list: number[], spec: string | null, key: string) {
   clearTimeout(yearTimer);
   afterShown = null;
+  yearsHeld = false;
   yearList = list;
   yearSpec = spec;
   yearKey = key;
@@ -1652,7 +1761,12 @@ requestAnimationFrame(() => (track.classList.add('still'), placeRail(0), track.o
 const markAddress = (el: HTMLElement | null) => {
   if (previewing || rendering) return;
   const want = el?.id ? `#${el.id}` : '';
-  if (location.hash !== want) history.replaceState(history.state, '', `${location.pathname}${location.search}${want}`);
+  if (location.hash === want) return;
+  // Safari refuses (throws) past about a hundred of these in a short while:
+  // never let that stop the card being entered after it.
+  try {
+    history.replaceState(history.state, '', `${location.pathname}${location.search}${want}`);
+  } catch {}
 };
 // Opened at a card's own address (/#s-...): straight there, once the page
 // has settled, with no stop at every card on the way -- the browser's own
@@ -1695,13 +1809,60 @@ const io = new IntersectionObserver(
   { rootMargin: '-48% 0px -48% 0px' },
 );
 stepEls.forEach((el) => io.observe(el));
+/** To a card some way off, gliding there with no stop at every card on the
+ *  way: each card passed would otherwise be entered -- its clips set to
+ *  download whole, its layers' tiles fetched, its chart counted, its map
+ *  flown to -- one after another for as long as the glide lasts. The card
+ *  it lands on is entered once it's there. A card next door, or anything
+ *  not a card, scrolls as it always has. */
+function glideTo(el: HTMLElement | null) {
+  if (!el) return;
+  const i = el.classList.contains('beat') && el.dataset.i ? Number(el.dataset.i) : NaN;
+  if (Number.isNaN(i) || Math.abs(i - current) <= 1 || jumping) return void el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+  jumping = true;
+  el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+  // Landed: the scroll has stopped (scrollend, or a few still frames where
+  // it isn't known), and never longer than three seconds.
+  let last = NaN, still = 0, done = false;
+  const t0 = performance.now();
+  const land = () => {
+    if (done) return;
+    done = true;
+    removeEventListener('scrollend', land);
+    jumping = false;
+    el.classList.add('seen');
+    if (!detour) markAddress(el);
+    enter(i);
+  };
+  addEventListener('scrollend', land, { once: true });
+  const watch = () => {
+    if (done) return;
+    still = scrollY === last ? still + 1 : 0;
+    last = scrollY;
+    if (still >= 6 || performance.now() - t0 > 3000) return land();
+    requestAnimationFrame(watch);
+  };
+  requestAnimationFrame(watch);
+}
+// The story's own links to its cards (the parts' Start here, the menu's
+// parts, the rail's stations, Back to the Start): the same glide, rather
+// than the browser's, which enters every card it passes.
+document.addEventListener('click', (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const a = (e.target as Element | null)?.closest?.('a[href^="#"]');
+  const href = a?.getAttribute('href') ?? '';
+  const el = href.length > 1 ? document.getElementById(decodeURIComponent(href.slice(1))) : null;
+  if (!el?.classList.contains('beat') || !el.dataset.i) return;
+  e.preventDefault();
+  glideTo(el);
+});
 // Back up to the hero or the graph: the story's own address again.
 const atTop = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && markAddress(null), { rootMargin: '-48% 0px -48% 0px' });
 for (const id of ['hero', 'connect']) atTop.observe(document.getElementById(id)!);
 // Words that come into view fade up a little ahead of being "the" step.
 const reveal = new IntersectionObserver((entries) => entries.forEach((e) => e.isIntersecting && e.target.classList.add('seen')), { rootMargin: '0px 0px -20% 0px' });
 stepEls.forEach((el) => reveal.observe(el));
-new IntersectionObserver((es) => document.body.classList.toggle('in-story', es[es.length - 1].isIntersecting), { rootMargin: '-50% 0px -50% 0px' }).observe(story);
+new IntersectionObserver((es) => (document.body.classList.toggle('in-story', es[es.length - 1].isIntersecting), seenChanged()), { rootMargin: '-50% 0px -50% 0px' }).observe(story);
 
 // The hero's video only while it shows.
 const video = document.querySelector<HTMLVideoElement>('.hero video');
@@ -1846,7 +2007,14 @@ addEventListener('wheel', (e: WheelEvent) => {
   }
   e.preventDefault();
   if (e.timeStamp < holdTill && Math.sign(e.deltaY) === holdDir) {
+    // Counted as the one scroll still going, so its momentum running on past
+    // the hold (a trackpad's glide lasts seconds) doesn't then take a step:
+    // only a fresh flick, told apart below, moves on.
     acc = 0;
+    busyTill = Math.max(busyTill, e.timeStamp + 160);
+    lastAt = e.timeStamp;
+    peak = 0;
+    speeds = [];
     return;
   }
   const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
@@ -2890,6 +3058,7 @@ if (previewing) {
     // Replaced by a fresh one: the maps shut down, their memory let go.
     if (e.data?.type === 'bye') {
       try {
+        pano.destroy();
         mm?.remove();
         map.remove();
       } catch {}
@@ -2972,7 +3141,7 @@ railLab({
   go: (i) => {
     endDetour();
     closePop(false);
-    beatOf(i)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+    glideTo(beatOf(i));
   },
   arcAt: (k) => detour && detourAt(k),
   endArc: endDetour,
@@ -3093,7 +3262,7 @@ if (!inDirector)
       if (i < 0) return;
       endDetour();
       closePop(false);
-      beatOf(i)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+      glideTo(beatOf(i));
     },
     here: () => cfg.steps[current]?.id,
     step,
@@ -3103,7 +3272,9 @@ if (!inDirector)
       if (!on) return;
       openTourIfNeeded = false;
       closeGuide();
-      document.querySelector<HTMLElement>('.help-tour .help-skip')?.click();
+      // Skipped quietly: no Start here drawn over the slides after it.
+      const skip = document.querySelector<HTMLElement>('.help-tour .help-skip');
+      if (skip) (toOverview = true), skip.click();
     },
     busy: () => directing || !overlay.hidden,
   });

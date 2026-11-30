@@ -36,3 +36,8 @@ declare module '@portal/sandbox-presets.json' {
   const presets: object[];
   export default presets;
 }
+// The boundaries thinned for the story pages (shared/tools/thin-boundaries.mjs), as text.
+declare module '@portal/boundaries.geojson?raw&thin' {
+  const text: string;
+  export default text;
+}

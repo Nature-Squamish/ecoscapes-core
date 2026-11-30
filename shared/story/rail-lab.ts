@@ -187,7 +187,12 @@ export function railLab(host: LabHost) {
     }
   }
   /** The name over a block of the Storyboard: its part, its chapter, its arc. */
+  /** The cell the flag was last drawn for: the pointer moving within one
+   *  cell (every pointermove) changes nothing, so draws nothing. */
+  let flagFor: HTMLElement | null = null;
   function showFlag(a: HTMLElement | null) {
+    if (a && a === flagFor && !flag.hidden) return;
+    flagFor = a;
     if (!a) return void (flag.hidden = true);
     const k = Number(a.dataset.k), s = S[k], ch = chapterOf(k);
     flag.style.setProperty('--c', s.colour);

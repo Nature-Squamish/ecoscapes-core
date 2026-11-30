@@ -19,7 +19,7 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile, mkdir, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { load as parseYaml } from 'js-yaml';
 import sharp from 'sharp';
@@ -192,7 +192,9 @@ export async function renderAllHeroes({ force = false, log = () => {} } = {}) {
 }
 
 // `npm run hero` for the whole set, `npm run hero -- <slug>` for one.
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Run as a command: compared as URLs, so a path with spaces (%20 in the URL)
+// still matches.
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const args = process.argv.slice(2);
   const force = args.includes('--force');
   const slugs = args.filter((a) => !a.startsWith('--'));

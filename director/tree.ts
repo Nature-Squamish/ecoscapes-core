@@ -5,7 +5,7 @@
 // fix, and the card the story is showing.
 import * as B from './lib/build';
 import { partColour } from '../shared/story/parse';
-import { bool, hiddenBy, isOpening, kindName, stepLine } from './form';
+import { bool, isOpening, kindName, stepLine } from './form';
 import { esc, store } from './state';
 
 export type TreeCtx = {
@@ -28,10 +28,24 @@ const SHORT: Record<B.Kind, string> = { part: '', chapter: '', section: '', look
 export function createTree(el: HTMLElement, x: TreeCtx) {
   const FOLDED = 'ecoscapes-director-folded';
   const folded = new Set<string>(store.get<string[]>(FOLDED, []));
+  // Each card's cards above it, worked out once for each reading of the file
+  // (a new list of cards), not once a card each time it's asked.
+  let upsOf: { cards: B.Card[]; ups: B.Card[][]; keys: string[] } | null = null;
+  const ups = () => {
+    const cards = x.cards();
+    if (upsOf?.cards !== cards) {
+      const ups = B.ancestors(cards);
+      upsOf = { cards, ups, keys: cards.map((c, n) => [...ups[n].map((up) => up.name), `${c.kind}|${c.name}`].join(' › ')) };
+    }
+    return upsOf;
+  };
   // By its place as well as its name (the cards it sits under), so two
   // sections both called "Introduction" fold apart.
-  const key = (c: B.Card) =>
-    [...x.cards().filter((up) => up.head < c.head && c.head < up.treeEnd).map((up) => up.name), `${c.kind}|${c.name}`].join(' › ');
+  const key = (c: B.Card) => {
+    const u = ups();
+    if (u.cards[c.n] === c) return u.keys[c.n];
+    return [...x.cards().filter((up) => up.head < c.head && c.head < up.treeEnd).map((up) => up.name), `${c.kind}|${c.name}`].join(' › ');
+  };
   const hasKids = (c: B.Card) => { const cs = x.cards(); return !!cs[c.n + 1] && cs[c.n + 1].head < c.treeEnd; };
   const kidsOf = (c: B.Card) => x.cards().filter((y) => y.head > c.head && y.head < c.treeEnd).length;
   function visible() {
@@ -67,13 +81,24 @@ export function createTree(el: HTMLElement, x: TreeCtx) {
     }
     return out;
   }
+  // What was drawn last: drawn again only when it would look different
+  // (most keys typed change nothing here), the rows left as they are, and
+  // the cards list where it was scrolled to.
+  let drawn = '';
   function draw() {
     const cards = x.cards(), sel = x.sel(), shown = x.shownLine(), cols = colours();
-    if (!cards.length) return void (el.innerHTML = '<p class="empty">No cards yet. Add one below to start.</p>');
-    el.innerHTML = visible()
+    const html = !cards.length ? '<p class="empty">No cards yet. Add one below to start.</p>' : rows(cards, sel, shown, cols);
+    if (html === drawn) return;
+    el.innerHTML = drawn = html;
+    if (cards.length) el.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }
+  function rows(cards: B.Card[], sel: number, shown: number, cols: Record<number, string>) {
+    const above = ups().cards === cards ? ups().ups : B.ancestors(cards);
+    return visible()
       .map((c) => {
         const kids = hasKids(c), shut = kids && folded.has(key(c));
-        const off = bool(c.set.display) === 'false' || !!hiddenBy(cards, c);
+        // Hidden by itself, or by a card it sits in (as form.ts hiddenBy).
+        const off = bool(c.set.display) === 'false' || above[c.n].some((up) => bool(up.set.display) === 'false');
         return (
           `<button type="button" role="option" draggable="true" class="row ${c.kind}${off ? ' off' : ''}${stepLine(cards, c) === shown && c.kind !== 'pinned' ? ' shown' : ''}" data-n="${c.n}" aria-selected="${c.n === sel}"${kids ? ` aria-expanded="${!shut}"` : ''} style="--lvl:${B.KINDS.indexOf(c.kind)}${cols[c.n] ? `;--part:${cols[c.n]}` : ''}" title="${esc(kindName(c))}: ${esc(c.name)}">` +
           (kids ? `<span class="chev${shut ? '' : ' open'}" data-chev title="${shut ? 'Show' : 'Hide'} the cards inside">${CHEV}</span>` : '<span class="chev"></span>') +
@@ -85,7 +110,6 @@ export function createTree(el: HTMLElement, x: TreeCtx) {
         );
       })
       .join('');
-    el.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   }
 
   el.addEventListener('click', (e) => {

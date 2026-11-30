@@ -7,7 +7,7 @@
  *  which layers are on and what their keys are (SheetInfo); everything else
  *  is the same everywhere. */
 import type * as maplibregl from 'maplibre-gl';
-import { stamp, settled, SAVE_FONT, download, wrapText, drawScale } from './save';
+import { stamp, settled, SAVE_FONT, downloadCanvas, wrapText, drawScale } from './save';
 import { brandColour, brandRgba } from './brand-colour';
 
 /** A layer on a saved map: its name, its words, its kind and its key (a
@@ -59,9 +59,12 @@ export async function screengrab(map: maplibregl.Map, info: SheetInfo) {
   ctx.font = `${12 * dpr}px ${SAVE_FONT}`;
   ctx.fillStyle = brandColour('ink-dim');
   ctx.fillText(credits(info.layers), pad, (y += line * 1.2));
-  download(`ecoscapes-map-${stamp()}.png`, out.toDataURL('image/png'));
-  // The canvases emptied, not left for the page to hold.
-  out.width = src.width = 0;
+  try {
+    await downloadCanvas(`ecoscapes-map-${stamp()}.png`, out);
+  } finally {
+    // The canvases emptied, not left for the page to hold.
+    out.width = src.width = 0;
+  }
 }
 
 /** The map drawn complete and copied, sharper than the screen: about
@@ -262,6 +265,9 @@ export async function drawSheet({ shot, crop, zoom, lat, bearing, pitch, pxPerCs
   font(10);
   ctx.fillStyle = '#7d8a83';
   for (const row of sources) ctx.fillText(row, M, (y += lh));
-  download(name, out.toDataURL('image/png'));
-  out.width = shot.width = 0;
+  try {
+    await downloadCanvas(name, out);
+  } finally {
+    out.width = shot.width = 0;
+  }
 }

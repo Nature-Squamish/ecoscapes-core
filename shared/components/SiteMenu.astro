@@ -1,0 +1,132 @@
+---
+// In short: The menu button that joins the parts of EcoScapes up: Home, the
+// Map, EcoTours, EcoSites and the Sandbox, each only where the portal has it.
+// For a portal with no website of its own around it (no WordPress menu), so
+// each part is a click from the others. A round button (the map, a tour, a
+// post's last page) or a pill with its name (over a post); the list opens
+// below it, or above it at the foot of a page. The page places it.
+import { asset } from '../lib/paths';
+import { firstPage, moduleHref, on } from '../lib/portal';
+
+type Here = 'home' | 'map' | 'ecotour' | 'ecosite' | 'ecoplan';
+interface Props {
+  /** Which part this page is: marked in the list. */
+  here?: Here;
+  /** 'pill': the icon with "Menu" beside it. 'round' (the default): the icon alone. */
+  look?: 'round' | 'pill';
+  /** Which way the list opens: 'down' (the default), or 'up' at the foot of a page. */
+  opens?: 'down' | 'up';
+  /** Which edge of the button the list lines up with: 'start' (left, the default) or 'end'. */
+  align?: 'start' | 'end';
+  class?: string;
+}
+const { here, look = 'round', opens = 'down', align = 'start', class: extra } = Astro.props;
+
+// Home is the portal's first page; when that's the Map, the Map is Home.
+const first = firstPage();
+const items: { id: Here; name: string; href: string }[] = [
+  ...(first !== 'map' ? [{ id: 'home' as const, name: 'Home', href: asset('/') }] : []),
+  { id: 'map', name: first === 'map' ? 'Home' : 'Map', href: asset(first === 'map' ? '/' : '/map/') },
+  ...(on('ecotour') ? [{ id: 'ecotour' as const, name: 'EcoTours', href: moduleHref('ecotour') }] : []),
+  ...(on('ecosite') ? [{ id: 'ecosite' as const, name: 'EcoSites', href: moduleHref('ecosite') }] : []),
+  ...(on('ecoplan') ? [{ id: 'ecoplan' as const, name: 'Sandbox', href: moduleHref('ecoplan') }] : []),
+];
+// A menu of one, or none, is no menu.
+const shown = items.length > 1;
+---
+{shown && (
+  <div class:list={['site-menu', `opens-${opens}`, `align-${align}`, extra]} data-no-tap>
+    <button
+      type="button"
+      class:list={[look === 'pill' ? 'chip' : 'step', 'site-menu-btn']}
+      aria-expanded="false"
+      aria-haspopup="true"
+      aria-label={look === 'pill' ? undefined : 'Menu'}
+      title="Menu"
+    >
+      {/* Lucide's menu (ISC). */}
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+      {look === 'pill' && <span>Menu</span>}
+    </button>
+    <nav class="site-menu-list" aria-label="EcoScapes" hidden>
+      {items.map((it) => (
+        <a href={it.href} aria-current={it.id === here ? 'page' : undefined}>{it.name}</a>
+      ))}
+    </nav>
+  </div>
+)}
+
+<style>
+  .site-menu { position: relative; pointer-events: auto; }
+  .site-menu-btn svg { display: block; }
+  .site-menu .chip.site-menu-btn { gap: 0.45em; padding: 0.5em 0.95em 0.5em 0.75em; }
+  .site-menu .chip.site-menu-btn svg { width: 18px; height: 18px; }
+  .site-menu-list {
+    position: absolute;
+    z-index: 60;
+    min-width: 11rem;
+    padding: 0.35rem;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    /* Nearly solid, so no blur behind it (over a moving map, it's work for nothing). */
+    background: rgba(var(--glass, 20, 28, 38), 0.95);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    animation: site-menu-in 0.16s ease-out;
+  }
+  .site-menu-list[hidden] { display: none; }
+  .opens-down .site-menu-list { top: calc(100% + 0.5rem); }
+  .opens-up .site-menu-list { bottom: calc(100% + 0.5rem); }
+  .align-start .site-menu-list { left: 0; }
+  .align-end .site-menu-list { right: 0; }
+  .site-menu-list a {
+    display: block;
+    padding: 0.6rem 0.85rem;
+    border-radius: 9px;
+    color: var(--ink, #fff);
+    font: 500 0.92rem/1.2 var(--brand-font, inherit);
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .site-menu-list a:hover, .site-menu-list a:focus-visible { background: rgba(255, 255, 255, 0.09); outline: none; }
+  .site-menu-list a[aria-current='page'] { color: var(--accent, #fdd205); }
+  @keyframes site-menu-in { from { opacity: 0; transform: translateY(-4px); } }
+  .opens-up .site-menu-list { animation-name: site-menu-up; }
+  @keyframes site-menu-up { from { opacity: 0; transform: translateY(4px); } }
+  @media (prefers-reduced-motion: reduce) { .site-menu-list { animation: none; } }
+</style>
+
+<script>
+  // Each menu on the page (a post has two: over its cards, and on its last
+  // page): opened by its button, shut by it again, by Escape, by a click
+  // anywhere else or by following a link.
+  document.querySelectorAll<HTMLElement>('.site-menu').forEach((menu) => {
+    const btn = menu.querySelector<HTMLButtonElement>('.site-menu-btn')!;
+    const list = menu.querySelector<HTMLElement>('.site-menu-list')!;
+    const set = (open: boolean) => {
+      list.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+    };
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = Boolean(list.hidden);
+      // One open at a time.
+      document.querySelectorAll<HTMLElement>('.site-menu-list:not([hidden])').forEach((l) => l !== list && l.closest('.site-menu')?.querySelector('.site-menu-btn')?.dispatchEvent(new Event('site-menu:close')));
+      set(open);
+      if (open) list.querySelector<HTMLElement>('a')?.focus({ preventScroll: true });
+    });
+    btn.addEventListener('site-menu:close', () => set(false));
+    list.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if ((e.target as Element).closest('a')) set(false);
+    });
+    document.addEventListener('click', () => !list.hidden && set(false));
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || list.hidden) return;
+      set(false);
+      btn.focus();
+    });
+  });
+</script>

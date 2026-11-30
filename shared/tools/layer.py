@@ -53,7 +53,7 @@ the top. The index records what's up there; commit it, and the site's
 addresses for the map files change with it, so a replaced file reaches people
 who had the old one.
 """
-import argparse, hashlib, io, json, math, os, re, sqlite3, subprocess, sys, tempfile, time
+import argparse, hashlib, io, json, math, os, re, sqlite3, subprocess, sys, tempfile, time, unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
@@ -199,6 +199,16 @@ def digest(path):
     return h.hexdigest()[:16]
 
 
+def write_whole(path, text):
+    """A file written whole or not at all: to a file beside it, then put in
+    its place in one step, so a run stopped part way (or a reader looking
+    while it writes) never finds half of layers.index.json."""
+    path = Path(path)
+    part = path.with_name(path.name + ".part")
+    part.write_text(text, encoding="utf-8")
+    os.replace(part, path)
+
+
 def webp(t):
     buf = io.BytesIO()
     Image.fromarray(t, "L").save(buf, "WEBP", lossless=True, method=6)
@@ -236,19 +246,34 @@ def warp(tif, tmp):
     e = min(LIMIT[2], max(p[0] for p in ring))
     s = max(LIMIT[1], min(p[1] for p in ring))
     n = min(LIMIT[3], max(p[1] for p in ring))
-    # Whole z12 tiles, a multiple of 2^(MAXZ-MINZ) of them, so every shallower
-    # zoom is an exact 2x2 reduction of the one below.
+    # The z12 tiles to warp. The map's tiles have always been cut from whole z6
+    # tiles (2^(MAXZ-MINZ) z12 tiles a side) around the part of the study area
+    # the data covers, so every shallower zoom was a plain 2x2 reduction -- and
+    # whatever data falls in those z6 tiles is drawn, a little past the limit
+    # too. Warping all of them came to 32768 x 16384 floats (2 GiB) for Nature
+    # Squamish, mostly empty. Now only the tiles in there the GeoTIFF reaches
+    # are warped (a tile more each side: its outline bows a little between the
+    # corners once reprojected), and the tiling pads each zoom out to whole
+    # tiles instead (_build_file): the same pixels, so the same tiles.
     step = 2 ** (MAXZ - MINZ)
-    x0 = tile_x(w, MAXZ) // step * step
-    y0 = tile_y(n, MAXZ) // step * step
-    x1 = (tile_x(e, MAXZ) // step + 1) * step
-    y1 = (tile_y(s, MAXZ) // step + 1) * step
+    bx0 = tile_x(w, MAXZ) // step * step
+    by0 = tile_y(n, MAXZ) // step * step
+    bx1 = (tile_x(e, MAXZ) // step + 1) * step
+    by1 = (tile_y(s, MAXZ) // step + 1) * step
+    x0 = max(bx0, tile_x(min(p[0] for p in ring), MAXZ) - 1)
+    y0 = max(by0, tile_y(max(p[1] for p in ring), MAXZ) - 1)
+    x1 = min(bx1, tile_x(max(p[0] for p in ring), MAXZ) + 2)
+    y1 = min(by1, tile_y(min(p[1] for p in ring), MAXZ) + 2)
     size = 2 * HALF / 2**MAXZ
     te = [x0 * size - HALF, HALF - y1 * size, x1 * size - HALF, HALF - y0 * size]
     W, H = (x1 - x0) * TILE, (y1 - y0) * TILE
     raw = os.path.join(tmp, "v.bin")
+    # -et 0: each pixel's place in the GeoTIFF worked out exactly. GDAL's
+    # default guesses most of them from a line through a few, and where that
+    # guess falls depends on the window warped, so a few pixels on a cell's
+    # edge would come out from its neighbour if the window moved.
     r = subprocess.run([
-        "gdalwarp", "-q", "-overwrite", "-t_srs", "EPSG:3857",
+        "gdalwarp", "-q", "-overwrite", "-et", "0", "-t_srs", "EPSG:3857",
         "-te", *map(str, te), "-ts", str(W), str(H),
         "-r", "near", "-ot", "Float32", "-dstnodata", "nan",
         "-of", "ENVI", "-wo", "NUM_THREADS=ALL_CPUS", "-multi", tif, raw,
@@ -297,7 +322,14 @@ def _build_file(tif, out, opts, lo, hi, sample, status):
         if outside:
             say(f"  WARNING: {outside:,} pixels lie outside lo..hi ({lo:g}..{hi:g}) and are stored as its ends")
         # Its distinct values, where they are few: each written down exactly.
-        distinct = np.unique(vok)
+        # A spread-out sample first, as sorting every value (about 100M) just
+        # to learn there are more than FEW is slow: more than FEW in the
+        # sample means more than FEW in all. Few in the sample, and every value
+        # among them, means those are all of them; only a rare value the
+        # sample missed needs the full count.
+        distinct = np.unique(vok[::max(1, len(vok) // 1_000_000)])
+        if len(distinct) <= FEW and not np.isin(vok, distinct).all():
+            distinct = np.unique(vok)
         if len(distinct) <= FEW:
             stats["distinct"] = [float(x) for x in distinct]
         say(dim(f"  quantise  values {lo:g} to {hi:g}{' (set)' if given else ' (its own lowest and highest)'} stored as bytes 1 to 255,"
@@ -338,28 +370,48 @@ def _build_file(tif, out, opts, lo, hi, sample, status):
         }
         db.executemany("insert into metadata values (?, ?)", [(k, str(x)) for k, x in meta.items()])
         count = 0
+        # `level` is this zoom's pixels and (px, py) where its top-left one sits
+        # in the zoom's whole pixel grid. The warp starts on a z12 tile, which
+        # shallower zooms needn't: there it starts part way into a tile, so
+        # each zoom's bytes are padded with no data out to whole tiles before
+        # they're cut. Every pixel lands where it did when the warp covered
+        # whole z6 tiles, so the tiles are the same, byte for byte. (A z12
+        # tile's corner is a multiple of 256 px, so every zoom down to z6
+        # starts on an even pixel and the 2 x 2 blocks line up as before.)
         level, q = v, None
+        px_, py_ = x0 * TILE, y0 * TILE
         mode = opts.get("mode", False)
         with ThreadPoolExecutor(os.cpu_count() or 4) as pool:  # Pillow lets go of the GIL to encode
             per = []
             for z in range(MAXZ, MINZ - 1, -1):
                 status(f"Tiling {{name}} at z{z} ({count:,} tiles so far)")
                 before = count
-                f = 2 ** (MAXZ - z)
                 if mode:
                     q = quantise(level, ok) if z == MAXZ else commonest(q)
                 else:
                     q = quantise(level, ok if z == MAXZ else None)
+                tx0, ty0 = px_ // TILE, py_ // TILE
+                left, top = px_ - tx0 * TILE, py_ - ty0 * TILE
+                right = -(left + q.shape[1]) % TILE
+                bottom = -(top + q.shape[0]) % TILE
+                if left or top or right or bottom:
+                    q = np.pad(q, ((top, bottom), (left, right)))
                 for ty in range(q.shape[0] // TILE):
                     row = [(tx, q[ty * TILE:(ty + 1) * TILE, tx * TILE:(tx + 1) * TILE]) for tx in range(q.shape[1] // TILE)]
                     row = [(tx, t) for tx, t in row if t.any()]
                     for (tx, t), data in zip(row, pool.map(webp, [t for _, t in row])):
-                        x, y = x0 // f + tx, y0 // f + ty
+                        x, y = tx0 + tx, ty0 + ty
                         db.execute("insert into tiles values (?, ?, ?, ?)", (z, x, 2**z - 1 - y, data))
                         count += 1
                 per.append(f"z{z} {count - before:,}")
-                if z > MINZ and not mode:
-                    level = level[::2, ::2]
+                if z > MINZ:
+                    if mode:
+                        # The padded bytes go on: whole tiles, so an even size
+                        # from an even corner, as the 2 x 2 blocks need.
+                        px_, py_ = tx0 * TILE // 2, ty0 * TILE // 2
+                    else:
+                        level = level[::2, ::2]
+                        px_, py_ = px_ // 2, py_ // 2
         say(dim(f"  tile      256 px lossless greyscale WebP tiles, each zoom out keeping {'the commonest' if mode else 'one real'} pixel of every 2 x 2: {', '.join(per)}"))
         db.commit()
         db.close()
@@ -1176,8 +1228,8 @@ def cmd_upload(files, yes=False):
 
     def save():
         index["files"] = dict(sorted(hosted.items()))
-        INDEX.write_text(json.dumps(index, ensure_ascii=False, indent=1) + "\n")
-    if send(sys.modules[__name__], go, hosted, save):
+        write_whole(INDEX, json.dumps(index, ensure_ascii=False, indent=1) + "\n")
+    if send(sys.modules[__name__], go, hosted, save, sums):
         sys.exit("  Not everything was sent: run it again.")
     say(f"\n  Recorded in {rel(INDEX)}: commit it, and the site asks for the new files from its next deploy.")
 
@@ -1211,6 +1263,83 @@ def story_concepts():
                 m = re.match(r"^\s*#{1,4}\s+(.*?)\s*\{#([\d.]+|ROOT)\}\s*$", line)
                 if m:
                     out.append((str(f.relative_to(PORTAL)), m.group(1), m.group(2)))
+    return out
+
+
+def _slug(s):
+    """A heading as a name, as shared/story/parse.ts slug() makes it."""
+    return re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", s.lower())))
+
+
+def story_step_ids(text):
+    """The step ids a story file gives its cards, as shared/story/parse.ts
+    parseStory() makes them -- what its filmed clips are named by. Only the
+    ids, so only the parts of the reading that change them: notes and cards
+    shown with `display: no` left out, the headings that are in error
+    skipped, and a repeated id given -2."""
+    text = re.sub(r"\r\n?", "\n", text)
+    text = re.sub(r"<!--[\s\S]*?-->", lambda m: re.sub(r"[^\n]", "", m.group(0)), text)
+    lines = text.split("\n")
+    hide = 0
+    for k, line in enumerate(lines):
+        h = re.match(r"^(#{1,5})\s", line)
+        if h and hide and len(h.group(1)) <= hide:
+            hide = 0
+        if h and not hide:
+            for j in range(k + 1, len(lines)):
+                if re.match(r"^#{1,5}\s", lines[j]):
+                    break
+                if re.match(r"^display:\s*(false|no|off)\s*$", lines[j], re.I):
+                    hide = len(h.group(1))
+                    break
+                if lines[j].strip() and not re.match(r"^[a-z-]+:", lines[j]):
+                    break
+        if hide:
+            lines[k] = ""
+    steps, used = [], set()
+    chapter = section = -1
+    for n, line in enumerate(lines):
+        if re.match(r"^#####\s+", line):
+            continue
+        h = re.match(r"^(#{1,4})\s+(.*?)\s*(?:\{#([\d.]+|ROOT)\})?\s*$", line)
+        if not h:
+            continue
+        kind = ["", "act", "chapter", "section", "stop"][len(h.group(1))]
+        card = section if section >= 0 else chapter
+        if kind == "stop" and (card < 0 or steps[card][1] == "ROOT"):
+            continue
+        node = h.group(3) or (steps[card][1] if kind == "stop" else None)
+        if not node:
+            node = f"look-{_slug(h.group(2))}" if kind == "stop" else _slug(h.group(2)) or f"step-{n + 1}"
+        i = len(steps)
+        if kind == "act":
+            chapter = section = -1
+        elif kind == "chapter":
+            chapter, section = i, -1
+        elif kind == "section":
+            section = i
+        sid = "s-" + (f"{node}-{_slug(h.group(2))}" if kind == "stop" else _slug(h.group(2)) if node == "ROOT" else node)
+        sid = sid.replace(".", "-")
+        while sid in used:
+            sid += "-2"
+        used.add(sid)
+        steps.append((sid, node))
+    return {sid for sid, _ in steps}
+
+
+def stale_clips():
+    """Each story's phone clips (media/stories/<story>/phone/) that are of no
+    card the story has now: (story, its file or None, [ids]). Every build
+    copies the whole media folder, so these ride along unseen."""
+    out = []
+    for phone in sorted((PORTAL / "media/stories").glob("*/phone")):
+        slug = phone.parent.name
+        files = [PORTAL / "home.md"] if slug == "home" else [PORTAL / "ecotour" / f"{slug}.md", PORTAL / "ecosite/stories" / f"{slug}.md"]
+        story = next((f for f in files if f.exists()), None)
+        ids = story_step_ids(story.read_text(encoding="utf-8")) if story else set()
+        gone = sorted({m.group(1) for f in phone.iterdir() if (m := re.match(r"^([^.]+)\.(arrive|hold|poster)\.", f.name)) and m.group(1) not in ids})
+        if gone:
+            out.append((slug, story, gone))
     return out
 
 
@@ -1259,7 +1388,7 @@ def cmd_check(layers, accept=False):
             if e.get("concept") and e["concept"] not in nodes:
                 warnings.append(f"{e['id']}: its concept {e['concept']} isn't in the ontology")
         if accept or not STORY_CONCEPTS.exists():
-            STORY_CONCEPTS.write_text(json.dumps(dict(sorted(now.items())), indent=2, ensure_ascii=False) + "\n")
+            write_whole(STORY_CONCEPTS, json.dumps(dict(sorted(now.items())), indent=2, ensure_ascii=False) + "\n")
             say(f"  ok    the stories' concepts recorded in {rel(STORY_CONCEPTS)}")
         else:
             say(f"  ok    {len(now)} story cards' concepts in the ontology")
@@ -1276,6 +1405,15 @@ def cmd_check(layers, accept=False):
             m = re.search(r"^story:\s*(\S+)", post.read_text(encoding="utf-8"), re.M)
             if m and not any((PORTAL / "media/stories" / m.group(1) / "phone").glob("*.mp4")):
                 warnings.append(f"ecosite/{post.name}: its story {m.group(1)} isn't filmed for phones yet (npm run render:story -- {m.group(1)})")
+
+    # Clips filmed for cards since taken out of their story (or renamed).
+    for slug, story, gone in stale_clips():
+        where = f"media/stories/{slug}/phone"
+        if story:
+            warnings.append(f"{where}: clips of {len(gone)} card{'s' if len(gone) != 1 else ''} no longer in {story.relative_to(PORTAL)} ({', '.join(gone[:3])}{', ...' if len(gone) > 3 else ''}),"
+                            f" copied into every build: npm run render:story -- {slug} drops them")
+        else:
+            warnings.append(f"{where}: clips of a story there's no file for (ecotour/, ecosite/stories/), copied into every build")
 
     for w in dict.fromkeys(warnings):
         say(f"  {yellow('warn')}  {w}")

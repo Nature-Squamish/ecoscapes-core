@@ -230,20 +230,28 @@ export function valueProtocol(
       }),
   );
   // A painter that dies (its script not loaded, out of memory) answers
-  // nothing again: its tiles waiting are failed, not left loading for ever.
+  // nothing again: its tiles waiting are failed, not left loading for ever,
+  // and the next go to the other one (or fail at once, both gone).
+  const dead = painters.map(() => false);
+  const whose = new Map<number, number>();
   painters.forEach(
     (w, k) =>
       (w.onerror = w.onmessageerror = () => {
-        for (const [id, p] of waiting) if (id % painters.length === k) (waiting.delete(id), p.fail(new Error('The tile painter stopped')));
+        dead[k] = true;
+        for (const [id, p] of waiting) if (whose.get(id) === k) (waiting.delete(id), whose.delete(id), p.fail(new Error('The tile painter stopped')));
       }),
   );
   const paint = (data: Uint8Array, key: string, smooth?: Smoothing, part?: { f: number; x: number; y: number }) =>
     new Promise<ImageBitmap>((done, fail) => {
       const id = ++asks;
-      const k = id % painters.length;
-      waiting.set(id, { done, fail });
+      let k = id % painters.length;
+      if (dead[k]) k = dead.indexOf(false);
+      if (k < 0) return fail(new Error('The tile painter stopped'));
       const t = sentTo[k].has(key) ? undefined : tableOf(key);
+      // Checked before it's waited on, or the failure is a waiting entry kept for ever.
       if (!sentTo[k].has(key) && !t) return fail(new Error(`no colours for ${key}`));
+      waiting.set(id, { done: (b) => (whose.delete(id), done(b)), fail: (e) => (whose.delete(id), fail(e)) });
+      whose.set(id, k);
       sentTo[k].add(key);
       // The tile's own bytes, handed over rather than copied.
       const buf = (data.byteOffset === 0 && data.buffer.byteLength === data.byteLength ? data.buffer : data.slice().buffer) as ArrayBuffer;
@@ -291,7 +299,9 @@ export function valueProtocol(
         }
         return out;
       });
-    p.catch(() => forget(key));
+    // Only if it's still this fetch kept: a newer one in its place (this one
+    // dropped and asked for again) has its own size counted.
+    p.catch(() => fetched.get(key) === p && forget(key));
     fetched.set(key, p);
     while (fetched.size > KEEP) forget(fetched.keys().next().value!);
     return p;
@@ -316,7 +326,19 @@ export function valueProtocol(
     const smooth = deepest !== undefined && z >= deepest ? smoothingFor(key) : undefined;
     // Past the file's own zooms: its tile there, and which part of it this is.
     const dz = deepest !== undefined && z > deepest ? z - deepest : 0;
-    const data = await bytes(file, dz ? `/${deepest}/${x >> dz}/${y >> dz}` : zxy);
+    // Let go the moment the map gives up on it, not when its bytes arrive:
+    // MapLibre frees the tile's place in its shared queue (16 a page, for
+    // every raster on every map) only when this answers, so a tile left
+    // waiting after a fast zoom or a fly holds back the new view's. The
+    // fetch itself goes on, for the cache.
+    const aborted = new Promise<never>((_, no) => {
+      if (!ac) return;
+      const stop = () => no(new DOMException('aborted', 'AbortError'));
+      if (ac.signal.aborted) stop();
+      else ac.signal.addEventListener('abort', stop, { once: true });
+    });
+    aborted.catch(() => {});
+    const data = await Promise.race([bytes(file, dz ? `/${deepest}/${x >> dz}/${y >> dz}` : zxy), aborted]);
     if (ac?.signal.aborted) throw new DOMException('aborted', 'AbortError');
     // A copy to paint: the kept bytes stay here, the painter takes its own.
     // No tile there (the edge of the study area): no data, as PMTiles itself
@@ -340,6 +362,16 @@ export function valueProtocol(
         const m = url.match(/^pmvalue:\/\/(.+?)#[^/]+((?:\/\d+){3})$/);
         if (m) bytes(m[1], m[2]).catch(() => {});
       }
+    },
+    /** The painters stopped and the kept bytes let go: for a page that makes
+     *  one of these for a while and is done with it (the report's pictures). */
+    dispose: () => {
+      painters.forEach((w) => w.terminate());
+      for (const [, p] of waiting) p.fail(new Error('The tile painter stopped'));
+      waiting.clear();
+      fetched.clear();
+      sizes.clear();
+      held = 0;
     },
   });
 }

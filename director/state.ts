@@ -160,3 +160,22 @@ The upper valley is almost all core habitat: steep walls, thick riverside forest
 
 Reply with the whole story in a single Markdown code block, with nothing else inside it. After the code block, list anything you weren't sure about, or anything I still need to give you.`;
 }
+
+/** Most characters History keeps, all its copies together: well inside the
+ *  room a browser gives a site (a few million characters), with room left
+ *  for the story's own draft. Twenty copies of a long story (Home) would
+ *  fill it, and then History stops and the draft can't be saved either. */
+export const VERSIONS_CHARS = 1_500_000;
+/** The copies History keeps: the newest first, up to 20 and no more than
+ *  `chars` characters of them, always the newest one. */
+export function fitVersions<T>(all: T[], max = 20, chars = VERSIONS_CHARS): T[] {
+  const out: T[] = [];
+  let n = 2; // the list's [ and ]
+  for (const v of all.slice(0, max)) {
+    const size = JSON.stringify(v).length + 1;
+    if (out.length && n + size > chars) break;
+    out.push(v);
+    n += size;
+  }
+  return out;
+}

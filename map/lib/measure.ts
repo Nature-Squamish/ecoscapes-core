@@ -111,11 +111,15 @@ export function measureTool(map: maplibregl.Map, btn: HTMLElement, o: MeasureOpt
     if (!pts.length) return void tag.remove();
     const total = length(pts);
     const ahead = pointer ? total + km(pts.at(-1)!, pointer) : null;
-    tagEl.innerHTML =
+    const words =
       ahead !== null
         ? `<b>${distance(ahead)}</b>${pts.length > 1 ? `<span>${distance(total)} placed</span>` : ''}`
         : `<b>${distance(total)}</b><span>${pts.length < 2 ? 'Click the next point' : 'Double-click or Enter to finish'}</span>`;
-    tag.setLngLat(pointer ?? pts.at(-1)!).addTo(map);
+    if (tagEl.innerHTML !== words) tagEl.innerHTML = words;
+    // Moved, and only put on the map when it isn't: adding it again each
+    // frame takes it off and back, its listeners and all.
+    tag.setLngLat(pointer ?? pts.at(-1)!);
+    if (!tagEl.isConnected) tag.addTo(map);
   }
   /** A handle on each point of the line being drawn, dragged to move it. */
   function placeHandles() {

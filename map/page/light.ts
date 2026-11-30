@@ -566,14 +566,21 @@ function fadeTo(m: maplibregl.Map) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || m.isMoving()) return dress(m);
   const canvas = m.getCanvas();
   m.once('render', () => {
-    const was = new Image();
+    // Copied as it stands, GPU to GPU, rather than made into a PNG: that
+    // froze the page for a few hundred ms at a big screen's size.
+    const was = document.createElement('canvas');
     was.className = 'base-fade';
-    was.src = canvas.toDataURL();
+    was.width = canvas.width;
+    was.height = canvas.height;
+    was.getContext('2d')?.drawImage(canvas, 0, 0);
     canvas.after(was);
     dress(m);
     m.once('idle', () => {
       requestAnimationFrame(() => was.classList.add('gone'));
-      setTimeout(() => was.remove(), 900);
+      setTimeout(() => {
+        was.remove();
+        was.width = was.height = 0;
+      }, 900);
     });
   });
   m.triggerRepaint();

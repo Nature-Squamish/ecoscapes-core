@@ -4,7 +4,7 @@
 // break between paragraphs, charts and table rows, never through one; each
 // section starts a page of its own, and a target's map and chart start the
 // next.
-import { domToCanvas } from 'modern-screenshot';
+import { createContext, destroyContext, domToCanvas } from 'modern-screenshot';
 import { jsPDF } from 'jspdf';
 
 /** US Letter in points, and the margins around the report's words. */
@@ -17,6 +17,9 @@ const SCALE = 2;
 /** The tallest slice of the report drawn at once, in CSS pixels: at SCALE,
  *  under the 16-million-pixel canvas Safari allows. */
 const CHUNK = 5400;
+/** A picture of nothing, one pixel: what a picture outside the part of the
+ *  report being drawn is drawn as. */
+const NOTHING = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 /** What a page never breaks through. A table breaks between its rows. */
 const BLOCKS = 'h1, h2, h3, p, figure, .r-beside, .r-align, .r-gauge, .r-docs, ul, ol, summary, thead, tr, .r-head, .r-set-note';
 
@@ -135,8 +138,7 @@ export async function reportPdf(cover: HTMLElement | null, page: HTMLElement, ti
     warm.style.cssText = 'position:fixed;left:0;top:0;margin:0;font:600 14px var(--brand-font);';
     document.body.append(warm);
     try {
-      await domToCanvas(warm, { font, ...slow });
-      await domToCanvas(warm, { font, ...slow });
+      for (let k = 0; k < 2; k++) (await domToCanvas(warm, { font, ...slow })).width = 0;
     } finally {
       warm.remove();
     }
@@ -180,11 +182,14 @@ export async function reportPdf(cover: HTMLElement | null, page: HTMLElement, ti
     g.textAlign = 'right';
     g.fillText(num, w, h / 2);
     pdf.addImage(c.toDataURL('image/png'), 'PNG', MARGIN.x, PAGE.h - 22 - h / 2, w, h, undefined, 'FAST');
+    c.width = c.height = 0;
   };
  if (cover) {
     say('Making the PDF: the cover');
     const c = await domToCanvas(cover, { scale: SCALE, backgroundColor: '#0a0d0c', font, ...slow });
     add(c, 0, 0, PAGE.w, PAGE.h);
+    // Let go at once (Safari holds canvases' memory until their size is 0).
+    c.width = c.height = 0;
   }
   const height = (PAGE.h - MARGIN.top - MARGIN.bottom) / PT;
   const width = page.getBoundingClientRect().width;
@@ -214,6 +219,7 @@ export async function reportPdf(cover: HTMLElement | null, page: HTMLElement, ti
       const r = li.getBoundingClientRect();
       pdf.link(MARGIN.x, MARGIN.top + (r.top - tTop) * PT, width * PT, r.height * PT, { pageNumber: entries[k].page + (cover ? 1 : 0) });
     });
+    c.width = c.height = 0;
     foot(1);
   } finally {
     toc.remove();
@@ -230,35 +236,69 @@ export async function reportPdf(cover: HTMLElement | null, page: HTMLElement, ti
       c.pages.push(k);
     } else chunks.push({ y: p.y, h: p.h, pages: [k] });
   }
-  for (const c of chunks) {
-    say(`Making the PDF: pages ${c.pages[0] + 1}${c.pages.length > 1 ? `–${c.pages.at(-1)! + 1}` : ''} of ${pages.length}`);
-    // The chunk's slice of the report: the whole drawn, moved up and cut.
-    const all = await domToCanvas(page, {
-      scale: SCALE,
-      width,
-      height: c.h,
-      backgroundColor: '#ffffff',
-      font,
-      ...slow,
-      style: { transform: `translateY(${-c.y}px)`, margin: '0' },
-    });
-    for (const k of c.pages) {
-      const p = pages[k];
-      const one = document.createElement('canvas');
-      one.width = all.width;
-      one.height = Math.round(p.h * SCALE);
-      // On white: anything the drawing left clear would be black in a JPEG.
-      const g = one.getContext('2d')!;
-      g.fillStyle = '#ffffff';
-      g.fillRect(0, 0, one.width, one.height);
-      g.drawImage(all, 0, Math.round((p.y - c.y) * SCALE), all.width, one.height, 0, 0, one.width, one.height);
-      pdf.addPage('letter');
-      add(one, MARGIN.x, MARGIN.top, width * PT, p.h * PT);
-      foot(k + first);
-      // Let go at once (Safari holds canvases' memory until their size is 0).
-      one.width = one.height = 0;
+  // One drawing context for every chunk: the fonts, the pictures' data and
+  // the page's styles worked out once, not again for each. And in each
+  // chunk, every picture outside it (a dozen maps, each a large JPEG) drawn
+  // as a dot of nothing the same size, so the copy of the report each
+  // drawing makes carries only the pictures that chunk shows.
+  const away = new Set<HTMLImageElement>();
+  const ctx = await createContext(page, {
+    scale: SCALE,
+    width,
+    backgroundColor: '#ffffff',
+    font,
+    ...slow,
+    onCloneEachNode: (n) => {
+      if (!(n instanceof HTMLImageElement) || !n.dataset.pdfAway) return;
+      const [w, h] = n.dataset.pdfAway.split(' ');
+      n.removeAttribute('srcset');
+      n.src = NOTHING;
+      n.style.setProperty('width', `${w}px`, 'important');
+      n.style.setProperty('height', `${h}px`, 'important');
+    },
+  });
+  const imgs = [...page.querySelectorAll('img')];
+  try {
+    for (const c of chunks) {
+      say(`Making the PDF: pages ${c.pages[0] + 1}${c.pages.length > 1 ? `–${c.pages.at(-1)! + 1}` : ''} of ${pages.length}`);
+      const top = page.getBoundingClientRect().top;
+      for (const img of imgs) {
+        const r = img.getBoundingClientRect(), y0 = r.top - top, y1 = r.bottom - top;
+        if (y1 < c.y || y0 > c.y + c.h) {
+          img.dataset.pdfAway = `${r.width} ${r.height}`;
+          away.add(img);
+        }
+      }
+      // The chunk's slice of the report: the whole drawn, moved up and cut.
+      ctx.height = c.h;
+      ctx.style = { transform: `translateY(${-c.y}px)`, margin: '0' };
+      let all: HTMLCanvasElement;
+      try {
+        all = await domToCanvas(ctx);
+      } finally {
+        for (const img of away) delete img.dataset.pdfAway;
+        away.clear();
+      }
+      for (const k of c.pages) {
+        const p = pages[k];
+        const one = document.createElement('canvas');
+        one.width = all.width;
+        one.height = Math.round(p.h * SCALE);
+        // On white: anything the drawing left clear would be black in a JPEG.
+        const g = one.getContext('2d')!;
+        g.fillStyle = '#ffffff';
+        g.fillRect(0, 0, one.width, one.height);
+        g.drawImage(all, 0, Math.round((p.y - c.y) * SCALE), all.width, one.height, 0, 0, one.width, one.height);
+        pdf.addPage('letter');
+        add(one, MARGIN.x, MARGIN.top, width * PT, p.h * PT);
+        foot(k + first);
+        // Let go at once (Safari holds canvases' memory until their size is 0).
+        one.width = one.height = 0;
+      }
+      all.width = all.height = 0;
     }
-    all.width = all.height = 0;
+  } finally {
+    destroyContext(ctx);
   }
   return pdf.output('blob');
 }

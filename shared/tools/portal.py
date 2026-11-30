@@ -148,6 +148,9 @@ def switched_off(portal: Path) -> set:
         text = (portal / "portal.md").read_text(encoding="utf-8")
     except OSError:
         return set()
+    # Windows line endings read as plain ones, as settings() does: read_text
+    # turns them into \n already, but a file handed in another way mightn't.
+    text = text.replace("\r\n", "\n")
     m = re.match(r"^---\n(.*?)\n---", text, re.S)
     line = m and re.search(r"^modules:(.*(?:\n[ \t]+.*)*)", m.group(1), re.M)
     if not line:
@@ -170,7 +173,7 @@ def readable(path: Path, name: str):
         if name == "boundaries.geojson" and not data.get("features"):
             return "has no features: the first is the study area"
     if name == "portal.md":
-        m = re.match(r"^---\n(.*?)\n---", text, re.S)
+        m = re.match(r"^---\r?\n(.*?)\r?\n---", text, re.S)
         if not m:
             return "has no settings block (--- at the top and after them)"
         keys = set(re.findall(r"^([a-z]+):", m.group(1), re.M))

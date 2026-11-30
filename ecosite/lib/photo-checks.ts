@@ -4,7 +4,9 @@
 // the phone's location, close enough to the post. Neither is proof (a
 // determined person can fake both), but together they stop the easy ways
 // round: a photo from the camera roll, or one sent from home. The location
-// is only compared here, never sent or kept; the site is told how far off.
+// is only compared here, never sent or kept; the site is told how far off,
+// and (when it's sent) how long ago. The site holds the phone to its word,
+// but it is the phone's word: a check that helps, not a lock.
 
 /** How long ago a photo can have been taken, and still count as now. */
 export const FRESH_MINUTES = 15;
@@ -64,18 +66,29 @@ export function metres(a: [number, number], b: [number, number]) {
   return 2 * 6371000 * Math.asin(Math.sqrt(h));
 }
 
-export type Check = { ok: true; away: number; age: number } | { ok: false; why: string };
+/** `taken`: when the photo was taken (ms), so how long ago can be worked
+ *  out again at the moment it's sent, not only now. */
+export type Check = { ok: true; away: number; taken: number } | { ok: false; why: string };
+
+/** The longest the location is waited for, permission prompt and all:
+ *  geolocation's own timeout only starts once permission is given, so an
+ *  unanswered prompt would otherwise leave the check waiting for ever. */
+const LOCATE_MS = 20_000;
 
 /** Whether this photo can be sent from here: taken in the last few minutes,
  *  and the phone within `radius` metres of the post (give or take how sure
  *  the phone is of where it is). `anywhere`: the location not asked (dev). */
 export async function checkPhoto(file: File, post: [number, number], radius: number, anywhere = false): Promise<Check> {
-  const age = (Date.now() - (await takenAt(file)).getTime()) / 1000;
+  const taken = (await takenAt(file)).getTime();
+  const age = (Date.now() - taken) / 1000;
   if (age > FRESH_MINUTES * 60) return { ok: false, why: 'Only a photo taken here, just now, can be added. Take a new one with the camera.' };
-  if (anywhere) return { ok: true, away: 0, age: Math.max(0, Math.round(age)) };
+  if (anywhere) return { ok: true, away: 0, taken };
   if (!('geolocation' in navigator)) return { ok: false, why: "This phone can't say where it is, so we can't check you're at the post." };
-  const at = await new Promise<GeolocationPosition | GeolocationPositionError>((res) =>
-    navigator.geolocation.getCurrentPosition(res, res, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }));
+  const at = await new Promise<GeolocationPosition | GeolocationPositionError | null>((res) => {
+    setTimeout(() => res(null), LOCATE_MS);
+    navigator.geolocation.getCurrentPosition(res, res, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  });
+  if (!at) return { ok: false, why: "We couldn't find where you are. Check the page is allowed your location, then try again." };
   if (!('coords' in at)) {
     return { ok: false, why: at.code === at.PERMISSION_DENIED
       ? "To add a photo, allow this page your location. It's only used to check you're at the post, and isn't kept."
@@ -85,5 +98,5 @@ export async function checkPhoto(file: File, post: [number, number], radius: num
   if (away > radius + Math.min(at.coords.accuracy, 150)) {
     return { ok: false, why: `You need to be at the post to add a photo here. This phone is about ${away < 2000 ? `${Math.round(away / 10) * 10} m` : `${Math.round(away / 1000)} km`} away.` };
   }
-  return { ok: true, away: Math.round(away), age: Math.max(0, Math.round(age)) };
+  return { ok: true, away: Math.round(away), taken };
 }

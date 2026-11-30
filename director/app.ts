@@ -1,10 +1,10 @@
-// In short: The Story Director's workings: the story file (kept in a hidden
-// editor, the one copy, shown by Edit with: Markdown), saved in this browser as
+// In short: The Story Director's workings: the story file (the one copy, kept
+// as plain text until Edit with: Markdown first opens its editor), saved in this browser as
 // it changes, with earlier versions; the cards (./tree), the card picked
 // (./form) and the story itself (./stage) kept in step with it and each
 // other; framing a card's view on the map; opening, starting and
 // downloading a story, and filming it for phones (./film); and the keys.
-import { createEditor } from './lib/editor';
+import { createStoryFile } from './lib/story-file';
 import type { Change } from './lib/build';
 import * as B from './lib/build';
 import { DRAFT_KEY, readDraft, type Draft } from '../shared/story/preview';
@@ -15,7 +15,7 @@ import { createPop, type Opt } from './pop';
 import { createForm, stepLine } from './form';
 import { createTree } from './tree';
 import './tip';
-import { aiPrompt, day, esc, starter, store, time, VERSIONS, type Config } from './state';
+import { aiPrompt, day, esc, fitVersions, starter, store, time, VERSIONS, type Config } from './state';
 
 const app = document.getElementById('app')!;
 const cfg: Config = JSON.parse(app.dataset.config!);
@@ -45,17 +45,31 @@ let saveFailed = false;
 const savedSay = (t: number) => (nameEl.title = `Your story’s name. Last saved at ${time(t)}, in this browser only. Download it to share it.`);
 const firstVisit = !readDraft();
 let draft: Draft = readDraft() ?? (home ? { name: home.name, text: home.text, saved: 0 } : { name: 'A new story', text: starter(cfg.layers), saved: 0 });
-let lastVersion = 0;
+let lastVersion = 0, versionTried = 0;
 function save() {
+  // Whatever was waiting to save, saved now: not saved again after.
+  clearTimeout(saveSoon);
+  saveSoon = 0;
   draft = { name: nameEl.value.trim() || 'Untitled story', text: editor.text(), saved: Date.now() };
   if (store.set(DRAFT_KEY, draft)) ((saveFailed = false), savedSay(draft.saved));
   else if (!saveFailed) ((saveFailed = true), note('Your browser couldn’t save your work, so please <b>Download</b> it now to be safe.'));
-  if (Date.now() - lastVersion > 5 * 60_000) keepVersion();
+  // A copy every five minutes; one that couldn't be kept tried again in a
+  // minute, not on every pause in typing.
+  if (Date.now() - lastVersion > 5 * 60_000 && Date.now() - versionTried > 60_000) keepVersion();
 }
+/** A copy of the story kept in History: the newest first, as many as fit in
+ *  their share of this browser's room (fitVersions). Should the browser be
+ *  full even so, the oldest go, one at a time, until it fits, so History
+ *  keeps going and leaves room for the story itself to be saved. */
 function keepVersion() {
+  versionTried = Date.now();
   const all = store.get<Draft[]>(VERSIONS, []);
   if (all[0]?.text === draft.text) return;
-  store.set(VERSIONS, [{ ...draft, saved: Date.now() }, ...all].slice(0, 20));
+  let list = fitVersions([{ ...draft, saved: Date.now() }, ...all]);
+  while (!store.set(VERSIONS, list)) {
+    if (list.length <= 1) return;
+    list = list.slice(0, -1);
+  }
   lastVersion = Date.now();
   listVersions();
 }
@@ -78,7 +92,7 @@ let saveSoon = 0, showSoon = 0;
 const saveNow = () => saveSoon && (clearTimeout(saveSoon), (saveSoon = 0), save());
 addEventListener('pagehide', saveNow);
 document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && saveNow());
-const editor = createEditor($('editor'), draft.text, {
+const editor = createStoryFile($('editor'), draft.text, {
   change() {
     clearTimeout(saveSoon);
     saveSoon = window.setTimeout(save, 300);
@@ -136,7 +150,8 @@ function refresh() {
   if (sel >= cards.length) sel = cards.length - 1;
   if (sel < 0 && cards.length) sel = 0;
   tree.draw();
-  if (!own && !form.typing()) form.draw();
+  // Not while it's hidden (Edit with: Markdown): it's drawn when it shows.
+  if (!own && !form.typing() && !$('form').hidden) form.draw();
 }
 /** A change from the form or the cards, made in the file. */
 function apply(c: Change) {
@@ -281,7 +296,7 @@ function showAt(at: number, c: B.Card) {
 const stage = createStage($('stage'), cfg.preview, {
   text: () => editor.text(),
   save,
-  wantAt: () => (editor.view.hasFocus ? stepAt(editor.cursorLine()) : picked() ? stepAt(stepLine(cards, picked()!)) : -1),
+  wantAt: () => (editor.hasFocus() ? stepAt(editor.cursorLine()) : picked() ? stepAt(stepLine(cards, picked()!)) : -1),
   where(m) {
     shownLine = m.line;
     const n = steps().length, c = cards.find((x) => x.head + 1 === m.line);
@@ -687,10 +702,13 @@ function toggleFile(on = app.classList.contains('filing') === false) {
   $('file-toggle').setAttribute('aria-pressed', String(on));
   $('file-toggle').innerHTML = `Edit with: <b>${on ? 'Markdown' : 'Editor'}</b>`;
   if (on) {
-    editor.view.requestMeasure();
-    const c = picked();
-    if (c) editor.goTo(c.head + 1);
-    editor.focus();
+    // The editor loaded the first time it's asked for (story-file.ts).
+    void editor.open().then(() => {
+      if (!app.classList.contains('filing')) return;
+      const c = picked();
+      if (c) editor.goTo(c.head + 1);
+      editor.focus();
+    }, () => note('The Markdown editor couldn’t load. Please check your connection, then try again.'));
   } else form.draw();
 }
 $('file-toggle').addEventListener('click', () => toggleFile());

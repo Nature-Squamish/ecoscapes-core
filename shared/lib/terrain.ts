@@ -28,7 +28,7 @@ const dem = (url: string) =>
  *  shading rather than being muddied by it. Call on 'load'. */
 export function addRelief(map: MlMap, url: string, light = false) {
   map.addSource('relief', dem(url));
-  const before = map.getStyle().layers.find((l) => l.id === 'water')?.id;
+  const before = map.getLayersOrder().find((l) => l === 'water');
   map.addLayer(
     {
       id: 'relief',

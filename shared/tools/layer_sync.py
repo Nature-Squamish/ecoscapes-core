@@ -199,10 +199,12 @@ def ready(L, e, hosted):
                for f, h in built_files(L, e).items())
 
 
-def send(L, go, hosted, save):
+def send(L, go, hosted, save, sums=None):
     """Files to the bucket, a few at once, each tried three times and put in
     `hosted` as it lands, the index saved with it (so a run cut short records
-    what went up). Returns the files that didn't go."""
+    what went up). `sums`: each file's hash, where it's known already -- a
+    layer can be hundreds of MB, so it isn't read through again. Returns the
+    files that didn't go."""
     lock, failed = threading.Lock(), []
 
     def one(f):
@@ -215,7 +217,7 @@ def send(L, go, hosted, save):
             time.sleep(5 * (attempt + 1))
         with lock:
             if r.returncode == 0:
-                hosted[L.host_key(f)] = L.digest(L.TILES / f)
+                hosted[L.host_key(f)] = (sums or {}).get(f) or L.digest(L.TILES / f)
                 save()
                 L.say(f"  up    {L.host_key(f)}")
             else:
@@ -311,7 +313,7 @@ def run(L, a):
                  "themes": themes({e["id"]: found[e["id"]] for e in done}),
                  **({"count": L.COUNT_GRID} if L.COUNT_GRID else {}),
                  "layers": done, "files": dict(sorted(hosted.items()))}
-        index_file.write_text(json.dumps(index, ensure_ascii=False, indent=1) + "\n")
+        L.write_whole(index_file, json.dumps(index, ensure_ascii=False, indent=1) + "\n")
         return index
 
     def fetched(e):
@@ -364,7 +366,9 @@ def run(L, a):
     if go:
         L.heading(f"Uploading {len(go)} file{'s' if len(go) != 1 else ''}", f"   to the bucket {L.BUCKET}, {L.TILES_AT['folder']}")
         if L.ask(f"  Upload {sum((L.TILES / f).stat().st_size for f in go) / 1e6:.0f} MB to {L.BUCKET}?", a.yes):
-            failed = send(L, go, hosted, lambda: write([e for e, *_ in out]))
+            # Each file's hash is known (made): ready() checked it against the
+            # file here, or it was built this run.
+            failed = send(L, go, hosted, lambda: write([e for e, *_ in out]), made)
             if failed:
                 L.say(f"\n  {len(failed)} of {len(go)} not sent: run sync again to send them.")
         else:

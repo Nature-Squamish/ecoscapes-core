@@ -23,6 +23,7 @@ import path from 'node:path';
 import cloudflareRedirects from './shared/tools/cloudflare-redirects.mjs';
 import devPortals from './shared/tools/dev-portals.mjs';
 import portalMedia from './shared/tools/portal-media.mjs';
+import thinBoundaries from './shared/tools/thin-boundaries.mjs';
 
 // The site can live under a path (/<repo>/) as well as at a root. Both are read
 // from the env so `npm run dev` stays at the root and the host's build settings
@@ -118,7 +119,10 @@ export default defineConfig({
     // shared/portal-files.json for the optional ones it hasn't got.
     // /dev/portals/: every portal in portals/, each opened on its own dev
     // server (shared/tools/dev-portals.mjs). Dev only, never built.
-    plugins: [portalFiles(), devPortals()],
+    // The boundaries the story pages draw, thinned as they're imported
+    // (shared/tools/thin-boundaries.mjs): not the portal's whole file in
+    // every story page's script.
+    plugins: [portalFiles(), devPortals(), thinBoundaries()],
     optimizeDeps: { include: ['qrcode-generator', 'mediabunny', '@photo-sphere-viewer/core'], exclude: ['@jsquash/webp'] },
     // The workers' files named as the pages' are (name.hash), so a file both
     // use -- the WebP decoder, 138 KB -- is one file, fetched and kept once,

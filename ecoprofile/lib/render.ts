@@ -114,9 +114,11 @@ async function getTile(pm: PMTiles, z: number, x: number, y: number) {
 export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
   const pending = new Set(cfg.pending);
   const built = (id: string) => !pending.has(id) && !!cfg.layers[id];
-  // One source a layer for the report's life: its decoded tiles are kept
-  // with it (area-count.ts), so each is fetched once however many counts
-  // read it.
+  // One source a layer while the report is counting: its decoded tiles are
+  // kept with it (area-count.ts), so each is fetched once however many
+  // counts read it. Let go once the report is written (render, below): the
+  // counts themselves are kept, and a whole study area's decoded pieces are
+  // some 15 MB a layer.
   const sources = new Map<string, Source>();
   const source = (id: string): Source => {
     let s = sources.get(id);
@@ -124,29 +126,54 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
       const l = cfg.layers[id], pm = new PMTiles(l.src);
       const cp = l.count && cfg.grid ? new PMTiles(l.count.src) : null;
       let totals: Promise<Record<string, number[]>> | undefined;
-      s = {
+      // PMTiles keeps a file's header as a promise, failed or not, so one
+      // dropped connection would fail this layer for the rest of the visit.
+      // A failed read drops the layer's source instead: the count is asked
+      // for again the next time the report is written (counted, below), and
+      // makes a fresh one that reads the header again.
+      const mended = <T>(p: Promise<T>) =>
+        p.catch((err) => {
+          if (sources.get(id) === me) sources.delete(id);
+          throw err;
+        });
+      const me: Source = {
         sample: l.sample!,
-        tile: async (x, y) => (await getTile(pm, 12, x, y))?.data ?? null,
+        tile: async (x, y) => (await mended(getTile(pm, 12, x, y)))?.data ?? null,
         ...(cp
           ? {
               count: {
-                piece: async (x: number, y: number) => (await getTile(cp, l.count!.z, x, y))?.data ?? null,
+                piece: async (x: number, y: number) => (await mended(getTile(cp, l.count!.z, x, y)))?.data ?? null,
                 totals: () =>
-                  (totals ??= cp.getMetadata().then((m) => ((m as { counting?: { totals?: Record<string, number[]> } }).counting?.totals ?? {}))),
+                  (totals ??= mended(cp.getMetadata().then((m) => ((m as { counting?: { totals?: Record<string, number[]> } }).counting?.totals ?? {})))),
               },
             }
           : {}),
       };
-      sources.set(id, s);
+      sources.set(id, (s = me));
     }
     return s;
   };
   // ---- Counting, once each -------------------------------------------------
+  // No more than a few counts at once: each fetches and decodes its pieces
+  // all together, and dozens at once would hold every one of them in memory
+  // together and crowd the connection. The rest wait their turn, in order.
+  const AT_ONCE = 4;
+  let running = 0;
+  const queue: (() => void)[] = [];
+  const turn = <T>(f: () => Promise<T>) =>
+    new Promise<void>((go) => (running < AT_ONCE ? (running++, go()) : queue.push(go)))
+      .then(f)
+      .finally(() => {
+        // The slot handed straight to the next waiting, so none jumps in.
+        const next = queue.shift();
+        if (next) next();
+        else running--;
+      });
   const kept = new Map<string, Promise<Joint>>();
   const counted = (key: string, ids: string[], within: Shape[]) => {
     let p = kept.get(key);
     if (!p) {
-      kept.set(key, (p = countAll(ids.map(source), within, cfg.grid)));
+      kept.set(key, (p = turn(() => countAll(ids.map(source), within, cfg.grid))));
       // One that failed (a dropped connection) is forgotten: asked for again
       // the next time the report is written.
       p.catch(() => kept.get(key) === p && kept.delete(key));
@@ -277,8 +304,13 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
     const ids = Object.keys(cfg.layers).filter(built);
     const any = ids.find((id) => cfg.layers[id].count) ?? ids[0];
     if (!any) throw new Error('None of the report\'s layers is ready yet');
-    const studyArea = (await whole(any)).area;
-    const counts = await here(any);
+    // Every count the report will want, started now (a few at a time, see
+    // `turn`), so writing it below reads counts already on their way rather
+    // than asking for each in turn: dozens of round trips one after another.
+    const area0 = whole(any), counts0 = here(any);
+    warm(cfg.blocks);
+    const studyArea = (await area0).area;
+    const counts = await counts0;
     async function inlineTag(t: Tag): Promise<string> {
       const [a] = t.args;
       switch (t.name) {
@@ -358,6 +390,55 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
         } else out.push(inline(p));
       }
       return out.join('');
+    }
+
+    /** Starts the counts a run of blocks will ask for, the same ones the
+     *  writing below asks for (and no others, as "The data" lists every layer
+     *  counted). Not waited on: a failure here is met again, and said, when
+     *  the block is written. */
+    function warm(bs: Block[]) {
+      const go = (p: Promise<unknown>) => void p.catch(() => {});
+      const measure = (m: string) => (go(read(m, 'here')), go(read(m, 'whole')), go(nothing(m)));
+      const tags = (text: string) => {
+        for (const [, inside] of text.matchAll(/\{\{\s*([^}]*?)\s*\}\}/g)) {
+          const [name, a] = inside.split(/\s+/);
+          if (name === 'share' || name === 'region-share') go(share(a, name === 'share' ? 'here' : 'whole'));
+          else if (name === 'protected') go(protectedShare(a));
+          else if (name === 'of-protected' || name === 'region-of-protected') go(ofProtected(a, name === 'of-protected' ? 'here' : 'whole'));
+          else if (name === 'value' || name === 'region-value') go(read(a, name === 'value' ? 'here' : 'whole'));
+          else if (name === 'gap') (go(read(a, 'here')), go(nothing(a)));
+        }
+      };
+      for (const b of bs) {
+        if (b.kind === 'heading' || b.kind === 'para') tags(b.text);
+        else if (b.kind === 'if') {
+          // Its blocks only once it's known they're shown.
+          if (b.layers.every(built)) go(Promise.all(b.layers.map(haOf)).then((has) => has.every((ha) => ha > 0) && warm(b.blocks)));
+        } else if (b.kind === 'tag') {
+          const a = b.tag.args;
+          switch (b.tag.name) {
+            case 'gauge':
+              // As the gauge asks: whether there's nothing to count only
+              // once it has a reading.
+              go(read(a[0], 'whole'));
+              go(read(a[0], 'here').then((s) => (s === null ? null : nothing(a[0]))));
+              break;
+            case 'target-table':
+              a.forEach((m) => measure(m));
+              break;
+            case 'radar':
+              a.forEach((arg) => go(read(arg.replace(/\*+$/, ''), 'here')));
+              break;
+            case 'bars':
+            case 'grid':
+              if (built(a[0])) go(here(a[0]));
+              break;
+            case 'value-by':
+              if (built(a[0]) && built(a[1])) go(both(a[1], a[0]));
+              break;
+          }
+        }
+      }
     }
 
     // ---- What draws ------------------------------------------------------------
@@ -561,6 +642,9 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
     const hold = (bs: Block[]) => bs.map((b) => (b.kind === 'tag' && b.tag.name === 'sources' ? (sourcesAt.push(b.tag), { kind: 'para', text: '\u0000sources', line: b.tag.line } as Block) : b));
     let html = await blocks(hold(cfg.blocks));
     for (const t of sourcesAt) html = html.replace('<p>\u0000sources</p>', await blockTag(t));
+    // Written: every count it needs is kept, so the layers' decoded pieces
+    // can go (see `sources`). One asked for later makes its source afresh.
+    sources.clear();
     return { html, maps };
   }
 }

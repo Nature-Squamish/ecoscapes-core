@@ -23,7 +23,10 @@ const TILES_VERSION = 't1';
 // served at (/map-files) -- stamped from PUBLIC_TILES_BASE with the versions.
 const TILES_AT = '';
 const TILES_PREFIX = TILES_AT ? new URL(`${TILES_AT.replace(/\/$/, '')}/`, self.location.origin).href : '';
-const SHELL = `ecoscapes-shell-${VERSION}`;
+// Pages and build files under one fixed name: build files are named by their
+// contents and let go by pruneAssets, and pages are always asked for afresh,
+// so neither needs throwing away when a clip or photo changes (VERSION).
+const SHELL = 'ecoscapes-shell';
 const MEDIA = `ecoscapes-media-${VERSION}`;
 // One tile cache, kept from build to build: a layer uploaded no longer costs
 // everyone their kept base map and terrain. What changes is in each key (the
@@ -187,6 +190,10 @@ async function rangeFromCache(request) {
 // idle and starts again counting from here, so one that only ever kept a few
 // dozen tiles a life would otherwise never trim.
 let sinceTrim = 90;
+// Each kept tile's size, saved with the tiles at every trim, so a worker just
+// started reads one entry rather than every tile's headers (thousands) to
+// know how much is kept. Never itself counted or trimmed.
+const SIZES = new URL('./__tile-sizes', self.location).href;
 // Opened once. The name is fixed for this worker and is in KEEP, so activate
 // never deletes it from under the promise.
 let tilesOpen;
@@ -206,8 +213,11 @@ async function tile(request, event) {
   // match -- the file was replaced on the tile host before this site's next
   // deploy moved TILES_VERSION -- it asks again with cache 'reload'. That
   // goes to the network and replaces what is kept, so a changed file heals
-  // itself rather than being served half old and half new.
-  const fresh = request.cache === 'reload' || request.cache === 'no-store';
+  // itself rather than being served half old and half new. Not 'no-store':
+  // PMTiles sends that on every request in Chrome and Edge on Windows, to
+  // get round their HTTP cache mixing up ranges -- a bug of that cache, not
+  // this one -- and taken as fresh it meant no tile there was ever kept.
+  const fresh = request.cache === 'reload';
   const hit = fresh ? undefined : await cache.match(key, MATCH);
   // Kept as a 200 -- the Cache API refuses to store a 206 -- and handed back
   // as the 206 it was, headers and all, so PMTiles cannot tell the difference.
@@ -243,8 +253,21 @@ async function tile(request, event) {
 }
 // Sizes already read, so a trim only looks up the entries it has not seen.
 const tileBytes = new Map();
+let sizesRead = false;
+/** A range from a file's very start: its header and root directory, read
+ *  first on every visit to every map, so never trimmed. */
+const isHead = (url) => /[?&]range=bytes%3D0-/.test(url);
 async function trimTiles(cache) {
-  const keys = await cache.keys();
+  if (!sizesRead) {
+    sizesRead = true;
+    try {
+      const saved = await (await cache.match(SIZES))?.json();
+      for (const [u, n] of Object.entries(saved || {})) if (!tileBytes.has(u)) tileBytes.set(u, n);
+    } catch {
+      /* none saved yet, or unreadable: read from the tiles themselves */
+    }
+  }
+  const keys = (await cache.keys()).filter((k) => k.url !== SIZES);
   const sizes = await Promise.all(
     keys.map(async (k) => {
       let n = tileBytes.get(k.url);
@@ -256,18 +279,22 @@ async function trimTiles(cache) {
     }),
   );
   let bytes = sizes.reduce((a, b) => a + b, 0);
-  if (keys.length <= MAX_TILES && bytes <= MAX_TILE_BYTES) return;
+  const save = () => cache.put(SIZES, new Response(JSON.stringify(Object.fromEntries(keys.filter((k) => tileBytes.has(k.url)).map((k) => [k.url, tileBytes.get(k.url)]))), { headers: { 'content-type': 'application/json' } }));
+  if (keys.length <= MAX_TILES && bytes <= MAX_TILE_BYTES) return save();
   // Oldest first: the Cache API returns keys in the order they were added.
   // Down to 90% of whichever limit was passed, so it is not at the edge again.
+  // Files' first pieces stay, however old: every map reads them on every visit.
   let count = keys.length;
   const drop = [];
   for (let i = 0; i < keys.length && (count > MAX_TILES * 0.9 || bytes > MAX_TILE_BYTES * 0.9); i++) {
+    if (isHead(keys[i].url)) continue;
     drop.push(keys[i]);
     count--;
     bytes -= sizes[i];
   }
   for (const k of drop) tileBytes.delete(k.url);
   await Promise.all(drop.map((k) => cache.delete(k)));
+  return save();
 }
 
 self.addEventListener('fetch', (event) => {
@@ -359,15 +386,25 @@ async function addAllSettled(cacheName, urls) {
  * some kept page reaches -- its own HTML naming a file, and that file naming
  * others (a script's chunks and workers) -- plus whatever the page just asked
  * to keep. Run once a worker's life, and only once there are clearly more
- * than one build's worth.
+ * than one build's worth -- and more than at the last prune, so a worker
+ * started again and again (a phone stops it when idle) doesn't read every
+ * kept file each time for nothing.
+ *
+ * Kept pages are capped too, the oldest let go: every address opened (a
+ * story with ?story=, a share link) is kept as a page of its own.
  */
 const MAX_ASSETS = 80;
+const MAX_PAGES = 60;
+// How many build files there were after the last prune, kept with them.
+const PRUNED = new URL('./__pruned', self.location).href;
+// The build's file names, as they appear in a page, a script or a style.
+const NAMES = /[\w$.-]+\.(?:js|mjs|css|wasm|woff2?|ttf|otf|png|jpe?g|webp|avif|gif|svg|json)/g;
 let pruned = false;
 async function pruneAssets(keepNow) {
   if (pruned) return;
   pruned = true;
   const cache = await caches.open(SHELL);
-  const keys = await cache.keys();
+  const keys = (await cache.keys()).filter((k) => k.url !== PRUNED);
   const name = (u) => new URL(u).pathname.split('/').pop();
   const assets = new Map();
   const pages = [];
@@ -375,23 +412,32 @@ async function pruneAssets(keepNow) {
     if (isImmutable(new URL(k.url))) assets.set(name(k.url), k);
     else pages.push(k);
   }
-  if (assets.size <= MAX_ASSETS) return;
+  // The oldest pages beyond the cap, never the offline page or the start.
+  const fixed = new Set([new URL(OFFLINE, self.location).href, new URL(BASE, self.location).href]);
+  const spare = pages.filter((k) => !fixed.has(k.url));
+  const old = spare.slice(0, Math.max(0, spare.length - MAX_PAGES));
+  await Promise.all(old.map((k) => cache.delete(k)));
+  const live = pages.filter((k) => !old.includes(k));
+  const last = Number(await (await cache.match(PRUNED))?.text()) || 0;
+  if (assets.size <= MAX_ASSETS || assets.size <= last + 20) return;
   const keep = new Set(keepNow.map(name).filter((n) => assets.has(n)));
   const todo = [...keep].map((n) => assets.get(n));
   const scan = async (req) => {
     const res = await cache.match(req, MATCH);
     // Only text can name another file; a picture or a font cannot.
     if (!res || !/html|javascript|css/.test(res.headers.get('content-type') || '')) return;
-    const text = await res.text();
-    for (const [n, k] of assets) {
-      if (keep.has(n) || !text.includes(n)) continue;
+    // One pass over the text for every name in it, rather than a search of
+    // the whole text for each kept file.
+    for (const [n] of (await res.text()).matchAll(NAMES)) {
+      if (keep.has(n) || !assets.has(n)) continue;
       keep.add(n);
-      todo.push(k);
+      todo.push(assets.get(n));
     }
   };
-  for (const p of pages) await scan(p);
+  for (const p of live) await scan(p);
   while (todo.length) await scan(todo.pop());
   await Promise.all([...assets].filter(([n]) => !keep.has(n)).map(([, k]) => cache.delete(k)));
+  await cache.put(PRUNED, new Response(String(keep.size)));
 }
 
 self.addEventListener('message', (event) => {

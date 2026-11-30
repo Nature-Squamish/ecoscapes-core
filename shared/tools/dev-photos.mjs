@@ -1,8 +1,9 @@
 // In short: `npm run dev` takes, lists and serves photos as the live site
 // does, kept in a folder on this Mac (.dev-photos/, never committed) in place
 // of the R2 bucket. The same code answers (shared/tools/photos-handler.mjs);
-// only the bucket under it is different. The review key in dev is "dev",
-// unless PHOTOS_KEY in the env says otherwise.
+// only the bucket under it is different, and there's no edge cache. Posts
+// with published: false take photos here too, as dev shows them. The review
+// key in dev is "dev", unless PHOTOS_KEY in the env says otherwise.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
@@ -45,6 +46,9 @@ export function diskBucket(root) {
   return {
     async put(key, data, opts = {}) {
       const p = file(key);
+      // A stream (approve passes one object's body straight to the next) or a
+      // blob is read whole first: files on disk need no length up front.
+      if (data instanceof ReadableStream || data instanceof Blob) data = await new Response(data).arrayBuffer();
       mkdirSync(path.dirname(p), { recursive: true });
       writeFileSync(p, Buffer.from(data instanceof ArrayBuffer ? new Uint8Array(data) : data));
       writeFileSync(p + '.meta.json', JSON.stringify({ http: opts.httpMetadata || {}, custom: opts.customMetadata || {} }));
@@ -79,14 +83,16 @@ export default function devPhotos(base = '/') {
             const url = `http://${req.headers.host || 'localhost'}${req.url}`;
             const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : Readable.toWeb(req);
             const request = new Request(url, { method: req.method, headers: /** @type {any} */ (req.headers), body, duplex: 'half' });
-            const out = await handlePhotos(request, env, { prefix, posts: postNames(), review: photos.review, radius: photos.radius });
+            const out = await handlePhotos(request, env, { prefix, posts: postNames({ all: true }), review: photos.review, radius: photos.radius });
             if (!out) return next();
             res.statusCode = out.status;
             out.headers.forEach((v, k) => res.setHeader(k, v));
             res.end(Buffer.from(await out.arrayBuffer()));
           } catch (e) {
+            // In the terminal, not the page, as the live site does.
+            logger.error(`photos: ${e?.stack || e}`);
             res.statusCode = 500;
-            res.end(String(e));
+            res.end('Something went wrong on the dev server.');
           }
         });
       },

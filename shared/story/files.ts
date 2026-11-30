@@ -46,10 +46,25 @@ export function storyListed(text: string) {
   return !/^listed:\s*(no|false|off)\s*$/im.test(top);
 }
 
+/** Each folder's stories as first read, in a build: every page asks for the
+ *  list (many times over a build), and the files don't change while it
+ *  runs. Not in dev, where a story saved is read again as the page is
+ *  (shared/tools/story-reload.mjs). Keyed by the folder, so each portal's
+ *  are its own. */
+const cached = new Map<string, StoryFile[]>();
+const KEEP = !!import.meta.env?.PROD;
+
 /** Each story file in a folder, by its file name: its address, its name (its
  *  title: line, else made from the file name) and what it says. */
 function storiesIn(folder: string): StoryFile[] {
   const dir = resolve(folder);
+  if (KEEP && cached.has(dir)) return cached.get(dir)!;
+  const stories = readStories(folder, dir);
+  if (KEEP) cached.set(dir, stories);
+  return stories;
+}
+
+function readStories(folder: string, dir: string): StoryFile[] {
   let files: string[] = [];
   try {
     files = readdirSync(dir).filter((f) => f.endsWith('.md') && !f.startsWith('_') && f !== 'README.md');

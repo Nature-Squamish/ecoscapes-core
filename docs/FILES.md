@@ -87,11 +87,12 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | File | What it does |
 | --- | --- |
 | `director/DirectorPage.astro` | The Story Director: the story's cards down the left, the story itself in the middle as readers will see it, and the card picked down the right -- its text, its map, its view and the rest. |
-| `director/app.ts` | The Story Director's workings: the story file (kept in a hidden editor, the one copy, shown by Edit with: Markdown), saved in this browser as it changes, with earlier versions; the cards (./tree), the card picked (./form) and the story itself (./stage) kept in step with it and each other; framing a card's view on the map; opening, starting and downloading a story, and filming it for phones (./film); and the keys. |
+| `director/app.ts` | The Story Director's workings: the story file (the one copy, kept as plain text until Edit with: Markdown first opens its editor), saved in this browser as it changes, with earlier versions; the cards (./tree), the card picked (./form) and the story itself (./stage) kept in step with it and each other; framing a card's view on the map; opening, starting and downloading a story, and filming it for phones (./film); and the keys. |
 | `director/film.ts` | Films the story being written for phones, in this browser: the Story Director's Export to Mobile. |
 | `director/form.ts` | The card picked, down the right of the director: its title and words, its map (layers picked from a searchable list, each with its year, opacity and colours), its view (framed on the map itself), what marks its place (a pin or an area) and the rest under More options. |
 | `director/lib/build.ts` | The story file as the Build tab sees it -- its cards in order, each with its settings and words -- and the changes the tab makes to it: rename, set a setting, set the map's layers, set the words, add, move and delete a card. |
 | `director/lib/editor.ts` | The story file's editor in the director (CodeMirror): markdown with the headings, settings and notes picked out, the card the preview shows lit, and the few calls the page needs -- the text, changes to it, the line the cursor's on, going to a line. |
+| `director/lib/story-file.ts` | The story file, the one copy, as the director keeps it: plain text until Edit with: Markdown is first opened, then the editor (./editor, CodeMirror), loaded only then. |
 | `director/pop.ts` | The director's one pop-up, opened by a button: a list to pick from (a layer, its colours, a card to add, a problem to go to), with a search box where the list is long. |
 | `director/stage.ts` | The story as readers will see it, in the middle of the director: the story page in preview (/director/preview/), drawing the story kept in this browser. |
 | `director/state.ts` | What the Story Director shares across its parts: what the page was built with (the site's stories, layers and colour schemes), keeping things in this browser, a new story to start from, and a few small helpers. |
@@ -157,6 +158,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/components/PhoneGate.astro` | What a phone sees instead of a desktop-only page: what it is, and a way to email yourself the link. |
 | `shared/components/ScreenNudge.astro` | A popup pointing someone to the part of the site made for their screen: /stories on a phone sends them to /posts, /posts on a computer suggests /stories. |
 | `shared/components/SiteFooter.astro` | The foot of the pages that scroll (Stories, the posts list, Bugs): whose portal it is, how to reach them, the licence line, and EcoScapes's own line, which is the same in every portal. |
+| `shared/components/SiteMenu.astro` | The menu button that joins the parts of EcoScapes up: Home, the Map, EcoTours, EcoSites and the Sandbox, each only where the portal has it. |
 | `shared/layer-roles.mjs` | Each layer's role on the map's web (Fellow Life, Pressured By, Protected By), worked out when the site builds rather than kept in a list: the layer's own `role` in layers.json if it has one, else its concept's in the ontology (&lt;portal>/ontology/ontology.json), or the nearest concept over it, its sub-theme's or its theme's. |
 | `shared/layers-file.mjs` | A portal's layers as every page and check reads them. |
 | `shared/layouts/Shell.astro` | The frame every page sits in: the head of the page, fonts, install-as-app tags and the shared styles. |
@@ -234,6 +236,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/tools/render-story.mjs` | Films a story for phones. |
 | `shared/tools/story-reload.mjs` | In dev, saving a story file (&lt;portal>/ecotour/*.md, &lt;portal>/ecosite/stories/*.md, &lt;portal>/home.md), or the layers (layers.index.json, layers.json), redraws its pages, as saving code does. |
 | `shared/tools/sw-version.mjs` | Gives the offline cache a new version name when the photos or videos change, so visitors get the new ones and not stale copies. |
+| `shared/tools/thin-boundaries.mjs` | Thins &lt;portal>/boundaries.geojson as the story pages import it, so each page's script carries the outlines it draws, not the whole file. shared/story/boundaries.ts imports the file as '?raw&thin' and thins it to what a screen shows. |
 | `shared/tools/tiles-worker.mjs` | The site's worker: its own map files, with no domain of its own, and the photos people add at its posts (shared/tools/photos-handler.mjs). |
 
 ## Served as it is (`public/`)

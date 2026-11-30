@@ -84,6 +84,35 @@ send, so bind it before turning `photos:` on for a live portal.
 With `review: false`, photos go up as they're sent. Keep review on for a
 public post: anyone who scans its code can send one.
 
+The checks that a photo was taken at the post, just now, are advisory. The
+phone works out how far it is from the post and how old the photo is, and
+the site refuses anything past the limits, but it only has the phone's word
+for both: someone who writes their own request can say what they like. They
+stop the easy ways round (a photo from the camera roll, one sent from
+home), not a determined person. Review is what stops a bad photo going up.
+
+A rate limit is what stops a flood, so set one once the bucket is bound
+(recommended for every portal that takes photos). In Cloudflare, the
+domain the site is on (a custom domain, not `*.pages.dev`), *Security*,
+*WAF*, *Rate limiting rules*, *Create rule*:
+
+- **Photos sent**: URI path starts with `/photos/up/`, method `POST`, by
+  IP; action *Block*. A person sends a photo or two a visit, so a handful a
+  minute is plenty (say 5 in a minute, blocked for 10 minutes).
+- **The review key**: URI path is `/photos/review.json`, or starts with
+  `/photos/approve`, `/photos/remove` or `/photos/f/review/`, by IP; action
+  *Block*. Leave room for the review page, which fetches each waiting photo
+  as it scrolls (say 300 a minute). This slows anyone guessing the key.
+
+Cloudflare's plans differ in how many rules they allow and which periods
+they offer: take the nearest it gives, and if only one rule is allowed,
+make it the photos one.
+
+Live photos and each post's list are kept at Cloudflare's edge as well as
+in browsers: a list for a minute, a photo for a day. An approve or a remove
+clears them where it was done at once; elsewhere a removed photo can show
+for up to a day. The edge only keeps them on a custom domain.
+
 ## Renewing tokens
 
 **`CORE_TOKEN`** (GitHub, reads the core): GitHub, *Settings*, *Developer

@@ -159,7 +159,10 @@ export function setSmooth(on: boolean) {
     localStorage.setItem(SMOOTH_KEY, on ? '1' : '0');
   } catch {}
   // Each map's sources read once for them all, not once a layer.
-  const sources = new Map([map, ...panes.map((p) => p.map)].flatMap((m) => (m && m.getStyle() ? [[m, Object.keys(m.getStyle().sources)] as const] : [])));
+  const sources = new Map([map, ...panes.map((p) => p.map)].flatMap((m) => {
+    const ids = m && drawn(m);
+    return ids ? [[m!, ids] as const] : [];
+  }));
   for (const l of config.layers) repoint(l.id, sources);
 }
 /** A layer's look changed: its maps pointed again, and what shows it. */
@@ -169,6 +172,16 @@ export function relook(id: string) {
   hereAgain();
   saveAddress();
 }
+/** What a map draws, by id: a layer's source has its layer's id (a year's,
+ *  id@year), so its layers' ids name them -- read without the deep copy of
+ *  the whole style getStyle() makes. Null while its style isn't in. */
+const drawn = (m: maplibregl.Map) => {
+  try {
+    return m.getLayersOrder();
+  } catch {
+    return null;
+  }
+};
 /** Every map drawing a layer -- its own and its years, here and in the
  *  compare -- pointed again at its file in the look it has now. */
 function repoint(id: string, known?: Map<maplibregl.Map, string[]>) {
@@ -178,9 +191,10 @@ function repoint(id: string, known?: Map<maplibregl.Map, string[]>) {
     // A map whose style isn't in yet (a pane just opened, the base map
     // changing) has nothing to point: it's made in the look it has now.
     if (!m) continue;
-    const sids = known ? known.get(m) : m.getStyle() && Object.keys(m.getStyle().sources);
+    const sids = known ? known.get(m) : drawn(m);
     if (!sids) continue;
     for (const sid of sids) {
+      if (!m.getSource(sid)) continue;
       const year = sid.startsWith(`${id}@`) ? sid.slice(id.length + 1) : sid === id ? '' : null;
       if (year === null) continue;
       const src = year && s ? s.src.replace('{year}', year) : l.src;

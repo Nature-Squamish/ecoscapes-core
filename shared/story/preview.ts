@@ -80,6 +80,11 @@ function tellProblems(steps: Step[], problems: Problem[], conf: ReturnType<typeo
 type MediaCfg = { media?: string; mediaByName?: Record<string, string>; mediaRoot?: string };
 const mediaOf = (cfg: MediaCfg, name: string) => cfg.mediaByName?.[name] ?? (cfg.mediaRoot ? `${cfg.mediaRoot}${slug(name) || 'story'}/` : cfg.media);
 
+/** The words each card shows, as last put there (by applyDraft or
+ *  wordsInPlace), by the card's box. */
+const shownWords = new WeakMap<Element, string>();
+const wordsBox = (i: number, s: Step) => document.querySelector(`.beat[data-i="${i}"] ${s.kind === 'act' ? '.act-words' : '.card'}`);
+
 export function wordsInPlace(cfg: { steps: object[]; looks: unknown; told: Record<string, { html: string }>; story: unknown; layers: Record<string, { sample?: unknown }> } & MediaCfg, schemes: string[]) {
   const draft = readDraft();
   if (!draft) return;
@@ -102,12 +107,16 @@ export function wordsInPlace(cfg: { steps: object[]; looks: unknown; told: Recor
     }
   });
   steps.forEach((s, i) => {
-    const box = document.querySelector(`.beat[data-i="${i}"] ${s.kind === 'act' ? '.act-words' : '.card'}`);
+    const box = wordsBox(i, s), html = paras(s.text);
     const head = box?.querySelector(':scope > h2, :scope > h3');
-    if (!box || !head) return;
+    if (s.kind !== 'stop' && cfg.told[s.node]) cfg.told[s.node].html = html;
+    // Only a card whose words changed: the rest left as they are, so a video
+    // playing on the card on show isn't put back to its start (or blanked),
+    // and a long story's 170-odd cards aren't all written again each pause.
+    if (!box || !head || shownWords.get(box) === html) return;
     box.querySelectorAll(':scope > p, :scope > figure.media').forEach((p) => p.remove());
-    head.insertAdjacentHTML('afterend', paras(s.text));
-    if (s.kind !== 'stop' && cfg.told[s.node]) cfg.told[s.node].html = paras(s.text);
+    head.insertAdjacentHTML('afterend', html);
+    shownWords.set(box, html);
   });
   cfg.looks = conf.looks;
   cfg.story = conf.story;
@@ -141,6 +150,11 @@ export function applyDraft(story: HTMLElement, schemes: string[]) {
     return n ? n + 2 : 0;
   };
   beats.insertAdjacentHTML('afterbegin', renderBeats(m, Object.keys(arcs).length ? { arcStops, connections: true } : {}));
+  // Each card's words as drawn, so wordsInPlace changes only those that change.
+  steps.forEach((s, i) => {
+    const box = wordsBox(i, s);
+    if (box) shownWords.set(box, paras(s.text));
+  });
   const outro = beats.querySelector<HTMLElement>('.outro')!;
   outro.dataset.i = String(steps.length);
   // Any story but Home's ends as a story's own page does (HomePage.astro).

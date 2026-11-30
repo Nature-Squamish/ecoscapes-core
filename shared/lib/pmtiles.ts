@@ -12,7 +12,23 @@
  *  Hand MapLibre pmtilesAction(protocol) (its promise-based tilev4); not
  *  `protocol.tile`, which holds the unmended one. */
 import type { AddProtocolAction } from 'maplibre-gl';
-import { Protocol } from 'pmtiles';
+import { PMTiles, Protocol } from 'pmtiles';
+
+/** The map's own reader of a file, or a new one shared with it: its header
+ *  and directories read once for the map and the page both, not again for
+ *  each. */
+export function readerFor(protocol: Protocol, url: string): PMTiles {
+  const had = protocol.get(url);
+  if (had) return had;
+  const pm = new PMTiles(url);
+  protocol.add(pm);
+  return pm;
+}
+/** A reader whose header failed let go, so the next ask makes a fresh one. */
+export function forgetReader(protocol: Protocol, pm: PMTiles) {
+  const key = pm.source.getKey();
+  if (protocol.get(key) === pm) protocol.tiles.delete(key);
+}
 
 export function pmtilesProtocol(): Protocol {
   const protocol = new Protocol();

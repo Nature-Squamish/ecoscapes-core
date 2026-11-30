@@ -125,6 +125,8 @@ export function cmpUpdate() {
 }
 
 let paneDropTimer: ReturnType<typeof setTimeout> | undefined;
+/** How many extra maps compare uses as it is now (set by cmpRender). */
+let wantCount = 0;
 function cmpRender() {
   cmpBar.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === cmpMode)));
   cmpOpacity.hidden = cmpMode !== 'opacity';
@@ -172,14 +174,16 @@ function cmpRender() {
   // Three or more, the page's map shows home alone under them.
   mainOnly(cut && cmpMulti ? cmpMulti[0] : null);
   panes.forEach((p, i) => i >= want.length && (p.el.hidden = true));
+  wantCount = want.length;
   // Compare closed a while: the extra maps let go (their GL contexts and
   // tiles), made again the next time they are wanted. Not at once, so a
   // layer switched off and straight back on finds them still there.
+  // Also the panes not used by the way it compares now (Swipe back to
+  // Opacity, six slices down to Filter's one): each a GL context and tiles.
   clearTimeout(paneDropTimer);
-  if (!cmpPair && !cmpMulti)
-    paneDropTimer = setTimeout(() => {
-      if (!cmpPair && !cmpMulti) for (const p of panes) paneDrop(p);
-    }, 30000);
+  paneDropTimer = setTimeout(() => {
+    panes.forEach((p, i) => p.el.hidden && i >= wantCount && paneDrop(p));
+  }, 30000);
   if (!cut) return;
   want.forEach((id, i) => paneShow(i, id));
   cmpPlace();
@@ -234,7 +238,9 @@ function paneGround(p: Pane) {
   const t = map.getTerrain();
   if (!t) return void (p.map.getTerrain() && p.map.setTerrain(null));
   if (p.map.getTerrain()) return;
-  if (!p.map.getSource(t.source)) p.map.addSource(t.source, map.getStyle().sources[t.source]);
+  // The terrain's source as the main map has it: only that one, not a deep
+  // copy of the whole style.
+  if (!p.map.getSource(t.source)) p.map.addSource(t.source, map.getSource(t.source)!.serialize() as maplibregl.SourceSpecification);
   p.map.setTerrain(t);
 }
 // The ground goes up as the map leaves level and down as it gets back
@@ -287,6 +293,9 @@ function paneShow(i: number, id: string) {
       interactive: false,
       attributionControl: false,
       fadeDuration: 0,
+      // As the main map (address.ts): up to six of these draw every frame.
+      pixelRatio: Math.min(devicePixelRatio, 2),
+      maxTileCacheSize: 64,
     });
     p.map = m;
     m.on('load', () => {
@@ -301,7 +310,9 @@ function paneShow(i: number, id: string) {
       paneLoad(pane);
     });
   } else {
-    p.map.resize();
+    // No resize here: this runs on every compare update (each slider frame,
+    // each year played), and a resize reallocates the pane's whole drawing
+    // buffer. MapLibre's own watch on its box resizes a pane unhidden.
     paneGround(p);
     p.map.jumpTo(cmpCamera());
   }

@@ -10,7 +10,8 @@
 //
 // The bucket itself is bound to the Pages project as PHOTOS, and the review
 // key set there as the secret PHOTOS_KEY (docs/RUNNING-A-PORTAL.md).
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { parse } from 'yaml';
 import { portalPath } from './portal-dir.mjs';
 import { portalSettings } from './tools/portal-files.mjs';
 
@@ -24,8 +25,29 @@ export function portalPhotos() {
   return { review: p === true || p.review !== false, radius: Number(p.radius) || 300 };
 }
 
-/** Every post's name, the only places a photo can be added to. */
-export function postNames() {
+/** A file name made into a post's id the way Astro's glob loader makes it
+ *  (src/content.config.ts): lower case, punctuation dropped, spaces as
+ *  dashes. The same as github-slugger, for the names a post file has. */
+const slugOf = (name) => name.toLowerCase().trim().replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, '').replace(/\s/g, '-');
+
+/** Every post's id, the only places a photo can be added to: the same ids as
+ *  the post pages (/ecosite/<id>/), so a slug: in the file, or a capital in
+ *  its name, can't send photos somewhere else. A post with published: false
+ *  has no page, so takes none, except in `npm run dev` (`all`), which shows it. */
+export function postNames({ all = false } = {}) {
   const dir = portalPath('ecosite');
-  return existsSync(dir) ? readdirSync(dir).filter((f) => /^[\w-]+\.md$/.test(f) && !/^readme\.md$/i.test(f)).map((f) => f.replace(/\.md$/, '')) : [];
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter((f) => f.endsWith('.md') && !/^readme\.md$/i.test(f)).flatMap((f) => {
+    let data = {};
+    try {
+      const m = readFileSync(`${dir}/${f}`, 'utf8').match(/^---\r?\n([\s\S]*?)\r?\n---/);
+      data = (m && parse(m[1])) || {};
+    } catch {
+      return []; // a file the build will stop on anyway
+    }
+    if (data.published === false && !all) return [];
+    const id = data.slug ? String(data.slug) : slugOf(f.slice(0, -3));
+    // Only ids an address can carry (the handler takes [\w-]+).
+    return /^[\w-]+$/.test(id) ? [id] : [];
+  });
 }

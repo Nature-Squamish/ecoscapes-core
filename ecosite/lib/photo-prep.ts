@@ -3,7 +3,8 @@
 // was), and a 480 px thumbnail for the gallery's strip. Both WebP where the
 // browser can write it, else JPEG (Safari writes no WebP from a canvas).
 // Drawn afresh, so nothing of the original file comes with it: not where it
-// was taken (the GPS in its EXIF), nor the camera's other notes.
+// was taken (the GPS in its EXIF), nor the camera's other notes. Then sent,
+// with a name of its own so a send tried again can't make a second copy.
 
 export const LONG_EDGE = 2500;
 export const THUMB_EDGE = 480;
@@ -30,55 +31,99 @@ async function decode(file: Blob): Promise<ImageBitmap | HTMLImageElement> {
   }
 }
 
-const sizeOf = (src: ImageBitmap | HTMLImageElement) =>
+const sizeOf = (src: ImageBitmap | HTMLImageElement | HTMLCanvasElement) =>
   'naturalWidth' in src ? { w: src.naturalWidth, h: src.naturalHeight } : { w: src.width, h: src.height };
 
-/** The picture drawn at most `edge` on its long side, as a WebP or a JPEG. */
-async function draw(src: ImageBitmap | HTMLImageElement, edge: number, quality: number, want?: string) {
+/** Whether this browser writes WebP from a canvas, found once on a 1 px
+ *  canvas. Safari quietly writes a PNG when asked for WebP, which for a
+ *  full photo is a second slow encode of 10 MB thrown away; asking the right
+ *  thing the first time saves it. */
+let webp: boolean | undefined;
+const writesWebp = () => {
+  if (webp === undefined) {
+    try {
+      const c = document.createElement('canvas');
+      c.width = c.height = 1;
+      webp = c.toDataURL('image/webp').startsWith('data:image/webp');
+    } catch {
+      webp = false;
+    }
+  }
+  return webp;
+};
+
+/** `src` drawn into `canvas`, at most `edge` on its long side. */
+function drawInto(canvas: HTMLCanvasElement, src: ImageBitmap | HTMLImageElement | HTMLCanvasElement, edge: number) {
   const { w, h } = sizeOf(src);
   const k = Math.min(1, edge / Math.max(w, h));
-  const cw = Math.round(w * k), ch = Math.round(h * k);
-  const canvas = document.createElement('canvas');
-  canvas.width = cw;
-  canvas.height = ch;
+  canvas.width = Math.round(w * k);
+  canvas.height = Math.round(h * k);
   const ctx = canvas.getContext('2d')!;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(src, 0, 0, cw, ch);
-  const out = (type: string) => new Promise<Blob | null>((r) => canvas.toBlob(r, type, quality));
-  // A browser that can't write WebP hands back a PNG instead: then JPEG.
-  let blob = want !== 'image/jpeg' ? await out('image/webp') : null;
-  if (!blob || blob.type !== 'image/webp') blob = await out('image/jpeg');
-  if (!blob) throw new Error('This browser could not make the photo smaller.');
-  canvas.width = canvas.height = 0; // let the memory go now, on a phone
-  return { blob, w: cw, h: ch };
+  ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
 }
 
-/** The photo and its thumbnail, ready to send. */
+/** The canvas as a WebP or a JPEG: JPEG if a WebP comes back as anything
+ *  else (and then not asked for again). */
+async function encode(canvas: HTMLCanvasElement, type: Prepared['type'], quality: number): Promise<Blob> {
+  const out = (t: string) => new Promise<Blob | null>((r) => canvas.toBlob(r, t, quality));
+  let blob = await out(type);
+  if (type === 'image/webp' && (!blob || blob.type !== 'image/webp')) {
+    webp = false;
+    blob = await out('image/jpeg');
+  }
+  if (!blob) throw new Error('This browser could not make the photo smaller.');
+  return blob;
+}
+
+/** The photo and its thumbnail, ready to send. On a phone, memory is what
+ *  runs out (a 48 MP photo is 200 MB decoded): the full decode is let go as
+ *  soon as the 2500 px copy is drawn, the thumbnail is drawn from that copy,
+ *  and both canvases are emptied whatever happens. */
 export async function preparePhoto(file: Blob): Promise<Prepared> {
-  const src = await decode(file);
+  let src: ImageBitmap | HTMLImageElement | null = await decode(file);
+  const big = document.createElement('canvas');
+  const small = document.createElement('canvas');
   try {
-    const photo = await draw(src, LONG_EDGE, 0.82);
-    // The thumbnail in the same kind as the photo: the site checks they match.
-    const thumb = await draw(src, THUMB_EDGE, 0.75, photo.blob.type);
-    return { photo: photo.blob, thumb: thumb.blob, type: photo.blob.type as Prepared['type'], w: photo.w, h: photo.h };
-  } finally {
+    drawInto(big, src, LONG_EDGE);
     if ('close' in src) src.close();
+    src = null;
+    const photo = await encode(big, writesWebp() ? 'image/webp' : 'image/jpeg', 0.82);
+    // The thumbnail in the same kind as the photo: the site checks they match.
+    drawInto(small, big, THUMB_EDGE);
+    const thumb = await encode(small, photo.type as Prepared['type'], 0.75);
+    return { photo, thumb, type: photo.type as Prepared['type'], w: big.width, h: big.height };
+  } finally {
+    if (src && 'close' in src) src.close();
+    big.width = big.height = 0;
+    small.width = small.height = 0;
   }
 }
 
+/** A name for one photo's send, made on the phone: when, and random
+ *  letters, the way the site makes them. Sent again with a retry, so the site
+ *  knows it has it already (shared/tools/photos-handler.mjs). */
+export function uploadId(now = new Date()) {
+  const p = (n: number) => String(n).padStart(2, '0');
+  const t = `${now.getUTCFullYear()}${p(now.getUTCMonth() + 1)}${p(now.getUTCDate())}-${p(now.getUTCHours())}${p(now.getUTCMinutes())}${p(now.getUTCSeconds())}`;
+  const r = Array.from(crypto.getRandomValues(new Uint8Array(8)), (x) => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join('');
+  return `${t}-${r}`;
+}
+
 /** Send it, with its progress as it goes (fetch can't tell how much of an
- *  upload is done; XMLHttpRequest can). Resolves with the site's answer. */
-export function sendPhoto(url: string, p: Prepared, caption: string, checked: { away: number; age: number }, progress: (f: number) => void): Promise<{ id: string; live: boolean }> {
+ *  upload is done; XMLHttpRequest can). Resolves with the site's answer.
+ *  How long ago it was taken is worked out now, as it goes, so a send tried
+ *  again later says so. */
+export function sendPhoto(url: string, p: Prepared, caption: string, checked: { away: number; taken: number }, id: string, progress: (f: number) => void): Promise<{ id: string; live: boolean }> {
   const form = new FormData();
   const ext = p.type === 'image/webp' ? 'webp' : 'jpg';
+  form.set('id', id);
   form.set('photo', p.photo, `photo.${ext}`);
   form.set('thumb', p.thumb, `thumb.${ext}`);
   form.set('caption', caption);
-  form.set('w', String(p.w));
-  form.set('h', String(p.h));
   // How far from the post, and how long ago (photo-checks.ts): not where.
   form.set('away', String(checked.away));
-  form.set('age', String(checked.age));
+  form.set('age', String(Math.max(0, Math.round((Date.now() - checked.taken) / 1000))));
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
     x.open('POST', url);

@@ -2,7 +2,9 @@
 // in place of corners drawn by hand: EcoScapes' own, from
 // <portal>/boundaries.geojson, each thinned to what the screen shows.
 // (Uploaded ones can join them here later.)
-import boundariesJson from '@portal/boundaries.geojson?raw';
+
+// Thinned in the build to the boundaries named here (shared/tools/thin-boundaries.mjs).
+import boundariesJson from '@portal/boundaries.geojson?raw&thin';
 import { simplify, type Shape } from '../lib/area-count';
 import { BOUNDARY_NAMES } from './boundary-names';
 

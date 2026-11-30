@@ -22,8 +22,6 @@
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.22);
   background: rgba(var(--glass, 20, 28, 38), 0.88);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
   overflow: hidden;
 }
@@ -74,8 +72,6 @@
   border-radius: calc(var(--tool, 46px) / 2);
   border: 1px solid rgba(255, 255, 255, 0.22);
   background: rgba(var(--glass, 20, 28, 38), 0.88);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
   overflow: hidden;
 }
@@ -118,8 +114,6 @@
   border-radius: 14px;
   border: 1px solid var(--line);
   background: rgba(var(--glass), 0.94);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 .tool-menu[hidden] { display: none; }
 .tool-menu > button {

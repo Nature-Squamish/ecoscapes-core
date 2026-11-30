@@ -51,7 +51,10 @@ const preload = first ? 'auto' : 'metadata';
     <div class="sc-frame">
       {clips ? (
         <>
-          <img class="sc-film sc-poster" src={asset(clips.poster)} alt="" aria-hidden="true" decoding="async" />
+          <!-- Lazy past the first: a deck of cards is a long row of pictures,
+               all fetched at once otherwise -- and on a computer, Home's
+               phone deck (hidden) would fetch every one for nothing. -->
+          <img class="sc-film sc-poster" src={asset(clips.poster)} alt="" aria-hidden="true" decoding="async" loading={first ? 'eager' : 'lazy'} />
           <!-- playsinline and muted, or iOS takes them full screen. -->
           <video
             class="sc-film sc-arrive"
@@ -228,8 +231,6 @@ const preload = first ? 'auto' : 'metadata';
     flex-direction: column;
     border-radius: 16px;
     background: rgba(11, 15, 14, 0.88);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
     border: 1px solid rgba(255, 255, 255, 0.12);
     overflow: hidden;
   }
@@ -395,10 +396,30 @@ const preload = first ? 'auto' : 'metadata';
     scroll.addEventListener('scroll', atEnd, { passive: true });
     new ResizeObserver(atEnd).observe(scroll);
     words.querySelector('.sc-more')?.addEventListener('click', () => scroll.scrollBy({ top: scroll.clientHeight * 0.7, behavior: 'smooth' }));
-    // Its line in the story, filling with its film.
-    page.addEventListener('story:progress', (e) => words.style.setProperty('--p', String((e as CustomEvent<number>).detail)));
+    // Its line in the story, filling with its film: set on the line itself,
+    // as it changes every frame, so only it is styled again, not the words.
+    const line = words.querySelector<HTMLElement>('.sc-track') ?? words;
+    page.addEventListener('story:progress', (e) => line.style.setProperty('--p', String((e as CustomEvent<number>).detail)));
   }
 
+  // The films loaded, by card. Only the card showing and those either side
+  // keep theirs: a phone swiped through the whole deck would otherwise hold
+  // a hundred films' buffers and decoders, and iOS reloads a page that big.
+  const loaded = new Set<number>();
+  let letGoLater = 0;
+  const letGo = (near: number) => {
+    for (const k of [...loaded]) {
+      if (Math.abs(k - near) <= 1) continue;
+      loaded.delete(k);
+      panels[k].querySelectorAll<HTMLVideoElement>('video.sc-film').forEach((v) => {
+        v.pause();
+        v.preload = 'none';
+        // Dropped back to nothing, its poster showing: a fresh load (its
+        // sources chosen again) fetches nothing with preload none.
+        v.load();
+      });
+    }
+  };
   for (const page of panels) {
     const arrive = page.querySelector<HTMLVideoElement>('.sc-arrive');
     if (!arrive) continue;
@@ -475,11 +496,25 @@ const preload = first ? 'auto' : 'metadata';
         // The newest entry: a fast swipe can bring in and out together.
         const e = es[es.length - 1];
         if (e.isIntersecting) {
+          const k = panels.indexOf(page);
           start();
-          // The next card's flight, ready for when it's come to.
-          const after = panels[panels.indexOf(page) + 1];
+          loaded.add(k);
+          // The next card's flight, ready for when it's come to, and its
+          // picture and the one after (lazy, they'd only load as they slid
+          // in, and pop in mid-slide).
+          const after = panels[k + 1];
           // Its own films only: a video in its words is hidden here, never fetched.
           after?.querySelectorAll<HTMLVideoElement>('video.sc-film').forEach((v) => (v.preload = 'auto'));
+          if (after) loaded.add(k + 1);
+          for (const p of [after, panels[k + 2]]) p?.querySelector<HTMLImageElement>('img.sc-poster[loading="lazy"]')?.setAttribute('loading', 'eager');
+          // The far cards' films let go once the slide here has settled and
+          // the page is idle: done as the card arrives, the work landed in
+          // the middle of its slide and made it judder.
+          clearTimeout(letGoLater);
+          letGoLater = window.setTimeout(() => {
+            const go = () => panels[k] === page && on && letGo(k);
+            'requestIdleCallback' in window ? (window as any).requestIdleCallback(go, { timeout: 2000 }) : go();
+          }, 1200);
         } else stop();
       },
       { threshold: 0.55 },

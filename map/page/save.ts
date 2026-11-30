@@ -6,7 +6,7 @@
  *  `export`, and names what it uses of the others below. */
 // Runs after this one: keep it the first import (see ./index.ts).
 import './under-you';
-import { stamp, settled as settledOn, SAVE_FONT, download } from '../../shared/lib/save';
+import { stamp, settled as settledOn, SAVE_FONT, download, downloadCanvas } from '../../shared/lib/save';
 import { drawSheet, grab as grabOf, logoImage, screengrab, sheetAspect, shoot, type SheetInfo, type Shot } from '../../shared/lib/map-sheet';
 import { config, el } from './setup';
 import { areaClose, panLimit, pickedKey, shownKey, writeAddress } from './colours';
@@ -416,7 +416,7 @@ async function recordYearsNow() {
     download(`${name}.mp4`, URL.createObjectURL(blob));
     if (base) {
       await apart();
-      download(`${name}-base.jpg`, base.toDataURL('image/jpeg', 0.9));
+      await downloadCanvas(`${name}-base.jpg`, base, 'image/jpeg', 0.9);
     }
     await apart();
     download(`${name}.txt`, URL.createObjectURL(new Blob([note], { type: 'text/plain' })));

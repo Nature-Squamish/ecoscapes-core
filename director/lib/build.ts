@@ -58,9 +58,18 @@ export function readCards(text: string): Card[] {
     const h = l.match(/^(#{1,5})\s+(.*?)\s*(\{#[^}]*\})?\s*$/);
     if (h) heads.push({ line: k, level: h[1].length, name: h[2], num: h[3] ?? '' });
   });
+  // Each heading's subtree's end: the next heading as high or higher. Found
+  // in one pass, the headings still open on a stack, rather than a search
+  // on from each (every card, on every key pressed, on a long story).
+  const treeEnds = heads.map(() => lines.length);
+  const open: number[] = [];
+  heads.forEach((h, n) => {
+    while (open.length && heads[open.at(-1)!].level >= h.level) treeEnds[open.pop()!] = h.line;
+    open.push(n);
+  });
   return heads.map((h, n) => {
     const end = heads[n + 1]?.line ?? lines.length;
-    const treeEnd = heads.slice(n + 1).find((x) => x.level <= h.level)?.line ?? lines.length;
+    const treeEnd = treeEnds[n];
     // Settings: straight under the heading, blank lines (and notes) between
     // them allowed, up to the first words.
     let setEnd = h.line + 1;
@@ -93,6 +102,19 @@ export function readCards(text: string): Card[] {
     while (words.length && !words[0].trim()) words.shift();
     while (words.length && !words.at(-1)!.trim()) words.pop();
     return { n, kind: KINDS[h.level - 1], head: h.line, setEnd, end, treeEnd, name: h.name, num: h.num, set, map, ...(coming !== undefined ? { coming } : {}), words: words.join('\n') };
+  });
+}
+
+/** Each card's cards above it (those it sits inside), outermost first. In
+ *  one pass, those still open on a stack: a card's subtree sits wholly
+ *  inside each of theirs. */
+export function ancestors(cards: Card[]): Card[][] {
+  const open: Card[] = [];
+  return cards.map((c) => {
+    while (open.length && open.at(-1)!.treeEnd <= c.head) open.pop();
+    const up = open.slice();
+    open.push(c);
+    return up;
   });
 }
 
