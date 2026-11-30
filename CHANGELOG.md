@@ -2,6 +2,16 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.10.2 (2026-11-30)
+
+- **Phone stories: the words in a card at the foot.** On a phone, a story card's title and words sit in a card of their own across the foot, a set height, with the arrows and the animal pill just above it. The words scroll inside it (a small button takes you on) and fade at its edges, and a button folds it down to its title, so the film can be seen full screen; folding one folds them all. Home's cards also say where they are (4 of 23), with a line filling as the story goes.
+- **Home's film plays on as you swipe.** On a phone, Welcome and the big ideas now share one film behind them, the words sliding over it, rather than each starting it again. Its still shows at once on phones and computers, so the first screen is never a plain colour while the film loads.
+- **Start here after the tour.** No stray yellow dot before the arrow is drawn, and the words, arrow and yellow box now fade away with the grey.
+- **The version line on a phone** is a thin strip along the very foot, in place of the small </> button, with the controls moved up a little to clear it.
+- **An EcoSite's first page offers two ways in**: EcoSite Story, or Submit Photo straight to adding a photograph (its back arrow then goes back to the start), for people who've come from the post's QR code only to share a photo.
+- **Buttons.** The blue buttons, and the yellow ones on a post's last page and the EcoSites and EcoTours lists, are now dark glass edged in their colour, as the others are.
+- Nothing for portals to change.
+
 ## v2.10.1 (2026-11-29)
 
 - **The Raven only while years play.** On a story page the pill is the Raven while the map plays through years, a card's own or a closer look's, and the Eagle otherwise: a card showing one year of a layer that has years is the Eagle's. On a phone, a card is the Raven where its film plays through years. Nothing for portals to change.
