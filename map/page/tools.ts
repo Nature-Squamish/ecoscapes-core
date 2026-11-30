@@ -16,6 +16,8 @@ import { helpFits, helpSeen, resumeHelp, startHelp } from '../../shared/lib/help
 import { map } from './address';
 import { setFollowing } from './follow';
 import { search } from './landing';
+import { setLayer } from './lens';
+import { state } from './layers';
 import { lookChanged, openTag, setLookChanged, setTag, setTagShown, tag, tagShown, updateHere } from './under-you';
 import { showSave } from './save';
 
@@ -167,12 +169,27 @@ const tourDone = () => {
   openTag(false);
   inspect(false);
 };
-const startTour = () => startHelp('map', config.tourAt, tourSetup, tourDone);
-document.getElementById('tour-btn')!.addEventListener('click', startTour);
-// On the landing's search, under its way straight in: the tour instead.
+/** The tour on this map as it is, never the demo's address loaded afresh (a
+ *  reload, and a jump to its view): the search put away and the demo's
+ *  layers (portal.md's tour: map:) put on. From the landing they stay on
+ *  after, the reader's first map; from the map in use, they come off again,
+ *  the reader's own map as they left it. */
+const startTour = (keep = false) => {
+  if (document.querySelector('.help-tour')) return;
+  const demo = config.tourAt ? new URL(config.tourAt, location.href) : null;
+  const ids = (demo ? new URLSearchParams(demo.hash.slice(1)).get('layers') ?? '' : '').split(',').filter((id) => state.has(id) && !state.get(id)!.on);
+  if (search.isOpen()) search.close();
+  ids.forEach((id) => setLayer(id, true));
+  startHelp('map', undefined, tourSetup, () => {
+    tourDone();
+    if (!keep) ids.forEach((id) => state.get(id)!.on && setLayer(id, false));
+  });
+};
+document.getElementById('tour-btn')!.addEventListener('click', () => startTour());
+// On the landing's search, beside its way straight in: the tour instead.
 if (helpFits())
-  document.querySelector('#explore .ex-skip')?.insertAdjacentHTML('afterend', '<button class="ex-skip ex-tour" type="button">or take a tour of the map</button>');
-document.querySelector('#explore .ex-tour')?.addEventListener('click', startTour);
+  document.querySelector('#explore .ex-skip')?.insertAdjacentHTML('afterend', '<button class="ex-skip ex-tour" type="button">Learn how to use EcoScapes</button>');
+document.querySelector('#explore .ex-tour')?.addEventListener('click', () => startTour(true));
 // A first visit's tour: once the person is on the map itself -- the
 // landing's search put away, and the browser's question about their
 // location answered (or eight seconds gone by).
@@ -187,7 +204,7 @@ if (!resumeHelp('map', tourSetup, tourDone) && !helpSeen('map') && !new URLSearc
     } catch {}
     if (asking && Date.now() - since < 8000) return;
     clearInterval(wait);
-    if (!helpSeen('map')) setTimeout(startTour, 600);
+    if (!helpSeen('map')) setTimeout(() => startTour(), 600);
   }, 500);
 }
 

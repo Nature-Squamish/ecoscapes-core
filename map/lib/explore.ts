@@ -224,8 +224,9 @@ export function explore(opts: {
     `<p class="ex-sub" hidden>Keep adding layers by searching for more</p>` +
     `<div class="ex-roster" hidden><ul class="ex-chips" aria-label="On the map"></ul>` +
     `<button class="ex-go" type="button">Go</button></div>` +
-    // For someone who'd rather just look round: the map, nothing on.
-    `<button class="ex-skip" type="button">or jump straight in</button>` +
+    // For someone who'd rather just look round: the map, nothing on. (The
+    // tour's pill joins it here: map/page/tools.ts.)
+    `<div class="ex-ways"><button class="ex-skip" type="button">Jump straight in</button></div>` +
     `</div>`;
   const input = root.querySelector<HTMLInputElement>('.ex-input')!;
   const hint = root.querySelector<HTMLElement>('.ex-hint')!;

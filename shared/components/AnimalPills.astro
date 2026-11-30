@@ -1,0 +1,51 @@
+---
+// In short: The animal pill in a page's near corner, or flat in the middle of
+// its foot: the animal the page is seen through (eagle or raven).
+import AnimalButton from './AnimalButton.astro';
+
+/** The pill of a story's or a site's page: the one animal it is seen
+ *  through, never two at once (the Bear is the map's alone).
+ *  `both`: render the Eagle and the Raven, one hidden, for a page whose cards
+ *  change which (portal/story-page.ts swaps them). */
+interface Props {
+  animal?: 'eagle' | 'raven';
+  both?: boolean;
+  /** Lying flat, the arrows' height, in the middle of the foot: for a page
+   *  whose back and on keep their corners (a story card, StoryCard.astro). */
+  flat?: boolean;
+  class?: string;
+}
+const { animal, both, flat, class: cls } = Astro.props;
+---
+{(animal || both) && (
+  <div class:list={['animal-pills', { flat }, cls]} data-no-tap>
+    {both ? (
+      <>
+        <AnimalButton animal="eagle" row />
+        <AnimalButton animal="raven" row hidden />
+      </>
+    ) : animal && <AnimalButton animal={animal} row />}
+  </div>
+)}
+
+<style>
+  /* Where a lone pill would sit (AnimalButton.astro). */
+  .animal-pills {
+    position: absolute;
+    z-index: 4;
+    left: 0.9rem;
+    bottom: calc(1rem + var(--nav-safe, 0px));
+    display: flex;
+    align-items: stretch;
+    gap: 0.5rem;
+    pointer-events: none;
+  }
+  /* The wrapper has the corner: the pills stand in it, not offset again. */
+  .animal-pills > :global(.animal-btn) { position: static; }
+  .animal-pills > :global(*) { pointer-events: auto; }
+  .animal-pills > :global([hidden]) { display: none; }
+  /* Flat: between the corners' arrows, the names read across. */
+  .animal-pills.flat { left: 50%; transform: translateX(-50%); align-items: center; }
+  .animal-pills.flat > :global(.animal-btn) { width: auto; height: 46px; padding: 0 1.1rem; }
+  .animal-pills.flat :global(.animal-btn span) { writing-mode: horizontal-tb; transform: none; }
+</style>

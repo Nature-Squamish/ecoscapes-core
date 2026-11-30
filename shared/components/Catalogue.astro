@@ -199,8 +199,9 @@ const hero = portal && {
   .cat-strip li { display: flex; scroll-snap-align: start; }
   .cat-card {
     flex: 1; display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; text-decoration: none; color: var(--brand-ink);
-    background: var(--brand-raised, rgba(255, 255, 255, 0.05)); border: 1px solid var(--brand-line, rgba(255, 255, 255, 0.12));
-    border-top: 3px solid var(--c); transition: transform 0.2s, box-shadow 0.2s;
+    /* As Home's cards (.concept-card): one thin edge all round in its colour. */
+    background: var(--brand-raised, rgba(255, 255, 255, 0.05)); border: 1px solid var(--c);
+    transition: transform 0.2s, box-shadow 0.2s;
   }
   .cat-card:hover, .cat-card:focus-visible { transform: translateY(-3px); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35); }
   .cat-card:focus { outline: none; }
@@ -218,4 +219,15 @@ const hero = portal && {
   .cat-go { margin-top: auto; padding-top: 6px; font-size: 14px; font-weight: 700; color: var(--c); }
   .cat-go::after { content: ' →'; }
   @media (prefers-reduced-motion: reduce) { .cat-card { transition: none; } .cat-card:hover { transform: none; } }
+  /* A phone: the row's own scrollbar is the finger's to find, not a bar to
+     look at; the margins a little narrower. */
+  @media (hover: none) { .cat-strip { scrollbar-width: none; } .cat-strip::-webkit-scrollbar { display: none; } }
+  @media (max-width: 560px) {
+    .cat { padding-bottom: calc(var(--safe-b, 0px) + 16px); }
+    .cat-head, .cat-row-head { padding-left: 20px; padding-right: 20px; }
+    .cat-strip { padding-left: 20px; padding-right: 20px; scroll-padding: 0 20px; }
+    h1 { margin-top: 28px; }
+    .cat-lede { font-size: 16px; }
+    .cat-row { margin-top: 28px; }
+  }
 </style>

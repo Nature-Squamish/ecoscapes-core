@@ -28,8 +28,16 @@
 .button:hover { filter: brightness(1.1); }
 .button:focus { outline: none; }
 .button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.button.gold { background: var(--gold); color: var(--brand-on-accent); }
-.button.gold:hover { background: var(--brand-accent-hover); filter: none; }
+/* The yellow buttons: dressed as the map's side buttons (Shell.astro's
+   .step), their dark glass in a pill, edged in the accent colour; Using
+   EcoScapes the same (.howto, below). */
+.button.gold {
+  background: rgba(var(--glass), 0.5); color: var(--ink);
+  border: 2px solid var(--accent); box-shadow: none;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  transition: background 0.18s;
+}
+.button.gold:hover { background: rgba(var(--glass), 0.85); color: var(--ink); filter: none; }
 .button.blue { background: var(--blue); color: #fff; }
 .button.blue:hover { background: var(--brand-button-hover); filter: none; }
 .button.small { padding: 8px 20px; font-size: 14px; }
@@ -110,6 +118,9 @@
 .home-backdrop.on { opacity: 1; visibility: visible; }
 /* The hero keeps its own film, over this one. */
 .hero { position: relative; z-index: 2; }
+/* Unless the portal has one film for both: then the hero's see-through, its
+   words over the film, shaded from below so they read. */
+.hero.hero-shared { background: linear-gradient(to top, rgba(7, 15, 22, 0.6), rgba(7, 15, 22, 0) 55%); }
 .home-backdrop video { width: 100%; height: 100%; object-fit: cover; }
 .connect {
   position: relative; z-index: 1;
@@ -124,23 +135,37 @@
    is, the same width; the words on the left, the network beside them. */
 .connect { scroll-snap-align: start; position: relative; height: 100dvh; min-height: 640px; overflow: hidden; display: flex; align-items: center; box-sizing: border-box; padding: calc(var(--nav-h, 0px) + var(--card-top)) 16px 24px; }
 /* Home's big ideas (home-concepts.md), in place of the network: a heading,
-   three cards side by side, each with its colour along the top, and the way
+   three cards side by side, each edged in its colour, and the way
    into the story. */
 .concepts { width: min(1120px, 100%); margin: 0 auto; display: grid; gap: 22px; justify-items: center; max-height: 100%; overflow-y: auto; scrollbar-width: none; }
-.concepts-head { max-width: 720px; text-align: center; }
+.concepts-head { max-width: 920px; margin-bottom: 18px; text-align: center; }
 .concepts-head h2 { margin: 0 0 12px; font-size: 30px; font-weight: 800; line-height: 1.3; }
 .concepts-head p { margin: 0; font-size: 17px; line-height: 1.6; color: #cfdbe2; }
+/* The first line is the big idea, a little larger; each line after it
+   stands apart, and lines are evened out so none ends on a lone word. */
+.concepts-head h2 + p { font-size: 19px; color: #fff; }
+.concepts-head p + p { margin-top: 14px; }
+.concepts-head p { text-wrap: balance; }
 .concept-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; width: 100%; }
-.concept-card { margin: 0; padding: 24px 24px 22px; border-top: 4px solid var(--c); display: flex; flex-direction: column; transition: transform 0.25s ease, box-shadow 0.25s ease; }
+.concept-card { margin: 0; padding: 24px 24px 22px; border: 1px solid var(--c); display: flex; flex-direction: column; transition: transform 0.25s ease, box-shadow 0.25s ease; }
 /* Pointed at: lifted a little, its shadow deeper, as if it floats. */
 @media (hover: hover) {
   .concept-card:hover { transform: translateY(-5px); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4); }
 }
 @media (prefers-reduced-motion: reduce) { .concept-card:hover { transform: none; } }
+/* "Part 1": a chip in the card's colour, on the right of its title. */
+.concept-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
+.concept-top h3 { margin: 0 !important; }
+.concept-chip { flex: none; padding: 3px 10px; border: 1px solid var(--c); border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; line-height: 1.4; text-transform: uppercase; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.ph-part .concept-chip { display: inline-block; margin: 0 0 10px; }
 .concept-card h3 { margin: 0 0 10px; font-size: 21px; font-weight: 800; color: var(--c); }
 .concept-card p { margin: 0 0 12px; font-size: 15px; line-height: 1.6; color: #cfdbe2; }
 .concept-go { margin-top: auto; align-self: flex-start; font-weight: 700; font-size: 14px; color: var(--c); text-decoration: none; }
 .concept-go::after { content: ' →'; }
+/* Under the cards: that the story can be picked up at any part, and the
+   way in from the start. */
+.concepts-start { display: grid; justify-items: center; gap: 12px; text-align: center; }
+.concepts-start p { margin: 0; font-size: 16px; line-height: 1.5; color: #cfdbe2; text-wrap: balance; }
 .concept-go:hover { text-decoration: underline; }
 @media (max-width: 900px) { .concept-cards { grid-template-columns: 1fr; } .connect { height: auto; min-height: 100dvh; } }
 .connect-row { display: flex; gap: 14px; align-items: stretch; width: 100%; max-height: 100%; justify-content: center; }
@@ -588,7 +613,7 @@ p.caption { margin-top: -4px; }
 .act-words h2 { margin: 8px auto 16px; font-size: clamp(44px, 5.2vw, 84px); font-weight: 800; line-height: 1.02; letter-spacing: -0.01em; text-wrap: balance; text-shadow: 0 6px 40px rgba(0, 0, 0, 0.6); }
 /* The Introduction's own title as it was: the parts' are the statements. */
 .act[data-i="0"] .act-words h2 { font-size: 60px; }
-.act-words p { margin: 0 auto; max-width: 600px; font-size: 19.2px; line-height: 1.65; color: #dde7ec; text-shadow: 0 2px 16px rgba(0, 0, 0, 0.8); }
+.act-words p { margin: 0 auto; max-width: 760px; font-size: 19.2px; line-height: 1.65; color: #dde7ec; text-shadow: 0 2px 16px rgba(0, 0, 0, 0.8); }
 .outro .act-words h2 { font-size: 45px; }
 .outro-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 28px; }
 
@@ -671,6 +696,16 @@ body.overlay-open .dock { opacity: 0; visibility: hidden; }
   border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); background: var(--panel);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); transition: border-color 0.4s;
 }
+/* The animals (shared/components/AnimalPills.astro): beside the overview,
+   at the foot of the open map, in with the story as the overview is. */
+div.animal-pills.story-animals {
+  position: fixed; z-index: 29; left: calc(var(--rail-x) + var(--rail-w) + 16px + 460px + 14px); bottom: var(--card-foot);
+  opacity: 0; visibility: hidden; transform: translateY(24px); transition: opacity 0.4s, visibility 0.4s, transform 0.4s ease-out;
+}
+body.in-story div.animal-pills.story-animals { opacity: 1; visibility: visible; transform: none; }
+body.overlay-open div.animal-pills.story-animals { opacity: 0; visibility: hidden; }
+/* An animal's page, over everything the story has on screen. */
+body div.animal { z-index: 80; }
 /* What's here: what the map holds where it was last clicked, in its own
    card beside the overview (the key itself is on the card's Legend tab). */
 .dock > .map-key { display: none !important; }
@@ -1025,8 +1060,19 @@ body.story-hidden .arc-pop { opacity: 0 !important; pointer-events: none; transi
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* ---- How it works -------------------------------------------------------------- */
-/* The walk round the screen is shared/lib/help-tour.ts. */
+/* The walk round the screen is shared/lib/help-tour.ts. Using EcoScapes is
+   on every story's opening and parts; hidden where the tour can't run (its
+   helpFits: a computer's screen). */
 .howto { margin-top: 18px; }
+/* Dressed as the yellow buttons (.button.gold, above). */
+.button.howto {
+  background: rgba(var(--glass), 0.5); color: var(--ink);
+  border: 2px solid var(--accent); box-shadow: none;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  transition: background 0.18s;
+}
+.button.howto:hover { background: rgba(var(--glass), 0.85); color: var(--ink); }
+@media not all and (min-width: 900px) and (min-height: 560px) and (hover: hover) { .howto { display: none; } }
 
 /* ---- Director mode (x) ---------------------------------------------------------- */
 .map .director {
@@ -1315,6 +1361,14 @@ body.present-idle, body.present-idle * { cursor: none !important; }
   .ph-part h2 { margin: 0 0 12px; padding-left: 12px; border-left: 4px solid var(--c, var(--gold)); font-size: 30px; font-weight: 800; line-height: 1.15; }
   .ph-text p { margin: 0 0 12px; font-size: 16px; line-height: 1.55; color: #e6eef2; }
   .ph-go { display: inline-block; margin-top: 6px; padding: 9px 18px; border-radius: 999px; background: var(--c, var(--gold)); color: #0a1824; font-size: 14px; font-weight: 700; text-decoration: none; }
+  /* After the parts: where to start, any part or the beginning. */
+  .ph-pick-lead { margin: 0 0 16px; font-size: 16px; line-height: 1.5; color: #e6eef2; }
+  .ph-picks { display: grid; gap: 10px; margin: 0 0 18px; }
+  .ph-pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--c); border-radius: 12px; background: rgba(7, 15, 22, 0.55); color: #fff; text-decoration: none; }
+  .ph-pick-name { font-size: 19px; font-weight: 800; color: var(--c); }
+  /* As the yellow buttons are: dark glass, edged in the accent colour. */
+  .ph-begin { background: rgba(var(--glass), 0.5); border: 2px solid var(--gold); color: #fff; }
+  .ph-pick .concept-chip { margin: 0; }
   .phone-note {
     display: block; box-sizing: border-box; min-height: calc(100dvh - var(--nav-h, 0px)); margin-top: var(--nav-h, 0px); padding: 40px 24px 48px;
     color: var(--ink); font-family: var(--brand-font);
@@ -1326,4 +1380,34 @@ body.present-idle, body.present-idle * { cursor: none !important; }
   .phone-note .pn-actions { display: flex; flex-direction: column; gap: 12px; margin: 26px 0 18px; }
   .phone-note .pn-actions .button { justify-content: center; text-align: center; }
   .phone-note .pn-small { font-size: 13px; color: var(--ink-dim); }
+}
+
+/* After the help tour: Start here beside the card, as if written there by
+   hand at a slight tilt: the words written out, then a curved arrow drawn
+   towards the card, then a gentle nudge (story-page.ts); gone as soon as
+   the reader does anything. A hand-written face from the computer's own. */
+.start-here { position: fixed; z-index: 30; display: flex; align-items: center; gap: 2px; color: var(--accent, #f6c445); font: 700 34px/1 'Bradley Hand', 'Segoe Print', 'Chalkboard SE', 'Comic Sans MS', cursive; pointer-events: none; transform: rotate(-6deg); transform-origin: left center; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7)) drop-shadow(0 3px 8px rgba(0, 0, 0, 0.55)); animation: start-here-nudge 1.4s ease-in-out 1.6s infinite; transition: opacity 0.4s; }
+.start-here.going { opacity: 0; }
+/* Sparks off the arrow's tip, (10, 26) in the note, as it's drawn. */
+.sh-spark { position: absolute; left: 8px; top: 24px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0; animation: sh-spark 0.7s ease-out both; }
+@keyframes sh-spark { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.3); } }
+/* Just after the help tour: the page still dimmed as the tour had it, the
+   card lit in its yellow box, while Start here is drawn; then the dim fades
+   slowly (.lit), the box staying till Start here goes (.going). It never
+   stops a click. */
+.after-tour { position: fixed; z-index: 29; border-radius: 14px; outline: 2px solid var(--accent, #f6c445); box-shadow: 0 0 0 200vmax rgba(5, 10, 14, 0.6); pointer-events: none; transition: box-shadow 1.5s ease, outline-color 0.4s; }
+.after-tour.lit { box-shadow: 0 0 0 200vmax rgba(5, 10, 14, 0); }
+.after-tour.going { outline-color: transparent; }
+.start-here span { clip-path: inset(0 100% 0 0); animation: start-here-write 0.6s ease-out forwards; }
+.start-here svg { flex: none; overflow: visible; }
+.start-here .sh-shaft, .start-here .sh-head { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.start-here .sh-shaft { animation: start-here-draw 0.55s ease-in-out 0.6s forwards; }
+.start-here .sh-head { animation: start-here-draw 0.25s ease-out 1.15s forwards; }
+@keyframes start-here-write { to { clip-path: inset(0 0 0 0); } }
+@keyframes start-here-draw { to { stroke-dashoffset: 0; } }
+@keyframes start-here-nudge { 0%, 100% { transform: rotate(-6deg) translateX(0); } 50% { transform: rotate(-6deg) translateX(-8px); } }
+@media (prefers-reduced-motion: reduce) {
+  .start-here, .start-here span, .start-here .sh-shaft, .start-here .sh-head { animation: none; }
+  .start-here span { clip-path: none; }
+  .start-here .sh-shaft, .start-here .sh-head { stroke-dashoffset: 0; }
 }

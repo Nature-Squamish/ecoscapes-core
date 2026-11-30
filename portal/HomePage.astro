@@ -18,7 +18,7 @@ import bodyClass from '@portal/header/wp-body-class.txt?raw';
 import '@portal/header/wp-nav.css';
 import { readOntology, readStory, STORY_FILE, type Step } from './lib/story';
 import { HAS_HOME, SEARCHABLE } from '../shared/lib/portal';
-import { LOGO, moduleHref, on, OWN_LOGO, portalHas, portalText, TOUR_DEMO } from '../shared/lib/portal';
+import { LOGO, moduleHref, on, OWN_LOGO, portalHas, portalText } from '../shared/lib/portal';
 import { inline, paras as mdParas, partColour, slug as slugOf } from '../shared/story/parse';
 import { mapStack } from '../shared/story/map-stack';
 import { sectionNav } from './lib/nav';
@@ -33,6 +33,8 @@ import { studyOutline } from '../shared/lib/study-area';
 import { storyCards } from '../ecosite/lib/story-cards';
 import StoryCard from '../ecosite/components/StoryCard.astro';
 import PanelNav from '../ecosite/components/PanelNav.astro';
+import AnimalPills from '../shared/components/AnimalPills.astro';
+import Animal from '../ecosite/components/Animal.astro';
 // Present mode's emblem, top right, as on /map.
 import logoSvg from '@portal/brand/ecoscapes-logo.svg?raw';
 import heldClock from '../shared/lib/held-clock.js?raw';
@@ -141,6 +143,11 @@ const used = new Set([
   ...[...shown.map((s) => s.map), ...Object.values(told).map((t) => t.map), ...steps.flatMap((s) => (s.pins ?? []).map((p) => p.map))].flatMap((m) => mapStack(m ?? null).map((l) => l.id)),
   ...shown.flatMap((s) => (s.chart ? [s.chart.id] : [])),
 ]);
+/** The portal's animals (portal.md's eagle: and raven:): each card seen
+ *  through the Eagle, or the Raven where its map has years (story-page.ts
+ *  swaps them card by card). The Bear is the map's alone. Not in
+ *  the director's preview. */
+const animals = !preview && !!(data.eagle && data.raven);
 const config = {
   ...storyConfig(model, file, own?.text ?? (HAS_HOME ? readFileSync(resolve(STORY_FILE), 'utf8') : '')),
   media,
@@ -160,8 +167,6 @@ const config = {
   explore: asset('/map/'),
   // The logo on a map saved as a picture (shared/lib/map-sheet.ts).
   logo: LOGO,
-  // The help tour's demo (portal.md's tour:, shared/lib/help-tour.ts).
-  tourAt: TOUR_DEMO.story,
   // Present mode's notes window (shared/story/present.ts).
   presenter: asset('/presenter/'),
   // In preview (the director), every layer, as the story being written may ask for any.
@@ -266,7 +271,6 @@ const extras: Extras = own ? {} : {
   arcStops,
   tags: tagNames,
   connections: true,
-  howTo: true,
 };
 /** Home on a phone: its story's cards as filmed for phones (npm run
  *  render:story -- home), one to a screen, in place of everything else. */
@@ -276,7 +280,13 @@ const phoneCards = !own && !preview ? storyCards('home').cards : null;
  *  own ## heading, its words and, on a go: line, the card of the story it
  *  opens (#s-..., or a heading's words; left out, the story's start), with
  *  colour: as a part's. Left out, the network shows. */
-type Concept = { title: string; html: string; href: string; colour: string };
+/** A big idea; a heading "Part 1: Landscapes" is told as a chip (Part 1)
+ *  over its title (Landscapes). */
+type Concept = { title: string; chip?: string; html: string; href: string; colour: string };
+const chipOf = (heading: string) => {
+  const m = heading.trim().match(/^(part\s+\d+)\s*[:·–-]\s*(.+)$/i);
+  return m ? { chip: m[1], title: m[2] } : { title: heading.trim() };
+};
 const conceptsOf = (text: string) => {
   const [head, ...blocks] = text.replace(/<!--[\s\S]*?-->/g, '').split(/^## /m);
   const lines = head.trim().split('\n');
@@ -289,27 +299,43 @@ const conceptsOf = (text: string) => {
     const colour = rest.find((l) => /^colour:/.test(l))?.slice(7).trim();
     const body = rest.filter((l) => !/^(go|colour):/.test(l)).join('\n').trim();
     const id = go?.startsWith('#') ? go.slice(1) : go ? `s-${slugOf(go)}` : steps[0]?.id;
-    return { title: name.trim(), html: mdParas(body.split(/\n\s*\n/).filter(Boolean).map(inline)), href: `#${steps.some((x) => x.id === id) ? id : steps[0]?.id}`, colour: (colour && partColour(colour)) || colours[i % 3] };
+    return { ...chipOf(name), html: mdParas(body.split(/\n\s*\n/).filter(Boolean).map(inline)), href: `#${steps.some((x) => x.id === id) ? id : steps[0]?.id}`, colour: (colour && partColour(colour)) || colours[i % 3] };
   });
   return { title, lead, cards };
 };
 const concepts = !own && !preview && portalHas('home-concepts.md') ? conceptsOf(portalText('home-concepts.md')) : null;
 /** Home on a phone opens as a computer does, a screen at a time: Welcome
- *  over the hero film, then a screen for each big idea (home-concepts.md)
- *  over the turning backdrop, then the story's cards. Without big ideas,
- *  one screen of A Connected Landscape. */
+ *  over the hero film, then the big ideas (home-concepts.md) over the
+ *  turning backdrop, their words, a screen for each, and where to start;
+ *  then the story's cards. Without big ideas, one screen of A Connected
+ *  Landscape. */
 const HERO_FILM = 'https://ecoscapes.naturesquamish.ca/wp-content/uploads/2026/02/EcoScapes-Home-Page-Hero-optimised.mp4';
 const phoneParts: Concept[] = phoneCards
   ? (concepts?.cards ?? [{ title: 'A Connected Landscape', html: '<p><strong>ECOSCAPES</strong> are the physical landforms and living systems which evolve over time through interactions between people and the natural environment.</p>', href: `#${steps[0]?.id}`, colour: '#FDD205' }])
   : [];
 const phonePartsTitle = concepts?.title ?? '';
+/** With big ideas, the phone's opening is Welcome, the big ideas' words,
+ *  a screen for each part to read, then one to choose where to start:
+ *  any part, or the beginning. Its screens in order, for their arrows. */
+const phoneOpen = ['ph-welcome', ...(concepts ? ['ph-intro'] : []), ...phoneParts.map((_, k) => `ph-part-${k + 1}`), ...(concepts ? ['ph-choose'] : [])];
+const phoneNext = (id: string) => { const k = phoneOpen.indexOf(id); return k < phoneOpen.length - 1 ? `#${phoneOpen[k + 1]}` : `#${phoneCards?.[0]?.id}`; };
+const phonePrev = (id: string) => { const k = phoneOpen.indexOf(id); return k > 0 ? `#${phoneOpen[k - 1]}` : undefined; };
+/** A story address (#s-1) as the phone card told from it. */
+const phoneCardFor = (href: string) => `#${phoneCards?.find((c) => c.step === href.slice(1))?.id ?? phoneCards?.[0]?.id}`;
 const hasBackdrop = portalHas('media/home/backdrop.mp4');
+/** One film behind Home's opening and its big ideas, the words sliding over
+ *  it (<portal>/media/home/film.*), in place of the hero's own film and the
+ *  turning backdrop. Without it, those two as before. */
+const hasFilm = portalHas('media/home/film.mp4');
+const backName = hasFilm ? 'film' : 'backdrop';
+const backHevc = portalHas(`media/home/${backName}.hevc.mp4`);
+const backPoster = portalHas(`media/home/${backName}.jpg`) ? asset(`/media/home/${backName}.jpg`) : undefined;
 const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The human footprint'], ['3.1.2', 'Wildlife corridors']].filter(([id]) => byId.has(id));
 ---
 <Shell
   bodyClass={`${bodyClass.trim()}${preview ? ' story-preview' : ''}${own ? ' story-page' : ''}`}
   title={own ? `${own.name} · EcoScapes` : preview ? 'Story preview' : 'EcoScapes Home'}
-  description={own ? (plainText(steps.find((x) => x.text.length)?.text[0] ?? '') || own.name) : 'Explore how our wild places are changing, and what we must do to protect them for future generations.'}
+  description={own ? (plainText(steps.find((x) => x.text.length)?.text[0] ?? '') || own.name) : 'Learn about how our wild places are changing, and what we must do to protect them for future generations.'}
   noindex={unlisted || !SEARCHABLE}
 >
   {/* The director's preview filmed for phones (Export to Mobile): a clock
@@ -324,6 +350,14 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
     </header>
   ) : <div class="wp-nav" set:html={nav} />}
 
+  <!-- The animals' pages, opened from their pills. Here, above the phone's
+       deck, as everything after it is put away on a phone. -->
+  {animals && (
+    <>
+      <Animal animal="eagle" {...data.eagle!} />
+      <Animal animal="raven" {...data.raven!} />
+    </>
+  )}
   <!-- On a phone, in place of everything below: the live story's too much for
        one (its maps and data). Home shows its story as filmed for phones (the
        deck); any other story, a note sending phones to the mobile stories,
@@ -333,34 +367,80 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
     <main class="deck phone-deck" id="phone-deck" aria-label="The EcoScapes story" data-cards={JSON.stringify(Object.fromEntries(phoneCards.map((c) => [c.step, c.id])))}>
       <section class="panel ph-open ph-welcome" id="ph-welcome" aria-label="Welcome">
         <div class="panel-stage">
-          <video class="ph-film" autoplay loop muted playsinline disablepictureinpicture aria-hidden="true" src={HERO_FILM}></video>
+          <video class="ph-film" autoplay loop muted playsinline disablepictureinpicture aria-hidden="true" src={hasFilm ? asset('/media/home/film.mp4') : HERO_FILM} poster={hasFilm ? backPoster : undefined}></video>
           <div class="ph-words">
-            <h1>Welcome</h1>
-            <p class="ph-lead">Explore how our wild places are changing, and what we must do to protect them for future generations</p>
+            <h1>Welcome to EcoScapes</h1>
+            <p class="ph-lead">Learn about how our wild places are changing, and what we must do to protect them for future generations</p>
             <p class="ph-swipe">Swipe to begin</p>
           </div>
-          <PanelNav next="#ph-part-1" />
+          <PanelNav next={phoneNext('ph-welcome')} />
         </div>
       </section>
+      {concepts && (
+        <section class="panel ph-open ph-part ph-intro" id="ph-intro" aria-label={concepts.title}>
+          <div class="panel-stage">
+            {(hasFilm || hasBackdrop) && (
+              <video class="ph-film ph-back" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true" poster={backPoster}>
+                {backHevc && <source src={asset(`/media/home/${backName}.hevc.mp4`)} type='video/mp4; codecs="hvc1"' />}
+                <source src={asset(`/media/home/${backName}.mp4`)} type="video/mp4" />
+              </video>
+            )}
+            <div class="ph-words">
+              <h2>{concepts.title}</h2>
+              <div class="ph-text" set:html={concepts.lead} />
+            </div>
+            <PanelNav prev={phonePrev('ph-intro')} next={phoneNext('ph-intro')} />
+          </div>
+        </section>
+      )}
       {phoneParts.map((p, k) => (
         <section class="panel ph-open ph-part" id={`ph-part-${k + 1}`} aria-label={p.title} style={`--c:${p.colour}`}>
           <div class="panel-stage">
-            {hasBackdrop && (
-              <video class="ph-film ph-back" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true" poster={asset('/media/home/backdrop.jpg')}>
-                <source src={asset('/media/home/backdrop.hevc.mp4')} type='video/mp4; codecs="hvc1"' />
-                <source src={asset('/media/home/backdrop.mp4')} type="video/mp4" />
+            {(hasFilm || hasBackdrop) && (
+              <video class="ph-film ph-back" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true" poster={backPoster}>
+                {backHevc && <source src={asset(`/media/home/${backName}.hevc.mp4`)} type='video/mp4; codecs="hvc1"' />}
+                <source src={asset(`/media/home/${backName}.mp4`)} type="video/mp4" />
               </video>
             )}
             <div class="ph-words">
               {phonePartsTitle && <p class="ph-kicker">{phonePartsTitle}{phoneParts.length > 1 && <span>{` · ${k + 1} of ${phoneParts.length}`}</span>}</p>}
+              {p.chip && <span class="concept-chip">{p.chip}</span>}
               <h2>{p.title}</h2>
               <div class="ph-text" set:html={p.html} />
-              <a class="ph-go" href={p.href}>Start here</a>
+              {/* With big ideas, the choice comes after them all. */}
+              {!concepts && <a class="ph-go" href={p.href}>Start here</a>}
             </div>
-            <PanelNav prev={k === 0 ? '#ph-welcome' : `#ph-part-${k}`} next={k === phoneParts.length - 1 ? `#${phoneCards[0]?.id}` : `#ph-part-${k + 2}`} />
+            <PanelNav prev={phonePrev(`ph-part-${k + 1}`)} next={phoneNext(`ph-part-${k + 1}`)} />
           </div>
         </section>
       ))}
+      {concepts && (
+        <section class="panel ph-open ph-part ph-choose" id="ph-choose" aria-label="Where to start">
+          <div class="panel-stage">
+            {(hasFilm || hasBackdrop) && (
+              <video class="ph-film ph-back" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true" poster={backPoster}>
+                {backHevc && <source src={asset(`/media/home/${backName}.hevc.mp4`)} type='video/mp4; codecs="hvc1"' />}
+                <source src={asset(`/media/home/${backName}.mp4`)} type="video/mp4" />
+              </video>
+            )}
+            <div class="ph-words">
+              <p class="ph-kicker">{concepts.title}</p>
+              <h2>Where to start</h2>
+              <p class="ph-pick-lead">Pick up the story at any one of the {['one', 'two', 'three', 'four', 'five', 'six'][concepts.cards.length - 1] ?? concepts.cards.length} parts, or start from the beginning</p>
+              <div class="ph-picks">
+                {concepts.cards.map((c) => (
+                  <a class="ph-pick" href={phoneCardFor(c.href)} style={`--c:${c.colour}`}>
+                    <span class="ph-pick-name">{c.title}</span>
+                    {c.chip && <span class="concept-chip">{c.chip}</span>}
+                  </a>
+                ))}
+              </div>
+              <a class="ph-go ph-begin" href={`#${phoneCards[0]?.id}`}>From the Beginning</a>
+            </div>
+            <PanelNav prev={phonePrev('ph-choose')} next={phoneNext('ph-choose')} />
+          </div>
+        </section>
+      )}
       {phoneCards.map((c, i) => (
         <StoryCard
           id={c.id}
@@ -371,8 +451,9 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
           clips={c.clips}
           full={`${asset('/')}#${c.step}`}
           first={i === 0}
-          prev={i === 0 ? `#ph-part-${phoneParts.length}` : `#${phoneCards[i - 1].id}`}
+          prev={i === 0 ? `#${phoneOpen[phoneOpen.length - 1]}` : `#${phoneCards[i - 1].id}`}
           next={i === phoneCards.length - 1 ? undefined : `#${phoneCards[i + 1].id}`}
+          animal={animals ? (c.series ? 'raven' : 'eagle') : undefined}
         />
       ))}
     </main>
@@ -392,32 +473,36 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
     </section>
   )}
 
-  <section class="hero" id="hero" aria-label="Welcome">
+  <section class={`hero${hasFilm && !own ? ' hero-shared' : ''}`} id="hero" aria-label="Welcome">
     {/* Not autoplay, nor fetched ahead: on a phone the hero is hidden and the
         story's script never runs, so it's never downloaded there; on a
-        computer the story (story-page.ts) plays it while it shows. */}
+        computer the story (story-page.ts) plays it while it shows. With the
+        portal's own film, none here: that one's behind, in #home-backdrop. */}
+    {!(hasFilm && !own) && (
     <video loop muted playsinline preload="none" poster="">
-      <source src="https://ecoscapes.naturesquamish.ca/wp-content/uploads/2026/02/EcoScapes-Home-Page-Hero-optimised.mp4" type="video/mp4" />
+      <source src={HERO_FILM} type="video/mp4" />
     </video>
+    )}
     <div class="hero-text">
-      <h1>Welcome</h1>
-      <h3>Explore how our wild places are changing, and what we must do to protect them for future generations</h3>
+      <h1>Welcome to EcoScapes</h1>
+      <h3>Learn about how our wild places are changing, and what we must do to protect them for future generations</h3>
       <a class="hero-down" href="#connect" aria-label="Scroll down">
         <img src="https://ecoscapes.naturesquamish.ca/wp-content/uploads/2026/02/Down-Arrow-Animated.gif" alt="" width="46" height="46" />
       </a>
     </div>
-    <!-- The site's own wave, into the navy below. -->
-    <svg class="wave" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path opacity="0.33" d="M473,67.3c-203.9,88.3-263.1-34-320.3,0C66,119.1,0,59.7,0,59.7V0h1000v59.7 c0,0-62.1,26.1-94.9,29.3c-32.8,3.3-62.8-12.3-75.8-22.1C806,49.6,745.3,8.7,694.9,4.7S492.4,59,473,67.3z"/><path opacity="0.66" d="M734,67.3c-45.5,0-77.2-23.2-129.1-39.1c-28.6-8.7-150.3-10.1-254,39.1 s-91.7-34.4-149.2,0C115.7,118.3,0,39.8,0,39.8V0h1000v36.5c0,0-28.2-18.5-92.1-18.5C810.2,18.1,775.7,67.3,734,67.3z"/><path d="M766.1,28.9c-200-57.5-266,65.5-395.1,19.5C242,1.8,242,5.4,184.8,20.6C128,35.8,132.3,44.9,89.9,52.5C28.6,63.7,0,0,0,0 h1000c0,0-9.9,40.9-83.6,48.1S829.6,47,766.1,28.9z"/></svg>
+    <!-- The site's own wave, into the navy below; not over the one film. -->
+    {!(hasFilm && !own) && <svg class="wave" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path opacity="0.33" d="M473,67.3c-203.9,88.3-263.1-34-320.3,0C66,119.1,0,59.7,0,59.7V0h1000v59.7 c0,0-62.1,26.1-94.9,29.3c-32.8,3.3-62.8-12.3-75.8-22.1C806,49.6,745.3,8.7,694.9,4.7S492.4,59,473,67.3z"/><path opacity="0.66" d="M734,67.3c-45.5,0-77.2-23.2-129.1-39.1c-28.6-8.7-150.3-10.1-254,39.1 s-91.7-34.4-149.2,0C115.7,118.3,0,39.8,0,39.8V0h1000v36.5c0,0-28.2-18.5-92.1-18.5C810.2,18.1,775.7,67.3,734,67.3z"/><path d="M766.1,28.9c-200-57.5-266,65.5-395.1,19.5C242,1.8,242,5.4,184.8,20.6C128,35.8,132.3,44.9,89.9,52.5C28.6,63.7,0,0,0,0 h1000c0,0-9.9,40.9-83.6,48.1S829.6,47,766.1,28.9z"/></svg>}
   </section>
 
   <!-- Behind A Connected Landscape: the story's opening map, turning slowly
        through a few of its layers (filmed by shared/tools/render-backdrop.mjs),
-       played only while they're on screen. -->
+       played only while they're on screen. Or the portal's own film, behind
+       the hero too, the words sliding over it. -->
   {!own && (
-    <div class="home-backdrop" id="home-backdrop" aria-hidden="true">
-      <video muted loop playsinline preload="none" poster={asset('/media/home/backdrop.jpg')}>
-        <source src={asset('/media/home/backdrop.hevc.mp4')} type='video/mp4; codecs="hvc1"' />
-        <source src={asset('/media/home/backdrop.mp4')} type="video/mp4" />
+    <div class={`home-backdrop${hasFilm ? ' with-hero' : ''}`} id="home-backdrop" aria-hidden="true">
+      <video muted loop playsinline preload="none" poster={backPoster}>
+        {backHevc && <source src={asset(`/media/home/${backName}.hevc.mp4`)} type='video/mp4; codecs="hvc1"' />}
+        <source src={asset(`/media/home/${backName}.mp4`)} type="video/mp4" />
       </video>
     </div>
   )}
@@ -435,13 +520,20 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
       <div class="concept-cards">
         {concepts.cards.map((c) => (
           <article class="home-card concept-card" style={`--c:${c.colour}`}>
-            <h3>{c.title}</h3>
+            <div class="concept-top">
+              <h3>{c.title}</h3>
+              {c.chip && <span class="concept-chip">{c.chip}</span>}
+            </div>
             <Fragment set:html={c.html} />
             <a class="concept-go" href={c.href}>Start here</a>
           </article>
         ))}
       </div>
-      <a class="button gold" href={`#${steps[0].id}`}>Start the Story</a>
+      {/* The story's whole, but can be picked up at any of its parts. */}
+      <div class="concepts-start">
+        <p>Pick up the story at any one of the {['one', 'two', 'three', 'four', 'five', 'six'][concepts.cards.length - 1] ?? concepts.cards.length} parts, or start from the beginning</p>
+        <a class="button gold" href={`#${steps[0].id}`}>From the Beginning</a>
+      </div>
     </div>
     ) : (
     <div class="connect-row">
@@ -580,6 +672,9 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
     <!-- What the map holds where it was last clicked (a marker there). -->
     <aside class="probe" id="probe" aria-live="polite"><strong>What's here</strong><p class="probe-hint">Click anywhere on the map to see what's there.</p></aside>
   </div>
+  <!-- Beside the overview, at the foot of the open map: the animal the card
+       is seen through (the Eagle, or the Raven where its map has years). -->
+  {animals && <AnimalPills both class="story-animals" />}
   <!-- Down the right: room for what a card puts there (nothing yet; a
        card's chart is on its Chart tab). -->
   <div class="side" id="side"></div>
@@ -612,9 +707,9 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
        each part lit up in turn with a few words on it. ? brings it back. -->
   <!-- How we Present the Story: how the story is built, its three levels,
        each with how many there are and the first of them by name, then the
-       two things a card can offer on top. Shown once, the first time a
-       visitor starts a story (Home or a tour), and remembered after
-       (story-page.ts). Not in the director's preview. -->
+       two things a card can offer on top. Opened only from Story overview
+       on the help tour's last stop (story-page.ts). Not in the director's
+       preview. -->
   {!preview && (
     <div class="guide-modal" id="guide" hidden role="dialog" aria-modal="true" aria-labelledby="guide-title">
       <div class="guide-in home-card">

@@ -57,12 +57,32 @@ npx wrangler r2 bucket list           # their buckets: you're on the right accou
 | Deploys, and their logs | Cloudflare, the Pages project, *Deployments* | After each push or release |
 | Map requests (the worker) | The Pages project, *Metrics* (Functions requests) | Weekly at first, if the tiles have no domain: the free plan stops at 100,000 a day |
 | Bucket size | *R2*, the bucket, *Metrics* | Now and then: the free plan has 10 GB |
+| Photos waiting | `<site>/ecosite/review/` | A few times a week, if `photos:` has `review: true` |
 | `CORE_TOKEN` expiry | Your diary; GitHub, *Settings*, *Developer settings*, *Fine-grained tokens* | A week before it expires |
 | Who can get in | Their GitHub organisation's *People*; Cloudflare *Manage Account*, *Members* | Twice a year |
 
 **If map requests get near 100,000 a day:** give the tiles a domain (step 14
 of [NEW-PORTAL.md](NEW-PORTAL.md)), or move their Cloudflare to Workers Paid
 ($5 a month, 10 million a month).
+
+## Photos people add at the posts
+
+`photos:` in `portal.md` turns it on. Once, in Cloudflare (Nature
+Squamish's are done: the bucket `ecoscapes-photos`, its binding, and
+`PHOTOS_KEY` on production):
+
+1. *R2*, *Create bucket*: one for the photos alone (say `<portal>-photos`), not the map files' bucket.
+2. The Pages project, *Settings*, *Bindings*, *Add*, *R2 bucket*: variable name `PHOTOS`, that bucket.
+3. The Pages project, *Settings*, *Variables and Secrets*, *Add*, type *Secret*: `PHOTOS_KEY`, a long random phrase. It's the review page's key; keep it in the password manager. Or: `npx wrangler pages secret put PHOTOS_KEY --project-name <project>` (it asks for the value).
+4. Deploy again (the binding and the secret only reach a new deployment).
+
+Then `<site>/ecosite/review/` lists what's waiting: *Approve* puts it in the
+post's Gallery, *Remove* deletes it for good. Photos already up can be
+removed there too. Until the bucket is bound, a photo sent says it didn't
+send, so bind it before turning `photos:` on for a live portal.
+
+With `review: false`, photos go up as they're sent. Keep review on for a
+public post: anyone who scans its code can send one.
 
 ## Renewing tokens
 

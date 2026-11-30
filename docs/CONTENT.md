@@ -425,12 +425,23 @@ else its colour.
 Home's big ideas, on the screen after its opening, in place of the network of
 concepts: a `#` title and a line or two, then a `##` heading for each idea
 with its words, `go:` the part of the story it opens (its heading's words, or
-`#s-...`) and `colour:` as a part's. Without it, the network shows.
+`#s-...`) and `colour:` as a part's. A heading that starts `Part 1:` shows
+"Part 1" as a chip beside the rest. Without it, the network shows.
 
 On a phone, Home opens the same way, a screen at a time: Welcome over the hero
-film, then a screen for each big idea over the turning backdrop
-(`media/home/backdrop.*`), each with a Start here to its part, then the story's
-filmed cards. Without big ideas, one screen of A Connected Landscape.
+film, then the big ideas' title and words, a screen for each big idea over the
+turning backdrop (`media/home/backdrop.*`), then Where to start: each part to
+pick up the story at, or From the Beginning. Then the story's filmed cards.
+Without big ideas, one screen of A Connected Landscape.
+
+### `<portal>/media/home/film.*`
+
+One film behind Home's opening and its big ideas, the words sliding over it,
+in place of the hero's own film and the turning backdrop: `film.mp4`, and if
+you have them `film.hevc.mp4` (smaller, for Safari) and `film.jpg` (the still
+shown until it plays). A short, calm loop works best, wide shots with no hard
+cuts, under about 10 MB. On a phone it plays behind Welcome and each big idea.
+Without it, the hero film and `backdrop.*` as before.
 
 ### `<portal>/connections.json`
 
@@ -470,3 +481,20 @@ The Data Sandbox's examples. `op` is how the layers combine: `mean`, `and`
 YAML front matter. `limit: [[w, s], [e, n]]` is the study area, which the
 basemap and `layer.py` are cut to. `here:` takes a layer id, with a
 `label` and a `what` for each: what someone standing in that layer is told.
+
+`photos:` takes the photos people add at a post (Add your photograph) and
+shows them in its Gallery; `review: true` (the default) holds each one for a
+yes on `/ecosite/review/` first; `radius` is how near the post (in metres,
+300 by default) a phone must be to send one; `privacy` replaces the words
+said before the first send, a line each (the house words are drafts for
+the organisation to check). The last line, on taking a photo down, is
+always there, linked to `org: contact`. Left out, the post still asks for a photo,
+but nothing leaves the phone. Setting it up: RUNNING-A-PORTAL.md, *Photos
+people add at the posts*.
+
+`bear:` is the Bear's page on the map (`title`, `body`, an optional
+`image`). Add `eagle:` and `raven:` in the same shape and every story and
+site wears the animals, one at a time: each card shows the Eagle, or the
+Raven where its map has a layer with years. The Bear stays the map's alone.
+Leave them out (the demo does) and a site keeps only its own Eagle (the
+view) and Raven (the end).

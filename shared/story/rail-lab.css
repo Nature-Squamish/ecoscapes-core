@@ -12,6 +12,10 @@
   border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); border-radius: 12px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); transition: border-color 0.4s;
 }
+/* The bar along the bottom a little darker than the other panels: Safari
+   drops its blur for a moment when the name flag pops up over it, and while
+   its window isn't in front, so it reads the same with the blur or without. */
+.lab-sboard.lab-panel, .lab-sarc.lab-panel { background: rgba(0, 0, 0, 0.8); }
 /* In the story only, as the line is; away with the graph opened over it. */
 .lab-view > * { position: fixed; z-index: 30; opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0.3s; }
 body.in-story .lab-view > * { opacity: 1; visibility: visible; }
@@ -30,10 +34,17 @@ body.rail-alt .progress { display: none; }
 /* The name by the pointer. */
 .lab-flag {
   position: fixed; z-index: 41; max-width: 300px; padding: 9px 13px 10px; border-radius: 10px; pointer-events: none;
-  background: rgba(6, 15, 24, 0.96); border: 0.5px solid var(--c, #fff); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  background: rgba(6, 15, 24, 0.96); border: 0.5px solid var(--c, #fff);
+  /* Its shadow kept off the bar below it, which Safari stops blurring where
+     another layer's shadow falls on it. */
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.35);
   display: grid; gap: 1px; justify-items: center; text-align: center; font-size: 14px; line-height: 1.3;
 }
-.lab-flag[hidden] { display: none; }
+/* Hidden by fading out, never taken off the page: Safari, every time the
+   flag's layer comes and goes, drops the bar's blur below it for a frame
+   (the map showing sharp through it). Kept as its own layer throughout. */
+.lab-flag { will-change: transform; transition: opacity 0.12s; }
+.lab-flag[hidden] { display: grid; visibility: hidden; opacity: 0; }
 .lab-flag small { font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--c, #fff); }
 .lab-flag .lf-place { margin-top: 2px; font-style: normal; font-size: 12px; font-weight: 600; color: #cfdbe2; }
 .lab-flag b { font-size: 15px; font-weight: 700; color: #fff; }

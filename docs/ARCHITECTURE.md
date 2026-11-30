@@ -159,6 +159,7 @@ hasn't got gets its default (`shared/tools/portal-files.mjs`).
 | Photos, panoramas, videos | `<portal>/media/` | the built site, at `/media/` (`shared/tools/portal-media.mjs`) | Small enough for git for now; each file must be under 25 MB (a Cloudflare Pages limit) |
 | Shared pictures (the animals) | `ecoscapes-core/public/media/animals/` | the built site | The same for every portal |
 | Map files (PMTiles, sample pictures) | an R2 bucket | `/map-files/` or a tile domain | Gigabytes: too big for git or Pages |
+| Photos people add at a post | a second R2 bucket, bound as `PHOTOS` | `/photos/` (the site's worker) | Made by visitors, not committed by anyone |
 | GeoTIFFs (the source data) | the organisation's own storage (a Drive folder) | nowhere | The layer tool reads them on your Mac; `~/.config/ecoscapes/sources.json` says where |
 | Secrets (tokens) | your Mac (`~/.config/ecoscapes/<id>.env`), Cloudflare and GitHub settings | nowhere | Never in a repo |
 
@@ -204,6 +205,64 @@ Past it, the map files fail until midnight UTC; nothing is charged. Workers
 Paid ($5 a month) raises it to 10 million a month. The service worker keeps
 tiles a visitor has already fetched, so repeat visits ask for fewer.
 
+## The photos people add
+
+With `photos:` in `portal.md`, Add your photograph sends the photo to the
+site. The phone does the work first (`ecosite/lib/photo-prep.ts`): the
+photo turned the right way up, 2500 px on its long edge, and a 480 px
+thumbnail, both WebP (JPEG in Safari, which can't write WebP from a
+canvas). Redrawn, so the original's EXIF, its GPS included, never leaves
+the phone.
+
+Only a photo taken there and then: as it's taken, the phone checks
+(`ecosite/lib/photo-checks.ts`) that the camera took it in the last 15
+minutes (its EXIF DateTimeOriginal, else the file's time) and that the phone
+is within `radius` metres of the post (300 by default, give or take how
+sure the phone is). The location is compared on the phone and never sent;
+the site is told only how far off and how long ago, and refuses anything
+past the limits. Neither check is proof against someone set on faking them;
+they stop the easy ways round (the camera roll, a photo sent from home).
+In `npm run dev` the location isn't asked, so it can be tried anywhere.
+
+Before the first photo goes from a phone, it says what happens to it
+(the privacy words: `photos: privacy:`, else the house words in
+`ecosite/components/Capture.astro`), agreed to once and kept in that
+browser; it asks again if the words change. A link under the camera brings
+them back.
+
+The site's worker takes it in (`shared/tools/photos-handler.mjs`, written
+into `_worker.js` with the map files' part by `shared/tools/tiles-worker.mjs`;
+`_routes.json` sends `/photos/*` to it). It checks the post exists and the
+files are a WebP or JPEG of a sensible size, then keeps them in the R2
+bucket bound as `PHOTOS`:
+
+```
+review/<post>/<id>.webp   review/<post>/<id>.t.webp    waiting (review: true, the default)
+live/<post>/<id>.webp     live/<post>/<id>.t.webp      on the post's Gallery
+```
+
+`<id>` is the time it came in and six random letters. The caption, the
+time and the size ride on the photo as custom metadata.
+
+| Address | What |
+| --- | --- |
+| `POST /photos/up/<post>` | A photo in (form: `photo`, `thumb`, `caption`, `w`, `h`, `away`, `age`) |
+| `GET /photos/<post>.json` | That post's live photos, oldest first (cached a minute) |
+| `GET /photos/f/live/…` | A live photo or thumbnail (cached a year: a file never changes) |
+| `GET /photos/review.json`, `/photos/f/review/…` | Waiting and live, for the review page (the key) |
+| `POST /photos/approve`, `/photos/remove` | `{ key }`: waiting to live, or gone (the key) |
+
+"The key" is the `x-photos-key` header, matched against the Pages
+project's secret `PHOTOS_KEY`. The review page, `/ecosite/review/`, asks
+for it once and keeps it in that browser.
+
+The Gallery (`ecosite/components/PhotoViewer.astro`) shows the post's own
+record (its `wall:`) and the live photos together, by date. A photo just
+sent shows there at once on the phone that sent it, even while it waits.
+
+In dev, `shared/tools/dev-photos.mjs` runs the same handler over a folder,
+`.dev-photos/` in the core (never committed); the review key is `dev`.
+
 ### In development
 
 `npm run dev` asks for `/tiles/...`. A file in the core's `public/tiles/` is
@@ -241,7 +300,8 @@ worker could keep it in place of a missing file.
 
 The core's version is in `shared/content/version.json` (`version` and
 `build`), shown in the line at the foot of every page, which links to that
-version's GitHub Release (the repo the portal's `core.json` names). `npm run release` makes
+version's GitHub Release (the repo the portal's `core.json` names); on a phone
+the line folds into a small `</>` button that opens it. `npm run release` makes
 a release: it checks and builds, raises the version, writes `CHANGELOG.md`,
 tags `vX.Y.Z` and moves the `stable` branch to it. The tag's GitHub Action
 makes a GitHub Release and calls every portal's Cloudflare deploy hook, so

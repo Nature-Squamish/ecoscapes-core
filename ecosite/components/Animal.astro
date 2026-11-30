@@ -107,6 +107,26 @@ const hasImage = image ? existsSync(mediaFile(image)) : false;
   }
   .animal-copy h2 { font-size: clamp(2.1rem, 8.5vw, 3rem); line-height: 1.08; margin: 0 0 0.8rem; }
   .animal-copy p { margin: 0; font-size: 1.02rem; line-height: 1.55; }
+  /* A wide screen: the animal standing at the left, its portrait the full
+     height and fading into the dark on its right; its words beside it in
+     the middle of the height, rather than a close crop of feathers. */
+  @media (min-width: 48rem) and (min-aspect-ratio: 1/1) {
+    .animal { --pic: min(58vw, 75dvh); }
+    .animal-hero {
+      inset: 0 auto 0 0; width: var(--pic); height: 100%;
+      -webkit-mask-image: linear-gradient(to right, #000 55%, transparent 98%);
+      mask-image: linear-gradient(to right, #000 55%, transparent 98%);
+    }
+    .animal-dim { display: none; }
+    .animal-copy {
+      top: 0; left: calc(var(--pic) - 3rem); max-width: none; margin: 0;
+      display: flex; flex-direction: column; justify-content: center;
+      padding: 0 clamp(2rem, 6vw, 6rem) 0 2rem;
+    }
+    .animal-copy h2, .animal-copy p { max-width: 30rem; }
+    .animal-copy h2 { font-size: clamp(2.6rem, 4vw, 3.6rem); }
+    .animal-copy p { font-size: 1.15rem; }
+  }
   .animal-close {
     position: absolute;
     right: 0.9rem;

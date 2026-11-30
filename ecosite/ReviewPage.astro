@@ -1,0 +1,198 @@
+---
+// In short: Where the photos people add at the posts are checked: each one
+// waiting, with Approve and Remove, and every one already up, with Remove.
+// Asks for the review key once (the secret PHOTOS_KEY on the Pages project;
+// "dev" in npm run dev), kept in this browser. Not linked from anywhere, and
+// kept out of search engines.
+import Shell from '../shared/layouts/Shell.astro';
+import { asset } from '../shared/lib/paths';
+import { getCollection } from 'astro:content';
+
+const names = Object.fromEntries((await getCollection('locations')).map((p) => [p.id, p.data.title]));
+---
+<Shell title="Photos to check · EcoScapes" noindex>
+  <main class="rv" data-api={asset('/photos/')} data-names={JSON.stringify(names)}>
+    <header class="rv-head">
+      <h1>Photos</h1>
+      <p class="rv-lede">What people have added at the posts. A photo waiting here isn't on the site until it's approved.</p>
+    </header>
+
+    <form class="rv-key" id="rv-key" hidden>
+      <label for="rv-key-in">The review key</label>
+      <div class="rv-key-row">
+        <input id="rv-key-in" type="password" autocomplete="current-password" required />
+        <button class="rv-btn gold" type="submit">Open</button>
+      </div>
+      <p class="rv-said" id="rv-key-said" hidden></p>
+    </form>
+
+    <section id="rv-lists" hidden>
+      <div class="rv-tabs" role="tablist">
+        <button type="button" role="tab" data-tab="waiting" aria-selected="true">Waiting <span id="rv-n-waiting"></span></button>
+        <button type="button" role="tab" data-tab="live" aria-selected="false">On the site <span id="rv-n-live"></span></button>
+        <button type="button" class="rv-forget" id="rv-forget">Forget the key</button>
+      </div>
+      <p class="rv-said" id="rv-said" hidden></p>
+      <ul class="rv-grid" id="rv-grid"></ul>
+      <p class="rv-none" id="rv-none" hidden></p>
+    </section>
+  </main>
+</Shell>
+
+<style>
+  :global(html) { height: auto; overflow: auto; }
+  :global(body) { height: auto; overflow: visible; margin: 0; background: var(--brand-bg); color: var(--brand-ink); font: 400 16px/1.6 var(--brand-font); }
+  .rv { max-width: 72rem; margin: 0 auto; padding: calc(var(--safe-t, 0px) + 32px) 24px calc(var(--safe-b, 0px) + 48px); box-sizing: border-box; }
+  h1 { margin: 0 0 8px; font-size: clamp(34px, 6vw, 52px); font-weight: 800; line-height: 1.05; color: #fff; }
+  .rv-lede { margin: 0 0 28px; max-width: 38rem; color: var(--brand-ink-dim, #c3ced6); }
+
+  .rv-key { max-width: 26rem; padding: 20px; border: 1px solid var(--brand-line, rgba(255, 255, 255, 0.14)); border-radius: 14px; background: var(--brand-raised); }
+  .rv-key label { display: block; margin-bottom: 8px; font-weight: 700; }
+  .rv-key-row { display: flex; gap: 10px; }
+  .rv-key input { flex: 1; min-width: 0; padding: 10px 14px; border-radius: 30px; border: 1px solid var(--brand-line, rgba(255, 255, 255, 0.2)); background: rgba(0, 0, 0, 0.3); color: inherit; font: inherit; }
+  .rv-key input:focus { outline: 2px solid var(--brand-accent); outline-offset: 1px; }
+
+  .rv-btn {
+    display: inline-flex; align-items: center; justify-content: center; padding: 9px 20px; border-radius: 30px; border: 2px solid transparent;
+    font: 700 13px/1 var(--brand-font); letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; color: #fff;
+  }
+  .rv-btn.gold { border-color: var(--brand-accent); background: rgba(var(--brand-glass, 20, 28, 38), 0.5); }
+  .rv-btn.gold:hover { background: rgba(var(--brand-glass, 20, 28, 38), 0.85); }
+  .rv-btn.blue { background: var(--brand-button); }
+  .rv-btn.blue:hover { background: var(--brand-button-hover); }
+  .rv-btn:disabled { opacity: 0.45; cursor: default; }
+  .rv-btn:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+
+  .rv-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 18px; }
+  .rv-tabs [role='tab'] {
+    padding: 8px 16px; border-radius: 999px; border: 1px solid var(--brand-line, rgba(255, 255, 255, 0.2)); background: transparent;
+    color: var(--brand-ink-dim, #c3ced6); font: 600 14px/1.2 var(--brand-font); cursor: pointer;
+  }
+  .rv-tabs [aria-selected='true'] { border-color: var(--brand-accent); color: #fff; }
+  .rv-tabs span { color: var(--brand-accent); font-variant-numeric: tabular-nums; }
+  .rv-forget { margin-left: auto; background: none; border: 0; color: var(--brand-ink-dim, #c3ced6); font: 500 13px/1 var(--brand-font); text-decoration: underline; cursor: pointer; }
+
+  .rv-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  .rv-card { display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; border: 1px solid var(--brand-line, rgba(255, 255, 255, 0.14)); background: var(--brand-raised); transition: opacity 0.3s; }
+  .rv-card.going { opacity: 0.3; pointer-events: none; }
+  .rv-pic { display: block; aspect-ratio: 3 / 2; background: #0b1620; cursor: zoom-in; }
+  .rv-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .rv-copy { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px 16px; flex: 1; }
+  .rv-post { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brand-accent); }
+  .rv-when { font-size: 14px; color: var(--brand-ink-dim, #c3ced6); font-variant-numeric: tabular-nums; }
+  .rv-cap { margin: 4px 0 0; font-size: 15px; line-height: 1.5; }
+  .rv-cap.empty { color: var(--brand-ink-dim, #c3ced6); font-style: italic; }
+  .rv-acts { display: flex; gap: 8px; margin-top: auto; padding-top: 12px; }
+  .rv-said { margin: 12px 0 0; color: #ffb4a8; font-size: 14px; }
+  .rv-none { color: var(--brand-ink-dim, #c3ced6); }
+  @media (max-width: 560px) { .rv { padding-left: 20px; padding-right: 20px; } .rv-grid { grid-template-columns: 1fr; } }
+</style>
+
+<script>
+  type Photo = { key: string; src: string; thumb: string; taken: string | null; caption: string };
+  const main = document.querySelector<HTMLElement>('.rv')!;
+  const api = main.dataset.api!;
+  const names: Record<string, string> = JSON.parse(main.dataset.names || '{}');
+  const keyForm = document.getElementById('rv-key') as HTMLFormElement;
+  const keyIn = document.getElementById('rv-key-in') as HTMLInputElement;
+  const keySaid = document.getElementById('rv-key-said')!;
+  const lists = document.getElementById('rv-lists')!;
+  const grid = document.getElementById('rv-grid')!;
+  const none = document.getElementById('rv-none')!;
+  const said = document.getElementById('rv-said')!;
+  const STORE = 'ecoscapes-photos-key';
+  let key = (() => { try { return localStorage.getItem(STORE) || ''; } catch { return ''; } })();
+  let tab: 'waiting' | 'live' = 'waiting';
+  let data: { waiting: Photo[]; live: Photo[] } = { waiting: [], live: [] };
+  const urls: string[] = [];
+
+  const call = (path: string, init: RequestInit = {}) =>
+    fetch(`${api}${path}`, { ...init, headers: { ...(init.headers || {}), 'x-photos-key': key, 'content-type': 'application/json' } });
+  const when = (t: string | null) => (t ? new Date(t).toLocaleString('en-CA', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
+
+  /** A waiting photo's file needs the key, which an <img> can't send: fetched, then shown. */
+  const picture = async (img: HTMLImageElement, p: Photo, full = false) => {
+    const src = full ? p.src : p.thumb;
+    if (src.includes('/f/live/')) { img.src = src; return; }
+    const r = await call(src.slice(api.length));
+    if (!r.ok) return;
+    const u = URL.createObjectURL(await r.blob());
+    urls.push(u);
+    img.src = u;
+  };
+
+  const draw = () => {
+    const shown = tab === 'waiting' ? [...data.waiting].reverse() : [...data.live].reverse();
+    document.getElementById('rv-n-waiting')!.textContent = String(data.waiting.length);
+    document.getElementById('rv-n-live')!.textContent = String(data.live.length);
+    document.querySelectorAll<HTMLElement>('.rv-tabs [role="tab"]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+    while (urls.length) URL.revokeObjectURL(urls.pop()!);
+    none.hidden = shown.length > 0;
+    none.textContent = tab === 'waiting' ? 'Nothing waiting. All caught up.' : 'No photos on the site yet.';
+    grid.replaceChildren(...shown.map((p) => {
+      const li = document.createElement('li');
+      li.className = 'rv-card';
+      const post = p.key.split('/')[1];
+      li.innerHTML = `<a class="rv-pic" target="_blank" rel="noopener"><img alt="" loading="lazy" /></a>
+        <div class="rv-copy"><span class="rv-post"></span><span class="rv-when"></span><p class="rv-cap"></p>
+        <div class="rv-acts">${tab === 'waiting' ? '<button type="button" class="rv-btn gold" data-do="approve">Approve</button>' : ''}<button type="button" class="rv-btn blue" data-do="remove">Remove</button></div></div>`;
+      li.querySelector('.rv-post')!.textContent = names[post] || post;
+      li.querySelector('.rv-when')!.textContent = when(p.taken);
+      const cap = li.querySelector('.rv-cap')!;
+      cap.textContent = p.caption || 'No caption';
+      cap.classList.toggle('empty', !p.caption);
+      const img = li.querySelector('img')!;
+      picture(img, p);
+      // The large copy, in a new tab (a waiting one fetched with the key first).
+      li.querySelector<HTMLAnchorElement>('.rv-pic')!.addEventListener('click', async (e) => {
+        e.preventDefault();
+        const big = new Image();
+        await picture(big, p, true);
+        if (big.src) open(big.src, '_blank', 'noopener');
+      });
+      li.querySelectorAll<HTMLButtonElement>('[data-do]').forEach((b) => b.addEventListener('click', async () => {
+        const what = b.dataset.do!;
+        if (what === 'remove' && !confirm('Remove this photo for good? It can\'t be brought back.')) return;
+        li.classList.add('going');
+        const r = await call(what, { method: 'POST', body: JSON.stringify({ key: p.key }) });
+        if (!r.ok) { li.classList.remove('going'); return say((await r.json().catch(() => ({}))).error || 'That didn\'t work.'); }
+        await load();
+      }));
+      return li;
+    }));
+  };
+
+  const say = (t: string) => { said.textContent = t; said.hidden = !t; };
+
+  async function load() {
+    say('');
+    const r = await call('review.json').catch(() => null);
+    if (!r || r.status === 403) return askKey(r ? 'That key is not right.' : '');
+    if (!r.ok) { lists.hidden = false; return say((await r.json().catch(() => ({}))).error || `The site said ${r.status}.`); }
+    data = await r.json();
+    keyForm.hidden = true;
+    lists.hidden = false;
+    draw();
+  }
+  function askKey(t = '') {
+    lists.hidden = true;
+    keyForm.hidden = false;
+    keySaid.textContent = t;
+    keySaid.hidden = !t;
+    keyIn.focus();
+  }
+  keyForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    key = keyIn.value.trim();
+    try { localStorage.setItem(STORE, key); } catch {}
+    load();
+  });
+  document.getElementById('rv-forget')!.addEventListener('click', () => {
+    try { localStorage.removeItem(STORE); } catch {}
+    key = '';
+    keyIn.value = '';
+    askKey();
+  });
+  document.querySelectorAll<HTMLElement>('.rv-tabs [role="tab"]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab as typeof tab; draw(); }));
+  key ? load() : askKey();
+</script>

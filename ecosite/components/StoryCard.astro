@@ -5,6 +5,7 @@
 import { asset } from '../../shared/lib/paths';
 import Odometer from './Odometer.astro';
 import PanelNav from './PanelNav.astro';
+import AnimalPills from '../../shared/components/AnimalPills.astro';
 
 /** hevc: the smaller file, where it was made (not by every browser's Export to Mobile). */
 type Clip = { hevc?: string; src: string; years?: { t: number; year: number }[] };
@@ -28,8 +29,11 @@ interface Props {
   next?: string;
   /** The first card: its clips load once the panorama has its picture. */
   first?: boolean;
+  /** The animal it's seen through (the portal's animals on: portal.md's
+   *  eagle: and raven:), flat in the middle of the foot. */
+  animal?: 'eagle' | 'raven';
 }
-const { id, name, where, html, clips, legend, full, prev, next, first } = Astro.props;
+const { id, name, where, html, clips, legend, full, prev, next, first, animal } = Astro.props;
 const years = [...(clips?.arrive.years ?? []), ...(clips?.hold?.years ?? [])];
 const firstYear = years[0]?.year;
 const preload = first ? 'auto' : 'metadata';
@@ -105,6 +109,9 @@ const preload = first ? 'auto' : 'metadata';
     </div>
 
     {full && <a class="sc-full" href={full}>Explore the full story</a>}
+    <!-- The animal it's seen through, in the middle of the foot between
+         back and on. -->
+    {animal && <AnimalPills animal={animal} flat />}
     <PanelNav prev={prev} next={next} />
   </div>
 </section>

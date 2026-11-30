@@ -1,7 +1,6 @@
 ---
 // In short: The panel where a visitor takes or picks their own photo of the place and
 // sends it on.
-import AnimalButton from '../../shared/components/AnimalButton.astro';
 
 interface Props {
   prompt: string;
@@ -9,10 +8,31 @@ interface Props {
   title: string;
   prev?: string;
   next?: string;
+  /** The post's name, and where its photos go (shared/photos.mjs): none,
+   *  and the send is only shown, nothing leaving the phone. */
+  post: string;
+  photos?: { url: string; review: boolean; radius: number; privacy?: string[] };
+  /** The post's place, [lat, lng]: a photo is sent only from near it. */
+  at: [number, number];
+  /** Who the photos go to, by name, for the privacy words, and how to reach
+   *  them (portal.md's org: contact, a web address or an email). */
+  org: string;
+  contact?: string;
 }
-const { prompt, shareTo, title, prev, next } = Astro.props;
+const { prompt, shareTo, title, prev, next, post, photos, at, org, contact } = Astro.props;
+const reach = contact && (contact.includes('@') && !contact.includes('/') ? `mailto:${contact}` : contact);
+/** What's said before the first photo is sent (portal.md's photos: privacy
+ *  in its place). Plain, and short enough to read standing at a post.
+ *  Drafts, for the organisation to check. */
+const privacy = photos?.privacy ?? [
+  `Your photo and caption go to ${org}. ${photos?.review ? 'Once someone has checked it, it' : 'It'} goes in this post's gallery, where anyone can see it.`,
+  `${org} may use it to show how this place changes, on this site and in its reports.`,
+  "We don't ask your name. Your phone removes the photo's location and camera details before it's sent.",
+  "We check your location only to make sure you're at the post. It isn't sent or kept.",
+  "Please keep people out of the shot, or ask them first.",
+];
 ---
-<section class="panel" id="add" aria-label="Add your photograph" data-share-to={shareTo} data-title={title} data-next={next}>
+<section class="panel" id="add" aria-label="Add your photograph" data-share-to={shareTo} data-title={title} data-next={next} data-post={post} data-photos={photos?.url} data-at={JSON.stringify(at)} data-radius={photos?.radius}>
   <div class="panel-stage cap-stage">
     <div class="cap-empty" id="cap-empty">
       <!-- What to do, drawn rather than described: the phone goes into the
@@ -47,7 +67,10 @@ const { prompt, shareTo, title, prev, next } = Astro.props;
           <circle cx="12" cy="13" r="3.4" />
         </svg>
       </label>
+      <!-- A photo that can't be sent from here (photo-checks.ts): why. -->
+      <p class="cap-refused" id="cap-refused" role="alert" hidden></p>
       {next && <p class="cap-skip-note">Not today? The arrow carries on without one.</p>}
+      {photos && <button class="cap-privacy-link" id="cap-privacy-link" type="button">Your photo and your privacy</button>}
       <input type="file" id="cap-input" accept="image/*" capture="environment" hidden />
     </div>
 
@@ -62,6 +85,11 @@ const { prompt, shareTo, title, prev, next } = Astro.props;
           </svg>
           <p class="cap-upload-said" id="cap-upload-said">Sending…</p>
           <div class="cap-bar"><i id="cap-bar-fill"></i></div>
+          <!-- When it didn't go: the photo stays, and so does the way to send it. -->
+          <div class="cap-failed-row">
+            <button class="chip" id="cap-again" type="button">Try again</button>
+            <button class="chip" id="cap-later" type="button">Not now</button>
+          </div>
         </div>
       </div>
     </div>
@@ -74,7 +102,6 @@ const { prompt, shareTo, title, prev, next } = Astro.props;
       <button class="chip cap-caption" id="cap-caption" type="button">Add caption</button>
     </div>
 
-    <AnimalButton animal="raven" />
 
     <!-- The page's controls, in a column in the far corner as on the time
          series: back, then on. The bottom one is whichever the page is asking
@@ -96,6 +123,24 @@ const { prompt, shareTo, title, prev, next } = Astro.props;
         </svg>
       </button>
     </div>
+
+    <!-- Before the first photo is sent from this phone: what happens to it.
+         Agreed to once; read again from the link under the camera. -->
+    {photos && (
+      <div class="cap-privacy" id="cap-privacy" role="dialog" aria-modal="true" aria-labelledby="cap-privacy-title" data-no-tap hidden>
+        <div class="cap-privacy-card">
+          <h3 id="cap-privacy-title">Your photo, and what happens to it</h3>
+          <ul>
+            {privacy.map((line) => <li>{line}</li>)}
+            <li>Want a photo taken down? {reach ? <a href={reach} target="_blank" rel="noopener">Contact {org}</a> : <>Contact {org}</>}.</li>
+          </ul>
+          <div class="cap-privacy-row">
+            <button class="chip" id="cap-privacy-no" type="button">Not now</button>
+            <button class="chip cap-primary" id="cap-privacy-yes" type="button">Agree and send</button>
+          </div>
+        </div>
+      </div>
+    )}
 
     <!-- Asked for once the photograph is taken and the send button tapped: a
          line about the place, in your words, travelling with the picture. The
@@ -179,6 +224,32 @@ const { prompt, shareTo, title, prev, next } = Astro.props;
   .cap-go svg { width: 32px; height: 32px; }
   .cap-go:hover { box-shadow: 0 0 0 4px var(--bg), 0 0 0 6px var(--accent); }
   .cap-go:active { transform: scale(0.94); }
+  .cap-refused {
+    margin: 0; max-width: 20rem; padding: 0.6rem 0.9rem; border-radius: 12px;
+    background: rgba(var(--glass), 0.7); border: 1px solid rgba(var(--accent-rgb), 0.5);
+    font-size: 0.85rem; line-height: 1.45; text-align: center;
+  }
+  .cap-privacy-link {
+    margin: 0.2rem 0 0; padding: 0.3rem 0.5rem; border: 0; background: none; color: var(--ink-dim);
+    font: inherit; font-size: 0.78rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+  }
+  .cap-privacy-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  /* Over the whole panel, the photo dimmed behind. */
+  .cap-privacy {
+    position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 1rem;
+    background: rgba(6, 10, 9, 0.6); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  }
+  .cap-privacy[hidden] { display: none; }
+  .cap-privacy-card {
+    width: min(24rem, 100%); max-height: calc(100% - 2rem); overflow-y: auto; box-sizing: border-box;
+    padding: 1.1rem 1.2rem 1rem; border-radius: 16px;
+    background: rgba(var(--glass), 0.94); border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+  .cap-privacy h3 { margin: 0 0 0.6rem; font-size: 1.05rem; line-height: 1.3; }
+  .cap-privacy ul { margin: 0 0 1rem; padding-left: 1.1rem; display: grid; gap: 0.45rem; font-size: 0.86rem; line-height: 1.45; color: var(--ink-dim); }
+  .cap-privacy li::marker { color: var(--accent); }
+  .cap-privacy a { color: var(--accent); }
+  .cap-privacy-row { display: flex; justify-content: flex-end; gap: 0.5rem; }
   .cap-skip-note { margin: -0.2rem 0 0; font-size: 0.78rem; color: var(--ink-dim); }
 
   /* The column in the corner: the same place, gap and buttons as the time
@@ -231,6 +302,10 @@ const { prompt, shareTo, title, prev, next } = Astro.props;
   }
   .cap-upload[data-done] .cap-tick { opacity: 1; transform: none; }
   .cap-upload[data-done] .cap-bar { opacity: 0; }
+  /* Failed: what went wrong, and the two ways on, in the bar's place. */
+  .cap-failed-row { display: none; justify-content: center; gap: 0.5rem; margin-top: 0.8rem; }
+  .cap-upload[data-failed] .cap-failed-row { display: flex; }
+  .cap-upload[data-failed] .cap-bar, .cap-upload[data-failed] .cap-tick { display: none; }
   .cap-bar {
     height: 3px;
     margin-top: 0.8rem;
@@ -252,7 +327,7 @@ const { prompt, shareTo, title, prev, next } = Astro.props;
   .cap-actions {
     position: absolute;
     z-index: 4;
-    /* Between the Raven's pill in the near corner and the column in the far. */
+    /* Clear of the corners: the column in the far one. */
     left: calc(0.9rem + 46px + 0.6rem);
     right: calc(0.9rem + 46px + 0.6rem);
     bottom: calc(1rem + var(--nav-safe, 0px));
@@ -440,7 +515,7 @@ const { prompt, shareTo, title, prev, next } = Astro.props;
 
     const reset = () => {
       if (url) URL.revokeObjectURL(url);
-      url = null; file = null; input.value = '';
+      url = null; file = null; input.value = ''; checked = null;
       result.hidden = true; empty.hidden = false;
       actions.hidden = true;
       send.hidden = true;
@@ -450,9 +525,36 @@ const { prompt, shareTo, title, prev, next } = Astro.props;
       caption.textContent = 'Add caption';
     };
 
-    input.addEventListener('change', () => {
+    // ---- Taken here, just now ----------------------------------------------
+    // Checked as soon as it's taken (photo-checks.ts): a photo from the camera
+    // roll, or from far off, is turned away before anything else happens.
+    // In npm run dev, the location isn't asked, to try it from anywhere.
+    const refused = document.getElementById('cap-refused')!;
+    const postAt = JSON.parse(section.dataset.at || 'null') as [number, number] | null;
+    const radius = Number(section.dataset.radius) || 300;
+    let checked: { away: number; age: number } | null = null;
+    const refuse = (why: string) => {
+      refused.textContent = why;
+      refused.hidden = !why;
+    };
+
+    input.addEventListener('change', async () => {
       file = input.files?.[0] ?? null;
       if (!file) return;
+      refuse('');
+      if (section.dataset.photos && postAt) {
+        refuse('Checking it was taken here…');
+        const { checkPhoto } = await import('../lib/photo-checks');
+        const c = await checkPhoto(file, postAt, radius, import.meta.env.DEV);
+        if (!c.ok) {
+          refuse(c.why);
+          file = null;
+          input.value = '';
+          return;
+        }
+        refuse('');
+        checked = { away: c.away, age: c.age };
+      }
       url = URL.createObjectURL(file);
       preview.src = url;
       empty.hidden = true; result.hidden = false;
@@ -488,14 +590,12 @@ const { prompt, shareTo, title, prev, next } = Astro.props;
     });
 
     // ---- Sending ---------------------------------------------------------
-    // A staged send, over the photograph: a bar that fills, then a tick. It is
-    // a performance -- nothing leaves the phone. There is no backend on a
-    // static host, and the point of the panel today is the gesture: take the
-    // shot, say something, hand it over, move on.
-    //
-    // This is the seam. When there is somewhere to send to, the wait below
-    // becomes the request, `said` and the file become its body, and the two
-    // states this already has -- working, then done -- become its resolution.
+    // Over the photograph: made smaller on the phone first (photo-prep.ts),
+    // then sent to the site with a bar that fills as it goes, then a tick. A
+    // portal that takes no photos (no photos: in portal.md) gets the same
+    // send as a performance, nothing leaving the phone.
+    const endpoint = section.dataset.photos;
+    const post = section.dataset.post!;
     const upload = document.getElementById('cap-upload')!;
     const uploadSaid = document.getElementById('cap-upload-said')!;
     const barFill = document.getElementById('cap-bar-fill')!;
@@ -523,18 +623,78 @@ const { prompt, shareTo, title, prev, next } = Astro.props;
       closeSheet();
     });
 
+    const bar = (f: number, ms = 200) => {
+      barFill.style.transition = `width ${ms}ms ease-out`;
+      barFill.style.width = `${Math.round(f * 100)}%`;
+    };
+    /** Made smaller, then sent: true once it's there. A failure stays on
+     *  screen with what went wrong, the photo still there to try again. */
+    const realSend = async (said: string) => {
+      upload.hidden = false;
+      upload.removeAttribute('data-done');
+      upload.removeAttribute('data-failed');
+      barFill.style.transition = 'none';
+      barFill.style.width = '0%';
+      uploadSaid.textContent = 'Getting it ready…';
+      try {
+        const { preparePhoto, sendPhoto } = await import('../lib/photo-prep');
+        const ready = await preparePhoto(file!);
+        bar(0.08);
+        uploadSaid.textContent = `Sending to ${shareTo}…`;
+        const sent = await sendPhoto(`${endpoint}up/${post}`, ready, said, checked ?? { away: 0, age: 0 }, (f) => bar(0.08 + f * 0.9));
+        bar(1);
+        upload.setAttribute('data-done', '');
+        uploadSaid.textContent = sent.live ? 'Sent. Thank you.' : 'Sent. Thank you. It will show once it has been checked.';
+        // The Gallery has it at once, on this phone (Closing.astro).
+        document.dispatchEvent(new CustomEvent('photo:sent', { detail: { url: URL.createObjectURL(ready.photo), caption: said, live: sent.live } }));
+        await wait(sent.live ? 1100 : 2200);
+        return true;
+      } catch (e) {
+        upload.setAttribute('data-failed', '');
+        uploadSaid.textContent = `It didn't send. ${(e as Error).message || ''} Check your signal and try again.`.replace(/\s+/g, ' ');
+        return false;
+      }
+    };
+    document.getElementById('cap-again')!.addEventListener('click', () => { sending = false; send.click(); });
+    document.getElementById('cap-later')!.addEventListener('click', () => {
+      upload.hidden = true;
+      upload.removeAttribute('data-failed');
+      sending = false;
+    });
+
+    // ---- What happens to it ----------------------------------------------
+    // Said before the first photo is sent from this phone, and agreed to once
+    // (kept in this browser; asked again if the words change).
+    const privacy = document.getElementById('cap-privacy');
+    const CONSENT = 'ecoscapes-photo-consent';
+    const agreedTo = privacy?.querySelector('ul')?.textContent?.length ?? 0;
+    const agreed = () => { try { return localStorage.getItem(CONSENT) === String(agreedTo); } catch { return false; } };
+    const yes = document.getElementById('cap-privacy-yes');
+    const showPrivacy = (forSend: boolean) => {
+      if (!privacy || !yes) return;
+      yes.textContent = forSend ? 'Agree and send' : 'Agree';
+      yes.dataset.send = forSend ? '1' : '';
+      privacy.hidden = false;
+      yes.focus();
+    };
+    document.getElementById('cap-privacy-link')?.addEventListener('click', () => showPrivacy(false));
+    document.getElementById('cap-privacy-no')?.addEventListener('click', () => { if (privacy) privacy.hidden = true; });
+    yes?.addEventListener('click', () => {
+      try { localStorage.setItem(CONSENT, String(agreedTo)); } catch {}
+      privacy!.hidden = true;
+      if (yes.dataset.send) send.click();
+    });
+
     send.addEventListener('click', async () => {
       // A second tap while the first is still sending would run it all twice.
       if (!file || sending) return;
+      if (endpoint && privacy && !agreed()) return showPrivacy(true);
       sending = true;
       const said = note.value.trim();
       closeSheet();
-      await fakeSend();
-      // No line in the rail: the panel is left immediately, so anything written
-      // there is cleared by the reset below before it could be read. The
-      // overlay is the confirmation. When there is a real endpoint, the rail is
-      // where a failure belongs -- that is the case which has to stay put.
-      void said;
+      if (endpoint) {
+        if (!(await realSend(said))) return;
+      } else await fakeSend();
       moveOn();
       // Cleared behind the deck, once the panel is no longer the one on screen,
       // so coming back to it asks for a photograph rather than showing the last

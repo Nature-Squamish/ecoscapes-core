@@ -5,13 +5,17 @@
  *  animal's page (see Animal.astro). Used on several pages. */
 interface Props {
   animal: 'eagle' | 'raven' | 'bear';
+  /** In a row of pills (AnimalPills.astro), which places it: not in the corner itself. */
+  row?: boolean;
+  hidden?: boolean;
 }
-const { animal } = Astro.props;
+const { animal, row, hidden } = Astro.props;
 const name = animal[0].toUpperCase() + animal.slice(1);
 ---
 <button
-  class="step animal-btn"
+  class:list={['step', 'animal-btn', { 'in-row': row }]}
   type="button"
+  hidden={hidden}
   data-animal={animal}
   data-no-tap
   aria-haspopup="dialog"
@@ -34,6 +38,7 @@ const name = animal[0].toUpperCase() + animal.slice(1);
     padding: 0.95rem 0;
     border-radius: 23px;
   }
+  .animal-btn.in-row { position: static; }
   .animal-btn span {
     writing-mode: vertical-rl;
     /* Read bottom to top, the way a spine is. */

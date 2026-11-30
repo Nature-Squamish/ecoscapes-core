@@ -16,12 +16,12 @@
   box-shadow: 0 0 0 200vmax rgba(5, 10, 14, 0.6);
   outline: 2px solid var(--accent, #f6c445);
   outline-offset: 0;
-  transition: left 0.45s cubic-bezier(0.4, 0, 0.2, 1), top 0.45s cubic-bezier(0.4, 0, 0.2, 1), width 0.45s cubic-bezier(0.4, 0, 0.2, 1), height 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: left 0.45s cubic-bezier(0.4, 0, 0.2, 1), top 0.45s cubic-bezier(0.4, 0, 0.2, 1), width 0.45s cubic-bezier(0.4, 0, 0.2, 1), height 0.45s cubic-bezier(0.4, 0, 0.2, 1), outline-color 0.3s, background-color 0.3s;
   pointer-events: none;
 }
-/* A stop with no part to light: the whole page dimmed, the words in the
-   middle. */
-.help-tour.bare .help-light { left: 50% !important; top: 50% !important; width: 0 !important; height: 0 !important; outline-color: transparent; }
+/* A stop with no part to light: the light fades where it was, its box
+   dimmed like the rest of the page, the words in the middle. */
+.help-tour.bare .help-light { outline-color: transparent; background-color: rgba(5, 10, 14, 0.6); }
 /* The words: in the middle of the screen, always one size, so they don't
    jump about as the light moves; a stop's words that run longer scroll. */
 .help-box {
@@ -33,7 +33,9 @@
   flex-direction: column;
   box-sizing: border-box;
   width: min(24rem, calc(100vw - 24px));
-  height: 15rem;
+  /* Tall enough for the longest stop's words (a story's Minimap), so
+     none needs to scroll. */
+  height: 17.5rem;
   padding: 1rem 1.1rem 0.9rem;
   border-radius: 16px;
   border: 1px solid var(--line, rgba(255, 255, 255, 0.16));
@@ -45,6 +47,7 @@
 .help-box h3 { margin: 0.25rem 0 0.4rem; font-size: 1.05rem; }
 .help-words { flex: 1; min-height: 0; overflow-y: auto; font-size: 0.88rem; line-height: 1.5; }
 .help-words p { margin: 0 0 0.5rem; }
+.help-words p:last-child { margin-bottom: 0; }
 .help-words .k {
   display: inline-block;
   min-width: 1.4em;
@@ -67,3 +70,27 @@
 .help-tour.setting .help-actions { display: none; }
 .help-tour.setting .help-box { justify-content: center; }
 .help-tour.setting .help-box h3 { margin: 0; text-align: center; }
+/* A key named in a stop's words: a little keycap. */
+.help-words kbd { display: inline-block; min-width: 1.5em; padding: 1px 5px; border: 1px solid rgba(255, 255, 255, 0.35); border-bottom-width: 2px; border-radius: 5px; font: 600 0.9em/1.3 var(--brand-font, inherit); text-align: center; background: rgba(255, 255, 255, 0.08); }
+/* A quiet way on from a stop (a story's last: Story overview): a plain
+   underlined line, there but not in the way. */
+.help-quiet { padding: 0; border: 0; background: none; color: var(--ink-dim, rgba(255, 255, 255, 0.65)); font: inherit; font-size: 0.9em; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.help-quiet:hover { color: var(--ink, #fff); }
+/* Back and Next, the same on every page whatever its own buttons (the Map
+   has none of the story's): Back the site's blue pill, Next the yellow
+   button's dark glass and yellow edge (shared/story/story.css .button.gold). */
+.help-tour .help-actions [data-help] {
+  display: inline-flex; align-items: center; justify-content: center; margin: 0;
+  padding: 8px 20px; border-radius: 30px; border: 2px solid transparent;
+  font: 700 14px/1 var(--brand-font, inherit); text-transform: uppercase; letter-spacing: 0;
+  cursor: pointer; box-shadow: none; filter: none; transition: background 0.18s, border-color 0.18s;
+}
+.help-tour .help-actions [data-help="-1"] { background: var(--brand-button, #2f6fad); color: #fff; }
+.help-tour .help-actions [data-help="-1"]:hover:not(:disabled) { background: var(--brand-button-hover, var(--brand-button, #2f6fad)); }
+.help-tour .help-actions [data-help="-1"]:disabled { opacity: 0.4; cursor: default; }
+.help-tour .help-actions [data-help="1"] {
+  background: rgba(var(--glass, 20, 28, 38), 0.5); color: var(--ink, #fff); border-color: var(--brand-accent, #f6c445);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+.help-tour .help-actions [data-help="1"]:hover { background: rgba(var(--glass, 20, 28, 38), 0.85); }
+.help-tour .help-actions [data-help]:focus-visible { outline: 2px solid var(--brand-accent, #f6c445); outline-offset: 2px; }

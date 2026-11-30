@@ -102,4 +102,9 @@ const cat = readCatalogue('ecotour.md', items, {
   .pill.gold:hover { background: var(--brand-accent-hover); }
   .pill.blue { background: var(--brand-button); color: #fff; }
   .pill.blue:hover { background: var(--brand-button-hover); }
+  /* A phone: as the posts' list has it (ecosite/PostsPage.astro). */
+  @media (max-width: 560px) {
+    .more { display: grid; grid-template-columns: 1fr 1fr; padding: 0 20px; margin-top: 28px !important; }
+    .more .pill.gold { grid-column: 1 / -1; }
+  }
 </style>

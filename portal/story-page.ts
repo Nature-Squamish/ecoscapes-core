@@ -63,8 +63,6 @@ type Config = {
   explore: string;
   /** The logo on a map saved as a picture. */
   logo: string;
-  /** The help tour's demo address (portal.md's tour: story:), if it has one. */
-  tourAt?: string;
   presenter: string;
   layers: Record<string, Layer>;
   catalogue: { id: string; name: string; chapter: string; section: string; years: number[]; cards: string[] }[];
@@ -1242,13 +1240,15 @@ function enter(i: number) {
   beatOf(i)?.classList.add('now');
   swapCards(was, i);
   dispatchEvent(new Event('story:at')); // rail lab
+  seenAs(i);
   next.disabled = i >= cfg.steps.length;
   const toolNext = document.getElementById('tool-next') as HTMLButtonElement | null;
   if (toolNext) toolNext.disabled = next.disabled;
   markDebug();
-  // The first card: the guide, the first time any story is started, then
-  // (on Home) the tour, the first time Home's is.
-  if (i === 0 && !previewing && !rendering) setTimeout(() => current === 0 && openTourIfNeeded && (guided() ? !toured() && startTour() : openGuide()), 600);
+  // The first card, or a part's opening (come to straight, from Home's big
+  // ideas or a link): a note pointing to Using EcoScapes, the tour, the
+  // first time.
+  if (cfg.steps[i]?.kind === 'act' && !previewing && !rendering) setTimeout(() => current === i && openTourIfNeeded && tourPrompt(i), 600);
   const s = cfg.steps[i];
   if (!s) {
     placeRail(i);
@@ -1804,12 +1804,17 @@ prev.addEventListener('click', () => step(-1));
 next.addEventListener('click', () => step(1));
 
 let acc = 0, busyTill = 0, stepAt = 0, lastAt = 0, peak = 0;
+/** After a card's own words were scrolled: the wheel on past their end (or
+ *  start), the same way, held for 1.2 seconds, so a hard scroll to read on
+ *  doesn't run straight into the next card. */
+const CARD_HOLD = 1200;
+let holdTill = 0, holdDir = 0;
 let speeds: number[] = [];
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
 addEventListener('wheel', (e: WheelEvent) => {
   // Held in director mode: the wheel zooms the map instead.
   if (directing) return;
-  if (e.ctrlKey || !overlay.hidden || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  if (e.ctrlKey || !overlay.hidden || animalOpen() || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
   // The header, a graph's card and the side panels (d, L) scroll as themselves.
   if ((e.target as Element).closest('#masthead, .node-card, .debug, .guide-modal')) return;
   // Over the rail map, opened out: the wheel runs down its list, round and
@@ -1827,17 +1832,23 @@ addEventListener('wheel', (e: WheelEvent) => {
     return;
   }
   // In a card long enough to scroll (its documentation opened, or the key
-  // on a short screen), the wheel
-  // scrolls the card until its end, then walks the story again.
+  // on a short screen), the wheel scrolls the card until its end, then,
+  // after a pause, walks the story again.
   const card = (e.target as Element).closest<HTMLElement>('.look-list, .card, .arc-pop, .look-panel, .map-key');
   if (card && card.scrollHeight > card.clientHeight + 1) {
     const more = e.deltaY > 0 ? card.scrollTop + card.clientHeight < card.scrollHeight - 1 : card.scrollTop > 0;
     if (more) {
       busyTill = e.timeStamp + 250;
+      holdTill = e.timeStamp + CARD_HOLD;
+      holdDir = Math.sign(e.deltaY);
       return;
     }
   }
   e.preventDefault();
+  if (e.timeStamp < holdTill && Math.sign(e.deltaY) === holdDir) {
+    acc = 0;
+    return;
+  }
   const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
   // When the scroll happened, and how fast: per millisecond, as one event can
   // carry several frames' worth when the page was busy.
@@ -1867,11 +1878,30 @@ addEventListener('wheel', (e: WheelEvent) => {
   speeds = [];
 }, { passive: false });
 
+// ---- The animals ------------------------------------------------------------------
+// With the portal's animals on (portal.md's eagle: and raven:), a pill by the
+// overview names the animal a card is seen through: the Eagle, or the Raven
+// where its map has years. One at a time; the Bear is the map's alone.
+// (Declarations only, and the pills looked up each time: enter() can run
+// before the module has got this far.)
+/** An animal's page is open: the story holds still under it. */
+function animalOpen() { return !!document.querySelector('.animal.on'); }
+function seenAs(i: number) {
+  const eagle = document.querySelector<HTMLElement>('.story-animals [data-animal="eagle"]');
+  const raven = document.querySelector<HTMLElement>('.story-animals [data-animal="raven"]');
+  if (!eagle || !raven) return;
+  const shows = cfg.steps[i]?.map;
+  if (shows === undefined) return; // the end: as the last card was
+  const years = mapStack(shows).some((x) => (cfg.layers[x.id]?.years.length ?? 0) > 1);
+  eagle.hidden = years;
+  raven.hidden = !years;
+}
+
 // The keys too: ↓ ↑, Page Down and Up, the space bar, and ← → in the story.
 const KEY: Record<string, 1 | -1> = { ArrowDown: 1, PageDown: 1, ' ': 1, ArrowUp: -1, PageUp: -1, ArrowRight: 1, ArrowLeft: -1 };
 addEventListener('keydown', (e: KeyboardEvent) => {
   const dir = KEY[e.key];
-  if (!dir || !overlay.hidden || helpOpen() || guideOpen() || directing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!dir || !overlay.hidden || helpOpen() || guideOpen() || animalOpen() || directing || e.metaKey || e.ctrlKey || e.altKey) return;
   const t = e.target as Element;
   if (t.closest('input, textarea, select, #masthead, [role="tablist"]:not(.card-tabs)')) return;
   if (e.key === ' ' && t.closest('a, button')) return;
@@ -2379,53 +2409,140 @@ addEventListener('keydown', (e: KeyboardEvent) => {
 });
 
 // ---- How it works ----------------------------------------------------------------
-// The help tour (shared/lib/help-tour.ts), over the story set up to show
-// everything: the portal's demo card (a map, its key and a chart), and a
-// marker dropped on its map to fill What's here. The first time someone
-// starts a story (after the guide, below), and from the story bar's Help?,
-// How It Works on the Introduction, and ?. A computer's only.
+// The help tour (shared/lib/help-tour.ts), over the reader's own card, and a
+// marker dropped on its map to fill What's here; from the Introduction or a
+// part's opening, over the card after, the reader carrying on from there.
+// Nothing loaded, there or back; a card without a key or chart just has
+// fewer stops. From the story bar's Help?, Using EcoScapes on the
+// Introduction and each part (pointed to by a note the first time someone
+// comes to one), and ?. A computer's only. Its last stop has a quiet way to
+// the Story Overview (below).
 const toured = () => helpSeen('story');
 const helpOpen = () => !!document.querySelector('.help-tour');
 let openTourIfNeeded = true;
+/** The card the tour stands on: the one after an opening, else this one. */
+let tourCard = -1;
+const tourCardFor = (i: number) => (cfg.steps[i]?.kind === 'act' && i + 1 < cfg.steps.length ? i + 1 : i);
 async function tourSetup() {
   closePop(false);
   endDetour();
-  // Straight to the demo's card: the page may still be finding its way
-  // there from the address.
-  const id = cfg.tourAt ? new URL(cfg.tourAt, location.href).hash.slice(1) : '';
-  const card = id ? document.getElementById(id) : null;
-  if (card?.dataset.i) goStep(Number(card.dataset.i));
-  await new Promise((r) => setTimeout(r, 600));
-  // The card's flight over, the map still a moment.
-  for (let i = 0, still = 0; i < 120 && still < 8; i++) {
+  // Only a move to another card has a flight to wait for: a moment for it
+  // to set off, then until the map's still.
+  const moving = tourCard >= 0 && tourCard !== current;
+  if (moving) {
+    goStep(tourCard);
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  for (let i = 0, still = 0; i < 120 && still < 3; i++) {
     await new Promise((r) => setTimeout(r, 100));
     still = map.isMoving() || !map.loaded() ? 0 : still + 1;
   }
-  // What's here: a marker on the map, right of the cards.
+  // What's here: a marker on the map, right of the cards, and its box
+  // filled (or a second, whichever's first).
   const el = map.getContainer();
   const at = map.unproject([el.clientWidth * 0.62, el.clientHeight * 0.5]);
-  probe([at.lng, at.lat]);
-  await new Promise((r) => setTimeout(r, 600));
+  await Promise.race([probe([at.lng, at.lat]).catch(() => {}), new Promise((r) => setTimeout(r, 1000))]);
 }
-function startTour() {
+function startTour(at = current) {
   if (helpOpen()) return;
-  startHelp('story', cfg.tourAt, tourSetup);
+  tourCard = tourCardFor(at);
+  startHelp('story', undefined, tourSetup, startHere);
 }
-if (resumeHelp('story', tourSetup)) openTourIfNeeded = false;
-document.querySelectorAll('.howto').forEach((b) => b.addEventListener('click', startTour));
+if (resumeHelp('story', tourSetup, startHere)) openTourIfNeeded = false;
+
+/** A hand-written note, its curved arrow drawn to a spot on the screen (its
+ *  tip there), `wait` ms on and only if the reader's still on the same card;
+ *  gone as soon as they do anything, or after twenty seconds. */
+function handNote(words: string, spot: () => { x: number; y: number } | null, wait: number, opts: { burst?: boolean; gone?: () => void } = {}) {
+  const at = current;
+  setTimeout(() => {
+    const p = spot();
+    if (!p || helpOpen() || guideOpen() || current !== at) return void opts.gone?.();
+    const tip = document.createElement('div');
+    tip.className = 'start-here';
+    tip.setAttribute('aria-hidden', 'true');
+    tip.innerHTML =
+      '<svg viewBox="0 0 120 60" width="96" height="48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path class="sh-shaft" pathLength="1" d="M114 22C92 6 52 8 13 32"/><path class="sh-head" pathLength="1" d="M28 35 13 32 20 18"/></svg>' +
+      `<span>${esc(words)}</span>`;
+    // The arrow's tip, (13, 32) of its 120 × 60, at the spot.
+    tip.style.left = `${p.x - 10}px`;
+    tip.style.top = `${p.y - 26}px`;
+    // A little burst of sparks off the arrow's tip, as it's drawn in.
+    if (opts.burst && !reduce)
+      for (let k = 0; k < 14; k++) {
+        const a = (k / 14) * Math.PI * 2 + Math.random() * 0.4, d = 26 + Math.random() * 30;
+        const spark = document.createElement('i');
+        spark.className = 'sh-spark';
+        spark.style.cssText = `--dx:${(Math.cos(a) * d).toFixed(1)}px;--dy:${(Math.sin(a) * d).toFixed(1)}px;animation-delay:${(1.3 + Math.random() * 0.15).toFixed(2)}s`;
+        tip.append(spark);
+      }
+    document.body.append(tip);
+    const gone = () => {
+      opts.gone?.();
+      clearTimeout(t);
+      ['pointerdown', 'keydown', 'wheel', 'story:at'].forEach((e) => removeEventListener(e, gone, true));
+      tip.classList.add('going');
+      setTimeout(() => tip.remove(), 400);
+    };
+    const t = setTimeout(gone, 20000);
+    ['pointerdown', 'keydown', 'wheel', 'story:at'].forEach((e) => addEventListener(e, gone, true));
+  }, wait);
+}
+/** Once the tour's done: the page kept dimmed, the card lit in the tour's
+ *  yellow box, and Start here drawn beside it with a burst of sparks; a
+ *  little after it's drawn the dim fades slowly away, the box staying round
+ *  the card until Start here goes. (Not when the tour's left for the Story
+ *  overview.) */
+let toOverview = false;
+function startHere() {
+  if (toOverview) return void (toOverview = false);
+  const card = document.querySelector<HTMLElement>('.beat.now .card');
+  const r = card?.getBoundingClientRect();
+  if (!r?.width) return;
+  const dim = document.createElement('div');
+  dim.className = 'after-tour';
+  dim.setAttribute('aria-hidden', 'true');
+  Object.assign(dim.style, { left: `${r.left - 8}px`, top: `${r.top - 8}px`, width: `${r.width + 16}px`, height: `${r.height + 16}px` });
+  document.body.append(dim);
+  // Drawn by 1.4 s, held two and a half, then the dim away.
+  const fadeAt = setTimeout(() => dim.classList.add('lit'), 400 + 1400 + 2500);
+  // With Start here, the box too.
+  const gone = () => {
+    clearTimeout(fadeAt);
+    dim.classList.add('lit', 'going');
+    setTimeout(() => dim.remove(), 1600);
+  };
+  handNote('Start here', () => ({ x: r.right + 18, y: r.top + 56 }), 400, { burst: true, gone });
+}
+/** The first opening card a reader comes to (the Introduction, or a part
+ *  come to straight from a link), if they've not had the tour: a note at its
+ *  Using EcoScapes. Once only. */
+const PROMPTED = 'ecoscapes-tour-prompted';
+function tourPrompt(i: number) {
+  try {
+    if (toured() || localStorage.getItem(PROMPTED) === '1') return;
+  } catch { return; }
+  handNote('Learn how to use EcoScapes', () => {
+    const b = [...document.querySelectorAll<HTMLElement>(`.beat[data-i="${i}"] .howto`)].find((x) => x.offsetParent);
+    const r = b?.getBoundingClientRect();
+    if (!r?.width) return null;
+    try { localStorage.setItem(PROMPTED, '1'); } catch {}
+    return { x: r.right + 8, y: r.top + r.height / 2 };
+  }, 900);
+}
+// Using EcoScapes: from its own opening card.
+document.querySelectorAll<HTMLElement>('.howto').forEach((b) => b.addEventListener('click', () => {
+  const i = Number(b.closest<HTMLElement>('.beat')?.dataset.i);
+  startTour(Number.isFinite(i) ? i : current);
+}));
 
 
 // ---- How we Present the Story ------------------------------------------------------
 // How the story is built (its Parts, Chapters and Sections, closer looks and
-// arcs), the first time a visitor starts any story, Home or a tour; then
-// not again (? brings it back on a tour). Closed, Home's tour follows, the
-// first time.
+// arcs): never by itself, only from Story Overview on the tour's last stop.
 const guideEl = document.getElementById('guide');
-const GUIDED = 'ecoscapes-story-guided';
 const rendering = new URLSearchParams(location.search).has('render');
-function guided() {
-  try { return localStorage.getItem(GUIDED) === '1'; } catch { return false; }
-}
 const guideOpen = () => !!guideEl && !guideEl.hidden;
 let guideFrom: HTMLElement | null = null;
 function openGuide() {
@@ -2439,14 +2556,20 @@ function closeGuide() {
   if (!guideEl || !guideOpen()) return;
   guideEl.hidden = true;
   document.documentElement.classList.remove('guide-open');
-  try { localStorage.setItem(GUIDED, '1'); } catch {}
   guideFrom?.focus?.({ preventScroll: true });
-  if (!toured() && current === 0 && openTourIfNeeded) setTimeout(startTour, 300);
 }
 guideEl?.addEventListener('click', (e) => {
   // The button, the ×, or outside the card.
   const t = e.target as Element;
   if (t === guideEl || t.closest('.guide-go, .guide-x')) closeGuide();
+});
+// Story Overview, on the tour's last stop: the tour put away, the overview
+// in its place.
+addEventListener('click', (e) => {
+  if (!(e.target as Element).closest?.('.help-tour [data-overview]')) return;
+  toOverview = true;
+  document.querySelector<HTMLElement>('.help-tour .help-skip')?.click();
+  setTimeout(openGuide, 250);
 });
 
 // ---- The story file (d) ------------------------------------------------------------
@@ -3006,7 +3129,8 @@ if (backdrop) {
     if (on && !reduce) film.play().catch(() => {});
     else film.pause();
   });
-  for (const id of ['connect']) { const el = document.getElementById(id); if (el) io.observe(el); }
+  // With the portal's own film it's behind the hero too.
+  for (const id of backdrop.classList.contains('with-hero') ? ['hero', 'connect'] : ['connect']) { const el = document.getElementById(id); if (el) io.observe(el); }
 }
 
 // ---- Rendered (?render) --------------------------------------------------------------

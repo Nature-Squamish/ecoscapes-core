@@ -17,9 +17,8 @@ export type Extras = {
   /** The names behind a station's two tags on the rail: what threatens its
    *  concept and what protects it. Null for no tags. */
   tags?: (node: string) => { press: string[]; help: string[] } | null;
-  /** Connections on each section's card, and How It Works on the Introduction. */
+  /** Connections on each section's card. */
   connections?: boolean;
-  howTo?: boolean;
 };
 
 /** Each part's colour: its own where it names one (colour:), else the
@@ -129,7 +128,9 @@ export function renderBeats(m: StoryModel, x: Extras = {}) {
           (icon ? `<img class="act-icon" src="${attr(icon)}" alt="" width="120" height="120">` : '') +
           (s.node !== 'ROOT' ? `<span class="act-n">Part ${m.parts.indexOf(s) + 1}</span>` : '') +
           `<h2>${esc(s.name)}</h2>${presentLine(s)}${paras(s.text)}` +
-          (s.node === 'ROOT' && x.howTo ? '<button type="button" class="button blue small howto">How It Works</button>' : '') +
+          // Every story's opening and parts: the help tour, for a reader come
+          // straight to a part from a link, or who's forgotten.
+          '<button type="button" class="button blue small howto">Using EcoScapes</button>' +
           '</div></article>'
         );
       }

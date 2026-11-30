@@ -1,4 +1,5 @@
-// In short: Lets a portal serve its own map files, with no domain of its own.
+// In short: The site's worker: its own map files, with no domain of its own,
+// and the photos people add at its posts (shared/tools/photos-handler.mjs).
 // When portal.md's tiles: names an R2 bucket and no host, the build reads the
 // map files from /map-files/ on the site itself (shared/tiles.mjs), and this
 // adds the two files Cloudflare Pages needs to answer that path from the
@@ -10,17 +11,28 @@
 // R2 bucket, variable name TILES. Give the bucket a custom domain later and
 // name it in portal.md's tiles: host, and the next build reads from that
 // instead, without the worker.
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { PHOTOS_PATH, portalPhotos, postNames } from '../photos.mjs';
+
+/** The photos' part, the handler's own code with its export taken off, and
+ *  what this portal has said about them. */
+const PHOTOS_PART = (prefix, photos) => `
+// ---- The photos (shared/tools/photos-handler.mjs) ----
+${readFileSync(new URL('./photos-handler.mjs', import.meta.url), 'utf8').replace(/^export async function handlePhotos/m, 'async function handlePhotos')}
+const PHOTOS_CFG = ${JSON.stringify({ prefix: `${prefix}${PHOTOS_PATH}`, posts: postNames(), review: photos.review, radius: photos.radius })};
+`;
 
 /** The worker: byte ranges (the map reads small pieces of big files), HEAD,
  *  ETags, and a day's caching (each build asks with a new ?v=). */
-const WORKER = (prefix) => `// Made by the EcoScapes build (shared/tools/tiles-worker.mjs): the map files
-// at ${prefix}/, from the R2 bucket bound as TILES.
-const PREFIX = ${JSON.stringify(`${prefix}/`)};
+const WORKER = (prefix, photos, base) => `// Made by the EcoScapes build (shared/tools/tiles-worker.mjs): the map files
+// at ${prefix ?? '(none here)'}/, from the R2 bucket bound as TILES${photos ? ', and the photos at /photos/, from the one bound as PHOTOS' : ''}.
+const PREFIX = ${JSON.stringify(prefix ? `${prefix}/` : null)};
+${photos ? PHOTOS_PART(base, photos) : ''}
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (!url.pathname.startsWith(PREFIX)) return env.ASSETS.fetch(request);
+    ${photos ? 'const photo = await handlePhotos(request, env, PHOTOS_CFG);\n    if (photo) return photo;' : ''}
+    if (!PREFIX || !url.pathname.startsWith(PREFIX)) return env.ASSETS.fetch(request);
     if (!env.TILES) return new Response('The map files bucket is not bound: in the Pages project, Settings, Bindings, add the R2 bucket as TILES.', { status: 500 });
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
     let key;
@@ -73,12 +85,16 @@ export default function tilesWorker() {
     hooks: {
       'astro:build:done': ({ dir, logger }) => {
         const at = process.env.PUBLIC_TILES_BASE || '';
-        // Only when the map files are on this site: a path, not another host.
-        if (!at.startsWith('/')) return;
-        const prefix = at.replace(/\/$/, '');
-        writeFileSync(new URL('_worker.js', dir), WORKER(prefix));
-        writeFileSync(new URL('_routes.json', dir), `${JSON.stringify({ version: 1, include: [`${prefix}/*`], exclude: [] }, null, 2)}\n`);
-        logger.info(`map files served by the site at ${prefix}/, from the R2 bucket bound as TILES (_worker.js)`);
+        // The map files, only when they're on this site: a path, not another host.
+        const prefix = at.startsWith('/') ? at.replace(/\/$/, '') : null;
+        const photos = portalPhotos();
+        if (!prefix && !photos) return;
+        const base = (process.env.PUBLIC_BASE_PATH || '/').replace(/\/$/, '');
+        const include = [...(prefix ? [`${prefix}/*`] : []), ...(photos ? [`${base}${PHOTOS_PATH}*`] : [])];
+        writeFileSync(new URL('_worker.js', dir), WORKER(prefix, photos, base));
+        writeFileSync(new URL('_routes.json', dir), `${JSON.stringify({ version: 1, include, exclude: [] }, null, 2)}\n`);
+        if (prefix) logger.info(`map files served by the site at ${prefix}/, from the R2 bucket bound as TILES (_worker.js)`);
+        if (photos) logger.info(`photos taken and served at ${base}${PHOTOS_PATH}, in the R2 bucket bound as PHOTOS${photos.review ? ', each waiting for review' : ''} (_worker.js)`);
       },
     },
   };

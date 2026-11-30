@@ -1,7 +1,7 @@
 ---
 // In short: One field post. Stacks its panels in order: opening, panorama, its
 // story's cards, add a photo, closing. The words come from the post's file in <portal>/ecosite/.
-import { render } from 'astro:content';
+import { getEntry, render } from 'astro:content';
 import Shell from '../shared/layouts/Shell.astro';
 import './story-theme.css';
 import Panorama from './components/Panorama.astro';
@@ -24,6 +24,12 @@ const fullStory = told.live && asset(told.live);
 const offlineList = JSON.stringify([...locationAssets(entry), ...told.media.map(asset)]);
 const installed = data.installed.toLocaleDateString('en-CA', { year: 'numeric', month: 'long' });
 const runIds = told.cards.map((c) => c.id);
+// The portal's animals (portal.md's eagle: and raven:): each card seen
+// through the Eagle or the Raven by its map.
+const portal = (await getEntry('portal', 'portal'))!.data;
+const animals = !!(portal.eagle && portal.raven);
+// Photos added here (portal.md's photos:): where they go, and are listed from.
+const photos = portal.photos ? { url: asset('/photos/'), review: portal.photos.review, radius: portal.photos.radius, privacy: portal.photos.privacy } : undefined;
 const coords = `${Math.abs(data.lat).toFixed(2)}°${data.lat >= 0 ? 'N' : 'S'} ${Math.abs(data.lng).toFixed(2)}°${data.lng >= 0 ? 'E' : 'W'}`;
 ---
 
@@ -61,6 +67,7 @@ const coords = `${Math.abs(data.lat).toFixed(2)}°${data.lat >= 0 ? 'N' : 'S'} $
         first={i === 0}
         prev={i === 0 ? '#view' : `#${runIds[i - 1]}`}
         next={i === runIds.length - 1 ? '#add' : `#${runIds[i + 1]}`}
+        animal={animals ? (c.series ? 'raven' : 'eagle') : undefined}
       />
     ))}
     <Capture
@@ -69,8 +76,13 @@ const coords = `${Math.abs(data.lat).toFixed(2)}°${data.lat >= 0 ? 'N' : 'S'} $
       title={data.title}
       prev={`#${runIds.at(-1)}`}
       next="#onward"
+      post={entry.id}
+      photos={photos}
+      at={[data.lat, data.lng]}
+      org={portal.org?.name ?? 'EcoScapes'}
+      contact={portal.org?.contact}
     />
-    <Closing prev="#add" copy={data.closing} wall={data.wall} />
+    <Closing prev="#add" copy={data.closing} wall={data.wall} list={photos && `${photos.url}${entry.id}.json`} />
   </main>
 
   <!-- Behind the bar, so its segments hold against a pale sky or snow. -->
@@ -93,9 +105,10 @@ const coords = `${Math.abs(data.lat).toFixed(2)}°${data.lat >= 0 ? 'N' : 'S'} $
   </nav>
 
   <!-- The ways of looking, each a page of its own opened from the pill in the
-       near corner of the pages that go with it. The Raven carries on from the
-       series to the end: having travelled forty years here, you become it and
-       tell the story. The Bear is the map's (map/MapPage.astro). -->
+       near corner of the pages that go with it: the Eagle the view (and,
+       with the portal's animals on, a card whose map has no years), the Raven
+       the end (and a card whose map has years). One a page, never two; the
+       Bear is the map's alone (map/MapPage.astro). -->
   <Animal animal="eagle" {...data.pano.rail} />
   <Animal animal="raven" {...data.raven} />
 </Shell>

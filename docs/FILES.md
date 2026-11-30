@@ -21,6 +21,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `src/pages/[ecosite]/[agmtest].astro` | /ecosite/agm-test/: the AGM story told as a post's cards, for trying on a phone. |
 | `src/pages/[ecosite]/[slug].astro` | Makes one page for every post file, then hands each to ecosite/PostPage.astro. |
 | `src/pages/[ecosite]/index.astro` | /ecosite/: the list of field sites (ecosite/PostsPage.astro). |
+| `src/pages/[ecosite]/review.astro` | /ecosite/review/: the photos people have added at the posts, waiting for a yes, and those already up (ecosite/ReviewPage.astro). |
 | `src/pages/[ecosite]/story/[slug].astro` | /ecosite/story/&lt;name>/: a site's story over the live map, where its cards are filmed from. |
 | `src/pages/[ecotour]/[slug].astro` | /ecotour/&lt;name>/: a tour on its own page (portal/HomePage.astro). |
 | `src/pages/[ecotour]/index.astro` | /ecotour/: the list of tours (portal/StoriesPage.astro). |
@@ -105,13 +106,17 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | --- | --- |
 | `ecosite/PostPage.astro` | One field post. |
 | `ecosite/PostsPage.astro` | The list of field posts, a card each: /ecosite/, laid out and dressed as the list of stories is (portal/StoriesPage.astro). |
+| `ecosite/ReviewPage.astro` | Where the photos people add at the posts are checked: each one waiting, with Approve and Remove, and every one already up, with Remove. |
 | `ecosite/components/Animal.astro` | One animal's page (eagle, raven or bear): a big picture and a short note on how it sees. |
 | `ecosite/components/Capture.astro` | The panel where a visitor takes or picks their own photo of the place and sends it on. |
 | `ecosite/components/Closing.astro` | The last panel. |
 | `ecosite/components/Odometer.astro` | A number made of rolling digits, like a car's mileage counter. |
 | `ecosite/components/PanelNav.astro` | The back and next arrows along the bottom of each panel. |
 | `ecosite/components/Panorama.astro` | The 360 view you turn around in, with markers on it. |
+| `ecosite/components/PhotoViewer.astro` | The post's Gallery, full screen: one photo at a time, big and whole, swiped or stepped through, a strip of all of them along the foot, and Play to run them oldest to newest as a timelapse. |
 | `ecosite/components/StoryCard.astro` | One card of a story, as a page of a post: the map filmed for phones (shared/tools/render-story.mjs) playing behind the card's words. |
+| `ecosite/lib/photo-checks.ts` | That a photo was taken here, just now, before it can be sent. |
+| `ecosite/lib/photo-prep.ts` | A photo made ready to send, on the phone, before anything leaves it: turned the right way up, 2500 px on its long edge (never larger than it was), and a 480 px thumbnail for the gallery's strip. |
 | `ecosite/lib/story-cards.ts` | A story's steps as pages of a post (/ecosite/&lt;slug>/): each card and closer look in the story's order, with its words, what its colours mean and the clips filmed for it (shared/tools/render-story.mjs). |
 | `ecosite/tools/hero-integration.mjs` | Plugs hero.mjs into Astro so the opening pictures redo themselves on every build, and on save while developing. |
 | `ecosite/tools/hero.mjs` | Makes the opening picture of a post by cutting a flat photo out of its 360 panorama at the angle the post asks for. |
@@ -146,6 +151,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/brand/brand.mjs` | A portal's own look: the colours and font its pages wear, from the `brand:` block of &lt;portal>/portal.md. |
 | `shared/brand/defaults.mjs` | EcoScapes's own look: every colour and the font a portal's brand can set (shared/brand/brand.mjs), and what one that sets none wears. |
 | `shared/components/AnimalButton.astro` | The tall button in the corner that opens an animal's page. |
+| `shared/components/AnimalPills.astro` | The animal pill in a page's near corner, or flat in the middle of its foot: the animal the page is seen through (eagle or raven). |
 | `shared/components/Catalogue.astro` | A catalogue of stories or posts: its title, then each theme as a row of cards that scrolls sideways. |
 | `shared/components/PhoneGate.astro` | What a phone sees instead of a desktop-only page: what it is, and a way to email yourself the link. |
 | `shared/components/ScreenNudge.astro` | A popup pointing someone to the part of the site made for their screen: /stories on a phone sends them to /posts, /posts on a computer suggests /stories. |
@@ -188,6 +194,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/lib/value-tiles.ts` | Sets up how a layer's data gets turned into colours, for every page that draws a layer. |
 | `shared/media.mjs` | Where a /media/... file lives. |
 | `shared/modules.mjs` | The modules a portal can have beside the Map, where each lives, and whether this portal has it. |
+| `shared/photos.mjs` | Whether this portal takes photos at its posts, and on what terms: portal.md's photos: block, read the same way by the build, the dev server and the pages. |
 | `shared/portal-dir.mjs` | Which portal this build is for. |
 | `shared/story/area.ts` | An area drawn on a story's map in place of a pin: its outline and a light fill in the card's colour, and its label (small, or set as a big bold heading) at its middle or where it's placed. |
 | `shared/story/boundaries.ts` | The boundaries a story's area can be, by name (area: biosphere-region), in place of corners drawn by hand: EcoScapes' own, from &lt;portal>/boundaries.geojson, each thinned to what the screen shows. (Uploaded ones can join them here later.) |
@@ -206,6 +213,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/tools/build-outlines.py` | Builds the map's outline files -- areas drawn as their edges, not coloured in -- from the vector data in the data folder. |
 | `shared/tools/check-data.mjs` | A safety check before a build. |
 | `shared/tools/cloudflare-redirects.mjs` | The site's redirects (astro.config.mjs) written out as Cloudflare Pages' own _redirects too, as real 301s. |
+| `shared/tools/dev-photos.mjs` | `npm run dev` takes, lists and serves photos as the live site does, kept in a folder on this Mac (.dev-photos/, never committed) in place of the R2 bucket. |
 | `shared/tools/dev-portals.mjs` | /dev/portals/, a page for `npm run dev` only (never in a build): every portal in this repo's portals/ folder, what each one has, and a button that opens it. |
 | `shared/tools/dev-tiles.mjs` | `npm run dev` reads the map files from the portal's bucket, so a fresh clone of the core shows the whole map with nothing to download first. |
 | `shared/tools/docs.py` | The documentation's own checks (npm run check:docs): links, commands, the list of files, and nothing personal committed. |
@@ -215,6 +223,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/tools/layer_sync.py` | `npm run layer -- sync`. |
 | `shared/tools/layers-app/server.py` | The layers app. |
 | `shared/tools/ontology.py` | `npm run ontology`. |
+| `shared/tools/photos-handler.mjs` | The photos people add at a post: taken in, listed, served, and (with a review) approved or removed. |
 | `shared/tools/portal-files.mjs` | How code imports a portal's files ('@portal/&lt;file>'). |
 | `shared/tools/portal-media.mjs` | Puts a portal's media/ folder at /media/ on the site, beside the core's public/media/ (shared/media.mjs). |
 | `shared/tools/portal.py` | Which portal the Python tools work on and what its settings say; `npm run portal -- check` says what a portal has and lacks. |
@@ -224,7 +233,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/tools/render-story.mjs` | Films a story for phones. |
 | `shared/tools/story-reload.mjs` | In dev, saving a story file (&lt;portal>/ecotour/*.md, &lt;portal>/ecosite/stories/*.md, &lt;portal>/home.md), or the layers (layers.index.json, layers.json), redraws its pages, as saving code does. |
 | `shared/tools/sw-version.mjs` | Gives the offline cache a new version name when the photos or videos change, so visitors get the new ones and not stale copies. |
-| `shared/tools/tiles-worker.mjs` | Lets a portal serve its own map files, with no domain of its own. |
+| `shared/tools/tiles-worker.mjs` | The site's worker: its own map files, with no domain of its own, and the photos people add at its posts (shared/tools/photos-handler.mjs). |
 
 ## Served as it is (`public/`)
 

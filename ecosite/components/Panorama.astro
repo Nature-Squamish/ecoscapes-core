@@ -3,7 +3,7 @@
 // follow the compass so it lines up with the real landscape.
 import { asset } from '../../shared/lib/paths';
 import PanelNav from './PanelNav.astro';
-import AnimalButton from '../../shared/components/AnimalButton.astro';
+import AnimalPills from '../../shared/components/AnimalPills.astro';
 
 interface Marker { yaw: number; pitch: number; title: string; body?: string; place: 'above' | 'below'; radius: number }
 interface Props {
@@ -76,7 +76,7 @@ const hasIntro = Astro.slots.has('intro');
       </button>
     </div>
 
-    <AnimalButton animal="eagle" />
+    <AnimalPills animal="eagle" />
     <PanelNav prev={prev} next={next} />
   </div>
 

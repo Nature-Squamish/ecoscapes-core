@@ -233,6 +233,24 @@ const portal = defineCollection({
       body: z.string(),
       image: z.string().optional(),
     }),
+    /** The story animals' pages. With both set, every story and site wears
+     *  the animals, one at a time: the Eagle on a card whose map has no
+     *  years, the Raven on one that does (shared/components/AnimalPills.astro).
+     *  The Bear is the map's alone. Left out, only a site's own
+     *  Eagle and Raven show, as before. */
+    eagle: z.object({ title: z.string(), body: z.string(), image: z.string().optional() }).optional(),
+    raven: z.object({ title: z.string(), body: z.string(), image: z.string().optional() }).optional(),
+    /** Photos added at a post (shared/photos.mjs): taken in by the site, kept
+     *  in the R2 bucket bound as PHOTOS, shown in the post's Gallery.
+     *  `review`: each waits for a yes on /ecosite/review/ first. */
+    photos: z.object({
+      review: z.boolean().default(true),
+      /** How near the post, in metres, a phone must be to send one. */
+      radius: z.number().default(300),
+      /** What's said before the first photo is sent, a line each; left out,
+       *  the house words (ecosite/components/Capture.astro). */
+      privacy: z.array(z.string()).optional(),
+    }).optional(),
     /** What someone standing in a layer is told, by the layer's id. */
     here: z.record(z.string(), here).default({}),
     /** The portal's look (shared/brand/brand.mjs): any colour or the font

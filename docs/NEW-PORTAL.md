@@ -197,7 +197,7 @@ build with the setting's name rather than breaking a page.
 | `search-engines` | `true` once you want Google and others to list the portal: its first page, the Map, its tours and EcoPLAN. Left out or `false`, they're asked not to. Field sites can be listed either way; the Director, the report and tours with `listed: no` never are |
 | `data` | `source:`, a name for the folder its GeoTIFFs and styles are in (step 8) |
 | `protected` | The id of its layer of protected areas, which reports measure against (default `protected-areas`) |
-| `tour` | What the help tours set up first, so everything they point at is on screen: `map:` a `/map/` address with a layer on and a view (`/map/#layers=<id>&view=<lng>,<lat>,<zoom>`), and `story:` a story card with a map, a key and a chart (`/ecotour/<story>/#s-<card>`). Left out, a tour shows the page as it is |
+| `tour` | What the Map's help tour sets up first, so everything it points at is on screen: `map:` a `/map/` address with a layer on and a view (`/map/#layers=<id>&view=<lng>,<lat>,<zoom>`). Only its layers are used: put on over the map as it is, with no reload (and taken off again after, unless the tour was started from the Map's opening search). Left out, it shows the page as it is. A story's tour needs nothing here: it runs on the reader's own card, or from the Introduction or a part's opening (each has a Using EcoScapes button), on the card after, so give that card a map and a chart |
 | `modules` | Switch a module off even when its files are there: `{ ecoplan: false }` |
 | `brand: colours` | The twelve page colours. Keep `ink` readable on `bg`, `on-button` on `button`, `on-accent` on `accent` |
 | `brand: font` | A Google Fonts family name, such as `Source Sans 3` |

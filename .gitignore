@@ -31,3 +31,6 @@ public/tiles/outlines/
 
 # Python bytecode
 __pycache__/
+
+# Photos added at a post in dev (shared/tools/dev-photos.mjs)
+.dev-photos/

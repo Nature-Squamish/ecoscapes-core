@@ -17,6 +17,7 @@ import { on } from './shared/modules.mjs';
 import { portalTiles, tilesBase } from './shared/tiles.mjs';
 import tilesWorker from './shared/tools/tiles-worker.mjs';
 import devTiles from './shared/tools/dev-tiles.mjs';
+import devPhotos from './shared/tools/dev-photos.mjs';
 import { hostedFiles } from './shared/layers-file.mjs';
 import path from 'node:path';
 import cloudflareRedirects from './shared/tools/cloudflare-redirects.mjs';
@@ -91,9 +92,10 @@ export default defineConfig({
   // media taken back out of the build (tools/unpublished.mjs).
   // A saved story file (<portal>/ecotour/, <portal>/ecosite/stories/, <portal>/home.md) redraws its page in dev
   // (tools/story-reload.mjs). In dev, map files not built locally come from
-  // the portal's bucket (shared/tools/dev-tiles.mjs). The portal's media/ folder is served at /media/
+  // the portal's bucket (shared/tools/dev-tiles.mjs), and photos added at a
+  // post are kept in .dev-photos/ (shared/tools/dev-photos.mjs). The portal's media/ folder is served at /media/
   // (shared/tools/portal-media.mjs), before unpublished() trims it.
-  integrations: [heroes(), portalMedia(base), unpublished(), swVersion(), storyReload(), cloudflareRedirects(redirects, base), tilesWorker(), devTiles(base)],
+  integrations: [heroes(), portalMedia(base), unpublished(), swVersion(), storyReload(), cloudflareRedirects(redirects, base), tilesWorker(), devTiles(base), devPhotos(base)],
   build: { format: 'directory' },
   redirects,
 

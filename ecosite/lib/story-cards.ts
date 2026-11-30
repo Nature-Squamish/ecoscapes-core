@@ -26,6 +26,8 @@ export type CardPage = {
   html: string;
   legend: { colour: string; label: string }[];
   clips?: CardClips;
+  /** Its map has a layer with years: seen as the Raven, not the Eagle. */
+  series: boolean;
 };
 
 type Manifest = {
@@ -94,6 +96,7 @@ export function storyCards(slug: string): { name: string; cards: CardPage[]; med
       html: paras(s.text),
       legend,
       clips,
+      series: mapStack(shown[i].map).some((x) => (layers[x.id]?.years.length ?? 0) > 1),
     };
   });
   return { name: story.name, cards, media, live: home ? '/' : own ? `${MODULES.ecosite.path}story/${slug}/` : on('ecotour') ? `${MODULES.ecotour.path}${slug}/` : null };
