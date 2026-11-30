@@ -46,6 +46,8 @@ jobs:
             url=$(echo "$SECRETS" | jq -r --arg n "$n" '.[$n]')
             code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$url")
             echo "$n: HTTP $code"
-            case "$code" in 2*) ;; *) failed=1 ;; esac
+            # 304: Pages already has a build of that portal waiting (a push
+            # just before the release), which builds on the new stable too.
+            case "$code" in 2*|304) ;; *) failed=1 ;; esac
           done
           exit $failed
