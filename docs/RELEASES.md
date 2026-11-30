@@ -6,7 +6,11 @@ pieces fit is in [ARCHITECTURE.md](ARCHITECTURE.md); working on the core is
 
 ## Making a release, start to finish
 
-From the core's folder, with your work committed and pushed on `dev`:
+From the core's folder, with your work committed and pushed on `dev`.
+If the portals have content to go with it, merge each portal's `dev` into
+its `main` first: the release rebuilds every portal from its `main` straight
+away, and Pages builds one at a time, so content merged after the release
+goes live a build later (the site shows the new version without it until then).
 
 ```sh
 # 1. Bring main up to date, with what's on dev
