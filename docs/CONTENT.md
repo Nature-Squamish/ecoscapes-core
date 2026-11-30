@@ -440,7 +440,8 @@ One film behind Home's opening and its big ideas, the words sliding over it,
 in place of the hero's own film and the turning backdrop: `film.mp4`, and if
 you have them `film.hevc.mp4` (smaller, for Safari) and `film.jpg` (the still
 shown until it plays). A short, calm loop works best, wide shots with no hard
-cuts, under about 10 MB. On a phone it plays behind Welcome and each big idea.
+cuts, under about 10 MB. On a phone it plays behind Welcome and each big idea,
+one film held behind them all as the words slide over it.
 Without it, the hero film and `backdrop.*` as before.
 
 ### `<portal>/connections.json`

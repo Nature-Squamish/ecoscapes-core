@@ -20,6 +20,11 @@ The page is then at `/ecosite/<slug>/`, which is what the QR code encodes. The s
 in `src/content.config.ts` is the contract; the build fails loudly if a file
 does not match it.
 
+The page opens on the panorama with the post's words over it and two ways in:
+**EcoSite Story** puts the words away to look round the view, then on through
+its cards; **Submit Photo** goes straight to adding a photograph, for anyone
+who came just to share one.
+
 ### Preparing the panorama
 
 Source 360s come off the stitcher around 7500x3750 and 4-7 MB, which is far too

@@ -98,10 +98,12 @@ const cat = readCatalogue('ecotour.md', items, {
   .go { margin-top: auto; padding: 9px 22px; background: var(--brand-accent); color: var(--brand-on-accent); }
   .more { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 40px; }
   .pill { padding: 11px 26px; }
-  .pill.gold { background: var(--brand-accent); color: var(--brand-on-accent); }
-  .pill.gold:hover { background: var(--brand-accent-hover); }
-  .pill.blue { background: var(--brand-button); color: #fff; }
-  .pill.blue:hover { background: var(--brand-button-hover); }
+  /* Dark glass edged in the yellow, as the story's yellow buttons are. */
+  .pill.gold { background: rgba(var(--glass), 0.5); color: #fff; border: 2px solid var(--brand-accent); }
+  .pill.gold:hover { background: rgba(var(--glass), 0.85); }
+  /* Dark glass edged in the blue, as the story's blue buttons are. */
+  .pill.blue { background: rgba(var(--glass), 0.5); color: #fff; border: 2px solid var(--brand-button); }
+  .pill.blue:hover { background: rgba(var(--glass), 0.85); }
   /* A phone: as the posts' list has it (ecosite/PostsPage.astro). */
   @media (max-width: 560px) {
     .more { display: grid; grid-template-columns: 1fr 1fr; padding: 0 20px; margin-top: 28px !important; }

@@ -258,7 +258,7 @@ const privacy = photos?.privacy ?? [
     position: absolute;
     z-index: 4;
     right: 0.9rem;
-    bottom: calc(1rem + var(--nav-safe, 0px));
+    bottom: calc(1rem + var(--nav-safe, 0px) + var(--ver-h, 0px));
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
@@ -330,7 +330,7 @@ const privacy = photos?.privacy ?? [
     /* Clear of the corners: the column in the far one. */
     left: calc(0.9rem + 46px + 0.6rem);
     right: calc(0.9rem + 46px + 0.6rem);
-    bottom: calc(1rem + var(--nav-safe, 0px));
+    bottom: calc(1rem + var(--nav-safe, 0px) + var(--ver-h, 0px));
     height: 46px;
     display: flex;
     align-items: center;
@@ -368,7 +368,7 @@ const privacy = photos?.privacy ?? [
     z-index: 5;
     left: 0.9rem;
     right: 0.9rem;
-    bottom: calc(4.4rem + var(--nav-safe, 0px));
+    bottom: calc(4.4rem + var(--nav-safe, 0px) + var(--ver-h, 0px));
     padding: 0.8rem;
     border-radius: 16px;
     background: rgba(8, 13, 11, 0.86);

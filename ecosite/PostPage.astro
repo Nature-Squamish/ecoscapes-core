@@ -53,6 +53,13 @@ const coords = `${Math.abs(data.lat).toFixed(2)}°${data.lat >= 0 ? 'N' : 'S'} $
         <h1>{data.title}</h1>
         <p class="intro-lede">{data.intro}</p>
         <div class="intro-body"><Content /></div>
+        <!-- Two ways in, for those come from the poster's QR code: the story
+             (the words put away, the view to look round, then its cards), or
+             straight to adding a photo. -->
+        <div class="intro-choose">
+          <button type="button" class="intro-pick intro-story">EcoSite Story</button>
+          <a class="intro-pick intro-photo" href="#add">Submit Photo</a>
+        </div>
         <p class="intro-meta">{coords} · Installed {installed}</p>
       </div>
     </Panorama>
@@ -121,6 +128,30 @@ const coords = `${Math.abs(data.lat).toFixed(2)}°${data.lat >= 0 ? 'N' : 'S'} $
   .intro-lede { font-size: 1.02rem; line-height: 1.55; margin: 0 0 1rem; }
   .intro-body { font-size: 0.9rem; line-height: 1.6; color: var(--ink-dim); }
   .intro-body :global(p) { margin: 0 0 0.8rem; }
+  /* The two ways in, side by side: the story in the accent, the photo
+     edged in it. */
+  .intro-choose { display: flex; gap: 0.6rem; margin: 0.2rem 0 1rem; }
+  .intro-pick {
+    flex: 1;
+    appearance: none;
+    -webkit-appearance: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    padding: 0 1rem;
+    border-radius: 999px;
+    border: 2px solid var(--accent);
+    font-size: 0.95rem;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .intro-story { background: var(--accent); color: #0b0f0e; }
+  .intro-photo { background: rgba(var(--glass), 0.5); color: var(--ink); }
+  .intro-pick:focus { outline: none; }
+  .intro-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   /* The credit line, under a rule. */
   .intro-meta {
     font-size: 0.72rem;
@@ -256,6 +287,34 @@ const coords = `${Math.abs(data.lat).toFixed(2)}°${data.lat >= 0 ? 'N' : 'S'} $
 </style>
 
 <script>
+  // ---- The two ways in ----------------------------------------------------
+  // The story: the words put away as the swipe does (Panorama.astro), the
+  // view left to look round. The photo: straight there, not a long slide past
+  // every card.
+  document.querySelector('.intro-story')?.addEventListener('click', () => document.querySelector<HTMLButtonElement>('.pano-explore')?.click());
+  // Come that way, its back arrow goes back to the start too, not to the
+  // story's last card; once, then it's the last card's again.
+  const view = document.getElementById('view');
+  const back = document.querySelector<HTMLAnchorElement>('#add a.step[aria-label="Previous section"]');
+  const lastCard = back?.getAttribute('href') ?? '';
+  let fromStart = false;
+  const jump = (el: HTMLElement | null) => el?.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'start' });
+  document.querySelector('.intro-photo')?.addEventListener('click', (e) => {
+    const add = document.getElementById('add');
+    if (!add) return;
+    e.preventDefault();
+    fromStart = true;
+    back?.setAttribute('href', '#view');
+    jump(add);
+  });
+  back?.addEventListener('click', (e) => {
+    if (!fromStart) return;
+    e.preventDefault();
+    fromStart = false;
+    back.setAttribute('href', lastCard);
+    jump(view);
+  });
+
   // ---- Story position -----------------------------------------------------
   // The segments mark where you are; the deck is moved by hand, with the arrows
   // on the foot of each panel. (The autoplay clock that used to advance it is

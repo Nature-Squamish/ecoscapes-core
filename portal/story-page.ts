@@ -2451,8 +2451,8 @@ if (resumeHelp('story', tourSetup, startHere)) openTourIfNeeded = false;
 
 /** A hand-written note, its curved arrow drawn to a spot on the screen (its
  *  tip there), `wait` ms on and only if the reader's still on the same card;
- *  gone as soon as they do anything, or after twenty seconds. */
-function handNote(words: string, spot: () => { x: number; y: number } | null, wait: number, opts: { burst?: boolean; gone?: () => void } = {}) {
+ *  gone as soon as they do anything, or after `life` ms (twenty seconds). */
+function handNote(words: string, spot: () => { x: number; y: number } | null, wait: number, opts: { burst?: boolean; gone?: () => void; life?: number } = {}) {
   const at = current;
   setTimeout(() => {
     const p = spot();
@@ -2482,16 +2482,15 @@ function handNote(words: string, spot: () => { x: number; y: number } | null, wa
       clearTimeout(t);
       ['pointerdown', 'keydown', 'wheel', 'story:at'].forEach((e) => removeEventListener(e, gone, true));
       tip.classList.add('going');
-      setTimeout(() => tip.remove(), 400);
+      setTimeout(() => tip.remove(), 1000);
     };
-    const t = setTimeout(gone, 20000);
+    const t = setTimeout(gone, opts.life ?? 20000);
     ['pointerdown', 'keydown', 'wheel', 'story:at'].forEach((e) => addEventListener(e, gone, true));
   }, wait);
 }
 /** Once the tour's done: the page kept dimmed, the card lit in the tour's
  *  yellow box, and Start here drawn beside it with a burst of sparks; a
- *  little after it's drawn the dim fades slowly away, the box staying round
- *  the card until Start here goes. (Not when the tour's left for the Story
+ *  little after it's drawn the dim, the box and Start here fade away together. (Not when the tour's left for the Story
  *  overview.) */
 let toOverview = false;
 function startHere() {
@@ -2504,15 +2503,13 @@ function startHere() {
   dim.setAttribute('aria-hidden', 'true');
   Object.assign(dim.style, { left: `${r.left - 8}px`, top: `${r.top - 8}px`, width: `${r.width + 16}px`, height: `${r.height + 16}px` });
   document.body.append(dim);
-  // Drawn by 1.4 s, held two and a half, then the dim away.
-  const fadeAt = setTimeout(() => dim.classList.add('lit'), 400 + 1400 + 2500);
-  // With Start here, the box too.
+  // Drawn by 1.4 s and held two and a half; then the dim, the box and
+  // Start here all fade away together (or sooner, as the reader does anything).
   const gone = () => {
-    clearTimeout(fadeAt);
     dim.classList.add('lit', 'going');
     setTimeout(() => dim.remove(), 1600);
   };
-  handNote('Start here', () => ({ x: r.right + 18, y: r.top + 56 }), 400, { burst: true, gone });
+  handNote('Start here', () => ({ x: r.right + 18, y: r.top + 56 }), 400, { burst: true, gone, life: 1400 + 2500 });
 }
 /** The first opening card a reader comes to (the Introduction, or a part
  *  come to straight from a link), if they've not had the tour: a note at its

@@ -32,8 +32,12 @@ interface Props {
   /** The animal it's seen through (the portal's animals on: portal.md's
    *  eagle: and raven:), flat in the middle of the foot. */
   animal?: 'eagle' | 'raven';
+  /** Where it is in its story (the 4th of 23), for a deck with no bar of its
+   *  own (Home's): told in the words' card, its line filling as it plays. */
+  at?: number;
+  of?: number;
 }
-const { id, name, where, html, clips, legend, full, prev, next, first, animal } = Astro.props;
+const { id, name, where, html, clips, legend, full, prev, next, first, animal, at, of } = Astro.props;
 const years = [...(clips?.arrive.years ?? []), ...(clips?.hold?.years ?? [])];
 const firstYear = years[0]?.year;
 const preload = first ? 'auto' : 'metadata';
@@ -85,13 +89,26 @@ const preload = first ? 'auto' : 'metadata';
       )}
 
       <div class="sc-top">
-        <h2 class="sc-title">{name}</h2>
         {firstYear !== undefined && (
           <output class="sc-year"><Odometer value={firstYear} /></output>
         )}
       </div>
 
-      <div class="sc-words">
+      <!-- The words in a card of their own at the foot, a set height, above
+           the arrows: scrolled inside it (a little button for more), and
+           folded down to its top line for the film full screen. -->
+      <div class="sc-words" style={at && of ? `--at:${at - 1};--of:${of}` : undefined}>
+        <div class="sc-head">
+          <div class="sc-name">
+            {at && of && <span class="sc-count">{at} of {of}</span>}
+            <h2 class="sc-title">{name}</h2>
+          </div>
+          <button type="button" class="sc-fold" aria-expanded="true" aria-label="Hide the words" title="Hide the words">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+          {at && of && <i class="sc-track" aria-hidden="true"></i>}
+        </div>
+        <div class="sc-scroll">
         {where && <p class="sc-where">{where}</p>}
         <div class="sc-text" set:html={html} />
         {legend.length > 0 && (
@@ -105,6 +122,10 @@ const preload = first ? 'auto' : 'metadata';
             </ul>
           </details>
         )}
+        </div>
+        <button type="button" class="sc-more" aria-label="More of the words" title="More">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </button>
       </div>
     </div>
 
@@ -117,7 +138,11 @@ const preload = first ? 'auto' : 'metadata';
 </section>
 
 <style>
-  .sc-panel { background: #0b0f0e; }
+  .sc-panel { background: #0b0f0e; --sc-foot: calc(0.6rem + var(--nav-safe, 0px) + var(--ver-h, 0px)); }
+  .sc-panel :global(.panel-stage .panel-nav),
+  .sc-panel :global(.panel-stage .animal-pills.flat) {
+    bottom: calc(var(--sc-foot) + var(--words-h, min(36dvh, 18rem)) + 0.6rem);
+  }
   .sc-back {
     position: absolute;
     inset: -40px;
@@ -172,7 +197,6 @@ const preload = first ? 'auto' : 'metadata';
     gap: 0.5rem;
     pointer-events: none;
   }
-  .sc-title,
   .sc-year {
     padding: 0.28em 0.75em;
     border-radius: 1.1em;
@@ -185,31 +209,107 @@ const preload = first ? 'auto' : 'metadata';
     letter-spacing: 0.01em;
     line-height: 1.2;
   }
+  /* Just the year up top now, in its corner; the title's in the words' card. */
+  .sc-year { flex: none; margin-left: auto; padding: 0.28em 0.6em; }
+
+  /* The words in a card across the foot of the film, where it was framed to
+     leave room, a set height, the arrows (and the animal) just above it
+     rather than over the words: lifted by the card's height, which the
+     script keeps in --words-h as it folds and opens. Folded (.sc-folded on <html>, for every card at once), just its
+     top line. */
+  .sc-words {
+    position: absolute;
+    left: 0.6rem;
+    right: 0.6rem;
+    bottom: var(--sc-foot);
+    z-index: 3;
+    height: min(36dvh, 18rem);
+    display: flex;
+    flex-direction: column;
+    border-radius: 16px;
+    background: rgba(11, 15, 14, 0.88);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+  }
+  :global(html.sc-folded) .sc-words { height: auto; }
+  :global(html.sc-folded) .sc-scroll,
+  :global(html.sc-folded) .sc-more { display: none; }
+  .sc-head {
+    position: relative;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.65rem 0.4rem 0.45rem 1rem;
+  }
+  /* The card's title (and where it is in the story) heading the card, so it
+     stays with the words, and still shows with them folded away. */
+  .sc-name { flex: 1; min-width: 0; }
+  .sc-count { display: block; margin-bottom: 0.15rem; font-size: 0.66rem; font-weight: 600; letter-spacing: 0.06em; color: var(--ink-dim); }
   .sc-title {
-    flex: 0 1 auto;
-    min-width: 0;
-    margin: 0 auto 0 0;
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.25;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     overflow: hidden;
   }
-  .sc-year { flex: none; padding: 0.28em 0.6em; }
-
-  /* The words over the foot of the film, where it was framed to leave room,
-     above the arrows. */
-  .sc-words {
+  .sc-fold { flex: none; align-self: flex-start; }
+  /* How far through the story: the cards before full, this one filling as
+     its film plays (the script sets --p). */
+  .sc-track { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: rgba(255, 255, 255, 0.14); }
+  .sc-track::after {
+    content: '';
     position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 3;
-    max-height: 46%;
-    overflow-y: auto;
-    padding: 2.6rem 1.2rem calc(1rem + 46px + 1rem + var(--nav-safe, 0px));
-    background: linear-gradient(to top, rgba(11, 15, 14, 0.94) 0%, rgba(11, 15, 14, 0.86) 70%, rgba(11, 15, 14, 0));
-    scrollbar-width: none;
+    inset: 0;
+    background: var(--accent);
+    transform-origin: left;
+    transform: scaleX(calc((var(--at) + var(--p, 0)) / var(--of)));
   }
+  .sc-fold,
+  .sc-more {
+    appearance: none;
+    -webkit-appearance: none;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--ink);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .sc-fold svg,
+  .sc-more svg { width: 16px; height: 16px; transition: transform 0.2s; }
+  :global(html.sc-folded) .sc-fold svg { transform: rotate(180deg); }
+  /* The words scroll inside the card, fading out at its edges rather than
+     cut off. */
+  .sc-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0.2rem 1rem 1.8rem;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 0.8rem, #000 calc(100% - 2rem), transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 0.8rem, #000 calc(100% - 2rem), transparent 100%);
+  }
+  .sc-scroll::-webkit-scrollbar { display: none; }
+  /* More below: a little button in the corner, gone at the end. */
+  .sc-more {
+    position: absolute;
+    right: 0.4rem;
+    bottom: 0.4rem;
+    background: rgba(11, 15, 14, 0.8);
+    transition: opacity 0.2s;
+  }
+  .sc-words.at-end .sc-more { opacity: 0; pointer-events: none; }
   .sc-where {
     margin: 0 0 0.35rem;
     font-size: 0.7rem;
@@ -271,6 +371,33 @@ const preload = first ? 'auto' : 'metadata';
   // The year in the corner follows the film; the story bar fills with it.
   const panels = [...document.querySelectorAll<HTMLElement>('.sc-panel')];
   type Year = { t: number; year: number };
+
+  // The words' card: folded or not for every card at once (kept for the
+  // visit), its little button scrolling on, gone once at the end.
+  const FOLD = 'ecoscapes-words-folded';
+  const fold = (on: boolean) => {
+    document.documentElement.classList.toggle('sc-folded', on);
+    document.querySelectorAll<HTMLButtonElement>('.sc-fold').forEach((b) => {
+      b.setAttribute('aria-expanded', String(!on));
+      b.setAttribute('aria-label', on ? 'Show the words' : 'Hide the words');
+      b.title = on ? 'Show the words' : 'Hide the words';
+    });
+    try { sessionStorage.setItem(FOLD, on ? '1' : ''); } catch {}
+  };
+  try { if (sessionStorage.getItem(FOLD) === '1') fold(true); } catch {}
+  for (const page of panels) {
+    const words = page.querySelector<HTMLElement>('.sc-words');
+    const scroll = page.querySelector<HTMLElement>('.sc-scroll');
+    if (!words || !scroll) continue;
+    words.querySelector('.sc-fold')?.addEventListener('click', () => fold(!document.documentElement.classList.contains('sc-folded')));
+    new ResizeObserver(() => page.style.setProperty('--words-h', `${words.offsetHeight}px`)).observe(words);
+    const atEnd = () => words.classList.toggle('at-end', scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 4);
+    scroll.addEventListener('scroll', atEnd, { passive: true });
+    new ResizeObserver(atEnd).observe(scroll);
+    words.querySelector('.sc-more')?.addEventListener('click', () => scroll.scrollBy({ top: scroll.clientHeight * 0.7, behavior: 'smooth' }));
+    // Its line in the story, filling with its film.
+    page.addEventListener('story:progress', (e) => words.style.setProperty('--p', String((e as CustomEvent<number>).detail)));
+  }
 
   for (const page of panels) {
     const arrive = page.querySelector<HTMLVideoElement>('.sc-arrive');

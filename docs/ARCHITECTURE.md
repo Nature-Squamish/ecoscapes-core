@@ -301,7 +301,8 @@ worker could keep it in place of a missing file.
 The core's version is in `shared/content/version.json` (`version` and
 `build`), shown in the line at the foot of every page, which links to that
 version's GitHub Release (the repo the portal's `core.json` names); on a phone
-the line folds into a small `</>` button that opens it. `npm run release` makes
+it's a skinny strip across the very foot, and the controls at the foot sit
+`--ver-h` higher to clear it. `npm run release` makes
 a release: it checks and builds, raises the version, writes `CHANGELOG.md`,
 tags `vX.Y.Z` and moves the `stable` branch to it. The tag's GitHub Action
 makes a GitHub Release and calls every portal's Cloudflare deploy hook, so

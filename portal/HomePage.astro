@@ -364,10 +364,21 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
        the posts, with a way to send this one on to a computer. Not in the
        director's preview. -->
   {phoneCards && (
-    <main class="deck phone-deck" id="phone-deck" aria-label="The EcoScapes story" data-cards={JSON.stringify(Object.fromEntries(phoneCards.map((c) => [c.step, c.id])))}>
-      <section class="panel ph-open ph-welcome" id="ph-welcome" aria-label="Welcome">
+    <main class="deck phone-deck" id="phone-deck" style={hasFilm && backPoster ? `--ph-still:url(${backPoster})` : undefined} aria-label="The EcoScapes story" data-cards={JSON.stringify(Object.fromEntries(phoneCards.map((c) => [c.step, c.id])))}>
+      {/* One film held still behind the opening's screens, their words sliding
+          over it as a computer's do, rather than a film to each screen that
+          starts again at every swipe: the portal's own film behind them all,
+          or the turning backdrop behind the big ideas (Welcome then has the
+          hero film of its own). */}
+      {(hasFilm || hasBackdrop) && (
+        <video class="ph-film ph-shared" id="ph-shared" muted loop playsinline autoplay={hasFilm} preload={hasFilm ? 'auto' : 'none'} disablepictureinpicture aria-hidden="true" poster={backPoster}>
+          {backHevc && <source src={asset(`/media/home/${backName}.hevc.mp4`)} type='video/mp4; codecs="hvc1"' />}
+          <source src={asset(`/media/home/${backName}.mp4`)} type="video/mp4" />
+        </video>
+      )}
+      <section class={`panel ph-open ph-welcome${hasFilm ? ' ph-over' : ''}`} id="ph-welcome" aria-label="Welcome">
         <div class="panel-stage">
-          <video class="ph-film" autoplay loop muted playsinline disablepictureinpicture aria-hidden="true" src={hasFilm ? asset('/media/home/film.mp4') : HERO_FILM} poster={hasFilm ? backPoster : undefined}></video>
+          {!hasFilm && <video class="ph-film" autoplay loop muted playsinline disablepictureinpicture aria-hidden="true" src={HERO_FILM}></video>}
           <div class="ph-words">
             <h1>Welcome to EcoScapes</h1>
             <p class="ph-lead">Learn about how our wild places are changing, and what we must do to protect them for future generations</p>
@@ -377,14 +388,8 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
         </div>
       </section>
       {concepts && (
-        <section class="panel ph-open ph-part ph-intro" id="ph-intro" aria-label={concepts.title}>
+        <section class={`panel ph-open ph-part ph-intro${(hasFilm || hasBackdrop) ? ' ph-over' : ''}`} id="ph-intro" aria-label={concepts.title}>
           <div class="panel-stage">
-            {(hasFilm || hasBackdrop) && (
-              <video class="ph-film ph-back" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true" poster={backPoster}>
-                {backHevc && <source src={asset(`/media/home/${backName}.hevc.mp4`)} type='video/mp4; codecs="hvc1"' />}
-                <source src={asset(`/media/home/${backName}.mp4`)} type="video/mp4" />
-              </video>
-            )}
             <div class="ph-words">
               <h2>{concepts.title}</h2>
               <div class="ph-text" set:html={concepts.lead} />
@@ -394,14 +399,8 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
         </section>
       )}
       {phoneParts.map((p, k) => (
-        <section class="panel ph-open ph-part" id={`ph-part-${k + 1}`} aria-label={p.title} style={`--c:${p.colour}`}>
+        <section class={`panel ph-open ph-part${(hasFilm || hasBackdrop) ? ' ph-over' : ''}`} id={`ph-part-${k + 1}`} aria-label={p.title} style={`--c:${p.colour}`}>
           <div class="panel-stage">
-            {(hasFilm || hasBackdrop) && (
-              <video class="ph-film ph-back" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true" poster={backPoster}>
-                {backHevc && <source src={asset(`/media/home/${backName}.hevc.mp4`)} type='video/mp4; codecs="hvc1"' />}
-                <source src={asset(`/media/home/${backName}.mp4`)} type="video/mp4" />
-              </video>
-            )}
             <div class="ph-words">
               {phonePartsTitle && <p class="ph-kicker">{phonePartsTitle}{phoneParts.length > 1 && <span>{` · ${k + 1} of ${phoneParts.length}`}</span>}</p>}
               {p.chip && <span class="concept-chip">{p.chip}</span>}
@@ -415,14 +414,8 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
         </section>
       ))}
       {concepts && (
-        <section class="panel ph-open ph-part ph-choose" id="ph-choose" aria-label="Where to start">
+        <section class={`panel ph-open ph-part ph-choose${(hasFilm || hasBackdrop) ? ' ph-over' : ''}`} id="ph-choose" aria-label="Where to start">
           <div class="panel-stage">
-            {(hasFilm || hasBackdrop) && (
-              <video class="ph-film ph-back" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true" poster={backPoster}>
-                {backHevc && <source src={asset(`/media/home/${backName}.hevc.mp4`)} type='video/mp4; codecs="hvc1"' />}
-                <source src={asset(`/media/home/${backName}.mp4`)} type="video/mp4" />
-              </video>
-            )}
             <div class="ph-words">
               <p class="ph-kicker">{concepts.title}</p>
               <h2>Where to start</h2>
@@ -454,6 +447,8 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
           prev={i === 0 ? `#${phoneOpen[phoneOpen.length - 1]}` : `#${phoneCards[i - 1].id}`}
           next={i === phoneCards.length - 1 ? undefined : `#${phoneCards[i + 1].id}`}
           animal={animals ? (c.series ? 'raven' : 'eagle') : undefined}
+          at={i + 1}
+          of={phoneCards.length}
         />
       ))}
     </main>
@@ -498,8 +493,12 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
        through a few of its layers (filmed by shared/tools/render-backdrop.mjs),
        played only while they're on screen. Or the portal's own film, behind
        the hero too, the words sliding over it. -->
+  {/* Behind the hero (the portal's own film): shown from the start with
+      its still under it, and started by the page's script ahead of the
+      story's, so the first screen is never a bare colour while they load.
+      The story's script plays and rests it from then on. */}
   {!own && (
-    <div class={`home-backdrop${hasFilm ? ' with-hero' : ''}`} id="home-backdrop" aria-hidden="true">
+    <div class={`home-backdrop${hasFilm ? ' with-hero on' : ''}`} id="home-backdrop" aria-hidden="true" style={hasFilm && backPoster ? `background:#070f16 url(${backPoster}) center / cover` : undefined}>
       <video muted loop playsinline preload="none" poster={backPoster}>
         {backHevc && <source src={asset(`/media/home/${backName}.hevc.mp4`)} type='video/mp4; codecs="hvc1"' />}
         <source src={asset(`/media/home/${backName}.mp4`)} type="video/mp4" />
@@ -860,7 +859,12 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
   // size, but the live story, so the phone's version taken away.
   const filming = new URLSearchParams(location.search).has('render');
   if (filming) document.querySelectorAll('#phone-note, #phone-deck').forEach((el) => el.remove());
-  if (!phone || filming || story?.dataset.preview !== undefined) import('./story-page');
+  if (!phone || filming || story?.dataset.preview !== undefined) {
+    // The film behind the hero started now, not once the story's (large)
+    // script has loaded: never on a phone, where it's hidden, nor fetched.
+    if (!filming && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelector<HTMLVideoElement>('#home-backdrop.with-hero video')?.play().catch(() => {});
+    import('./story-page');
+  }
   else {
     const mail = document.getElementById('phone-mail') as HTMLAnchorElement | null;
     const name = document.getElementById('phone-note')?.dataset.name ?? 'EcoScapes';
@@ -872,19 +876,25 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
       document.getElementById(cardOf[hash.slice(1)] ?? '')?.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'start' });
     toCard(location.hash);
     addEventListener('hashchange', () => toCard(location.hash));
-    // The opening's films (Welcome's, and the backdrop behind each big idea)
-    // play only while their screen is showing.
-    const opening = document.querySelectorAll<HTMLElement>('#phone-deck .ph-open');
+    // The opening's films play only while they show: Welcome's own while
+    // Welcome's up, the one behind the rest (#ph-shared) while any screen
+    // over it is, carrying on from where it was as the words slide by.
+    const shared = document.getElementById('ph-shared') as HTMLVideoElement | null;
+    const over = new Set<Element>();
     const playing = new IntersectionObserver(
-      (es) => es.forEach((e) => {
-        const v = e.target.querySelector<HTMLVideoElement>('.ph-film');
-        if (!v) return;
-        if (e.isIntersecting) v.play().catch(() => {});
-        else v.pause();
-      }),
-      { threshold: 0.55 },
+      (es) => {
+        es.forEach((e) => {
+          if (e.target.classList.contains('ph-over')) e.isIntersecting ? over.add(e.target) : over.delete(e.target);
+          const v = e.target.querySelector<HTMLVideoElement>('.ph-film');
+          if (v) e.isIntersecting ? v.play().catch(() => {}) : v.pause();
+        });
+        if (!shared) return;
+        if (over.size) shared.play().catch(() => {});
+        else shared.pause();
+      },
+      { threshold: 0.01 },
     );
-    opening.forEach((el) => playing.observe(el));
+    document.querySelectorAll<HTMLElement>('#phone-deck .ph-open').forEach((el) => playing.observe(el));
     // The same link again: the address doesn't change, so it's said here.
     document.addEventListener('click', (e) => {
       const a = (e.target as Element).closest('a[href^="#"]');
