@@ -77,13 +77,4 @@ story: tantalus-range
 capture:
   prompt: Help us tell the story of this landscape. Snap a photo of the view, and share it with us.
   shareTo: EcoScapes
-closing:
-  eyebrow: Keep going
-  title: Take this with you
-  body: >-
-    What you just did here — stand still, look properly, notice what has changed, tell its story — works anywhere in the Sea-to-Sky. Add this website to your home screen, and pick it back up the next time you have a story to share.
-  note: >-
-    Keep an eye out for more posts in the Sea-to-Sky. Each one tells a unique and changing story of this landscape.
-  action: Explore the map
-  install: Add to home
 ---

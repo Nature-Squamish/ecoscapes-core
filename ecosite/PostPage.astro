@@ -11,6 +11,7 @@ import Closing from './components/Closing.astro';
 import StoryCard from './components/StoryCard.astro';
 import { asset, locationAssets } from '../shared/lib/paths';
 import { storyCards } from './lib/story-cards';
+import { closingWords } from './lib/closing-words';
 
 /** A post tells its story (story:) between the panorama and "Add your
  *  photograph", its cards as filmed for phones. */
@@ -82,7 +83,7 @@ const coords = `${Math.abs(data.lat).toFixed(2)}°${data.lat >= 0 ? 'N' : 'S'} $
       org={portal.org?.name ?? 'EcoScapes'}
       contact={portal.org?.contact}
     />
-    <Closing prev="#add" copy={data.closing} wall={data.wall} list={photos && `${photos.url}${entry.id}.json`} />
+    <Closing prev="#add" copy={closingWords(portal.closing, data.closing)} wall={data.wall} list={photos && `${photos.url}${entry.id}.json`} />
   </main>
 
   <!-- Behind the bar, so its segments hold against a pale sky or snow. -->

@@ -13,6 +13,19 @@ basemap: /tiles/basemap-study-z15.pmtiles
 intro: >-
   A demo of an EcoScapes portal: one valley, three open layers and a short
   tour. Make your own from this folder.
+# The last page of every post (Take this with you). A post can say its own
+# in place of any of these, under its own closing:.
+closing:
+  eyebrow: Keep going
+  title: Take this with you
+  body: >-
+    What you just did here — stand still, look properly, notice what has changed, tell its story — works anywhere in the Sea-to-Sky. Add this website to your home screen, and pick it back up the next time you have a story to share.
+  note: >-
+    Keep an eye out for more posts in the Sea-to-Sky. Each one tells a unique and changing story of this landscape.
+  # Opens the map, where the other posts are too.
+  action: Explore the map
+  # The second button, beside it.
+  install: Add to home
 bear:
   title: Bear
   image: /media/animals/bear.jpg

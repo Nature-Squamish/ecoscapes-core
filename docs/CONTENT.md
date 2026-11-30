@@ -482,6 +482,12 @@ YAML front matter. `limit: [[w, s], [e, n]]` is the study area, which the
 basemap and `layer.py` are cut to. `here:` takes a layer id, with a
 `label` and a `what` for each: what someone standing in that layer is told.
 
+`closing:` is every post's last page (Take this with you): `eyebrow`,
+`title`, `body`, `note`, and the two buttons' labels, `action` and
+`install`. A post can have its own `closing:` with any of them, each in
+place of the portal's; any neither says are the house words
+(`ecosite/lib/closing-words.ts`).
+
 `photos:` takes the photos people add at a post (Add your photograph) and
 shows them in its Gallery; `review: true` (the default) holds each one for a
 yes on `/ecosite/review/` first; `radius` is how near the post (in metres,

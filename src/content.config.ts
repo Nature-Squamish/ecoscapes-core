@@ -2,6 +2,19 @@
 // study-area file can have, so a typo stops the build instead of quietly
 // breaking a page.
 import { defineCollection, z } from 'astro:content';
+
+/** A post's last page's words, any of them (ecosite/lib/closing-words.ts). */
+const closingWords = z.object({
+  eyebrow: z.string(),
+  title: z.string(),
+  body: z.string(),
+  /** The quieter second paragraph. */
+  note: z.string(),
+  /** The label on the button that opens the map. */
+  action: z.string(),
+  /** The label on the button that offers to install the app. */
+  install: z.string(),
+}).partial();
 import { glob } from 'astro/loaders';
 import { PORTAL_DIR } from '../shared/portal-dir.mjs';
 import { portalHas } from '../shared/tools/portal-files.mjs';
@@ -143,28 +156,10 @@ const locations = defineCollection({
       prompt: z.string(),
       shareTo: z.string(),
     }),
-    /** The last panel: what to take away from here. Not tied to a section of
-     *  the post, because it is about the ones you have not visited yet. */
-    closing: z
-      .object({
-        eyebrow: z.string(),
-        title: z.string(),
-        body: z.string(),
-        /** The quieter second paragraph. */
-        note: z.string(),
-        /** The label on the button that opens the map. */
-        action: z.string(),
-        /** The label on the button that offers to install the app. */
-        install: z.string().default('Add to home'),
-      })
-      .default({
-        eyebrow: 'Keep going',
-        title: 'Take this with you',
-        body: 'What you just did here — stand still, look properly, notice what has changed, tell its story — works anywhere in the Sea-to-Sky.',
-        note: 'There are posts like this one across the region, each with its own QR code and its own view. Every photograph and every story sent from them joins the same record, so the landscape gets told by the people who walk it rather than by the satellites alone.',
-        action: 'Explore the map',
-        install: 'Add to home',
-      }),
+    /** The last panel's words (Take this with you): any of them, each in
+     *  place of the portal's (portal.md closing:), which are in place of the
+     *  house words (ecosite/lib/closing-words.ts). Most posts say none. */
+    closing: closingWords.optional(),
     /** Repeat photographs from this same post, drifting behind the closing
      *  panel. Prepared by ecosite/tools/make-story-wall.py, which names every file for
      *  the day it was taken -- so the dates below are the filenames, and the
@@ -243,6 +238,10 @@ const portal = defineCollection({
     /** Photos added at a post (shared/photos.mjs): taken in by the site, kept
      *  in the R2 bucket bound as PHOTOS, shown in the post's Gallery.
      *  `review`: each waits for a yes on /ecosite/review/ first. */
+    /** Every post's last page's words (Take this with you): any left out
+     *  are the house words (ecosite/lib/closing-words.ts), and a post can
+     *  say its own in place of any (its closing:). */
+    closing: closingWords.optional(),
     photos: z.object({
       review: z.boolean().default(true),
       /** How near the post, in metres, a phone must be to send one. */

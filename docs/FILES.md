@@ -115,6 +115,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `ecosite/components/Panorama.astro` | The 360 view you turn around in, with markers on it. |
 | `ecosite/components/PhotoViewer.astro` | The post's Gallery, full screen: one photo at a time, big and whole, swiped or stepped through, a strip of all of them along the foot, and Play to run them oldest to newest as a timelapse. |
 | `ecosite/components/StoryCard.astro` | One card of a story, as a page of a post: the map filmed for phones (shared/tools/render-story.mjs) playing behind the card's words. |
+| `ecosite/lib/closing-words.ts` | The words on a post's last page (Take this with you), and where they come from: the post's own closing:, else the portal's (portal.md closing:), else these. |
 | `ecosite/lib/photo-checks.ts` | That a photo was taken here, just now, before it can be sent. |
 | `ecosite/lib/photo-prep.ts` | A photo made ready to send, on the phone, before anything leaves it: turned the right way up, 2500 px on its long edge (never larger than it was), and a 480 px thumbnail for the gallery's strip. |
 | `ecosite/lib/story-cards.ts` | A story's steps as pages of a post (/ecosite/&lt;slug>/): each card and closer look in the story's order, with its words, what its colours mean and the clips filmed for it (shared/tools/render-story.mjs). |
