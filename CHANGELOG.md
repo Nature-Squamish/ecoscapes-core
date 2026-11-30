@@ -2,6 +2,12 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.10.1 (2026-11-29)
+
+- **The Raven only while years play.** On a story page the pill is the Raven while the map plays through years, a card's own or a closer look's, and the Eagle otherwise: a card showing one year of a layer that has years is the Eagle's. On a phone, a card is the Raven where its film plays through years. Nothing for portals to change.
+- **The animal in the card's place.** On a computer, the Eagle's or Raven's page now opens where the story card is, its photo filling the card and the words over it, with the overview, What's here and the pill still beside it. An X at its top closes it, and so does its pill. Phones keep the full-screen page.
+- **The pill goes where the overview goes.** It no longer floats on its own on a part's opening card; it slides away with Hide, stands aside for a closer look's words, and is left out of present mode.
+
 ## v2.10.0 (2026-11-29)
 
 - **Photos at the posts.** Add your photograph now really sends the photo. The phone first turns it the right way up and makes it 2500 px on its long edge, with a 480 px thumbnail, as WebP (JPEG in Safari). The photo's location and camera details are removed before it leaves the phone. The site's worker keeps it in an R2 bucket bound to the Pages project as `PHOTOS`. Turned on by `photos:` in `portal.md`; without it, nothing leaves the phone, as before. Setting up the bucket and the review key: docs/RUNNING-A-PORTAL.md, *Photos people add at the posts*.
