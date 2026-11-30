@@ -2,6 +2,20 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.10.0 (2026-11-29)
+
+- **Photos at the posts.** Add your photograph now really sends the photo. The phone first turns it the right way up and makes it 2500 px on its long edge, with a 480 px thumbnail, as WebP (JPEG in Safari). The photo's location and camera details are removed before it leaves the phone. The site's worker keeps it in an R2 bucket bound to the Pages project as `PHOTOS`. Turned on by `photos:` in `portal.md`; without it, nothing leaves the phone, as before. Setting up the bucket and the review key: docs/RUNNING-A-PORTAL.md, *Photos people add at the posts*.
+- **Only a photo taken there and then.** The camera's time must be within the last 15 minutes, and the phone within `radius` metres of the post (300 by default). The location is checked on the phone and never sent; the site is told only how far and how long ago, and refuses anything past the limits. In `npm run dev` the location isn't asked.
+- **A privacy notice before the first photo.** It says where the photo goes, who may use it, what's removed, and how to ask for one to be taken down (linked to `org: contact`). Agreed to once per phone. `photos: privacy:` replaces the house words, which are drafts for each organisation to check.
+- **A review queue.** With `photos: review: true` (the default), each photo waits at `/ecosite/review/` for Approve or Remove; photos already up can be removed there too. The page asks for the key set on the Pages project as the secret `PHOTOS_KEY`, and the worker checks it.
+- **A new Gallery.** One photo at a time, whole, with its date and caption; swipe or the arrow keys to move, a strip of thumbnails along the foot, and Play for the timelapse. The post's own record and visitors' photos sit together by date, and a photo just sent shows at once on the phone that sent it. It replaces the old player, scrubber and list.
+- **The story animals.** With `eagle:` and `raven:` in `portal.md`, each story and site card is seen through the Eagle, or the Raven where its map has a layer with years, one at a time. On a computer the pill sits beside the overview map; on a phone, in the middle of the card's foot. The Raven is off Add your photograph. On a wide screen an animal's page shows its portrait beside the words.
+- **A post's last page from `portal.md`.** `closing:` in `portal.md` is every post's Take this with you page; a post's own `closing:` replaces any field of it. Posts that already have their own keep working.
+- **Using EcoScapes on every part card.** Each part's opening card has a Using EcoScapes button, and the tour now runs on the card you're on, with no page change. After the tour, the card is lit with a Start here note; the first time a part opens, a note points to the button. The guide opens only from Story overview on the tour's last stop. `tour: story:` in `portal.md` is no longer used; `tour: map:` now only names layers to put on.
+- **The Map's tour runs in place.** Learn how to use EcoScapes and Jump straight in on the Map's opening, the tour putting its layers on over the map as it is and taking them off after. The tour's words are rewritten, and its Back and Next look the same on every page.
+- **Home.** Welcome to EcoScapes; the big idea cards with a Part chip, a thin edge in their colour, and Pick up the story at any part, or From the Beginning, under them, on the phone's opening too. A `media/home/film.mp4` (with `film.hevc.mp4` and `film.jpg`) plays one film behind both the hero and the intro. Part cards' words are wider.
+- **Smaller things.** A long card's scroll is held for 1.2 seconds at its end before moving on. Safari no longer drops the story bar's blur when its flag shows. Posts and Stories cards have a thin colour edge and a tidier phone layout. The version line folds into a small `</>` on a phone.
+
 ## v2.9.1 (2026-11-29)
 
 - **A bug-fix release, with lighter loading.** Fixes across the map, the Sandbox, the Story Director, the report, Home and the story pages, plus less memory and fewer downloads. Nothing for portals to change, except where noted below.
