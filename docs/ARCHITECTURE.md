@@ -79,7 +79,7 @@ ecoscapes-portal-<id>/
   themes.json          descriptions for the menu's headings            (optional)
   places.json          towns and landmarks, for search            (optional)
   ecotour/             one .md a tour                              (optional: EcoTours)
-  ecosite/             one .md a site, ecosite/stories/            (optional: EcoSites)
+  ecosite/             a folder a site, named for its tour         (optional: EcoSites)
   reports/, targets.json                                           (optional: EcoProfiles)
   layer-descriptions.md                                            (optional: EcoPLAN)
   home.md              a Home story at /; without it / is the tour
@@ -211,6 +211,42 @@ for a year, the rest for a day; a moment's trouble at the bucket is answered
 503, not as a range out of reach, which PMTiles would take for a replaced
 file.
 
+## Streamed layers
+
+A layer whose makers let us show it but not store it, or that's best read
+live from a map service, is streamed (docs/LAYER-SPEC.md, "A streamed
+layer"): sync reads its `<id>.stream.json` and style into `layers.index.json`
+(`stream`: its format, the service's address with `{key}` where a key goes,
+the key's setting's name, its parts and their colours, and for a WMS in our
+colours the SLD made from them), and builds nothing.
+
+How the pages reach it (`shared/lib/layers.ts`, `throughSite`):
+
+- **GeoJSON**, always through the site: `<site>/streams/<id>`. The worker asks
+  for exactly the parts the index lists and hands back one FeatureCollection,
+  each shape with only its part and name.
+- **Tiles with a key** (WMS, picture or vector tiles), or `proxy`: through the
+  site, `<site>/streams/<id>/<z>/<x>/<y>`. The worker builds the service's
+  address (a WMS square from z/x/y), adds the key, and passes back only a
+  picture or vector tile (a WMS error comes as XML with a 200, so it's the
+  type that's checked).
+- **Tiles without a key**: straight from the browser to the service, which
+  never touches the worker or its daily limit.
+
+The worker's code is `shared/tools/streams-handler.mjs`, written into
+`_worker.js` by `shared/tools/tiles-worker.mjs` and routed by `_routes.json`;
+the dev server runs the same code (`shared/tools/dev-streams.mjs`), the key
+from the shell or `~/.config/ecoscapes/*.env`. Nothing is kept unless the
+stream's `cache` says it may be (`cache-control`, and Cloudflare's edge).
+
+The pages draw it with `shared/lib/streams.ts`: on /map as one layer of the
+layer's id (a fill, line, circle or picture), so showing, hiding, fading and
+comparing work as for any layer; in stories as a fill and its edges (or a
+line, points or pictures). "What's here" tests the point against GeoJSON
+shapes in the browser, or asks the map what it drew there for vector tiles;
+pictures it can't answer for. With no values of ours, a streamed layer has no
+chart, report count or Sandbox place yet.
+
 ## The photos people add
 
 With `photos:` in `portal.md`, Add your photograph sends the photo to the
@@ -302,13 +338,15 @@ starts.
 
 ## Media
 
-A portal's photos, panoramas, videos and filmed stories are in its `media/`
-folder, at the same addresses as before (`/media/<post>/pano.jpg`,
-`/media/stories/<story>/phone/...`). In dev they're served straight from the
-folder; a build copies them into the site. The tools that make media (hero
-stills, `render:story`, `render:backdrop`, `prepare-pano.sh`) write into
-`<portal>/media/`. A post marked `published: false` has its folder taken out
-of the build.
+A portal's photos and videos are in its `media/` folder
+(`/media/stories/<story>/...`, Home's phone clips in
+`/media/stories/home/phone/`). Each EcoSite's are in its own folder,
+`<portal>/ecosite/<tour>/` (its photo, hero still and phone clips), served at
+`/media/sites/<tour>/` (its `site.md` isn't). In dev they're served straight
+from the folders (`shared/tools/portal-media.mjs`); a build copies them into
+the site. The tools that make media (hero stills, `render:story`,
+`render:backdrop`, `prepare-pano.sh`) write into those folders. A site marked
+`published: false` has its folder taken out of the build.
 
 Media is in git for now. When it outgrows that, it moves to R2 too.
 

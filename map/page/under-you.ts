@@ -13,7 +13,8 @@ import { ownColour } from '../../shared/lib/value-tiles';
 import { grey } from '../../shared/lib/grey';
 import { headingOf as compassHeading, ORIENTATION_EVENTS, hasCompassApi, needsTap, requestCompass } from '../../shared/lib/compass';
 import { config, type Layer, type LngLat, protocol } from './setup';
-import { archives, fewer, groupedClass, shownKey, specOf } from './colours';
+import { archives, fewer, groupedClass, only, shownKey, specOf } from './colours';
+import { partsHere } from '../../shared/lib/streams';
 import { map } from './address';
 import { byStack, state } from './layers';
 import { decoded, lensUi } from './lens';
@@ -79,6 +80,12 @@ const decode = async (data: ArrayBuffer, mime: string) => {
 /** The layer's pixel at this point, [r, g, b, a], or null where it has
  *  nothing painted. */
 const pixel = async (layer: Layer, [lng, lat]: LngLat) => {
+  // A streamed layer: the part on top here, of those showing, as its colour.
+  if (layer.stream) {
+    const picked = only.get(layer.id);
+    const top = (await partsHere(map, [layer.id], { src: layer.src, stream: layer.stream }, [lng, lat]))?.find((p) => !picked || picked.has(p.label));
+    return top ? [...rgb(top.colour), 255] : null;
+  }
   // A layer being looked at through time reads the year showing.
   const now = years.active();
   const year = now?.series.layer === layer.id ? now.year : undefined;

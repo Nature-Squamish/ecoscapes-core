@@ -26,12 +26,14 @@ import { PORTAL_DIR } from '../shared/portal-dir.mjs';
 import { portalHas } from '../shared/tools/portal-files.mjs';
 import { DEFAULT_APP, DEFAULT_BRAND } from '../shared/brand/brand.mjs';
 
-// One markdown file per physical post. Adding a location is adding a file here
-// plus its media folder -- no database, no admin UI required.
+// One folder per EcoSite (<portal>/ecosite/<name>/), named for the tour it
+// tells (<portal>/ecotour/<name>.md): its site.md (these fields), its 360°
+// photo and its cards' phone clips (phone/), all served at
+// /media/sites/<name>/. The Story Director's Export to Mobile makes the lot.
 const locations = defineCollection({
   // None for a portal without EcoSites, rather than a warning that the
   // folder isn't there.
-  loader: portalHas('ecosite') ? glob({ pattern: '*.md', base: `${PORTAL_DIR}/ecosite` }) : () => [],
+  loader: portalHas('ecosite') ? glob({ pattern: '*/site.md', base: `${PORTAL_DIR}/ecosite`, generateId: ({ entry }) => entry.split('/')[0] }) : () => [],
   schema: z.object({
     title: z.string(),
     /** false keeps a post in the works off the built site -- no page, no pin
@@ -141,11 +143,9 @@ const locations = defineCollection({
         )
         .default([]),
     }),
-    // The story told between the panorama and "Add your photograph" on the
-    // post's page (/ecosite/<slug>/): a story in <portal>/ecosite/stories/, by its file name,
-    // its cards played as the clips filmed for phones
-    // (shared/tools/render-story.mjs). Every post has one.
-    story: z.string(),
+    // (The story told between the panorama and "Add your photograph" is the
+    // tour the folder is named for, <portal>/ecotour/<name>.md, its cards
+    // played as the clips in phone/.)
     /** The Raven's page, opened from its pill on the story's cards and on to
      *  the end: whose way of looking this is, and what to do with it.
      *  Defaulted to the house copy, so a post only says it when it wants to
@@ -158,10 +158,12 @@ const locations = defineCollection({
         image: z.string().optional(),
       })
       .default({ title: 'Raven', body: 'Ravens are among the cleverest birds. They remember places and faces for years, and notice when something has changed. Look back over forty years of change here, then add what you see today: photograph this place and tell us about it.' }),
-    capture: z.object({
-      prompt: z.string(),
-      shareTo: z.string(),
-    }),
+    capture: z
+      .object({
+        prompt: z.string(),
+        shareTo: z.string(),
+      })
+      .default({ prompt: 'Help us tell the story of this landscape. Snap a photo of the view, and share it with us.', shareTo: 'EcoScapes' }),
     /** The last panel's words (Take this with you): any of them, each in
      *  place of the portal's (portal.md closing:), which are in place of the
      *  house words (ecosite/lib/closing-words.ts). Most posts say none. */

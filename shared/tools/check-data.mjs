@@ -35,10 +35,16 @@ for (const l of layers) {
   if (ids.has(l.id)) say(FILE, `"${l.id}" is listed twice`);
   ids.add(l.id);
   if (!l.map && !l.sandbox) say(FILE, `"${l.id}" is on no page: give it "map" or "sandbox"`);
-  if (!l.built) say(FILE, `"${l.id}" is not built`);
+  // A streamed layer is drawn from its makers' service: nothing built, its
+  // colours its parts' (docs/LAYER-SPEC.md, "A streamed layer").
+  if (l.stream) {
+    if (!l.stream.parts?.length) say(FILE, `"${l.id}" is streamed, with no parts to draw`);
+    if (l.sandbox) say(FILE, `"${l.id}" is streamed, which the Sandbox can't weigh (it has no values)`);
+  }
+  if (!l.built && !l.stream) say(FILE, `"${l.id}" is not built`);
   // Imagery (the satellite pictures) is coloured by its palette: no key.
   if (l.map && l.kind !== 'imagery' && !l.legend?.length) say(FILE, `"${l.id}" is on the map with no legend`);
-  if (l.map && !l.colours && !l.built?.index) say(FILE, `"${l.id}" is on the map with no colours of its own`);
+  if (l.map && !l.colours && !l.built?.index && !l.stream) say(FILE, `"${l.id}" is on the map with no colours of its own`);
   if (l.kind === 'imagery' && l.sandbox) say(FILE, `"${l.id}" is imagery, which the Sandbox can't weigh`);
   // A layer of codes: each key entry is one of its codes, by name (the two
   // lists needn't be in the same order; a code may be left out of the key).

@@ -1,0 +1,114 @@
+// In short: Photos and videos added to a story in the Story Director (or in
+// a zip opened in the Story Viewer), kept in this browser until the story is
+// downloaded. They live in IndexedDB, which holds far more than the
+// localStorage the story's words are kept in. The story names each one alone
+// (![what it shows](eagle.webp "credit")), as it will once the file is in
+// its media folder; the preview shows the kept copy in its place, and the
+// Director's Download puts the ones the story uses into its zip.
+
+import { MEDIA } from './parse';
+
+/** Whose files: the story being written in the Director, or the one open in
+ *  the Story Viewer (kept apart, as their words are), or the 360° photo of the
+ *  EcoSite being made in the Director (director/site.ts). */
+export type Scope = 'draft' | 'viewer' | 'site';
+export type LocalFile = { key: string; scope: Scope; name: string; blob: Blob; added: number };
+
+const DB = 'ecoscapes-story-media', STORE = 'files';
+let opening: Promise<IDBDatabase> | null = null;
+function db(): Promise<IDBDatabase> {
+  opening ??= new Promise((ok, fail) => {
+    const r = indexedDB.open(DB, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(STORE, { keyPath: 'key' }).createIndex('scope', 'scope');
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => fail(r.error);
+  });
+  opening.catch(() => (opening = null));
+  return opening;
+}
+/** One request in a transaction, its answer when the transaction is done. */
+async function run<T>(mode: IDBTransactionMode, ask: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
+  const t = (await db()).transaction(STORE, mode);
+  const r = ask(t.objectStore(STORE));
+  return new Promise((ok, fail) => {
+    t.oncomplete = () => ok(r ? r.result : undefined);
+    t.onerror = t.onabort = () => fail(t.error ?? new Error('The browser could not keep the file.'));
+  });
+}
+
+export const putFile = (scope: Scope, name: string, blob: Blob) => run('readwrite', (s) => void s.put({ key: `${scope}/${name}`, scope, name, blob, added: Date.now() } satisfies LocalFile));
+export async function allFiles(scope: Scope): Promise<LocalFile[]> {
+  try {
+    return ((await run('readonly', (s) => s.index('scope').getAll(scope))) as LocalFile[] | undefined) ?? [];
+  } catch {
+    return []; // No IndexedDB here (a private window in some browsers): no kept files.
+  }
+}
+export const dropFiles = (scope: Scope, names: string[]) => run('readwrite', (s) => names.forEach((n) => s.delete(`${scope}/${n}`)));
+
+/** The files a story names alone (not a path from / or a web address), as
+ *  written, each once. */
+export function namedFiles(text: string): string[] {
+  const out = new Set<string>();
+  for (const [, , src] of text.matchAll(MEDIA)) if (!/^(https?:)?\/\//.test(src) && !src.startsWith('/') && !src.includes('/')) out.add(src);
+  return [...out];
+}
+
+/** A file's name as the story will use it: lower case, dashes for spaces
+ *  and anything a web address would trip on, its own extension kept. */
+export function cleanName(name: string, ext?: string) {
+  const dot = name.lastIndexOf('.');
+  const stem = (dot > 0 ? name.slice(0, dot) : name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'photo';
+  return `${stem}.${(ext ?? (dot > 0 ? name.slice(dot + 1) : 'jpg')).toLowerCase()}`;
+}
+/** `name`, or name-2, name-3… if a file already has it. */
+export function freeName(name: string, taken: Set<string>) {
+  if (!taken.has(name)) return name;
+  const dot = name.lastIndexOf('.');
+  for (let k = 2; ; k++) {
+    const n = `${name.slice(0, dot)}-${k}${name.slice(dot)}`;
+    if (!taken.has(n)) return n;
+  }
+}
+
+/** Addresses made for kept files, by key: made once, kept while the file is
+ *  the same one (a file added again under its name gets a fresh address). */
+const urls = new Map<string, { url: string; added: number }>();
+/** Each photo and video on the page named alone in the story's media folder
+ *  (`base`, as the story was drawn with it) that's kept here: shown from the
+ *  kept copy, as it will be once the file is in the folder. */
+export async function showKept(root: ParentNode, base: string | undefined, scope: Scope) {
+  const kept = await allFiles(scope);
+  shown = { base, byName: new Map(kept.map((f) => [f.name, f])) };
+  if (!kept.length) return;
+  swapIn(root);
+  // Photos drawn later (a closer look opened) swapped as they come.
+  if (!watching && typeof MutationObserver !== 'undefined') {
+    watching = new MutationObserver((rs) => rs.forEach((r) => r.addedNodes.forEach((n) => n instanceof Element && swapIn(n))));
+    watching.observe(document.body, { childList: true, subtree: true });
+  }
+}
+let shown: { base: string | undefined; byName: Map<string, LocalFile> } = { base: undefined, byName: new Map() };
+let watching: MutationObserver | null = null;
+function swapIn(root: ParentNode) {
+  const { base, byName } = shown;
+  if (!byName.size) return;
+  const all = root instanceof Element && root.matches('figure.media img, figure.media video') ? [root] : [];
+  all.push(...root.querySelectorAll<Element>('figure.media img, figure.media video'));
+  (all as (HTMLImageElement | HTMLVideoElement)[]).forEach((m) => {
+    const src = m.getAttribute('src') ?? '';
+    const name = base && src.startsWith(base) ? src.slice(base.length) : !src.includes('/') ? src : '';
+    const f = name ? byName.get(decodeURIComponent(name)) : undefined;
+    if (!f) return;
+    let u = urls.get(f.key);
+    if (!u || u.added !== f.added) {
+      if (u) URL.revokeObjectURL(u.url);
+      u = { url: URL.createObjectURL(f.blob), added: f.added };
+      urls.set(f.key, u);
+    }
+    if (m.src !== u.url) {
+      m.dataset.kept = name;
+      m.src = u.url;
+    }
+  });
+}

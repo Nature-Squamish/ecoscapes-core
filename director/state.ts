@@ -2,13 +2,22 @@
 // built with (the site's stories, layers and colour schemes), keeping things
 // in this browser, a new story to start from, and a few small helpers.
 
-export type Layer = { id: string; name: string; chapter: string; years: number[]; outline?: true; colour?: string };
+export type Layer = { id: string; name: string; chapter: string; years: number[]; outline?: true; colour?: string; about?: string };
+/** A town or landmark from the portal's places.json, for the AI prompt's list. */
+export type Place = { name: string; kind: string; lon: number; lat: number };
 export type Scheme = { id: string; name: string; set: boolean; look: string };
 export type Config = {
   hasHome: boolean;
   stories: { name: string; file: string; text: string; kind: string }[];
   preview: string;
   layers: Layer[];
+  /** The portal's towns and landmarks, for the AI prompt to place views and pins by. */
+  places: Place[];
+  /** The posts with a 360 photo, for a card to show in place of its map (pano:). */
+  panos?: { id: string; name: string }[];
+  /** The portal's EcoSites, their site.md settings as written (./site.ts), and the site's base URL. */
+  sites: import('./site').PortalSite[];
+  base: string;
   schemes: Scheme[];
   portalDir: string;
   viewer: string;
@@ -16,6 +25,8 @@ export type Config = {
   template: string;
   /** The template as a Google Doc, to make a copy of. */
   templateDoc: string;
+  /** Under npm run dev only: where Save to portal sends the story (shared/tools/dev-director.mjs). */
+  devSave?: string;
   /** The ontology's story arcs, in a portal with one: each concept's name,
    *  and what threatens it and what protects it, by concept id. */
   arcs?: { names: Record<string, string>; press: Record<string, string[]>; help: Record<string, string[]> };
@@ -95,14 +106,72 @@ export function viewWords(at?: string, pitch?: string, bearing?: string) {
 /** A prompt for an AI assistant (ChatGPT, Claude, Gemini…) to shape someone's
  *  own content into a story the Director can open: what EcoScapes is, the
  *  cards and how they nest, the file format and what's left to the writer
- *  (the maps and views). Each portal has its own maps, so the assistant asks
- *  for their names, if the writer wants map ideas. */
-export function aiPrompt() {
-  return `You're helping me write a story for EcoScapes, a website that tells stories about a landscape using interactive 3D maps. I'll give you the content. Your job is to shape it into the story format below, so I can paste it straight into the EcoScapes Story Director. I'll add the maps and camera views myself afterwards.
+ *  (the maps and views). Given the site's maps and places, it also lists
+ *  them (each map's id, name, years and a line about it; each place's
+ *  position) and lets the assistant write the map:, years:, view and pin:
+ *  lines itself, as a first guess for the writer to check. Without them,
+ *  it asks for the maps' names, if the writer wants map ideas. */
+export function aiPrompt(site?: { layers: Layer[]; places: Place[] }) {
+  const lists = site && site.layers.length > 0;
+  const intro = lists
+    ? "I'll give you the content. Your job is to shape it into the story format below, so I can paste it straight into the EcoScapes Story Director. My site's maps and places are listed at the end, so you can pick a map and a rough camera view for each card too. I'll check them and frame the views properly in the Director."
+    : "I'll give you the content. Your job is to shape it into the story format below, so I can paste it straight into the EcoScapes Story Director. I'll add the maps and camera views myself afterwards.";
+  const maps = lists
+    ? "The maps and places on my site are listed at the end of this prompt. Only use maps from that list, by their ids, and take positions from the places list."
+    : "You can also ask whether I have a list of the maps on my site. That's optional, but if I give you one, use those names when you suggest maps.";
+  const settings = lists
+    ? `- Straight under a heading, before its text, you can add these lines, one per line:
+  - \`map: <id>\`: the card's map, by its id from the list. Add a second \`map:\` line to lay one map over another (an outline over a map, say). For a map with years, a year after the id shows that year (\`map: landcover 2024\`).
+  - \`years: 1985, 2024\`: plays the card's map through those years, which must be years the list gives that map. Not on a closer look.
+  - \`at: <longitude>, <latitude>, <zoom>\`: where the camera looks. Zoom 8 is the whole region, 10 a wide view, 11 to 12 a valley or two, 13 up close.
+  - \`pitch:\` how far the camera tilts, from 0 (straight down) to 75 (low, looking across). Around 40 to 60 shows the mountains best.
+  - \`bearing:\` the way the camera faces, in degrees: 0 north, 90 east, 180 south, -90 west.
+  - \`pin: <longitude>, <latitude>\`: on a closer look, a ring on the place it's about.
+- A card without a \`map:\` keeps the map before it, so you only need one where the map changes. The views are a first guess, so keep them simple. If you're not sure of a map or a view, leave it out and put your idea in a note instead (see below).
+- Please don't add any other lines under the headings, and no images, HTML or \`#####\` headings.
+- To leave me an idea or a question about a card, put it in a note straight under the heading. Readers never see notes. For example: \`<!-- View: looking north up the valley, from the river mouth. -->\`
+- Don't say a map shows something in a particular place unless I've told you it does. You can't see the maps, so write "look for…" and leave a note asking me to check.`
+    : `- Please don't add any other lines under the headings (no \`map:\`, \`at:\`, \`pitch:\`, \`bearing:\`, \`pin:\` or similar), and no images, HTML or \`#####\` headings. I'll add the maps and views in the Director.
+- To suggest a map or a view for a card, put it in a note straight under the heading. Readers never see notes. For example: \`<!-- Map: Land Cover. View: looking north up the valley. -->\`
+- If I've given you a list of my site's maps, only suggest maps from it. If not, just describe the kind of map you have in mind, like "a map of forest cover".`;
+  const example = lists
+    ? `## Habitat Cores
+map: composite-habitat-cores
+at: -123.06, 50.11, 8
+
+Habitat cores are the places big and quiet enough to support many species at once.
+
+### Where the Cores Are
+at: -123.15, 49.80, 10.5
+pitch: 50
+bearing: 0
+
+Look for the large blocks of colour in the mountains. These are the best-connected places in the region.
+
+#### The Upper Valley
+pin: -123.25, 49.92
+
+The upper valley is almost all core habitat: steep walls, thick riverside forest and very little disturbance.`
+    : `## Habitat Cores
+<!-- Map: Composite Habitat Cores. View: the whole region from above. -->
+
+Habitat cores are the places big and quiet enough to support many species at once.
+
+### Where the Cores Are
+<!-- Map: Composite Habitat Cores. View: tilted, looking along the main valley. -->
+
+Look for the large blocks of colour in the mountains. These are the best-connected places in the region.
+
+#### The Upper Valley
+
+The upper valley is almost all core habitat: steep walls, thick riverside forest and very little disturbance.`;
+  const listed = lists ? `\n\n${siteLists(site!)}` : '';
+  const exampleNote = lists ? "\n\nThe map ids and positions in this example may not be on my site, so use the ones from my lists." : '';
+  return `You're helping me write a story for EcoScapes, a website that tells stories about a landscape using interactive 3D maps. ${intro}
 
 ## Before you start
 
-Ask me for what you need first: what the story is about, who it's for, the main points, the places it should visit, and any facts, figures or quotes I want in it. You can also ask whether I have a list of the maps on my site. That's optional, but if I give you one, use those names when you suggest maps. Only use what I give you. Please don't make up facts, numbers, place names or sources. If something's missing, ask me, or leave a note (see below) saying what's needed.
+Ask me for what you need first: what the story is about, who it's for, the main points, the places it should visit, and any facts, figures or quotes I want in it. ${maps} Only use what I give you. Please don't make up facts, numbers, place names or sources. If something's missing, ask me, or leave a note (see below) saying what's needed.
 
 ## How a story works
 
@@ -123,9 +192,7 @@ Don't skip a level. A section always sits inside a chapter, and a chapter inside
 - Each card is a heading, a blank line, then its text.
 - Separate paragraphs with a blank line. You can use **bold**, *italic* and [links](https://example.org).
 - If you like, add a \`present:\` line straight under a heading: one short sentence shown on the projector when the story is presented to a room. (The card's main text becomes the speaker's notes.)
-- Please don't add any other lines under the headings (no \`map:\`, \`at:\`, \`pitch:\`, \`bearing:\`, \`pin:\` or similar), and no images, HTML or \`#####\` headings. I'll add the maps and views in the Director.
-- To suggest a map or a view for a card, put it in a note straight under the heading. Readers never see notes. For example: \`<!-- Map: Land Cover. View: looking north up the valley. -->\`
-- If I've given you a list of my site's maps, only suggest maps from it. If not, just describe the kind of map you have in mind, like "a map of forest cover".
+${settings}
 
 ## An example
 
@@ -141,24 +208,33 @@ present: Wildlife needs connected habitat to thrive.
 
 Most animals can't live in one small patch of forest. They need to travel to find food, mates and new homes.
 
-## Habitat Cores
-<!-- Map: Composite Habitat Cores. View: the whole region from above. -->
-
-Habitat cores are the places big and quiet enough to support many species at once.
-
-### Where the Cores Are
-<!-- Map: Composite Habitat Cores. View: tilted, looking along the main valley. -->
-
-Look for the large blocks of colour in the mountains. These are the best-connected places in the region.
-
-#### The Upper Valley
-
-The upper valley is almost all core habitat: steep walls, thick riverside forest and very little disturbance.
-\`\`\`
+${example}
+\`\`\`${exampleNote}
 
 ## When you're done
 
-Reply with the whole story in a single Markdown code block, with nothing else inside it. After the code block, list anything you weren't sure about, or anything I still need to give you.`;
+Reply with the whole story in a single Markdown code block, with nothing else inside it. After the code block, list anything you weren't sure about, or anything I still need to give you.${listed}`;
+}
+
+/** The prompt's lists of the site's maps and places: each map's id, name,
+ *  years (if it has them) and a line about it, under its chapter; each
+ *  place's position, to the nearest 100 m or so. */
+function siteLists(site: { layers: Layer[]; places: Place[] }) {
+  const byChapter = new Map<string, Layer[]>();
+  for (const l of site.layers) byChapter.set(l.chapter, [...(byChapter.get(l.chapter) ?? []), l]);
+  const maps = [...byChapter].map(([chapter, ls]) =>
+    `### ${chapter}\n\n` +
+    ls.map((l) => {
+      const years = l.years.length ? ` Years: ${l.years.join(', ')}.` : '';
+      const what = l.outline ? ' An outline, to lay over another map.' : l.about ? ` ${l.about}` : '';
+      return `- \`${l.id}\`: ${l.name}.${years}${what}`;
+    }).join('\n'),
+  ).join('\n\n');
+  const places = site.places.length
+    ? `\n\n## My site's places\n\nLongitude, latitude. Use these for \`at:\` and \`pin:\`. For anywhere else, leave a note and I'll set it.\n\n` +
+      site.places.map((p) => `- ${p.name} (${p.kind}): ${p.lon.toFixed(3)}, ${p.lat.toFixed(3)}`).join('\n')
+    : '';
+  return `## My site's maps\n\nUse the id (in \`code\`) on a \`map:\` line.\n\n${maps}${places}`;
 }
 
 /** Most characters History keeps, all its copies together: well inside the

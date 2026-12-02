@@ -6,7 +6,7 @@
 // <portal>/ontology/ontology.json (portal/tools/extract-ontology.py).
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { getEntry } from 'astro:content';
+import { getCollection, getEntry, type CollectionEntry } from 'astro:content';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import Shell from '../shared/layouts/Shell.astro';
 import SiteMenu from '../shared/components/SiteMenu.astro';
@@ -25,7 +25,7 @@ import { mapStack } from '../shared/story/map-stack';
 import { sectionNav } from './lib/nav';
 import { AWAY, renderBeats, renderRail, storyModel, type Extras } from '../shared/story/render';
 import { paras as storyParas, parseStory, plainText } from '../shared/story/parse';
-import { listPostStories, listStories, POST_STORIES_DIR, type StoryFile } from '../shared/story/files';
+import { listStories, type StoryFile } from '../shared/story/files';
 import { mapProblems, shownOf, storyConfig, viewOf } from '../shared/story/views';
 import '../shared/story/story.css';
 // rail lab: the story bar's styles (shared/story/rail-lab.ts).
@@ -42,7 +42,7 @@ import heldClock from '../shared/lib/held-clock.js?raw';
 
 /** In preview, the page the director shows: the story being written in
  *  place of Home's own (drawn in the browser), straight into it, every layer
- *  to hand. Given a story file (`story`, from <portal>/ecotour/ or <portal>/ecosite/stories/), that story on its
+ *  to hand. Given a story file (`story`, from <portal>/ecotour/), that story on its
  *  own page: no nav, welcome or graph, just the logo over it, and
  *  none of what Home has from the ontology and documentation. `first`: that
  *  story is the portal's first page (portal/HomeTour.astro), so a phone, which
@@ -56,8 +56,8 @@ const own: StoryFile | undefined = given ?? (preview && !HAS_HOME
 const ont = readOntology();
 const file = own?.file ?? STORY_FILE;
 /** Kept from search engines whatever the portal says: the director's preview, a
- *  tour that isn't listed, and a site's story (the page it's filmed from). */
-const unlisted = preview || (own ? !own.listed || own.file.startsWith(`${POST_STORIES_DIR}/`) : false);
+ *  tour that isn't listed (a site's tour, say). */
+const unlisted = preview || (own ? !own.listed : false);
 /** Where a story's photos and videos are (a file named alone in its words):
  *  <portal>/media/stories/<story>/, and Home's <portal>/media/home/. */
 const media = asset(own ? `/media/stories/${own.slug}/` : '/media/home/');
@@ -87,7 +87,7 @@ for (const n of own ? [] : ont.nodes) {
 // any layer.
 const drawable = Object.fromEntries([...mapLayers(), ...outlineLayers()].map((l) => [l.id, l]));
 const shown = shownOf(steps);
-const countable = new Set(Object.values(drawable).filter((l) => 'sample' in l && l.sample).map((l) => l.id));
+const countable = new Set(Object.values(drawable).filter((l) => ('sample' in l && l.sample) || ('stream' in l && l.stream)).map((l) => l.id));
 const bad = mapProblems(steps, shown, new Set(Object.keys(drawable)), [...COLOUR_SETS, ...PALETTES].map((x) => x.id), countable, Object.fromEntries(Object.values(drawable).map((l) => [l.id, l.years])));
 if (bad.length) throw new Error(`${file}${own ? `:${bad[0].line}` : ''}: ${bad[0].message}`);
 
@@ -130,11 +130,18 @@ for (const s of steps) {
   // An unpublished post's photo is taken out of a build (ecosite/tools/unpublished.mjs):
   // a card using it would show nothing there, so the build says so instead.
   if (!import.meta.env.DEV && !p.data.published) throw new Error(`${file}:${s.line}: pano: "${s.pano.id}" is a post marked published: false, so its photo isn't in the site`);
-  const d = p.data;
-  // Where the drone was, where the post knows (its photos' own data); else the post's own spot.
-  const at = d.pano.drone;
-  panos[s.pano.id] = { src: asset(d.pano.src), lng: at?.lng ?? d.lng, lat: at?.lat ?? d.lat, ...(at ? { alt: at.altitude } : {}), north: d.pano.north, yaw: d.pano.startYaw, pitch: d.pano.startPitch };
+  panos[s.pano.id] = panoOf(p);
 }
+/** A post's panorama as the page has it. Where the drone was, where the post
+ *  knows (its photos' own data); else the post's own spot. */
+function panoOf(p: CollectionEntry<'locations'>) {
+  const d = p.data;
+  const at = d.pano!.drone;
+  return { src: asset(d.pano!.src), lng: at?.lng ?? d.lng, lat: at?.lat ?? d.lat, ...(at ? { alt: at.altitude } : {}), north: d.pano!.north, yaw: d.pano!.startYaw, pitch: d.pano!.startPitch };
+}
+// In the director's preview, every post's panorama: the story being written
+// may use any of them, not just the ones the page's own story does.
+if (preview) for (const p of await getCollection('locations')) if (p.data.pano && !panos[p.id] && (import.meta.env.DEV || p.data.published)) panos[p.id] = panoOf(p);
 
 const entry = await getEntry('portal', 'portal');
 if (!entry) throw new Error('portal.md is missing');
@@ -155,7 +162,7 @@ const config = {
   panos,
   // In preview: each story's media folder by its name, as the draft names
   // it, so its photos show there too; a new story's, the one it will have.
-  ...(preview ? { mediaByName: Object.fromEntries([['Home', asset('/media/home/')], ...[...listStories(), ...listPostStories()].map((s) => [s.name, asset(`/media/stories/${s.slug}/`)])]), mediaRoot: asset('/media/stories/') } : {}),
+  ...(preview ? { mediaByName: Object.fromEntries([['Home', asset('/media/home/')], ...listStories().map((s) => [s.name, asset(`/media/stories/${s.slug}/`)])]), mediaRoot: asset('/media/stories/') } : {}),
   nodes: ont.nodes,
   arcs: own ? {} : ont.arcs,
   anchorOf,
@@ -450,6 +457,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
           html={c.html}
           legend={c.legend}
           clips={c.clips}
+          pano={c.pano ? panos[c.pano] : undefined}
           full={`${asset('/')}#${c.step}`}
           first={i === 0}
           prev={i === 0 ? `#${phoneOpen[phoneOpen.length - 1]}` : `#${phoneCards[i - 1].id}`}

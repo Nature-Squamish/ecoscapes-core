@@ -27,7 +27,7 @@ below (`layers.json`, `home.md`) is in that folder.
 | The posts page (optional) | `<portal>/ecosite.md` | `/ecosite/`: its themes, a row of posts each | By hand |
 | Sandbox (i) text | `<portal>/layer-descriptions.md` | Data Sandbox | By hand |
 | Study area and "you are here" words | `<portal>/portal.md` | Map, Sandbox, `layer.py` | By hand |
-| Field posts | `<portal>/ecosite/<slug>.md` and `<portal>/media/<slug>/` | Explore | By hand ([SITES.md](SITES.md)) |
+| Field posts (EcoSites) | `<portal>/ecosite/<tour>/` | Explore | The Story Director's EcoSite switch, then Export to Mobile ([SITES.md](SITES.md)) |
 
 ## 2. How to update each
 
@@ -72,7 +72,7 @@ chapter, section, closer look or pinned card. The story is in the middle, as
 readers will see it, kept on the card you're working on. The card picked is
 on the right: its text (the main text, with a word count, or its
 Presentation text, the one line Present mode shows), its map (layers, each
-with its year, opacity and colours), its view, what marks its place (a pin
+with its year, opacity and colours) or a post's 360° photo in its place, its view, what marks its place (a pin
 or an area), and More options (a chart, turning, photos, Hide). Frame a
 card's view on the map itself: **Frame it**, move the map, then **Use this
 view** (`X`). Every change is made to the story file, which **Edit with:
@@ -82,10 +82,13 @@ them says whether the story is up to date, refreshing, or has errors (a map
 layer the site doesn't have is one); a click refreshes it. Work is kept in
 the browser as it's written, with earlier versions under **Stories** (up
 to 20, fewer for a long story, so they leave room in the browser);
-**Download** gives the file. The **?** at the end of the toolbar (or the `?`
+**Download** gives the file, or, when the story has photos or videos added
+here, a zip of the story and its files (see "Photos and videos in a story").
+The **?** at the end of the toolbar (or the `?`
 key) explains it all, step by step.
 
-The **Story Viewer**, `/director/viewer/`, opens any story file (drop it in):
+The **Story Viewer**, `/director/viewer/`, opens any story file, or the
+Director's zip of one with its photos (drop it in):
 it checks it as the site would, then shows it as readers will see it, or
 presents it. A story with errors goes to the Story Director to fix, the
 errors marked on its cards.
@@ -100,7 +103,13 @@ To draft with an AI assistant (ChatGPT, Claude, Gemini…), **Stories**, **Write
 with AI** copies a prompt that explains the cards and the file format, and
 asks the assistant to work only from what the writer gives it (and, if the
 writer likes, from a list of the portal's maps for its map ideas). The story it writes is pasted back into the same window and opens in the
-Director. It leaves out `map:` and the views, suggesting them in `<!-- -->`
+Director. With **Include this site's maps and places** ticked (the default,
+remembered in the browser), the prompt ends with the portal's maps (each
+one's id, name, years and first line about it, under its chapter) and
+places (`places.json`'s towns and landmarks, with their positions), and the
+assistant writes `map:`, `years:`, `at:`, `pitch:`, `bearing:` and a closer
+look's `pin:` itself, as a first guess for the writer to check and frame.
+Unticked, it leaves out `map:` and the views, suggesting them in `<!-- -->`
 notes, for the writer to add.
 
 - **Home's story** is `<portal>/home.md`. Open it from Stories, Portal stories, and the
@@ -120,10 +129,13 @@ notes, for the writer to add.
   first heading: `pin: -123.16, 49.72` (where, as a card's `at:`),
   `pin-title: Its heading` (else the story's name) and `pin-text: A line or
   two.` Posts get the same pin, with their own icon, from where they stand.
-- **A post's story** is a file in `<portal>/ecosite/stories/`, named on the post's
-  `story:` line (`ecosite/<post>.md`). Written the same way, but shown
-  only as that post's cards, filmed for phones (the Story Director's Export
-  to Mobile, or `npm run render:story -- <name>`); it has no page under `/ecotour/`.
+- **An EcoSite** is a tour made ready for phones: a folder named for the
+  tour in `<portal>/ecosite/` (`ecosite/<tour>/`, with its `site.md`, 360°
+  photo and the cards filmed for phones). The Story Director makes it: switch
+  on EcoSite under the tour's name, set up its opening page, and Export to
+  Mobile ([SITES.md](SITES.md)). The site shows the tour as its cards, and
+  "Explore the full story" opens the tour. A tour that's only a site's can be
+  `listed: no`.
   A mistake in a story file stops the build, naming the line.
 
 Editing `home.md` by hand still works: with `npm run dev` the page
@@ -228,10 +240,10 @@ note at the foot of the file. `npm run build` stops on a tag, layer, class,
 measure or documentation heading that doesn't exist, naming the line. A
 layer it counts needs an area sample (the layer build makes one).
 
-### `home.md`, `ecotour/*.md` and `ecosite/stories/*.md`
+### `home.md` and `ecotour/*.md`
 
 The full guide is in the comment at the top of `home.md`. A story in
-`ecotour/` or `ecosite/stories/` is written the same way, except the `{#…}` numbers are optional
+`ecotour/` is written the same way, except the `{#…}` numbers are optional
 (`# Introduction {#ROOT}` still marks an introduction before the parts) and
 it can start with `title: Its Name`. In short:
 
@@ -267,6 +279,24 @@ years: yes                       (its map played through its layers' years,
                                   1985 to 2022 for the satellite pictures; or
                                   name them: years: 1985, 2005, 2022. Not on
                                   a closer look)
+pano: tantalus-range            (a site's 360° photo in place of the map:
+                                  the camera flies to where it was taken and
+                                  fades into it; readers drag to look round,
+                                  and a slider fades the card's map back in.
+                                  A site's name (its folder in ecosite/), then
+                                  if wanted the height it's seen from, in
+                                  metres above the ground; left out, the
+                                  drone's own. The card's at:, pitch: and
+                                  bearing: aren't used: the photo is its
+                                  view. On to any other card, or one of its
+                                  closer looks, the photo fades back into the
+                                  map and the camera flies there (a closer
+                                  look with no at: of its own closes in on
+                                  its pin). On a phone, the card's clip flies
+                                  in, then the photo itself fades in to drag
+                                  round (no slider, and no second clip is
+                                  filmed for it). In the Story Director, a
+                                  card's 360° photo section)
 present: The valley is mostly forest.
                                  (Present mode: one short line the screen
                                   shows under the title, in place of the
@@ -324,6 +354,25 @@ moves on or its closer look is closed. A closer look with a photo or video
 widens to up to 560 px, keeping clear of the key down the right: the best
 place for one is a closer look pinned to the spot it shows.
 
+- In the Story Director, a card's **Photo** button (or a file dropped on
+  its words) adds a photo or video from the computer. A photo is made 1600 px
+  on its long side (WebP, or JPEG where the browser can't write WebP), its
+  camera notes and location left behind; a video goes in as it is, with a
+  warning over 25 MB. Each is kept in the browser (IndexedDB,
+  `shared/story/local-media.ts`) under a name of its own, written into the
+  card as a file named alone, and the preview shows the kept copy at once.
+  **Download** then gives a zip laid out as the portal is
+  (`ecotour/<name>.md` or `home.md`, and `media/stories/<name>/` or
+  `media/home/` with the files the story names): unzipped into the portal
+  folder, it's all in place. Kept files no story in the browser (or its
+  History) names are let go when the Director opens.
+- Under `npm run dev`, the Director also has **Save to portal**: the story
+  and the photos and videos it names are written straight into the portal
+  folder, in the same places the zip has them, for git to see, with no zip to
+  unzip (`shared/tools/dev-director.mjs`). Replacing a story file that's
+  there asks first. The route only exists on the dev server, takes only
+  those paths and file names, and only from a page of the same server; the
+  built site has neither it nor the button.
 - A file named alone lives in `<portal>/media/stories/<story file name>/`
   (Home's: `<portal>/media/home/`). A path from `/`, or a web address, is used
   as written.
@@ -417,8 +466,8 @@ The big picture.
 - wildlife-corridors
 ```
 
-A card's picture is the story's first photo, else a poster of its phone clips
-(`npm run render:story`), whose clip plays while the card is pointed at;
+A card's picture is the story's first photo, else a poster of its EcoSite's
+phone clips (`ecosite/<story>/phone/`), whose clip plays while the card is pointed at;
 else its colour.
 
 ### `<portal>/home-concepts.md`

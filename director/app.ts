@@ -3,7 +3,8 @@
 // it changes, with earlier versions; the cards (./tree), the card picked
 // (./form) and the story itself (./stage) kept in step with it and each
 // other; framing a card's view on the map; opening, starting and
-// downloading a story, and filming it for phones (./film); and the keys.
+// downloading a story, and filming it for phones (./film), with its
+// EcoSite's opening page if it has one (./site); and the keys.
 import { createStoryFile } from './lib/story-file';
 import type { Change } from './lib/build';
 import * as B from './lib/build';
@@ -15,6 +16,8 @@ import { createPop, type Opt } from './pop';
 import { createForm, stepLine } from './form';
 import { createTree } from './tree';
 import './tip';
+import { keptFor, tidyKept, zipStory } from './media';
+import { createSite, siteFiles, siteFrom, siteMissing, type Site } from './site';
 import { aiPrompt, day, esc, fitVersions, starter, store, time, VERSIONS, type Config } from './state';
 
 const app = document.getElementById('app')!;
@@ -45,12 +48,15 @@ let saveFailed = false;
 const savedSay = (t: number) => (nameEl.title = `Your story’s name. Last saved at ${time(t)}, in this browser only. Download it to share it.`);
 const firstVisit = !readDraft();
 let draft: Draft = readDraft() ?? (home ? { name: home.name, text: home.text, saved: 0 } : { name: 'A new story', text: starter(cfg.layers), saved: 0 });
+// Photos kept in this browser that neither this story nor its History names any more, let go.
+void tidyKept([draft.text, ...store.get<Draft[]>(VERSIONS, []).map((v) => v.text)]);
 let lastVersion = 0, versionTried = 0;
 function save() {
   // Whatever was waiting to save, saved now: not saved again after.
   clearTimeout(saveSoon);
   saveSoon = 0;
-  draft = { name: nameEl.value.trim() || 'Untitled story', text: editor.text(), saved: Date.now() };
+  const site = siteUi?.get();
+  draft = { name: nameEl.value.trim() || 'Untitled story', text: editor.text(), saved: Date.now(), ...(site ? { site } : {}) };
   if (store.set(DRAFT_KEY, draft)) ((saveFailed = false), savedSay(draft.saved));
   else if (!saveFailed) ((saveFailed = true), note('Your browser couldn’t save your work, so please <b>Download</b> it now to be safe.'));
   // A copy every five minutes; one that couldn't be kept tried again in a
@@ -119,6 +125,50 @@ nameEl.addEventListener('input', () => {
 if (draft.saved) savedSay(draft.saved);
 listVersions();
 
+// ---- Its EcoSite: the opening page a phone shows at the site (./site) ----
+const siteOn = $<HTMLInputElement>('site-on'), siteRow = $('site-row');
+const siteUi = createSite({
+  form: $('site-form'),
+  view: $('site-view'),
+  sites: cfg.sites,
+  base: cfg.base,
+  changed() {
+    clearTimeout(saveSoon);
+    saveSoon = window.setTimeout(save, 300);
+    showSite();
+  },
+  note,
+  pinMode: (on, at) => stage.send({ type: 'pin', on, at }),
+});
+siteUi.set(draft.site);
+showSite();
+/** The switch, and the opening page's row (marked when it's missing something), as the site is. */
+function showSite() {
+  const s = siteUi.get(), on = !!s?.on && !whose().isHome;
+  siteOn.checked = on;
+  siteOn.closest('label')!.hidden = whose().isHome;
+  siteRow.hidden = !on;
+  $('site-bad').hidden = !s || !siteMissing(s).length;
+  if (!on && app.classList.contains('siting')) siting(false);
+}
+/** The opening page in the panel, in place of the card picked; or back. */
+function siting(on: boolean) {
+  if (on === app.classList.contains('siting')) return;
+  app.classList.toggle('siting', on);
+  siteRow.setAttribute('aria-selected', String(on));
+  $('form').hidden = on;
+  $('site-form').hidden = !on;
+  siteUi.show(on);
+  if (on) (frame(null), form.stop(), tree.draw());
+}
+siteOn.addEventListener('change', () => {
+  siteUi.switched(siteOn.checked, whose().name);
+  showSite();
+  siting(siteOn.checked);
+  if (siteOn.checked && siteUi.has(whose().name)) note('This tour’s EcoSite is open, as the portal has it.');
+});
+siteRow.addEventListener('click', () => siting(true));
+
 let cards: B.Card[] = B.readCards(draft.text);
 let sel = cards.length ? 0 : -1;
 let problems: Problem[] = [];
@@ -176,6 +226,7 @@ function make(c: Change | string | null, o: { form?: boolean; done?: string; vie
   if (o.done) note(o.done);
 }
 function pick(n: number, go = true) {
+  siting(false);
   if (framingN >= 0 && framingN !== n) frame(null);
   form.picked(n);
   sel = n;
@@ -339,10 +390,11 @@ const stage = createStage($('stage'), cfg.preview, {
       framed(c ? c.n : -1);
     }
   },
-  pin: (at, done) => form.pinFrom(at, done),
+  pin: (at, done) => (siteUi.placing() ? siteUi.pinFrom(at, done) : form.pinFrom(at, done)),
   area: (m) => form.areaFrom(m),
   swapped() {
     form.swapped();
+    if (siteUi.placing()) stage.send({ type: 'pin', on: true, at: null });
     if (framingN >= 0) stage.send({ type: 'direct', on: true });
   },
   state(s) {
@@ -403,9 +455,12 @@ frameBar.addEventListener('click', (e) => {
 
 // ---- Opening and starting stories ----
 /** The story replaced (a new one, a file, a site story, a version), the one there was kept as a version first. */
-function replace(name: string, text: string) {
+function replace(name: string, text: string, site?: Site) {
   frame(null);
   keepVersion();
+  siting(false);
+  siteUi.set(site ? structuredClone(site) : undefined);
+  showSite();
   nameEl.value = name;
   showName();
   editor.setText(text);
@@ -454,14 +509,15 @@ menu.addEventListener('click', (e) => {
   if (b.dataset.version !== undefined) {
     const v = store.get<Draft[]>(VERSIONS, [])[Number(b.dataset.version)];
     if (!v) return;
-    replace(v.name, v.text);
+    replace(v.name, v.text, v.site);
     note(`You’re back to <b>${esc(v.name)}</b> from ${time(v.saved)}. What you had before is saved in History too.`);
   }
 });
 function openSite(k: number) {
   const st = cfg.stories[k];
   if (!st) return;
-  replace(st.name, st.text);
+  const own = cfg.sites.find((x) => st.kind === 'Tour' && `${x.name}.md` === st.file.replace(/^.*\//, ''));
+  replace(st.name, st.text, own ? siteFrom(own, cfg.base) : undefined);
   note(`Opened <b>${esc(st.name)}</b>. When you’re happy with your changes, download it to send them in.`);
 }
 $<HTMLInputElement>('open').addEventListener('change', async (e) => {
@@ -511,33 +567,101 @@ function whose() {
   const isHome = !!home && (draft.text === home.text || (draft.name === home.name && storyTitle(draft.text) === null));
   return { isHome, name: isHome ? 'home' : slug(draft.name) || 'story' };
 }
-$('download-btn').addEventListener('click', () => {
+/** The story as it goes into the portal: its file, where it goes, its media
+ *  folder, and the photos and videos added here that it names (kept in this browser). */
+async function bundle() {
   save();
   const { isHome, name } = whose();
   const text = isHome ? draft.text : withTitle(draft.text, draft.name);
   const file = `${name}.md`;
+  return { isHome, name, text, file, storyPath: isHome ? 'home.md' : `ecotour/${file}`, mediaDir: `media/${isHome ? 'home' : `stories/${name}`}`, kept: await keptFor(text) };
+}
+$('download-btn').addEventListener('click', async () => {
+  const { isHome, name, text, file, storyPath, mediaDir, kept } = await bundle();
+  // Photos and videos added here: in a zip with the story.
+  const zip = kept.length ? await zipStory(storyPath, text, mediaDir, kept) : null;
+  const got = zip ? `${name}.zip` : file;
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
-  a.download = file;
+  a.href = URL.createObjectURL(zip ?? new Blob([text], { type: 'text/markdown' }));
+  a.download = got;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000); // long enough for a big file to start saving (Safari)
-  const where = isHome ? `${cfg.portalDir}/home.md` : `${cfg.portalDir}/ecotour/${file}`;
+  const where = `${cfg.portalDir}/${storyPath}`;
+  const live = `<li>Once it’s merged, your story will be live at <code>${isHome ? '/' : `/ecotour/${esc(name)}/`}</code>.</li></ol>`;
   dlg.innerHTML =
-    `<div class="d-in"><h2>Downloaded ${esc(file)}</h2><p>Your story is saved to your computer. Nobody else can see it until it’s added to the site. Here’s how:</p><ol>` +
-    `<li>In a pull request on GitHub, add the file as <code>${esc(where)}</code>${isHome ? ' (replacing the one that’s there)' : ''}.</li>` +
-    `<li>Add any photos or videos to <code>${esc(cfg.portalDir)}/media/${isHome ? 'home' : `stories/${esc(file.replace(/\.md$/, ''))}`}/</code> in the same pull request.</li>` +
-    `<li>Once it’s merged, your story will be live at <code>${isHome ? '/' : `/ecotour/${esc(file.replace(/\.md$/, ''))}/`}</code>.</li></ol>` +
-    '<p>Not on GitHub? Just send the file to whoever looks after the site.</p><div class="d-btns"><button type="button" class="pill gold" data-close>Got it</button></div></div>';
+    `<div class="d-in"><h2>Downloaded ${esc(got)}</h2><p>Your story is saved to your computer. Nobody else can see it until it’s added to the site. Here’s how:</p><ol>` +
+    (zip
+      ? `<li>Unzip it. Inside are the story (<code>${esc(storyPath)}</code>) and its ${kept.length === 1 ? 'photo' : `${kept.length} photos and videos`} (<code>${esc(mediaDir)}/</code>), in the same folders the portal has.</li>` +
+        `<li>In a pull request on GitHub, add them to <code>${esc(cfg.portalDir)}/</code>, so the story is <code>${esc(where)}</code>${isHome ? ' (replacing the one that’s there)' : ''}.</li>`
+      : `<li>In a pull request on GitHub, add the file as <code>${esc(where)}</code>${isHome ? ' (replacing the one that’s there)' : ''}.</li>` +
+        `<li>Add any photos or videos to <code>${esc(cfg.portalDir)}/${esc(mediaDir)}/</code> in the same pull request.</li>`) +
+    live +
+    `<p>Not on GitHub? Just send the ${zip ? 'zip' : 'file'} to whoever looks after the site.</p><div class="d-btns"><button type="button" class="pill gold" data-close>Got it</button></div></div>`;
   dlg.querySelector('[data-close]')!.addEventListener('click', () => dlg.close());
   dlg.showModal();
 });
+
+// ---- Save to portal: npm run dev only (shared/tools/dev-director.mjs) ----
+/** Said after a save, across the reload the saved story file brings (tools/story-reload.mjs). */
+const SAVED = 'ecoscapes-director-saved';
+try {
+  const said = sessionStorage.getItem(SAVED);
+  if (said) (sessionStorage.removeItem(SAVED), note(said));
+} catch {}
+if (cfg.devSave) {
+  const btn = $<HTMLButtonElement>('save-btn');
+  btn.hidden = false;
+  btn.addEventListener('click', async () => {
+    const { isHome, name, text, storyPath, mediaDir, kept } = await bundle();
+    const there = cfg.stories.find((st) => (isHome ? st.kind === 'Home' : st.kind === 'Tour' && st.file.replace(/^.*\//, '') === `${name}.md`));
+    if (there && there.text !== text && !confirm(`This replaces ${cfg.portalDir}/${storyPath} with the story you have here. Git keeps the one there now, so you can get it back. Save it?`)) return;
+    const form = new FormData();
+    form.set('path', storyPath);
+    form.set('story', text);
+    form.set('media', mediaDir);
+    for (const f of kept) form.append('file', f.blob, f.name);
+    // Its EcoSite too, once its opening page is ready.
+    const site = siteUi.get();
+    const siteToo = !isHome && site?.on && !siteMissing(site).length;
+    btn.disabled = true;
+    try {
+      if (siteToo) {
+        form.set('site', `ecosite/${name}`);
+        for (const f of await siteFiles(site!, name)) form.append('site-file', new Blob([f.data as BlobPart]), f.name);
+      }
+      const r = await fetch(cfg.devSave!, { method: 'POST', body: form });
+      const got = await r.json().catch(() => ({ error: `The dev server answered ${r.status}.` }));
+      if (!r.ok || got.error) return note(esc(got.error ?? `The dev server answered ${r.status}.`));
+      const wrote = got.wrote as string[], siteWrote = wrote.some((w) => w.startsWith('ecosite/'));
+      const media = wrote.filter((w) => w !== storyPath && !w.startsWith('ecosite/')).length;
+      const root = location.pathname.replace(/director\/?$/, '');
+      const said = wrote.length
+        ? `Saved <code>${esc(`${got.portal}/${storyPath}`)}</code>${media ? ` and ${media === 1 ? '1 photo' : `${media} photos and videos`} in <code>${esc(mediaDir)}/</code>` : ''}${siteWrote ? `, and its EcoSite in <code>ecosite/${esc(name)}/</code> (<a href="${esc(`${root}ecosite/${name}/`)}" target="_blank">its page</a>)` : ''}. ${isHome ? 'Home' : `<a href="${esc(`${root}ecotour/${name}/`)}" target="_blank">Its page</a>`} shows it now.`
+        : 'Nothing to save: the portal already has this story and its photos.';
+      try {
+        sessionStorage.setItem(SAVED, said);
+      } catch {}
+      note(said);
+    } catch {
+      note('Couldn’t reach the dev server. Is <code>npm run dev</code> still running?');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
 
 // ---- Export to Mobile: the story filmed for phones (./film) ----
 const close = '<div class="d-btns"><button type="button" class="pill gold" data-close>Got it</button></div>';
 const wireClose = () => dlg.querySelector('[data-close]')?.addEventListener('click', () => dlg.close());
 $('phone-btn').addEventListener('click', async () => {
   save();
-  const { name } = whose();
+  const { name, isHome } = whose();
+  // A tour's clips are for its EcoSite: one with its opening page ready.
+  const site = siteUi.get();
+  const stopped = (h: string) => ((dlg.innerHTML = `<div class="d-in"><h2>Export to Mobile</h2>${h}${close}</div>`), wireClose(), dlg.showModal());
+  if (!isHome && !site?.on) return stopped('<p>Phones show a tour as its EcoSite. Turn on <b>EcoSite</b> under the story’s name, set up its opening page, then export it.</p>');
+  const missing = !isHome && site ? siteMissing(site) : [];
+  if (missing.length) return (siting(true), stopped(`<p>The EcoSite can’t be exported yet. Its opening page needs ${esc(missing.length < 2 ? missing.join('') : `${missing.slice(0, -1).join(', ')} and ${missing[missing.length - 1]}`)}.</p>`));
   const can = await canFilm();
   if (!can.ok) {
     dlg.innerHTML = '<div class="d-in"><h2>Export to Mobile</h2><p>This browser can’t make videos. Chrome or Safari on a computer can.</p>' + close + '</div>';
@@ -564,11 +688,11 @@ $('phone-btn').addEventListener('click', async () => {
         return note('That file isn’t a <b>clips.json</b> from a filmed story.');
       }
     }
-    runFilm(name, had);
+    runFilm(name, had, isHome ? undefined : site);
   });
   dlg.showModal();
 });
-async function runFilm(name: string, had: Manifest | null) {
+async function runFilm(name: string, had: Manifest | null, site?: Site) {
   let stop = false;
   dlg.innerHTML =
     '<div class="d-in"><h2>Filming for phones</h2><div class="film-host"></div><p class="film-say">Opening your story…</p><div class="film-bar"><i></i></div><p class="film-left"></p>' +
@@ -592,7 +716,9 @@ async function runFilm(name: string, had: Manifest | null) {
   dlg.addEventListener('cancel', onCancel);
   const doing = { arrive: 'flying in', hold: 'holding', saving: 'saving', skipped: 'unchanged, skipped', opening: '' };
   try {
+    const siteOwn = site ? await siteFiles(site, name) : undefined;
     const got = await film({
+      site: siteOwn,
       story: name,
       preview: cfg.preview,
       host: dlg.querySelector<HTMLElement>('.film-host')!,
@@ -614,9 +740,13 @@ async function runFilm(name: string, had: Manifest | null) {
     dlg.innerHTML =
       `<div class="d-in"><h2>Downloaded ${esc(got.file)}</h2>` +
       `<p>${got.made} card${got.made === 1 ? '' : 's'} filmed${got.kept ? `, ${got.kept} unchanged and skipped` : ''} (${mb} MB).</p><ol>` +
-      `<li>Unzip it. You’ll get a folder <code>${esc(name)}/phone/</code>.</li>` +
-      `<li>In a pull request on GitHub, put that folder in <code>${esc(cfg.portalDir)}/media/stories/</code>${got.kept ? ', over the one that’s there' : ''}.</li>` +
-      '<li>Once it’s merged, phones play your story’s cards as videos.</li></ol>' +
+      (site
+        ? `<li>Unzip it. You’ll get a folder <code>${esc(name)}/</code>, with the site’s opening page, its 360° photo and the clips.</li>` +
+          `<li>In a pull request on GitHub, put that folder in <code>${esc(cfg.portalDir)}/ecosite/</code>${got.kept || siteUi.has(name) ? ', over the one that’s there' : ''}, beside the tour’s <code>ecotour/${esc(name)}.md</code>.</li>` +
+          `<li>Once it’s merged, the EcoSite is live at <code>/ecosite/${esc(name)}/</code>.</li></ol>`
+        : `<li>Unzip it. You’ll get a folder <code>${esc(name)}/phone/</code>.</li>` +
+          `<li>In a pull request on GitHub, put that folder in <code>${esc(cfg.portalDir)}/media/stories/</code>${got.kept ? ', over the one that’s there' : ''}.</li>` +
+          '<li>Once it’s merged, phones play your story’s cards as videos.</li></ol>') +
       (got.hevc ? '' : '<p>These are the standard videos only. Phones play them fine.</p>') +
       '<p>Changed a card’s map or view later? Export again, adding the new <code>clips.json</code>, and only that card is filmed.</p>' +
       close + '</div>';
@@ -634,14 +764,24 @@ async function runFilm(name: string, had: Manifest | null) {
 
 // ---- Writing with AI: a prompt to copy, and the story it writes pasted back ----
 function writeWithAi() {
-  const prompt = aiPrompt();
+  /** Whether the prompt lists the site's maps and places, so the assistant
+   *  can write the maps and rough views itself. Remembered in this browser. */
+  const LISTS = 'ecoscapes-director-ai-lists';
+  let lists = store.get(LISTS, true);
+  const site = { layers: cfg.layers, places: cfg.places ?? [] };
+  let prompt = aiPrompt(lists ? site : undefined);
+  const step4 = () =>
+    lists
+      ? '<b>Check the maps and views</b>, card by card. The assistant picks them from your site’s list, but it can’t see the maps, so frame each view and check what it says is there.'
+      : '<b>Add the maps and views</b> yourself, card by card. The assistant leaves notes with its ideas.';
   dlg.innerHTML =
     '<div class="d-in"><h2>Write with AI</h2>' +
     '<p>Using ChatGPT, Claude, Gemini or another AI assistant? This prompt tells it how EcoScapes stories work, so it can help you shape your ideas into cards. You bring the content. It’ll ask you for what it needs.</p>' +
     '<ol><li><b>Copy the prompt</b> and paste it into a new chat with your assistant.</li>' +
     '<li><b>Answer its questions</b> and give it your content: your topic, key points, places and facts.</li>' +
     '<li><b>Paste the story it writes</b> into the box below, and we’ll open it here.</li>' +
-    '<li><b>Add the maps and views</b> yourself, card by card. The assistant leaves notes with its ideas.</li></ol>' +
+    `<li data-step4>${step4()}</li></ol>` +
+    `<label class="ai-lists"><input type="checkbox" data-lists${lists ? ' checked' : ''}> Include this site’s maps and places, so the assistant can choose maps and rough views</label>` +
     '<div class="d-gets"><button type="button" class="pill gold" data-copy>Copy prompt</button></div>' +
     `<details class="ai-peek"><summary>See the prompt</summary><pre class="ai-prompt">${esc(prompt)}</pre></details>` +
     '<h3 class="ai-h">Paste the story here</h3>' +
@@ -649,6 +789,13 @@ function writeWithAi() {
     '<p class="d-note">Please check everything it writes. It’s your story, so make sure the facts are right before you share it.</p>' +
     '<div class="d-btns"><button type="button" class="pill" data-close>Close</button><button type="button" class="pill gold" data-open disabled>Open this story</button></div></div>';
   const copyBtn = dlg.querySelector<HTMLButtonElement>('[data-copy]')!, paste = dlg.querySelector<HTMLTextAreaElement>('.ai-paste')!, openBtn = dlg.querySelector<HTMLButtonElement>('[data-open]')!;
+  dlg.querySelector<HTMLInputElement>('[data-lists]')!.addEventListener('change', (e) => {
+    lists = (e.target as HTMLInputElement).checked;
+    store.set(LISTS, lists);
+    prompt = aiPrompt(lists ? site : undefined);
+    dlg.querySelector('.ai-prompt')!.textContent = prompt;
+    dlg.querySelector('[data-step4]')!.innerHTML = step4();
+  });
   copyBtn.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(prompt);
@@ -669,7 +816,7 @@ function writeWithAi() {
     const text = pasted();
     dlg.close();
     replace(storyTitle(text) ?? 'A new story', text);
-    note(`Opened <b>${esc(storyTitle(text) ?? 'your story')}</b>. Now pick each card and add its map and view.`);
+    note(`Opened <b>${esc(storyTitle(text) ?? 'your story')}</b>. Now pick each card and ${lists ? 'check' : 'add'} its map and view.`);
   });
   dlg.querySelector('[data-close]')!.addEventListener('click', () => dlg.close());
   dlg.showModal();

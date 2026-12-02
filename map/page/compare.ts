@@ -19,6 +19,7 @@ import { base, lightChanged, setLightChanged } from './light';
 import { legendBody, setOpacity, years } from './legend';
 import { say } from './here';
 import { hereAgain } from './under-you';
+import { addStream, setStrength } from '../../shared/lib/streams';
 
 // ---- Compare ---------------------------------------------------------------
 // Plain version: Two maps on at once, and the bar along the bottom that sets
@@ -324,13 +325,27 @@ function paneLoad(p: Pane) {
   if (!p.map || !p.styled || !p.want) return;
   const m = p.map;
   const l = config.layers.find((x) => x.id === p.want)!;
+  // A streamed layer: its shapes, as on the page's map (no years).
+  if (l.stream) {
+    if (!m.getLayer(l.id)) addStream(m, l.id, { src: l.src, stream: l.stream }, shownOpacity(l.id), m.getLayer('light') ? 'light' : p.road);
+    else setStrength(m, l.id, shownOpacity(l.id));
+    const old = p.shown;
+    p.shown = l.id;
+    if (old && old !== l.id && m.getLayer(old))
+      whenDrawn(m, () => {
+        if (p.map !== m || !m.getLayer(old) || p.shown === old) return;
+        m.removeLayer(old);
+        m.removeSource(old);
+      });
+    return;
+  }
   const now = years.active();
   const year = now?.series.layer === l.id ? now.year : undefined;
   const id = year ? `${l.id}@${year}` : l.id;
   const src = year ? now!.series.src.replace('{year}', String(year)) : l.src;
   const resampling = year ? now!.series.resampling : l.resampling;
   if (p.shown === id) {
-    m.setPaintProperty(id, 'raster-opacity', shownOpacity(l.id));
+    setStrength(m, id, shownOpacity(l.id));
     return;
   }
   const old = p.shown;

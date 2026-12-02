@@ -115,7 +115,7 @@ function reproject(eq, EW, EH, { yaw, pitch, vfov, width: W, height: H }) {
  * what makes this safe to run on every dev reload.
  */
 export async function renderHero(slug, { force = false } = {}) {
-  const data = await frontmatter(path.join(LOCATIONS, `${slug}.md`));
+  const data = await frontmatter(path.join(LOCATIONS, slug, 'site.md'));
   const hero = data?.hero;
   if (!hero?.src) return { slug, skipped: 'no hero.src' };
   const panoUrl = data?.pano?.src;
@@ -170,11 +170,12 @@ export async function renderHero(slug, { force = false } = {}) {
   return { slug, written: path.relative(ROOT, out), ...opts };
 }
 
-/** Every location that has a markdown file. */
+/** Every site: each folder in ecosite/ with a site.md. */
 export async function allSlugs() {
   // None, in a portal without posts.
-  const files = await readdir(LOCATIONS).catch(() => []);
-  return files.filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3));
+  const names = await readdir(LOCATIONS).catch(() => []);
+  const has = await Promise.all(names.map((n) => stat(path.join(LOCATIONS, n, 'site.md')).then(() => true, () => false)));
+  return names.filter((_, i) => has[i]);
 }
 
 /** Render every location's hero. Never throws: a bad location must not stop a

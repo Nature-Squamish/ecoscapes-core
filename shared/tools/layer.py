@@ -1251,7 +1251,7 @@ def ontology_nodes():
 # last accepted: a concept renamed under a card (Species at Risk {#2.2.3} that
 # became Species Occurrences) is then said, until `check --accept`.
 STORY_CONCEPTS = PORTAL / "ontology/story-concepts.json"
-STORY_FILES = ["home.md", "ecotour/*.md", "ecosite/stories/*.md"]
+STORY_FILES = ["home.md", "ecotour/*.md"]
 
 
 def story_concepts():
@@ -1328,18 +1328,20 @@ def story_step_ids(text):
 
 
 def stale_clips():
-    """Each story's phone clips (media/stories/<story>/phone/) that are of no
-    card the story has now: (story, its file or None, [ids]). Every build
-    copies the whole media folder, so these ride along unseen."""
+    """Each story's phone clips (an EcoSite's ecosite/<story>/phone/, Home's
+    media/stories/home/phone/) that are of no card the story has now:
+    (where, story, its file or None, [ids]). Every build copies them, so
+    these ride along unseen."""
     out = []
-    for phone in sorted((PORTAL / "media/stories").glob("*/phone")):
+    phones = sorted((PORTAL / "ecosite").glob("*/phone")) + sorted((PORTAL / "media/stories").glob("home/phone"))
+    for phone in phones:
         slug = phone.parent.name
-        files = [PORTAL / "home.md"] if slug == "home" else [PORTAL / "ecotour" / f"{slug}.md", PORTAL / "ecosite/stories" / f"{slug}.md"]
-        story = next((f for f in files if f.exists()), None)
+        file = PORTAL / "home.md" if phone.parent.parent.name == "stories" else PORTAL / "ecotour" / f"{slug}.md"
+        story = file if file.exists() else None
         ids = story_step_ids(story.read_text(encoding="utf-8")) if story else set()
         gone = sorted({m.group(1) for f in phone.iterdir() if (m := re.match(r"^([^.]+)\.(arrive|hold|poster)\.", f.name)) and m.group(1) not in ids})
         if gone:
-            out.append((slug, story, gone))
+            out.append((phone.relative_to(PORTAL), slug, story, gone))
     return out
 
 
@@ -1401,19 +1403,20 @@ def cmd_check(layers, accept=False):
     if "ecoplan" not in off and not [e for e in sampled if e.get("sandbox")]:
         warnings.append("EcoPLAN is on, but no layer is in the Data Sandbox (a `sandbox` entry, built): switch it off, or add one")
     if (PORTAL / "ecosite").is_dir() and "ecosite" not in off:
-        for post in sorted((PORTAL / "ecosite").glob("*.md")):
-            m = re.search(r"^story:\s*(\S+)", post.read_text(encoding="utf-8"), re.M)
-            if m and not any((PORTAL / "media/stories" / m.group(1) / "phone").glob("*.mp4")):
-                warnings.append(f"ecosite/{post.name}: its story {m.group(1)} isn't filmed for phones yet (npm run render:story -- {m.group(1)})")
+        for site in sorted((PORTAL / "ecosite").glob("*/site.md")):
+            name = site.parent.name
+            if not (PORTAL / "ecotour" / f"{name}.md").exists():
+                errors.append(f"ecosite/{name}/: there's no ecotour/{name}.md for this EcoSite to tell (a site's folder is named for its tour)")
+            elif not any((site.parent / "phone").glob("*.mp4")):
+                warnings.append(f"ecosite/{name}/: its tour isn't filmed for phones yet (the Director's Export to Mobile)")
 
     # Clips filmed for cards since taken out of their story (or renamed).
-    for slug, story, gone in stale_clips():
-        where = f"media/stories/{slug}/phone"
+    for where, slug, story, gone in stale_clips():
         if story:
             warnings.append(f"{where}: clips of {len(gone)} card{'s' if len(gone) != 1 else ''} no longer in {story.relative_to(PORTAL)} ({', '.join(gone[:3])}{', ...' if len(gone) > 3 else ''}),"
                             f" copied into every build: npm run render:story -- {slug} drops them")
         else:
-            warnings.append(f"{where}: clips of a story there's no file for (ecotour/, ecosite/stories/), copied into every build")
+            warnings.append(f"{where}: clips of a story there's no file for (ecotour/{slug}.md), copied into every build")
 
     for w in dict.fromkeys(warnings):
         say(f"  {yellow('warn')}  {w}")
@@ -1460,11 +1463,13 @@ def main():
     for i in a.ids:
         if i not in by_id:
             sys.exit(f"no layer {i} in {rel(INDEX)}")
+        if by_id[i].get("stream"):
+            sys.exit(f"{i} is streamed from its makers' service: it has no map files of ours to {a.cmd}")
     if a.cmd == "preview":
         for i in a.ids:
             cmd_preview(by_id[i], show=not a.no_open)
         return
-    sys.exit(1 if sum(cmd_accuracy(e, a.tiles) for e in ([by_id[i] for i in a.ids] or layers)) else 0)
+    sys.exit(1 if sum(cmd_accuracy(e, a.tiles) for e in ([by_id[i] for i in a.ids] or [e for e in layers if not e.get("stream")])) else 0)
 
 
 if __name__ == "__main__":

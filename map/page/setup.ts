@@ -10,6 +10,7 @@ import { pmtilesAction, pmtilesProtocol } from '../../shared/lib/pmtiles';
 import type { WebNet } from '../lib/web';
 import type { Shape, Grid } from '../../shared/lib/area-count';
 import { type Series } from './time';
+import type { StreamInfo } from '../../shared/lib/streams';
 
 
 export type Layer = {
@@ -36,6 +37,8 @@ export type Layer = {
   colours?: [number, string][];
   /** The codes its values stand for, where they are codes. */
   labels?: { value: number; label: string }[];
+  /** A streamed layer: its shapes from `src` (shared/lib/streams.ts), no values. */
+  stream?: StreamInfo;
 };
 type Subtheme = { id: string; name: string };
 type Theme = { id: string; name: string; subthemes: Subtheme[] };

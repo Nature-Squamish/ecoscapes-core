@@ -399,7 +399,7 @@ A heading's id is its folder's number and name with hyphens.
 
 | File | What it adds | How to make it |
 | --- | --- | --- |
-| `places.json` | Towns and landmarks for the search | `{"towns": [["Name", lon, lat]], "landmarks": []}` |
+| `places.json` | Towns and landmarks for the search (and the Director's Write with AI prompt) | `{"towns": [["Name", lon, lat]], "landmarks": []}` |
 | `outlines.json` | Areas drawn as their edges (parks, watersheds) | Copy an entry from Nature Squamish's, then `python3 shared/tools/build-outlines.py`, then `npm run layer -- upload outlines/<file>.pmtiles` |
 | `ontology/` + `connections.json` | Layer roles (Life, Pressure, Protection) and the web of connections | The workbook into `ontology/`, name it in `portal.md` (`ontology:`), then `npm run ontology` ([LAYER-SPEC.md](LAYER-SPEC.md#an-ontology-optional)) |
 | `layer-descriptions.md` | The longer text behind each layer's (i), and EcoPLAN | Copy Nature Squamish's layout |
@@ -415,7 +415,7 @@ A module is on when its files are there:
 | Module | Files | Address |
 | --- | --- | --- |
 | EcoTours | `ecotour/<slug>.md`, one a tour | `/ecotour/` |
-| EcoSites | `ecosite/<slug>.md`, plus `ecosite/stories/<story>.md` | `/ecosite/` |
+| EcoSites | `ecosite/<tour>/` (its `site.md`, 360° photo and phone clips), each beside its tour in `ecotour/` | `/ecosite/` |
 | EcoProfiles | `reports/biodiversity-profile.md` + `targets.json` | `/ecoprofile` |
 | EcoPLAN | `layer-descriptions.md` (and its examples, `sandbox-presets.json`) | `/ecoplan` |
 | First page | `ecotour/home.md`, a tour; without it, `/` is the Map | `/` |
@@ -435,13 +435,12 @@ stops the build. `npm run portal -- check` says what the portal opens on. In
 dev, restart `npm run dev` after adding or removing it.
 
 **Media.** Photos, panoramas and videos go in `$PORTAL_DIR/media/`, served at
-`/media/`: a post's in `media/<post>/`, a story's in `media/stories/<story>/`.
-Each file must be under 25 MB (a Cloudflare Pages limit). For a post's
-panorama: `ecosite/tools/prepare-pano.sh <source.jpg> <post>` (with
-`PORTAL_DIR` set). To film a story's cards for phones: Export to Mobile in
-the Story Director, which downloads them as a zip to unzip into
-`media/stories/`; or `npm run dev` in one Terminal, `npm run render:story --
-<story>` in another.
+`/media/`: a story's in `media/stories/<story>/`. Each file must be under 25 MB
+(a Cloudflare Pages limit). An EcoSite's are in its own folder,
+`ecosite/<tour>/`, served at `/media/sites/<tour>/`. To make one: switch on
+EcoSite in the Story Director, set up its opening page, and Export to Mobile,
+which films the cards and downloads the whole folder as a zip to unzip into
+`ecosite/` ([SITES.md](SITES.md)).
 
 ## 11. Check it on your Mac
 

@@ -1,6 +1,8 @@
 ---
 // In short: One field post. Stacks its panels in order: opening, panorama, its
-// story's cards, add a photo, closing. The words come from the post's file in <portal>/ecosite/.
+// story's cards, add a photo, closing. The words come from its site.md in
+// <portal>/ecosite/<name>/; its story is the tour of the same name
+// (<portal>/ecotour/<name>.md).
 import { getEntry, render } from 'astro:content';
 import Shell from '../shared/layouts/Shell.astro';
 import './story-theme.css';
@@ -14,16 +16,23 @@ import { asset, locationAssets } from '../shared/lib/paths';
 import { storyCards } from './lib/story-cards';
 import { closingWords } from './lib/closing-words';
 
-/** A post tells its story (story:) between the panorama and "Add your
- *  photograph", its cards as filmed for phones. */
-/** `story`: another story than the post's own, for trying one out on a phone. */
-const { entry, story = entry.data.story } = Astro.props;
+/** A post tells its story (the tour it's named for) between the panorama
+ *  and "Add your photograph", its cards as filmed for phones. */
+const { entry } = Astro.props;
+const story = entry.id;
 const { data } = entry;
 const { Content } = await render(entry);
 const told = storyCards(story);
+// The 360° photos its cards show (pano:), from their posts: in a build, only
+// a published post's, as an unpublished one's photo isn't in the site.
+const cardPanos: Record<string, { src: string; north: number; yaw: number; pitch: number }> = {};
+for (const id of new Set(told.cards.flatMap((c) => (c.pano ? [c.pano] : [])))) {
+  const p = (await getEntry('locations', id))?.data;
+  if (p?.pano && (import.meta.env.DEV || p.published)) cardPanos[id] = { src: asset(p.pano.src), north: p.pano.north, yaw: p.pano.startYaw, pitch: p.pano.startPitch };
+}
 // None when it's a tour's and EcoTours is off.
 const fullStory = told.live && asset(told.live);
-const offlineList = JSON.stringify([...locationAssets(entry), ...told.media.map(asset)]);
+const offlineList = JSON.stringify([...locationAssets(entry), ...told.media.map(asset), ...Object.values(cardPanos).map((p) => p.src)]);
 const installed = data.installed.toLocaleDateString('en-CA', { year: 'numeric', month: 'long' });
 const runIds = told.cards.map((c) => c.id);
 // The portal's animals (portal.md's eagle: and raven:): each card seen
@@ -72,6 +81,7 @@ const coords = `${Math.abs(data.lat).toFixed(2)}°${data.lat >= 0 ? 'N' : 'S'} $
         html={c.html}
         legend={c.legend}
         clips={c.clips}
+        pano={c.pano ? cardPanos[c.pano] : undefined}
         full={fullStory ? `${fullStory}#${c.step}` : undefined}
         first={i === 0}
         prev={i === 0 ? '#view' : `#${runIds[i - 1]}`}

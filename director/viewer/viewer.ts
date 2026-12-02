@@ -8,8 +8,9 @@ import { parseStory, storyTitle, type Problem } from '../../shared/story/parse';
 import { mapProblems, shownOf } from '../../shared/story/views';
 import { DRAFT_KEY, VIEWER_KEY, readDraft, type Draft } from '../../shared/story/preview';
 import { openSlides, slidesUrl } from '../../shared/story/present';
+import { allFiles, dropFiles, putFile } from '../../shared/story/local-media';
 
-type Config = { layers: Record<string, { sample: boolean; years: number[] }>; schemes: string[]; preview: string; director: string; presenter: string };
+type Config = { layers: Record<string, { sample: boolean; stream?: boolean; years: number[] }>; schemes: string[]; preview: string; director: string; presenter: string };
 const cfg: Config = JSON.parse(document.getElementById('app')!.dataset.config!);
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const VERSIONS = 'ecoscapes-director-versions';
@@ -18,7 +19,7 @@ const VERSIONS = 'ecoscapes-director-versions';
 function check(text: string): { problems: Problem[]; cards: number } {
   const { steps, problems } = parseStory(text);
   const ids = new Set(Object.keys(cfg.layers));
-  const countable = new Set(Object.entries(cfg.layers).filter(([, l]) => l.sample).map(([id]) => id));
+  const countable = new Set(Object.entries(cfg.layers).filter(([, l]) => l.sample || l.stream).map(([id]) => id));
   const years = Object.fromEntries(Object.entries(cfg.layers).map(([id, l]) => [id, l.years]));
   const all = [...problems, ...(steps.length ? mapProblems(steps, shownOf(steps), ids, cfg.schemes, countable, years) : [])];
   if (!steps.length) all.push({ line: 1, message: 'There are no cards: a story needs headings (# for a part, ## a chapter, ### a section).' });
@@ -30,11 +31,42 @@ const result = document.getElementById('result')!;
 let story: Draft | null = null;
 
 async function open(f: File) {
-  if (!/\.(md|markdown|txt)$/i.test(f.name)) return show(null, `“${f.name}” isn’t a story file. Stories end in .md.`);
-  const text = (await f.text()).replace(/\r\n?/g, '\n'); // Windows line endings as plain ones
-  const name = storyTitle(text) ?? f.name.replace(/\.(md|markdown|txt)$/i, '').replace(/[-_]+/g, ' ');
+  if (/\.zip$/i.test(f.name)) return openZip(f);
+  if (!/\.(md|markdown|txt)$/i.test(f.name)) return show(null, `“${f.name}” isn’t a story file. Stories end in .md, or come in a zip from the Story Director.`);
+  // A story on its own: any photos kept from an earlier zip let go.
+  await clearKept();
+  read(f.name, await f.text());
+}
+const clearKept = async () => dropFiles('viewer', (await allFiles('viewer')).map((k) => k.name)).catch(() => {});
+/** A zip from the Story Director's Download: its story, and its photos and
+ *  videos (media/…) kept in this browser for the preview to show. */
+async function openZip(f: File) {
+  const { unzipSync, strFromU8 } = await import('fflate');
+  let files: Record<string, Uint8Array>;
+  try {
+    files = unzipSync(new Uint8Array(await f.arrayBuffer()));
+  } catch {
+    return show(null, `“${f.name}” couldn’t be opened. Is it a zip from the Story Director?`);
+  }
+  const paths = Object.keys(files).filter((p) => !p.endsWith('/') && !p.split('/').some((x) => x.startsWith('.') || x === '__MACOSX'));
+  const md = paths.find((p) => /\.md$/i.test(p));
+  if (!md) return show(null, `There’s no story (.md) in “${f.name}”.`);
+  await clearKept();
+  try {
+    for (const p of paths.filter((p) => /(^|\/)media\//.test(p))) await putFile('viewer', p.split('/').pop()!, new Blob([files[p] as BlobPart], { type: typeOf(p) }));
+  } catch {
+    return show(null, 'Your browser couldn’t hold onto the photos. It may be out of space, or saving may be turned off.');
+  }
+  read(md.split('/').pop()!, strFromU8(files[md]));
+}
+/** A file's type from its ending, so Safari plays a video kept without one. */
+const TYPES: Record<string, string> = { webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', svg: 'image/svg+xml', mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' };
+const typeOf = (p: string) => TYPES[p.split('.').pop()!.toLowerCase()] ?? '';
+function read(file: string, raw: string) {
+  const text = raw.replace(/\r\n?/g, '\n'); // Windows line endings as plain ones
+  const name = storyTitle(text) ?? file.replace(/\.(md|markdown|txt)$/i, '').replace(/[-_]+/g, ' ');
   story = { name, text, saved: Date.now() };
-  show(f.name);
+  show(file);
 }
 /** Back to the drop zone, for another file: beside the story's name. */
 const again = '<button type="button" class="link" data-go="again">Open another file</button>';
@@ -86,7 +118,9 @@ result.addEventListener('click', (e) => {
       } catch {}
     }
     if (!keep(DRAFT_KEY, story)) return alert('Your browser couldn’t hold onto the story. It may be out of space, or saving may be turned off.');
-    return location.assign(`${cfg.director}?from=viewer`);
+    // Its photos go with it, for the Director to show and download.
+    const kept = allFiles('viewer').then((fs) => Promise.all(fs.map((k) => putFile('draft', k.name, k.blob)))).catch(() => {});
+    return void kept.then(() => location.assign(`${cfg.director}?from=viewer`));
   }
   if (!keep(VIEWER_KEY, story)) return alert('Your browser couldn’t hold onto the story. It may be out of space, or saving may be turned off.');
   const page = `${cfg.preview}?story=viewer`;

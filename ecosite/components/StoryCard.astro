@@ -2,6 +2,8 @@
 // In short: One card of a story, as a page of a post: the map filmed for phones
 // (shared/tools/render-story.mjs) playing behind the card's words. The flight
 // in plays once, then the card's years go round (or its slow turn plays out).
+// A 360° photo's card (pano:): the flight in, then the photo itself, to look
+// round by dragging.
 import { asset } from '../../shared/lib/paths';
 import Odometer from './Odometer.astro';
 import PanelNav from './PanelNav.astro';
@@ -23,7 +25,7 @@ interface Props {
   clips?: CardClips;
   /** What the colours mean, from its map's layers. */
   legend: { colour: string; label: string }[];
-  /** The card over the live map (/ecosite/story/<story>/#<card>). */
+  /** The card over the live map (/ecotour/<story>/#<card>). */
   full?: string;
   prev?: string;
   next?: string;
@@ -36,8 +38,11 @@ interface Props {
    *  own (Home's): told in the words' card, its line filling as it plays. */
   at?: number;
   of?: number;
+  /** A 360° photo in place of its map (pano:): the post's photo (its address
+   *  on the site), where north is on it, and the way it opens facing. */
+  pano?: { src: string; north: number; yaw: number; pitch: number };
 }
-const { id, name, where, html, clips, legend, full, prev, next, first, animal, at, of } = Astro.props;
+const { id, name, where, html, clips, legend, full, prev, next, first, animal, at, of, pano } = Astro.props;
 const years = [...(clips?.arrive.years ?? []), ...(clips?.hold?.years ?? [])];
 const firstYear = years[0]?.year;
 const preload = first ? 'auto' : 'metadata';
@@ -87,8 +92,16 @@ const preload = first ? 'auto' : 'metadata';
             </video>
           )}
         </>
-      ) : (
+      ) : pano ? null : (
         <p class="sc-unfilmed">This card's map hasn't been filmed yet.{full && <> <a href={full}>See it in the full story</a>.</>}</p>
+      )}
+
+      {pano && (
+        <>
+          <!-- Over the film's last frame once it has landed, faded in. -->
+          <div class="sc-pano" data-src={pano.src} data-north={pano.north} data-yaw={pano.yaw} data-pitch={pano.pitch} role="img" aria-label="A 360° photo: drag to look around"></div>
+          <p class="sc-look" aria-hidden="true">Drag to look around</p>
+        </>
       )}
 
       <div class="sc-top">
@@ -178,6 +191,37 @@ const preload = first ? 'auto' : 'metadata';
     object-position: 50% 30%;
   }
   .sc-film[hidden] { display: none; }
+  /* The 360° photo: unseen (but laid out, so its viewer can size itself)
+     until the flight in has landed, then faded in and taking the drags. */
+  .sc-pano {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 1.2s ease-in-out;
+    background: #0b0f0e;
+  }
+  .sc-pano.on { opacity: 1; pointer-events: auto; touch-action: none; }
+  .sc-pano :global(.psv-loader-container) { display: none; }
+  .sc-look {
+    position: absolute;
+    z-index: 2;
+    left: 50%;
+    top: 40%;
+    transform: translateX(-50%);
+    margin: 0;
+    padding: 0.4em 0.9em;
+    border-radius: 999px;
+    background: rgba(11, 15, 14, 0.7);
+    color: #fff;
+    font-size: 0.8rem;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.6s;
+  }
+  .sc-look.on { opacity: 1; }
   .sc-unfilmed {
     position: absolute;
     top: 30%;
@@ -411,6 +455,7 @@ const preload = first ? 'auto' : 'metadata';
     for (const k of [...loaded]) {
       if (Math.abs(k - near) <= 1) continue;
       loaded.delete(k);
+      panels[k].dispatchEvent(new Event('sc:letgo'));
       panels[k].querySelectorAll<HTMLVideoElement>('video.sc-film').forEach((v) => {
         v.pause();
         v.preload = 'none';
@@ -475,6 +520,7 @@ const preload = first ? 'auto' : 'metadata';
       arrive.hidden = false;
       arrive.currentTime = 0;
       arrive.play().catch(() => {});
+      page.dispatchEvent(new Event('sc:start'));
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(tickFrame);
     };
@@ -486,6 +532,7 @@ const preload = first ? 'auto' : 'metadata';
     };
     // The flight over: on to the hold, swapped in once it has a frame to show.
     arrive.addEventListener('ended', () => {
+      if (on) page.dispatchEvent(new Event('sc:landed'));
       if (!on || !hold) return;
       hold.hidden = false;
       hold.play().then(() => on && (arrive.hidden = true)).catch(() => {});
@@ -506,6 +553,7 @@ const preload = first ? 'auto' : 'metadata';
           // Its own films only: a video in its words is hidden here, never fetched.
           after?.querySelectorAll<HTMLVideoElement>('video.sc-film').forEach((v) => (v.preload = 'auto'));
           if (after) loaded.add(k + 1);
+          after?.dispatchEvent(new Event('sc:soon'));
           for (const p of [after, panels[k + 2]]) p?.querySelector<HTMLImageElement>('img.sc-poster[loading="lazy"]')?.setAttribute('loading', 'eager');
           // The far cards' films let go once the slide here has settled and
           // the page is idle: done as the card arrives, the work landed in
@@ -519,5 +567,97 @@ const preload = first ? 'auto' : 'metadata';
       },
       { threshold: 0.55 },
     ).observe(page);
+  }
+
+  // ---- A 360° photo in place of the map (pano:) ----------------------------
+  // The flight in plays as filmed, landing where the drone was at the map's
+  // own lens; then the photo fades in over its last frame at that lens and
+  // opens out to its own, as the live story does (shared/story/pano.ts), to
+  // be dragged round. Made ready a card early; let go with the films.
+  const rad = (d: number) => (d * Math.PI) / 180;
+  /** The map's lens (MapLibre's own field of view) and the photo's. */
+  const MAP_FOV = 36.87, PANO_FOV = 60;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const page of panels) {
+    const box = page.querySelector<HTMLElement>('.sc-pano');
+    if (!box) continue;
+    const look = page.querySelector<HTMLElement>('.sc-look');
+    const filmed = !!page.querySelector('.sc-arrive');
+    const d = box.dataset;
+    let viewer: any = null, making: Promise<any> | null = null, showing = false, hint = 0;
+    /** The viewer, its photo loaded. */
+    const make = () =>
+      (making ??= (async () => {
+        const [{ Viewer }] = await Promise.all([import('@photo-sphere-viewer/core'), import('@photo-sphere-viewer/core/index.css')]);
+        viewer = new Viewer({
+          container: box,
+          panorama: d.src,
+          navbar: false,
+          loadingTxt: '',
+          mousewheel: false,
+          touchmoveTwoFingers: false,
+          moveSpeed: 1.1,
+          minFov: 30,
+          maxFov: 100,
+          defaultYaw: rad(Number(d.yaw)),
+          defaultPitch: rad(Number(d.pitch)),
+          sphereCorrection: { pan: rad(Number(d.north)) },
+        });
+        await new Promise<void>((ok, no) => {
+          viewer.addEventListener('panorama-loaded', () => ok(), { once: true });
+          viewer.addEventListener('panorama-error', (e: any) => no(e.error ?? new Error(`Panorama ${d.src}`)), { once: true });
+        });
+        return viewer;
+      })().catch((err) => {
+        // Tried again next time; till then the film's last frame stays.
+        console.warn(err);
+        viewer?.destroy();
+        viewer = null;
+        making = null;
+        return null;
+      }));
+    const hide = () => {
+      showing = false;
+      clearTimeout(hint);
+      box.classList.remove('on');
+      look?.classList.remove('on');
+    };
+    const show = async () => {
+      showing = true;
+      const v = await make();
+      if (!v || !showing) return;
+      // Facing the way it opens, at the map's lens, as the film ended.
+      v.rotate({ yaw: rad(Number(d.yaw)), pitch: rad(Number(d.pitch)) });
+      v.zoom(v.dataHelper.fovToZoomLevel(filmed ? MAP_FOV : PANO_FOV));
+      box.classList.add('on');
+      if (filmed) setTimeout(() => showing && v.animate({ zoom: v.dataHelper.fovToZoomLevel(PANO_FOV), speed: still ? 0 : 1000 }), still ? 0 : 1200);
+      look?.classList.add('on');
+      hint = window.setTimeout(() => look?.classList.remove('on'), 3500);
+    };
+    page.addEventListener('sc:soon', () => void make());
+    page.addEventListener('sc:start', hide);
+    page.addEventListener('sc:landed', () => void show());
+    // Far off: its viewer let go (a phone holds only so many pictures).
+    page.addEventListener('sc:letgo', () => {
+      hide();
+      viewer?.destroy();
+      viewer = null;
+      making = null;
+    });
+    // The look-round hint gone at the first drag.
+    box.addEventListener('pointerdown', () => (clearTimeout(hint), look?.classList.remove('on')), { passive: true });
+    // Not filmed yet: straight to the photo; let go a while after it's left
+    // (no films, so the films' letting go never comes to it).
+    let away = 0;
+    if (!filmed)
+      new IntersectionObserver(
+        (es) => {
+          clearTimeout(away);
+          if (es[es.length - 1].isIntersecting) return void show();
+          hide();
+          away = window.setTimeout(() => page.dispatchEvent(new Event('sc:letgo')), 15000);
+        },
+        { threshold: 0.55 },
+      ).observe(page);
   }
 </script>

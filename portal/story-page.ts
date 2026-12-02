@@ -20,6 +20,7 @@ import { drawSheet, screengrab, sheetAspect, shoot, type SheetInfo, type Shot as
 import { entryOf, ownTable, themeColour, themeTable, toHex, valueProtocol, viewTiles } from '../shared/lib/value-tiles';
 import { grey } from '../shared/lib/grey';
 import type { mapLayers } from '../shared/lib/layers';
+import { addStoryStream, isFilled, isPicture, opacityKey, partsHere, STREAM_FILL } from '../shared/lib/streams';
 import { Graph, ROLE_COLOUR } from './lib/graph';
 import type { Arc, Concept } from './lib/story';
 import { atYear, mapStack, outlineStyle } from '../shared/story/map-stack';
@@ -81,7 +82,7 @@ const inDirector = previewing && parent !== window;
 /** Straight to each view, as inside the director: not while it's filmed for
  *  phones there (Export to Mobile, ?render), which flies as the page does. */
 const instant = inDirector && !new URLSearchParams(location.search).has('render');
-/** A story on its own page (<portal>/ecotour/, <portal>/ecosite/stories/): no welcome, graph or tour. */
+/** A story on its own page (<portal>/ecotour/): no welcome, graph or tour. */
 const standalone = story.dataset.standalone !== undefined;
 if (previewing) applyDraft(story, [...COLOUR_SETS, ...PALETTES].map((x) => x.id));
 // Tidy (?tidy, or the director asking): the reader's overview, What's here
@@ -540,7 +541,7 @@ let currentLayer: Drawn | null = null, pending: Drawn | null = null, made = 0;
 let afterShown: (() => void) | null = null;
 const FADE = reduce ? 0 : 700;
 /** The paint property a drawn layer fades by: a line's, or a picture's. */
-const opacityOf = (lid: string) => (map.getLayer(lid)?.type === 'line' ? 'line-opacity' : 'raster-opacity');
+const opacityOf = (lid: string) => opacityKey(map.getLayer(lid)?.type);
 /** An outline's fill (a layer of its own, under its line), faded with it:
  *  `share` of the way in. */
 const fillTo = (g: Drawn[number], share: number) => g.fill !== undefined && map.getLayer(`${g.lid}-fill`) && map.setPaintProperty(`${g.lid}-fill`, 'fill-opacity', g.fill * share);
@@ -571,7 +572,7 @@ function crossfade(from: Drawn | null, to: Drawn | null) {
   const fromOpacity = (from ?? []).map(({ lid }) => (map.getLayer(lid) ? Number(map.getPaintProperty(lid, opacityOf(lid)) ?? 0) : 0));
   // A picture from space has its own shadows: no light over it. Nor over
   // outlines alone, which leave the bare land showing.
-  const fromLit = lit, toLit = to?.some((g) => cfg.layers[g.id] && !cfg.layers[g.id].imagery && !cfg.layers[g.id].outline) ? 1 : 0;
+  const fromLit = lit, toLit = to?.some((g) => cfg.layers[g.id] && !cfg.layers[g.id].imagery && !cfg.layers[g.id].outline && !(cfg.layers[g.id].stream && !isPicture(cfg.layers[g.id].stream!))) ? 1 : 0;
   // The same layers at another year: the old let go only as fast as the
   // new comes in over it, so the two together stay as solid as one (two
   // half-faded pictures let the ground through, and the map dims half way):
@@ -681,13 +682,17 @@ function putOn(spec: string | null) {
   const layers = mapStack(spec).filter((x) => cfg.layers[x.id]);
   if (!layers.length) return fadeOut();
   const group: Drawn = layers.map((x) => {
-    const fill = cfg.layers[x.id].outline ? outlineStyle(x.look).fill?.alpha : undefined;
+    const st = cfg.layers[x.id].stream;
+    const fill = st ? (isFilled(st) ? STREAM_FILL : undefined) : cfg.layers[x.id].outline ? outlineStyle(x.look).fill?.alpha : undefined;
     return { lid: `story-${++made}`, opacity: x.opacity ?? cfg.layers[x.id].opacity ?? 0.85, id: x.id, look: x.look, year: x.year, ...(fill !== undefined ? { fill } : {}) };
   });
   pending = group;
   // Each under the light, so in the story's order: the first at the bottom.
   layers.forEach((x, k) => {
     const lid = group[k].lid, l = cfg.layers[x.id];
+    // A streamed layer: its shapes (fetched with the service's key by the
+    // site), each part filled in its colour and edged in it, as an outline is.
+    if (l.stream) return addStoryStream(map, lid, { src: l.src, stream: l.stream }, 'light', firstRoad);
     // An outline: its edges as lines, over the light (crisp, not shaded)
     // and under the roads and names.
     if (l.outline) {
@@ -738,7 +743,7 @@ function putOn(spec: string | null) {
 /** A map fetched ahead, at the view it will be shown at, so it's there when
  *  the camera arrives rather than loading on the way. */
 function warm(v: { map: string | null; at?: [number, number, number]; pitch?: number; centre?: boolean }, act = false) {
-  const ls = mapStack(v.map).filter((x) => cfg.layers[x.id] && !cfg.layers[x.id].outline);
+  const ls = mapStack(v.map).filter((x) => cfg.layers[x.id] && !cfg.layers[x.id].outline && !cfg.layers[x.id].stream);
   if (!ls.length) return;
   const pitch = v.pitch ?? 0, pad = padding(act || !!v.centre);
   const c = v.at ? { center: [v.at[0], v.at[1]], zoom: v.at[2] } : cover(pad, pitch);
@@ -851,6 +856,13 @@ let flyLater: (() => void) | null = null;
 let flight = { from: 0, lasts: 0 };
 function flyTo(s: Omit<View, 'map'>, turning: boolean, still: () => boolean, orbits = turning) {
   if (!ready) return void (flyLater = () => flyTo(s, turning, still, orbits));
+  // Off a panorama first (a closer look's place, the view put back, the
+  // next card): the photo fades back into the map, then the flight, if the
+  // story's still on the same card.
+  if (pano.active()) {
+    const at = current;
+    return void pano.leave(() => current === at && flyTo(s, turning, still, orbits));
+  }
   // The director's preview drawn again: the camera where it was, at the
   // step it was at (a card, or a closer look open on it).
   if (resume?.cam && resume.at === shownStep()) return resumeAt(s, turning, orbits);
@@ -950,7 +962,11 @@ function showKeyOf(spec: string | null) {
     const key = legend.length
       ? `<ul>${legend.slice(0, most).map((k, i) => `<li data-layer="${esc(id)}" data-k="${i}"><i style="--k:${k.colour}"></i>${esc(k.label)}</li>`).join('')}${legend.length > most ? `<li>and ${legend.length - most} more</li>` : ''}</ul>`
       : ramp.length ? `<div class="ramp" style="background:linear-gradient(to right, ${ramp.join(', ')})"></div><div class="ends"><span>Less</span><span>More</span></div>` : '';
-    return `<div class="key-layer"><strong>${esc(l.name)}${shown !== null ? `, ${shown}` : ''}</strong>${key}</div>`;
+    // A streamed layer's makers, and what they ask to be said with it.
+    const note = l.stream?.note || l.stream?.link
+      ? `<p class="key-note">${l.stream.note ? esc(l.stream.note) + ' ' : ''}${l.stream.link ? `<a href="${esc(l.stream.link)}" target="_blank" rel="noopener">${esc(l.source || l.stream.link)}</a>` : ''}</p>`
+      : '';
+    return `<div class="key-layer"><strong>${esc(l.name)}${shown !== null ? `, ${shown}` : ''}</strong>${key}${note}</div>`;
   };
   const open = `layers=${stack.map((x) => x.id).join(',')}` +
     (stack.some((x) => x.opacity !== undefined) ? `&opacity=${stack.filter((x) => x.opacity !== undefined).map((x) => `${x.id}:${x.opacity}`).join(',')}` : '') +
@@ -1004,8 +1020,18 @@ async function byteAt(src: string, [lng, lat]: LngLat) {
 }
 const roundNum = (v: number) => v.toLocaleString('en-CA', { maximumSignificantDigits: 3 });
 /** One layer's line: its class (or value) there, in the colour it's drawn in. */
+/** A streamed layer's lines at a point: each of its parts there, top first. */
+async function streamProbe(l: Layer, at: LngLat) {
+  const lids = (currentLayer ?? []).filter((g) => g.id === l.id).flatMap((g) => [g.lid, `${g.lid}-fill`]);
+  const parts = await partsHere(map, lids, { src: l.src, stream: l.stream! }, at);
+  // Pictures: only the service knows what's in them.
+  if (!parts) return '';
+  if (!parts.length) return `<li class="none"><i></i><span><b>Nothing mapped here</b><small>${esc(l.name)}</small></span></li>`;
+  return parts.map((p) => `<li><i style="--k:${p.colour}"></i><span><b>${esc(p.label)}</b><small>${esc(l.name)}</small></span></li>`).join('');
+}
 async function probeLine(x: { id: string; look?: string; year?: number }, at: LngLat) {
   const l = cfg.layers[x.id];
+  if (l?.stream) return streamProbe(l, at);
   // A satellite picture's bytes are its colours, not values: nothing to read.
   if (!l || l.outline || l.imagery) return '';
   const src = x.year !== undefined ? l.yearsSrc.replace('{year}', String(x.year)) : l.src;
@@ -1237,6 +1263,8 @@ const studyCounts = new Map<string, ReturnType<typeof countAll>>();
 async function drawChart(i: number) {
   const c = cfg.steps[i]?.chart, l = c && cfg.layers[c.id];
   const fig = document.querySelector<HTMLElement>(`${docked ? '.card-chart > .chart' : '.stack > .chart'}[data-chart="${cardOf(i)}"]`), body = fig?.querySelector<HTMLElement>('.chart-body');
+  // A streamed layer has no area sample to count (shared/lib/streams.ts): not yet charted.
+  if (c && l?.stream && body) return void (body.innerHTML = '<p class="chart-wait">A chart of this map is on its way.</p>');
   if (!c || !l?.sample || !fig || !body || (!docked && !chartsOn)) return;
   const ask = ++chartAsk;
   try {
@@ -2488,6 +2516,14 @@ document.addEventListener('click', (e) => {
 let shownKey = '';
 function showOnMap(v: View, key: string) {
   shownKey = key;
+  // A closer look on a panorama's card with no view of its own (the card's
+  // view is its photo): the map close in on its pin, or on where the photo
+  // was taken.
+  const card = cfg.steps[current], spot = card?.pano && cfg.panos?.[card.pano.id];
+  if (spot && !v.at) {
+    const [lng, lat] = (key.startsWith('look#') && lookAt) || [spot.lng, spot.lat];
+    v = { ...v, at: [lng, lat, 14], pitch: v.pitch || 55 };
+  }
   clearTimeout(yearTimer);
   afterShown = null;
   // A closer look with years (its own years:, or its card's that its map
@@ -2518,7 +2554,9 @@ function restoreCard() {
   if (current < 0 || !cfg.steps[current]) return;
   // Back from a closer look's own years: the card's, from the start.
   if (yearKey) startYears(current);
-  putOn(cardMap(current));
+  // A panorama's card: its map goes on once the photo covers it (pano.ts).
+  const s = cfg.steps[current];
+  putOn(s.pano && cfg.panos?.[s.pano.id] ? null : cardMap(current));
   if (yearsPlaying && yearStep === current && yearNow !== null) toYear(yearList.indexOf(yearNow));
   showKey(current);
   noMap(cfg.steps[current].kind !== 'act' && !cfg.steps[current].map, cfg.steps[current].coming);
@@ -2587,9 +2625,19 @@ addEventListener('keydown', (e: KeyboardEvent) => {
 const toured = () => helpSeen('story');
 const helpOpen = () => !!document.querySelector('.help-tour');
 let openTourIfNeeded = true;
-/** The card the tour stands on: the one after an opening, else this one. */
+/** The card the tour stands on: from an opening, the first Section after
+ *  it (the card, its key and all showing; never another part's opening),
+ *  else this one. */
 let tourCard = -1;
-const tourCardFor = (i: number) => (cfg.steps[i]?.kind === 'act' && i + 1 < cfg.steps.length ? i + 1 : i);
+/** Where the reader was, if the tour had to pass another part's opening to
+ *  find its Section: taken back there after, with no Start here (that card
+ *  isn't the one they were on). */
+let tourBack = -1;
+const tourCardFor = (i: number) => {
+  if (cfg.steps[i]?.kind !== 'act') return i;
+  const j = cfg.steps.findIndex((x, k) => k > i && x.kind === 'section');
+  return j < 0 ? i : j;
+};
 async function tourSetup() {
   closePop(false);
   endDetour();
@@ -2613,6 +2661,7 @@ async function tourSetup() {
 function startTour(at = current) {
   if (helpOpen()) return;
   tourCard = tourCardFor(at);
+  tourBack = cfg.steps.some((x, k) => k > at && k < tourCard && x.kind === 'act') ? at : -1;
   startHelp('story', undefined, tourSetup, startHere);
 }
 if (resumeHelp('story', tourSetup, startHere)) openTourIfNeeded = false;
@@ -2662,7 +2711,12 @@ function handNote(words: string, spot: () => { x: number; y: number } | null, wa
  *  overview.) */
 let toOverview = false;
 function startHere() {
+  // Taken past another part for the tour: back where the reader was.
+  const back = tourBack;
+  tourBack = -1;
+  if (back >= 0) goStep(back);
   if (toOverview) return void (toOverview = false);
+  if (back >= 0) return;
   const card = document.querySelector<HTMLElement>('.beat.now .card');
   const r = card?.getBoundingClientRect();
   if (!r?.width) return;
@@ -3003,7 +3057,12 @@ director.addEventListener('click', (e) => {
   if (what === 'turn+') ease({ bearing: map.getBearing() + 10 });
   if (what === 'north') ease({ bearing: 0 });
   if (what === 'unpin') ((dirPin = null), markDirector());
-  if (what === 'reset' && current >= 0 && cfg.steps[current]) flyTo(cfg.steps[current], false, () => false);
+  if (what === 'reset' && current >= 0 && cfg.steps[current]) {
+    // A panorama's card: its photo is its view, back into it.
+    const p = cfg.steps[current].pano, spot = p && cfg.panos?.[p.id];
+    if (spot) !pano.showing(spot) && fly(current);
+    else flyTo(cfg.steps[current], false, () => false);
+  }
   if (what === 'exit') direct(false);
 });
 // ---- In the director ---------------------------------------------------------------
@@ -3185,7 +3244,7 @@ function pickKey(id: string, ks: number[]) {
   keyPick = ks.length ? { id, ks: [...ks].sort((a, b) => a - b) } : null;
   const l = cfg.layers[id];
   for (const g of currentLayer ?? [])
-    if (g.id === id && !l?.outline) (map.getSource(g.lid) as maplibregl.RasterTileSource | undefined)?.setTiles([`${layerUrl(l, g.look, g.year, keyPick?.ks)}/{z}/{x}/{y}`]);
+    if (g.id === id && !l?.outline && !l?.stream) (map.getSource(g.lid) as maplibregl.RasterTileSource | undefined)?.setTiles([`${layerUrl(l, g.look, g.year, keyPick?.ks)}/{z}/{x}/{y}`]);
 }
 /** The map moved from the presenter's notes: zoomed, turned or tilted from
  *  where it is (its slow turn stopped, so it stays put), or flown back to
@@ -3274,6 +3333,8 @@ if (!inDirector)
       closeGuide();
       // Skipped quietly: no Start here drawn over the slides after it.
       const skip = document.querySelector<HTMLElement>('.help-tour .help-skip');
+      // Nor taken back to another card from under the slides.
+      tourBack = -1;
       if (skip) (toOverview = true), skip.click();
     },
     busy: () => directing || !overlay.hidden,

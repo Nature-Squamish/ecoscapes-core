@@ -1,5 +1,5 @@
-# In short: `npm run layer -- sync`. Reads a portal's data folder (a GeoTIFF
-# and a .qlr for each layer, in part/theme/sub-theme folders:
+# In short: `npm run layer -- sync`. Reads a portal's data folder (a GeoTIFF,
+# or a .stream.json, and a .qlr for each layer, in part/theme/sub-theme folders:
 # docs/LAYER-SPEC.md), builds and uploads what's new or changed, and writes
 # <portal>/layers.index.json: every layer as the pages read it, and the map's
 # headings. The index is written here only, never by hand.
@@ -16,6 +16,7 @@ What sync does with each layer:
   unchanged                    nothing
   no counting copy yet         its counting copy made, its map files left as they are
   gone from the folder         left out of the index (its files stay in the bucket)
+  streamed (<id>.stream.json)  read into the index; nothing built or uploaded
   not to the spec              listed, and left out until it is
 """
 import json
@@ -33,6 +34,7 @@ import qlr as Q
 FOLDER = re.compile(r"^(\d+(?:\.\d+)*)\.?\s+(.+)$")
 SERIES = re.compile(r"^(.+)_(\d{4})$")
 GOOD_ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+STREAM = ".stream.json"
 
 
 def slug(num, name):
@@ -54,15 +56,29 @@ def scan(data):
         rel = os.path.relpath(dirpath, data)
         parts = [] if rel == "." else rel.split(os.sep)
         tifs = sorted(f for f in files if f.lower().endswith((".tif", ".tiff")) and not f.startswith("."))
-        if not tifs:
+        streams = sorted(f for f in files if f.endswith(STREAM) and not f.startswith("."))
+        if not tifs and not streams:
             continue
         folders = [FOLDER.match(p) for p in parts]
         if len(parts) < 3 or not all(folders):
-            for f in tifs:
+            for f in tifs + streams:
                 problems.append((os.path.join(rel, f), "not in a numbered part / theme / sub-theme folder (1 Part/1.1 Theme/1.1.1 Sub-theme)"))
             continue
         # Drive for desktop shows two folders of one name as "Name (1)": not part of the name.
         nums = [(m.group(1), re.sub(r"\s+\(\d+\)$", "", m.group(2).strip())) for m in folders[:3]]
+        # A streamed layer: drawn from its makers' service, nothing of it built
+        # or stored ("A streamed layer" in docs/LAYER-SPEC.md).
+        for f in streams:
+            lid, path = f[: -len(STREAM)], os.path.join(rel, f)
+            if not GOOD_ID.match(lid):
+                problems.append((path, f"its name '{lid}' isn't lower case words joined by hyphens"))
+                continue
+            if lid in layers:
+                problems.append((path, f"'{lid}' is also in {layers[lid]['dir']}: a name can be used once"))
+                continue
+            style = os.path.join(rel, lid + ".qlr")
+            layers[lid] = {"id": lid, "dir": rel, "folders": nums, "tifs": {}, "stream": path,
+                           "style": style if os.path.exists(os.path.join(data, style)) else None}
         for f in tifs:
             stem = re.sub(r"\.tiff?$", "", f, flags=re.I)
             m = SERIES.match(stem)
@@ -71,6 +87,9 @@ def scan(data):
             if not GOOD_ID.match(lid):
                 problems.append((path, f"its name '{lid}' isn't lower case words joined by hyphens"))
             L = layers.get(lid)
+            if L and L.get("stream"):
+                problems.append((path, f"'{lid}' is streamed ({lid}{STREAM}), so its GeoTIFF isn't used: move it to an archive folder"))
+                continue
             if L and L["dir"] != rel:
                 problems.append((path, f"'{lid}' is also in {L['dir']}: a name can be used once"))
                 continue
@@ -83,6 +102,8 @@ def scan(data):
                 continue
             L["tifs"][year] = path
     for lid, L in list(layers.items()):
+        if L.get("stream"):
+            continue
         if None in L["tifs"] and len(L["tifs"]) > 1:
             problems.append((L["dir"], f"'{lid}' is there both with and without years: years only, or one file"))
             del layers[lid]
@@ -145,6 +166,118 @@ def entry(L, style, data, ontology=False):
         e["series"] = {"name": name, "about": f"{name}, {{year}}.", "years": [years[0], years[-1]], "at": years,
                        "build": {"source": os.path.join(L["dir"], L["id"] + "_{year}" + os.path.splitext(L["tifs"][years[0]])[1])}}
     return e
+
+
+FORMATS = ("geojson", "wms", "xyz", "mvt")
+GEOMETRY = ("polygon", "line", "point")
+
+
+def sld(layer, field, geometry, parts):
+    """A WMS style (SLD 1.0) in the layer's own colours: one rule a part,
+    on its field. Sent with each map request (SLD_BODY), so the service
+    draws it as our .qlr does."""
+    esc = lambda t: Q.html.escape(str(t))
+    sym = {"polygon": '<PolygonSymbolizer><Fill><CssParameter name="fill">{c}</CssParameter></Fill>'
+                      '<Stroke><CssParameter name="stroke">{c}</CssParameter><CssParameter name="stroke-width">0.6</CssParameter></Stroke></PolygonSymbolizer>',
+           "line": '<LineSymbolizer><Stroke><CssParameter name="stroke">{c}</CssParameter><CssParameter name="stroke-width">1.5</CssParameter></Stroke></LineSymbolizer>',
+           "point": '<PointSymbolizer><Graphic><Mark><WellKnownName>circle</WellKnownName><Fill><CssParameter name="fill">{c}</CssParameter></Fill></Mark>'
+                    '<Size>7</Size></Graphic></PointSymbolizer>'}[geometry]
+    rules = "".join(f"<Rule><ogc:Filter><ogc:PropertyIsEqualTo><ogc:PropertyName>{esc(field)}</ogc:PropertyName>"
+                    f"<ogc:Literal>{esc(x['id'])}</ogc:Literal></ogc:PropertyIsEqualTo></ogc:Filter>{sym.format(c=x['colour'])}</Rule>" for x in parts)
+    return ('<StyledLayerDescriptor version="1.0.0" xmlns="http://www.opengis.net/sld" xmlns:ogc="http://www.opengis.net/ogc">'
+            f"<NamedLayer><Name>{esc(layer)}</Name><UserStyle><FeatureTypeStyle>{rules}</FeatureTypeStyle></UserStyle></NamedLayer></StyledLayerDescriptor>")
+
+
+def stream_entry(L, style, cfg, ontology=False):
+    """A streamed layer's entry: its words from its style, and from its
+    .stream.json how to fetch it (docs/LAYER-SPEC.md, "A streamed layer"):
+    `format` geojson (shapes, one answer), wms (a map service's pictures),
+    xyz (picture tiles) or mvt (vector tiles). Its parts are its kinds, each
+    a colour and a label, bottom first: from the JSON, else its style's
+    categories. The key is never in it: `key` names the setting that holds
+    it, which only the site's worker and the dev server read. Returns
+    (entry, [problems])."""
+    (_, _), (tn, tname), (sn, sname) = L["folders"]
+    p = []
+    fmt = str(cfg.get("format") or "geojson")
+    url, field, layer = str(cfg.get("url") or ""), str(cfg.get("field") or ""), str(cfg.get("layer") or "")
+    geometry = str(cfg.get("geometry") or "polygon")
+    if fmt not in FORMATS:
+        p.append(f"its format '{fmt}' isn't one of {', '.join(FORMATS)}")
+    if not url.startswith("https://"):
+        p.append("its url isn't an https:// address")
+    if fmt in ("xyz", "mvt") and not all(t in url for t in ("{z}", "{x}", "{y}")) and "{bbox-epsg-3857}" not in url:
+        p.append("its url has no {z}, {x} and {y} (or {bbox-epsg-3857}), where each tile's place goes")
+    if fmt in ("wms", "mvt") and not layer:
+        p.append(f"no layer: the {'service' if fmt == 'wms' else 'tiles'}' layer to draw")
+    if fmt in ("geojson", "mvt") and not field:
+        p.append("no field: the property in each shape that names its part")
+    if geometry not in GEOMETRY:
+        p.append(f"its geometry '{geometry}' isn't one of {', '.join(GEOMETRY)}")
+    ws = str(cfg.get("style") or "")
+    if fmt == "wms" and ws == "sld" and not field:
+        p.append("style: sld colours it by a field: name it in \"field\"")
+    # The key itself in the file would be in the repo and the site: refused.
+    if cfg.get("key"):
+        if not re.fullmatch(r"[A-Z][A-Z0-9_]*", str(cfg["key"])):
+            p.append(f"its key '{cfg['key']}' isn't the name of a setting (NATIVE_LAND_KEY), which holds the key itself")
+        if "{key}" not in url:
+            p.append("it has a key, but its url has no {key} for it")
+    for k, v in re.findall(r"[?&]([^=&]+)=([^&]*)", url):
+        if re.fullmatch(r"(api[_-]?)?key|apikey|(access[_-]?)?token|(client[_-]?)?secret|auth|password", k, re.I) and v != "{key}":
+            p.append(f"its url has a {k} written in: put {{key}} there, and the key's setting in \"key\"")
+    style = style or {}
+    if style and fmt in ("geojson", "mvt") and style.get("draw") != "parts":
+        p.append("its style isn't Categorized on a field (save the vector layer's style as its .qlr)")
+    num = lambda v: (str(int(v)) if float(v).is_integer() else f"{v:g}") if isinstance(v, float) else str(v)
+    items = [(num(v), c, l) for v, c, l in style.get("items", []) if c]
+    colours = {v: (c, l) for v, c, l in items}
+    # Its parts: the JSON's, in its order; else its style's.
+    asked = cfg.get("parts") or [{"id": v} for v, _, _ in items]
+    parts = []
+    for x in asked:
+        x = {"id": x} if isinstance(x, (str, int, float)) else x
+        pid = num(x.get("id")) if isinstance(x.get("id"), float) else str(x.get("id") if x.get("id") is not None else "").strip()
+        if not pid:
+            p.append("a part with no id")
+            continue
+        if "{parts}" in url and not re.fullmatch(r"[A-Za-z0-9%._~-]+", pid):
+            p.append(f"part '{pid}' isn't written as an address writes it: as the service's own field has it (Native Land's %c9%99 for ə)")
+            continue
+        c, l = colours.get(pid, (None, None))
+        colour, label = Q.hexcolour(x.get("colour")) or c, x.get("label") or (l if l and not Q.is_number(l) else None) or pid
+        if not colour:
+            p.append(f"part '{pid}' has no colour (its category in the style, or \"colour\")")
+            continue
+        parts.append({"id": pid, "label": label, "colour": colour})
+    if not parts:
+        p.append("no parts: its kinds, each a colour and a label for the key (the style's categories, or \"parts\")")
+    name = style.get("name") or cfg.get("title") or L["id"].replace("-", " ").capitalize()
+    e = {"id": L["id"], "name": name, "kind": "categories", "credit": style.get("credit") or cfg.get("credit", "")}
+    if (style.get("keywords") or {}).get("concept"):
+        e["concept"] = style["keywords"]["concept"]
+    elif ontology:
+        e["concept"] = sn
+    zoom = cfg.get("zoom")
+    e["stream"] = {"format": fmt, "url": url, **({"key": cfg["key"]} if cfg.get("key") else {}),
+                   **({"field": field} if field else {}), **({"layer": layer} if layer else {}),
+                   **({"name": cfg["name"]} if cfg.get("name") else {}),
+                   **({"geometry": geometry} if fmt in ("geojson", "mvt") else {}),
+                   **({"style": ws} if fmt == "wms" and ws and ws != "sld" else {}),
+                   **({"sld": sld(layer, field, geometry, parts)} if fmt == "wms" and ws == "sld" and parts else {}),
+                   **({"filter": str(cfg["filter"])} if fmt == "wms" and cfg.get("filter") else {}),
+                   **({"zoom": [int(zoom[0]), int(zoom[1])]} if isinstance(zoom, list) and len(zoom) == 2 else {}),
+                   **({"tileSize": int(cfg["tileSize"])} if cfg.get("tileSize") else {}),
+                   **({"cache": int(cfg["cache"])} if cfg.get("cache") else {}),
+                   **({"proxy": True} if cfg.get("proxy") else {}),
+                   "parts": parts, **{k: cfg[k] for k in ("link", "note") if cfg.get(k)}}
+    if len(e["stream"].get("sld", "")) > 6000:
+        p.append(f"its colours make a WMS style too long to send ({len(e['stream']['sld'])} characters): fewer parts, or the service's own style")
+    e["map"] = {"theme": slug(tn, tname), "subtheme": slug(sn, sname), "about": style.get("about") or cfg.get("about", ""),
+                "opacity": style.get("opacity", 1.0)}
+    # Its key: top of the drawing first, as the map's keys list categories.
+    e["legend"] = [{"colour": x["colour"], "label": x["label"]} for x in reversed(parts)]
+    return e, p
 
 
 def look(e, style):
@@ -229,6 +362,38 @@ def send(L, go, hosted, save, sums=None):
     return failed
 
 
+def streamed(L, F, data, ontology, prev, problems, warnings):
+    """A streamed layer read from its .stream.json and style, as run's
+    (entry, style, before, state); None, and its problems said, if it can't be."""
+    raw = (Path(data) / F["stream"]).read_text(encoding="utf-8")
+    try:
+        cfg = json.loads(raw)
+    except ValueError as err:
+        problems.append((F["stream"], f"can't be read: {err}"))
+        return None
+    style, sraw = None, ""
+    if F["style"]:
+        sraw = (Path(data) / F["style"]).read_text(encoding="utf-8", errors="replace")
+        try:
+            style = Q.read(sraw)
+        except Exception as err:
+            problems.append((F["style"], f"can't be read: {err}"))
+            return None
+    e, bad = stream_entry(F, style, cfg, ontology)
+    # A key's own value written into the file (from the setting it names, if
+    # set here): never let it reach the index.
+    secret = os.environ.get(cfg.get("key") or "", "")
+    if secret and secret in raw + sraw:
+        bad.append("the key itself is written in it: take it out (the url has {key}, and \"key\" names its setting)")
+    if bad:
+        problems += [(F["stream"], x) for x in bad]
+        return None
+    warnings += [(F["style"] or F["stream"], x) for x in (style or {}).get("problems", []) if x.startswith("no ")]
+    e["stream"]["style"] = L.hashlib.sha256((raw + sraw).encode()).hexdigest()[:16]
+    state = "new" if prev is None else "same" if (prev.get("stream") or {}).get("style") == e["stream"]["style"] else "style changed"
+    return e, style, prev, state
+
+
 def run(L, a):
     """The data folder to the map: L is the layer tool (shared/tools/layer.py)."""
     data = L.DATA
@@ -248,6 +413,12 @@ def run(L, a):
     rows, out, warnings = [], [], []
     for lid in sorted(found, key=lambda i: ([int(x) for x in found[i]["folders"][2][0].split(".")], i)):
         F = found[lid]
+        if F.get("stream"):
+            got = streamed(L, F, data, ontology, before.get(lid), problems, warnings)
+            if got:
+                rows.append([lid, F["folders"][2][0] + " " + F["folders"][2][1], "", "streamed", got[3], ""])
+                out.append(got)
+            continue
         style = None
         if F["style"]:
             raw = (Path(data) / F["style"]).read_text(encoding="utf-8", errors="replace")
@@ -257,6 +428,9 @@ def run(L, a):
                 problems.append((F["style"], f"can't be read: {err}"))
                 continue
             style["hash"] = L.hashlib.sha256(raw.encode()).hexdigest()[:16]
+        if style and style.get("vector"):
+            problems.append((F["style"], "it styles a vector layer, not a GeoTIFF (a streamed layer has its .stream.json beside it)"))
+            continue
         e = entry(F, style, data, ontology)
         if e["kind"] is None:
             problems.append((F["dir"] + "/" + lid, "no style (" + lid + ".qlr beside it)"))
@@ -300,7 +474,7 @@ def run(L, a):
             L.say(f"  !     {where}: {what}")
     if gone:
         L.say(f"\n  Gone from the folder: {', '.join(gone)} (taken off the map; their files stay in the bucket)")
-    build = [x for x in out if x[3] in TO_BUILD]
+    build = [x for x in out if x[3] in TO_BUILD and not x[0].get("stream")]
     restyle = [x for x in out if x[3] == "style changed"]
     L.say(f"\n  {len(out)} layers: {len(build)} to build, {len(restyle)} with a new style, {len(out) - len(build) - len(restyle)} unchanged.")
     if a.dry_run:
@@ -326,12 +500,16 @@ def run(L, a):
                     pass
 
     # No counting grid yet: the one most of the GeoTIFFs share.
-    if L.COUNT_GRID is None and any(e["kind"] != "imagery" for e, *_ in out):
+    hosted_kinds = [e for e, *_ in out if e["kind"] != "imagery" and not e.get("stream")]
+    if L.COUNT_GRID is None and hosted_kinds:
         with L.working("Choosing the counting grid"):
-            L.COUNT_GRID = L.choose_count_grid([str(Path(data) / e["build"]["source"]) for e, *_ in out if e["kind"] != "imagery"])
+            L.COUNT_GRID = L.choose_count_grid([str(Path(data) / e["build"]["source"]) for e in hosted_kinds])
 
     done = []
     for e, style, prev, state in out:
+        if e.get("stream"):
+            done.append(e)  # nothing to build: drawn from the service
+            continue
         if state in TO_BUILD:
             with L.working(f"Fetching {e['id']}'s GeoTIFF{'s' if e.get('series') else ''}"):
                 fetched(e)
@@ -360,8 +538,8 @@ def run(L, a):
             e["colours"] = prev.get("colours")
         done.append(e)
 
-    files = [f for e, *_ in out for f in L.layer_files(e)]
-    made = {f: h for e, *_ in out for f, h in built_files(L, e).items()}
+    files = [f for e, *_ in out if not e.get("stream") for f in L.layer_files(e)]
+    made = {f: h for e, *_ in out if not e.get("stream") for f, h in built_files(L, e).items()}
     go = [f for f in files if hosted.get(L.host_key(f)) != made[f]] if not a.no_upload else []
     if go:
         L.heading(f"Uploading {len(go)} file{'s' if len(go) != 1 else ''}", f"   to the bucket {L.BUCKET}, {L.TILES_AT['folder']}")

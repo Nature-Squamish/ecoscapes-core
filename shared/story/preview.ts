@@ -6,13 +6,17 @@
 import { areaOf, mapProblems, storyConfig, viewOf, type ShownView } from './views';
 import { esc, paras, parseStory, slug, type Problem, type Step } from './parse';
 import { renderBeats, renderRail, storyModel } from './render';
+import { showKept } from './local-media';
 
 /** The story being written, as the director keeps it in this browser. */
 export const DRAFT_KEY = 'ecoscapes-director-draft';
 /** A story opened in the Story Viewer (/director/viewer/), kept apart from the
  *  one being written; the preview draws it with ?story=viewer. */
 export const VIEWER_KEY = 'ecoscapes-viewer-story';
-export type Draft = { name: string; text: string; saved: number };
+/** `site`: its EcoSite's opening page, as the Director keeps it (director/site.ts). */
+export type Draft = { name: string; text: string; saved: number; site?: import('../../director/site').Site };
+/** Whose kept photos the preview shows: the Story Viewer's (?story=viewer) or the Director's. */
+const keptScope = () => (typeof location !== 'undefined' && new URLSearchParams(location.search).get('story') === 'viewer' ? 'viewer' : 'draft');
 export function readDraft(): Draft | null {
   try {
     const key = typeof location !== 'undefined' && new URLSearchParams(location.search).get('story') === 'viewer' ? VIEWER_KEY : DRAFT_KEY;
@@ -64,8 +68,8 @@ export function storyShape(text: string) {
 }
 export const tellDirector = (m: FromPreview) => parent !== window && parent.postMessage(m, location.origin);
 
-function tellProblems(steps: Step[], problems: Problem[], conf: ReturnType<typeof storyConfig>, layers: Record<string, { sample?: unknown; years?: number[] }>, schemes: string[]) {
-  const countable = new Set(Object.entries(layers).filter(([, l]) => l.sample).map(([id]) => id));
+function tellProblems(steps: Step[], problems: Problem[], conf: ReturnType<typeof storyConfig>, layers: Record<string, { sample?: unknown; stream?: unknown; years?: number[] }>, schemes: string[]) {
+  const countable = new Set(Object.entries(layers).filter(([, l]) => l.sample || l.stream).map(([id]) => id));
   problems.push(...mapProblems(steps, conf.steps, new Set(Object.keys(layers)), schemes, countable, Object.fromEntries(Object.entries(layers).map(([id, l]) => [id, l.years ?? []]))));
   tellDirector({ type: 'problems', problems: problems.sort((a, b) => a.line - b.line) });
 }
@@ -121,6 +125,8 @@ export function wordsInPlace(cfg: { steps: object[]; looks: unknown; told: Recor
   cfg.looks = conf.looks;
   cfg.story = conf.story;
   tellProblems(steps, problems, conf, cfg.layers, schemes);
+  // Photos and videos added in the Director, kept in this browser, in place of the files to come.
+  void showKept(document, mediaOf(cfg, draft.name), keptScope());
 }
 
 /** The draft drawn into the page: its part titles and cards in place of the
@@ -150,6 +156,7 @@ export function applyDraft(story: HTMLElement, schemes: string[]) {
     return n ? n + 2 : 0;
   };
   beats.insertAdjacentHTML('afterbegin', renderBeats(m, Object.keys(arcs).length ? { arcStops, connections: true } : {}));
+  void showKept(beats, mediaOf(cfg, draft.name), keptScope());
   // Each card's words as drawn, so wordsInPlace changes only those that change.
   steps.forEach((s, i) => {
     const box = wordsBox(i, s);

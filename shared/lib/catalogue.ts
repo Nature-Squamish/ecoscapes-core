@@ -63,15 +63,16 @@ export function readCatalogue(file: string, items: CatalogueItem[], fallback: { 
 export function previewOf(slug: string, text: string, media: string): { image?: string; video?: string } {
   const photo = text.match(/!\[[^\]]*\]\(([^)\s]+\.(?:jpe?g|png|webp|avif))\)/i)?.[1];
   if (photo) return { image: /^(https?:)?\//.test(photo) ? photo : `${media}${photo}` };
-  const clips = `media/stories/${slug}/phone/clips.json`;
+  // Its EcoSite's phone clips, if it has one (<portal>/ecosite/<name>/phone/).
+  const clips = `ecosite/${slug}/phone/clips.json`;
   if (!portalHas(clips)) return {};
   try {
     const steps = Object.entries(JSON.parse(portalText(clips)).steps as Record<string, { kind: string; hold?: { sizes: Record<string, number> } }>);
     const [id, s] = steps.find(([, s]) => s.kind === 'section') ?? steps[0] ?? [];
     if (!id) return {};
-    const dir = `/media/stories/${slug}/phone/`;
+    const dir = `/media/sites/${slug}/phone/`;
     const hold = Object.keys(s?.hold?.sizes ?? {}).find((f) => f.endsWith('.720.mp4'));
-    return { ...(portalHas(`media/stories/${slug}/phone/${id}.poster.jpg`) ? { image: `${dir}${id}.poster.jpg` } : {}), ...(hold ? { video: `${dir}${hold}` } : {}) };
+    return { ...(portalHas(`ecosite/${slug}/phone/${id}.poster.jpg`) ? { image: `${dir}${id}.poster.jpg` } : {}), ...(hold ? { video: `${dir}${hold}` } : {}) };
   } catch {
     return {};
   }

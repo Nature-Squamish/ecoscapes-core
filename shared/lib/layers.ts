@@ -15,6 +15,9 @@ import { readCountGrid, readLayers } from '../layers-file.mjs';
 import type { CountGrid } from './area-count';
 import outlinesRaw from '@portal/outlines.json';
 import { sampleCheck } from './grey';
+import type { StreamFormat, StreamInfo, StreamPart } from './streams';
+import { throughSite, tileAddress } from '../tools/streams-handler.mjs';
+import { asset } from './paths';
 
 type Key = { colour: string; label: string }[];
 
@@ -35,7 +38,31 @@ export type LayerEntry = {
   role?: 'life' | 'pressures' | 'protection';
   /** Where its values come from, for the layer build: its GeoTIFF, a path in
    *  the data folder, and how to read it (shared/tools/layer.py). */
-  build: { source: string; lo?: number; hi?: number; mode?: boolean; scale?: number };
+  build?: { source: string; lo?: number; hi?: number; mode?: boolean; scale?: number };
+  /** A streamed layer's: drawn from its makers' service each time
+   *  (docs/LAYER-SPEC.md, "A streamed layer"), never built or stored. Its
+   *  format, the service's address ({key} where its key goes: only the
+   *  site's worker fills it in, shared/tools/streams-handler.mjs), and its
+   *  parts, its kinds, bottom first. */
+  stream?: {
+    format?: StreamFormat;
+    url: string;
+    key?: string;
+    field?: string;
+    name?: string;
+    layer?: string;
+    geometry?: 'polygon' | 'line' | 'point';
+    style?: string;
+    sld?: string;
+    filter?: string;
+    zoom?: [number, number];
+    tileSize?: number;
+    cache?: number;
+    proxy?: boolean;
+    parts: StreamPart[];
+    link?: string;
+    note?: string;
+  };
   /** What its values mean, where they are codes. */
   labels?: { value: number; label: string }[];
   /** Its makers' colours: [value, colour] stops, drawn in a straight line
@@ -114,6 +141,25 @@ export const countFile = (id: string) => `/tiles/values/${id}.count.pmtiles`;
  *  any layer has a counting copy. */
 export const COUNT_GRID = readCountGrid() as CountGrid | null;
 export const yearsFile = (id: string) => `/tiles/values/${id}/{year}.pmtiles`;
+/** A streamed layer's shapes, or its tiles, from the site itself (shared/streams.mjs). */
+export const streamFile = (id: string) => asset(`/streams/${id}`);
+/** How a page draws a streamed layer: a tiled one from its service, or
+ *  through the site where it needs the key (or `proxy`). */
+const streamInfo = (e: LayerEntry): StreamInfo => {
+  const s = e.stream!, format = s.format ?? 'geojson';
+  return {
+    format,
+    ...(format !== 'geojson' ? { tiles: throughSite({ ...s, format }) ? `${streamFile(e.id)}/{z}/{x}/{y}` : tileAddress({ ...s, format }) } : {}),
+    ...(s.layer && format === 'mvt' ? { layer: s.layer } : {}),
+    ...(s.field ? { field: s.field } : {}),
+    ...(s.geometry ? { geometry: s.geometry } : {}),
+    ...(s.zoom ? { zoom: s.zoom } : {}),
+    ...(s.tileSize ? { tileSize: s.tileSize } : {}),
+    parts: s.parts,
+    ...(s.link ? { link: s.link } : {}),
+    ...(s.note ? { note: s.note } : {}),
+  };
+};
 
 /** A layer's entry, which must have been built. */
 export function built(e: LayerEntry) {
@@ -163,14 +209,17 @@ export const sandboxLayers = () =>
     };
   });
 
-/** The map's layers, as it reads them: the last drawn on top. */
+/** The map's layers, as it reads them: the last drawn on top. A streamed
+ *  layer has `stream` and no file of values (no years, sample or counting
+ *  copy): each page draws it as its shapes (shared/lib/streams.ts). */
 export const mapLayers = () =>
   LAYERS.filter((e) => e.map).map((e) => {
-    const b = built(e);
+    const b = e.stream ? { lo: 0, hi: 1 } as NonNullable<LayerEntry['built']> : built(e);
+    const stream: StreamInfo | undefined = e.stream ? streamInfo(e) : undefined;
     return {
       id: e.id,
       name: e.name,
-      src: valuesFile(e.id),
+      src: stream ? streamFile(e.id) : valuesFile(e.id),
       source: e.credit ?? '',
       opacity: e.map!.opacity,
       resampling: 'nearest' as const,
@@ -193,6 +242,7 @@ export const mapLayers = () =>
       ...(b.sample ? { sample: { src: sampleFile(e.id), ...b.sample, ...(b.bytes ? { check: sampleCheck(b.bytes) } : {}) } } : {}),
       // Its counting copy, which the reports count from.
       ...(b.count ? { count: { src: countFile(e.id), ...b.count } } : {}),
+      ...(stream ? { stream } : {}),
     };
   });
 

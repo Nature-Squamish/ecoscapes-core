@@ -2,23 +2,57 @@
 
 How an EcoSite is made: the page behind the QR code on a post in the
 landscape, with its panorama, its short story and a way to add a photograph.
-It covers one markdown file, its media, and how the page works offline.
+It covers the site's folder, how the Story Director makes it, and how the page
+works offline.
 
 ## Adding a location
 
-One markdown file plus one media folder. No admin UI needed.
+An EcoSite is a tour made ready for phones. Every story is a tour
+(`<portal>/ecotour/<tour>.md`); a tour is also a site when it has a folder of
+the same name in `<portal>/ecosite/`:
 
 ```
-<portal>/ecosite/<slug>.md          # the content
-<portal>/media/<slug>/pano.jpg      # 4096x2048 equirectangular
-<portal>/media/<slug>/pano-card.jpg # 1200x600 crop for the index
-<portal>/ecosite/stories/<story>.md # the story the post tells (its `story:` line)
-<portal>/media/stories/<story>/phone/ # that story filmed for phones (npm run render:story -- <story>)
+<portal>/ecotour/<tour>.md            # the story, a tour like any other
+<portal>/ecosite/<tour>/site.md       # the opening page: where it is, its words, how the photo opens, its markers
+<portal>/ecosite/<tour>/pano.jpg      # 4096x2048 equirectangular
+<portal>/ecosite/<tour>/pano-card.jpg # 1200x600 crop for the index
+<portal>/ecosite/<tour>/hero.jpg      # the still behind the opening words (made from site.md, below)
+<portal>/ecosite/<tour>/phone/        # the tour's cards filmed for phones
 ```
 
-The page is then at `/ecosite/<slug>/`, which is what the QR code encodes. The schema
+The folder is served at `/media/sites/<tour>/`, so `site.md` names its files
+that way (`/media/sites/<tour>/pano.jpg`). A folder with no `site.md` is left
+out, and a site whose tour is missing stops `npm run check:data`.
+
+The page is then at `/ecosite/<tour>/`, which is what the QR code encodes. The schema
 in `src/content.config.ts` is the contract; the build fails loudly if a file
 does not match it.
+
+### In the Story Director
+
+Open the tour and switch on **EcoSite**, under its name. An **Opening page**
+row appears above the cards. Pick it to set the site up:
+
+- **360° photo.** Add the stitched photo from the drone. It's made 4096 x 2048
+  and 1200 x 600 in the browser, and its GPS says where the drone was.
+- **Where it is.** The photo's GPS, a click on the map, or the same spot as
+  another site.
+- **Words.** Title, place line, opening words, the photo's caption and the
+  day it went up.
+- **Opening view, north and markers.** The photo shows over the story. Turn
+  it and use the buttons under it: **This way is north** (do this first),
+  **Open facing this way** (which frames the hero still too) and **Add a
+  marker here**. Name each marker in the panel.
+
+These are kept with the draft. A tour whose site the portal has already opens
+with that site's settings, and anything the Director doesn't set (the photo
+wall, the Raven's page, the photo prompt) is kept as it was.
+
+**Export to Mobile** then films the cards and downloads `<tour>-site.zip`,
+holding the whole `<tour>/` folder to put in `<portal>/ecosite/`. Without the
+photo, the spot and the words it refuses and says which are missing. In
+`npm run dev`, **Save to portal** writes the site's `site.md` and photos
+straight into the folder too (not the clips).
 
 The page opens on the panorama with the post's words over it and two ways in:
 **EcoSite Story** puts the words away to look round the view, then on through
@@ -31,8 +65,10 @@ Source 360s come off the stitcher around 7500x3750 and 4-7 MB, which is far too
 heavy for a trailhead. This resizes and strips them:
 
 ```bash
-ecosite/tools/prepare-pano.sh path/to/source_pano.jpg <slug>
+ecosite/tools/prepare-pano.sh path/to/source_pano.jpg <tour>
 ```
+
+(The Story Director does the same in the browser.)
 
 4096x2048 is the practical ceiling for a phone sphere and stays inside the max
 texture size of older GPUs. Expect roughly 1.2 MB out.
@@ -44,7 +80,7 @@ the centre of the view marking the point it describes. It is on in dev, and on a
 built site with `?aim`:
 
 ```
-/ecosite/<slug>/?aim
+/ecosite/<tour>/?aim
 ```
 
 ```
@@ -114,7 +150,7 @@ are the source of truth and the JPEG is a derived artefact:
 
 ```yaml
 hero:
-  src: /media/<slug>/hero.jpg
+  src: /media/sites/<tour>/hero.jpg
   yaw: 155
   pitch: 2.5
   vfov: 95
@@ -129,38 +165,30 @@ framing, the output size, or the source panorama's mtime and size. That stamp
 lives in `.astro/hero/`, never beside the JPEG, because `public/` is copied
 verbatim into the build. A normal reload therefore costs a stat and a hash.
 
-`npm run hero` forces the whole set, `npm run hero -- <slug>` one of them.
+`npm run hero` forces the whole set, `npm run hero -- <tour>` one of them.
 
 It is Node throughout (sharp + js-yaml), so CI needs no Python. About 0.4s for a
 4096x2048 sphere into 1080x1920.
 
-### The post's story
+### The site's story
 
-Between the panorama and the photograph a post tells a short story about its
-place: a file in `<portal>/ecosite/stories/`, named on the post's `story:` line, written
-as any story is (the Story Director, `/director/`, lists them under
-Stories, Portal stories, marked Site). Its cards are filmed
-for phones, so a post plays video rather than a live map:
+Between the panorama and the photograph a site tells its tour as cards. They
+are filmed for phones, so a site plays video rather than a live map. Export
+to Mobile (above) does it in the browser: the preview opened at a phone's size
+with its clock stopped (`?render&clock`). Given the last `clips.json`, it
+films only the cards that changed and carries the rest over. Where the browser
+can't make HEVC it makes the H.264 clips only, and the phone pages play those
+(`clips.json`'s sizes say which files there are). Or, with a terminal:
 
 ```
 npm run dev                              # in one terminal
-npm run render:story -- <story>          # in another: films each card
+npm run render:story -- <tour>           # in another: films each card
 ```
 
-The clips land in `<portal>/media/stories/<story>/phone/`. Film it again after
-changing a card's map or view; cards that haven't changed are left alone.
-
-Or, with no terminal: open the story in the Story Director and press **Export
-to Mobile**. It films the same way in the browser (the preview opened at a
-phone's size with its clock stopped, `?render&clock`) and downloads
-`<story>-phone.zip`, holding `<story>/phone/` to put in `<portal>/media/stories/`.
-Given the last `clips.json`, it films only the cards that changed and carries
-the rest over, using the same keys as the script. Where the browser can't make
-HEVC it makes the H.264 clips only, and the phone pages play those
-(`clips.json`'s sizes say which files there are). A
-post's story isn't one of the site's stories: it has no page at `/ecotour/`
-and isn't on that list. It plays over the live map only at
-`/ecosite/story/<story>/`, the page it's filmed from.
+The clips land in `<portal>/ecosite/<tour>/phone/`. Film it again after
+changing a card's map or view; cards that haven't changed are left alone. The
+tour plays over the live map at `/ecotour/<tour>/`, the page it's filmed from.
+Set `listed: no` in the tour to keep it off the list of tours.
 
 ## The three views
 

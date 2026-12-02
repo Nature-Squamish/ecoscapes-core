@@ -4,8 +4,9 @@
 // frame at a phone's size with its clock stopped (?render&clock,
 // shared/lib/held-clock.js), each card in turn flown to and held, a frame at
 // a time with every tile in, the map drawn straight into the videos
-// (mediabunny), and the lot zipped (fflate) as <story>/phone/, ready for
-// <portal>/media/stories/. Same files, same clips.json and the same keys as
+// (mediabunny), and the lot zipped (fflate) as <story>/phone/, with the
+// EcoSite's own files beside it (site.md, its 360° photo: ./site), ready for
+// <portal>/ecosite/ (Home's: <portal>/media/stories/). Same files, same clips.json and the same keys as
 // the script, so either can carry on from the other.
 export const FPS = 30;
 /** The page at half size, drawn at twice the pixels: a phone's layout (the
@@ -51,6 +52,8 @@ export type FilmOpts = {
   only?: number[];
   progress(p: Progress): void;
   cancelled(): boolean;
+  /** The EcoSite's own files (site.md, pano.jpg, pano-card.jpg), put in <story>/ beside phone/. */
+  site?: { name: string; data: Uint8Array }[];
 };
 export type Film = { zip: Blob; file: string; made: number; kept: number; hevc: boolean; bytes: number };
 
@@ -103,8 +106,8 @@ export async function film(o: FilmOpts): Promise<Film> {
     if (final) ((zipDone = true), zipped());
   });
   /** A file into the zip. Videos are packed already: stored, not squeezed again. */
-  const put = (name: string, data: Uint8Array) => {
-    const f = name.endsWith('.json') ? new ZipDeflate(dir + name, { level: 6 }) : new ZipPassThrough(dir + name);
+  const put = (name: string, data: Uint8Array, at = dir) => {
+    const f = /\.(json|md)$/.test(name) ? new ZipDeflate(at + name, { level: 6 }) : new ZipPassThrough(at + name);
     zip.add(f);
     f.push(data, true);
     if (zipFailed) throw zipFailed;
@@ -229,8 +232,10 @@ export async function film(o: FilmOpts): Promise<Film> {
       return yearsSeen;
     };
 
-    /** Held on a step: its years once round, back to the first, so it loops; else its slow turn; else nothing. */
+    /** Held on a step: its years once round, back to the first, so it loops; else its slow turn; else nothing.
+     *  Not on a 360° photo's card: the phone shows the photo itself once landed (StoryCard.astro). */
     const hold = async (step: Step, rec: Clip) => {
+      if (step.pano) return null;
       let s = r.state();
       const years: Years = [];
       if (s.years.length > 1) {
@@ -307,10 +312,11 @@ export async function film(o: FilmOpts): Promise<Film> {
     }
     // clips.json last, as the script writes it.
     put('clips.json', new TextEncoder().encode(JSON.stringify(manifest, null, 2) + '\n'));
+    for (const f of o.site ?? []) put(f.name, f.data, `${o.story}/`);
     zip.end();
     await finished;
     if (zipFailed) throw zipFailed;
-    return { zip: new Blob(parts, { type: 'application/zip' }), file: `${o.story}-phone.zip`, made, kept, hevc, bytes };
+    return { zip: new Blob(parts, { type: 'application/zip' }), file: `${o.story}-${o.site ? 'site' : 'phone'}.zip`, made, kept, hevc, bytes };
   } finally {
     // Stopped part-way (cancelled, or a card that failed): the zip let go.
     if (!zipDone) zip.terminate();

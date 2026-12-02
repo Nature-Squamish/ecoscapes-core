@@ -3,6 +3,7 @@
 import * as maplibregl from 'maplibre-gl';
 import type { Map as MlMap, StyleSpecification } from 'maplibre-gl';
 import { addRelief } from '../../shared/lib/terrain';
+import { setStrength } from '../../shared/lib/streams';
 
 export type LensLayer = {
   id: string;
@@ -12,6 +13,8 @@ export type LensLayer = {
   resampling: 'nearest' | 'linear';
   kind: 'classes' | 'categories' | 'continuous' | 'imagery';
   legend: { colour: string; label: string }[];
+  /** A streamed layer, which the lens doesn't show. */
+  stream?: unknown;
 };
 
 /** How far the rim turns for one layer. */
@@ -42,15 +45,14 @@ export function whenDrawn(map: MlMap, done: () => void) {
   map.triggerRepaint();
 }
 
-/** A raster's opacity set at once, with no fade: for a layer not yet shown. */
+/** A layer's opacity set at once, with no fade: for a layer not yet shown.
+ *  A raster's, or a streamed layer's fill (shared/lib/streams.ts). */
 export function snapOpacity(map: MlMap, id: string, opacity: number) {
-  map.setPaintProperty(id, 'raster-opacity-transition', { duration: 0, delay: 0 });
-  map.setPaintProperty(id, 'raster-opacity', opacity);
+  setStrength(map, id, opacity, 0);
 }
 /** ...and faded there. Call a frame or more after a snap. */
 export function fadeOpacity(map: MlMap, id: string, opacity: number) {
-  map.setPaintProperty(id, 'raster-opacity-transition', { duration: FADE, delay: 0 });
-  map.setPaintProperty(id, 'raster-opacity', opacity);
+  setStrength(map, id, opacity, FADE);
 }
 
 /** A lens over the map: a circle dragged about the screen that looks through
@@ -141,6 +143,7 @@ export function lens(
     const keep = new Set([wrap(index - 1), index, wrap(index + 1)].map((i) => list[i].id));
     if (shown) keep.add(shown);
     for (const l of layers) {
+      if (l.stream) continue;
       const there = !!m.getLayer(l.id);
       if (keep.has(l.id) && !there) {
         m.addSource(l.id, { type: 'raster', url: `pmtiles://${abs(l.src)}`, tileSize: 256 });

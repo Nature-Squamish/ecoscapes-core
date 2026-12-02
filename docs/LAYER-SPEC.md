@@ -47,7 +47,8 @@ folder, run sync, and the layer is on the map. Nothing else to write.
 ## The style (.qlr)
 
 Style the GeoTIFF in QGIS, then **Layer → Save as Layer Definition File…**,
-saved beside it with the same name.
+saved beside it with the same name. (A streamed layer's style is a vector
+one: "A streamed layer", below.)
 
 **Symbology** (Layer Properties → Symbology), one of:
 
@@ -72,11 +73,113 @@ what the map's key and reports show.
 | **Rights** (Access tab), or Attribution | the credit ("BC Data Catalogue") |
 | **Keywords** (optional), vocabulary `EcoScapes` | `kind: classes` for ordered classes; `concept: 3.1.2.3` where the portal uses an ontology |
 
+## A streamed layer
+
+Some layers can't be copied onto our map: their makers' terms let us show
+them, not store them (Native Land Digital's territories), or they're kept by
+a map service that's better read live (BC's WMS, GBIF's tiles). A streamed
+layer is drawn from its makers' service each time a page shows it, and
+nothing of it is built or uploaded. In place of the GeoTIFF, put two files in
+its sub-theme folder: `<id>.stream.json`, saying where to fetch it, and
+`<id>.qlr`, its words and colours.
+
+### The formats
+
+| `format` | What the service gives | Drawn as | Colours from |
+|---|---|---|---|
+| `geojson` (the default) | Shapes, in one answer (Native Land) | Shapes, each part filled and edged | The `.qlr` |
+| `wms` | A map service's pictures (BC's openmaps) | Pictures | The `.qlr` (`"style": "sld"`), or the service's own style |
+| `xyz` | Picture tiles, `{z}/{x}/{y}` (GBIF) | Pictures | The service (the `.qlr` gives the key) |
+| `mvt` | Vector tiles (GBIF, BC's WMS as vector tiles) | Shapes | The `.qlr` |
+
+Shapes (`geojson`, `mvt`) we colour ourselves: clicking a part in the map's
+key shows it alone, and "what's here" names it. Pictures (`wms`, `xyz`) the
+service draws: neither works for them.
+
+### The .stream.json
+
+```json
+{
+  "format": "geojson",
+  "url": "https://native-land.ca/api/index.php?maps=territories&name={parts}&key={key}",
+  "key": "NATIVE_LAND_KEY",
+  "field": "Slug",
+  "name": "Name",
+  "parts": [
+    { "id": "stolo-treaty-association" },
+    { "id": "skwxwu7mesh-uxwumixw", "label": "Squamish Nation", "colour": "#ff0000" }
+  ],
+  "link": "https://native-land.ca",
+  "note": "Not official or legal boundaries. Each Nation is the steward of its own territory."
+}
+```
+
+```json
+{
+  "format": "wms",
+  "url": "https://openmaps.gov.bc.ca/geo/pub/wms",
+  "layer": "pub:WHSE_FOREST_VEGETATION.BEC_BIOGEOCLIMATIC_POLY",
+  "field": "ZONE",
+  "style": "sld",
+  "cache": 86400
+}
+```
+
+| Key | For | What it is |
+|---|---|---|
+| `format` | all | `geojson`, `wms`, `xyz` or `mvt` (above) |
+| `url` | all | The service's address. `geojson`: the address that answers with the shapes, `{parts}` where the parts' ids go (joined by commas) if it asks for them by name. `wms`: the service itself (the map asks for its pictures). `xyz`, `mvt`: a tile's address, with `{z}`, `{x}` and `{y}`, or `{bbox-epsg-3857}` for a service asked for a square (BC's WMS gives vector tiles that way). `{key}` where a key goes |
+| `key` | any | The **name** of the setting that holds the key, never the key itself (sync refuses a file with a key written in). A stream with a key comes through the site's worker, which adds it |
+| `layer` | `wms`, `mvt` | The service's layer (`pub:WHSE_...` on BC's), or the layer inside the vector tiles |
+| `field` | `geojson`, `mvt`, `wms` with `sld` | The property that names each part (each kind) |
+| `name` | `geojson` | The property a reader is shown for a shape (optional) |
+| `geometry` | `geojson`, `mvt` | `polygon` (the default), `line` or `point` |
+| `style` | `wms` | `sld`: drawn in the `.qlr`'s colours, by `field` (the colours are sent with each request, so keep to a few dozen parts). A name: that style of the service's. Left out: its default style |
+| `filter` | `wms` | Only some of it: a CQL filter, as BC's GeoServer takes it (`ZONE IN ('CWH','MH')`) |
+| `zoom` | tiled | `[least, most]`: where the service draws. Below the least, the layer shows nothing (BC's vector tiles start at 12) |
+| `tileSize` | `wms`, `xyz` | 256 (the default) or 512 |
+| `parts` | all | Its kinds, **bottom first** (the last is drawn on top), each with an `id` (its value in `field`), and a `label` and `colour` where the style doesn't give them. Left out, the style's categories, in their order. `geojson` ids go into an address: write them as the service's field has them (Native Land writes `ə` as `%c9%99`) |
+| `cache` | any | Seconds browsers and Cloudflare may keep what comes back, **only where the service's terms allow it**. Left out, nothing is kept |
+| `proxy` | tiled | `true` to come through the site even without a key: for a service that won't answer another site's pages |
+| `link`, `note` | all | The makers' site, and what their terms ask to be said with the layer: shown in the map's key and credits |
+
+### The .qlr
+
+Load a sample of the service into QGIS (download its GeoJSON, or add the WMS
+or vector tiles as a layer), style it **Categorized** on the `field`, each
+part its colour and label, fill in its Metadata as for any layer (Title,
+Abstract, Rights, keywords), and save it as a Layer Definition File. Its
+colours and labels are matched to the parts by value; for pictures they make
+the map's key. Only the style is read: what it points to on disk doesn't
+matter, but don't load it from an address with the key in it.
+
+### Keys, and the worker's daily limit
+
+The key reaches only the site's worker and the dev server, never the pages.
+Add it to the Pages project as a secret of the name `key` gives
+([RUNNING-A-PORTAL.md](RUNNING-A-PORTAL.md), "Streamed layers"); in
+`npm run dev` it's read from your shell or a `~/.config/ecoscapes/*.env` file
+(`export NATIVE_LAND_KEY=...`).
+
+Everything that comes through the worker counts towards Cloudflare's free
+100,000 requests a day, with the map files. A `geojson` stream is one request
+each time a page shows it. A tiled stream with a key (or `proxy`) is one a
+tile, dozens a view: give it a `cache` if its terms allow, and watch the
+count. A tiled stream without a key goes straight from the browser to the
+service, and costs nothing.
+
+### What it can't do yet
+
+Charts and reports of a streamed layer aren't counted: a card's chart says
+it's on its way, and a report says "data coming". It can't be in the Data
+Sandbox, the lens doesn't show it, and it has no years.
+
 ## Checking
 
 `npm run layer -- sync --dry-run` lists every layer it finds, and anything not
 to this spec: a GeoTIFF without a style, a style it can't read, classes
-without labels, a name used twice, a missing Title, Abstract or Rights.
+without labels, a name used twice, a missing Title, Abstract or Rights, a
+stream without parts or with its key written in.
 `python3 shared/tools/qlr.py <folder>` checks the styles alone.
 
 ## An ontology (optional)

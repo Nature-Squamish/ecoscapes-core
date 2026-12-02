@@ -11,7 +11,7 @@ import { COLOUR_SETS, PALETTES } from '../../shared/lib/palettes';
 
 const drawable = [...mapLayers(), ...outlineLayers()];
 /** What the checks need of each layer: whether it has numbers to chart, and its years. */
-const layers = Object.fromEntries(drawable.map((l) => [l.id, { sample: 'sample' in l && !!l.sample, years: l.years ?? [] }]));
+const layers = Object.fromEntries(drawable.map((l) => [l.id, { sample: 'sample' in l && !!l.sample, ...('stream' in l && l.stream ? { stream: true } : {}), years: l.years ?? [] }]));
 const config = {
   layers,
   schemes: [...COLOUR_SETS, ...PALETTES].map((x) => x.id),
@@ -33,9 +33,9 @@ const config = {
         <p class="lede">Drop a story file to view or present. This is a great way to keep stories private or allow you to share stories you create with anyone.</p>
         <label class="zone" id="zone">
           <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="M7 9l5-5 5 5"/><path d="M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/></svg>
-          <b>Drop a .md story file here</b>
+          <b>Drop a story file (.md) or its zip here</b>
           <span>or <u>choose one</u> from your computer</span>
-          <input type="file" id="file" accept=".md,text/markdown,text/plain" />
+          <input type="file" id="file" accept=".md,.zip,text/markdown,text/plain,application/zip" />
         </label>
         <p class="small">Your file stays on your computer and nothing is uploaded. You can write stories in the <a href={config.director} target="_blank">Story Director</a>.</p>
       </section>

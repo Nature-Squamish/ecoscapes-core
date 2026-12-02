@@ -13,24 +13,52 @@ import { LAYERS, mapLayers, OUTLINES } from '../shared/lib/layers';
 import { COLOUR_SETS, PALETTES, rgb } from '../shared/lib/palettes';
 import themes from '@portal/themes.json';
 import { readOntology, STORY_FILE } from '../portal/lib/story';
-import { HAS_HOME, portalHas } from '../shared/lib/portal';
-import { listPostStories, listStories } from '../shared/story/files';
+import { HAS_HOME, portalHas, portalText } from '../shared/lib/portal';
+import { parse as parseYaml } from 'yaml';
+import { listStories } from '../shared/story/files';
+import { LANDMARKS, TOWNS } from '../shared/lib/towns';
+import type { Layer, Place } from './state';
+import { getCollection } from 'astro:content';
 
 const homeStory = HAS_HOME ? readFileSync(resolve(STORY_FILE), 'utf8') : '';
 const drawable = new Set(mapLayers().map((l) => l.id));
+/** A layer's line about it, cut to its first sentence, for the AI prompt's list of maps. */
+const firstSentence = (s?: string) => {
+  const t = (s ?? '').trim();
+  const one = t.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? t;
+  // Left out: a long one, and one that's only a file name (no space in it).
+  return one.length > 220 || !/\s/.test(one) ? '' : one.replace(/…$/, '');
+};
+/** The posts with a 360 photo, for a card to show in place of its map (pano:).
+ *  An unpublished post's photo isn't in a built site, so only in dev. */
+const panos = (await getCollection('locations'))
+  .filter((p) => p.data.pano && (import.meta.env.DEV || p.data.published))
+  .map((p) => ({ id: p.id, name: p.data.title }))
+  .sort((a, b) => a.name.localeCompare(b.name));
+/** The EcoSites the portal has (<portal>/ecosite/<tour>/site.md), their
+ *  settings as written, for a tour's EcoSite switch to start from. */
+const sites = (await getCollection('locations')).flatMap((p) => {
+  const text = portalText(`ecosite/${p.id}/site.md`);
+  const front = text.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1];
+  return front ? [{ name: p.id, data: parseYaml(front) }] : [];
+});
+/** The towns and landmarks, for the AI prompt to place views and pins by. */
+const places: Place[] = [
+  ...TOWNS.map(([name, lon, lat]) => ({ name, kind: 'town', lon, lat })),
+  ...LANDMARKS.map(([name, kind, lon, lat]) => ({ name, kind, lon, lat })),
+];
 /** Every layer a story can show, under its documentation chapter. */
 const layers = LAYERS.filter((e) => e.map && drawable.has(e.id)).map((e) => {
   const theme = themes.find((t) => t.id === e.map!.theme);
-  return { id: e.id, name: e.name, chapter: theme?.name ?? 'Other', years: e.series?.at ?? [] } as { id: string; name: string; chapter: string; years: number[]; outline?: true; colour?: string };
+  return { id: e.id, name: e.name, chapter: theme?.name ?? 'Other', years: e.series?.at ?? [], about: firstSentence(e.map!.about) } as Layer;
 }).concat(
   // The outlines (<portal>/outlines.json): edges laid over any layer.
   OUTLINES.map((o) => ({ id: o.id, name: o.name, chapter: 'Outlines', years: [], outline: true as const, colour: o.colour })),
 );
-/** The stories the portal has, to open: Home's, the tours, then the sites'. */
+/** The stories the portal has, to open: Home's, then the tours. */
 const stories = [
   ...(HAS_HOME ? [{ name: 'Home', file: STORY_FILE, text: homeStory, kind: 'Home' }] : []),
   ...listStories().map((s) => ({ name: s.name, file: s.file, text: s.text, kind: 'Tour' })),
-  ...listPostStories().map((s) => ({ name: s.name, file: s.file, text: s.text, kind: 'Site' })),
 ];
 /** The colour schemes, each with what it looks like. */
 const schemes = [
@@ -51,7 +79,7 @@ const arcs = (() => {
   }
   return { names: Object.fromEntries(ont.nodes.map((n) => [n.id, n.name])), press, help };
 })();
-const config = { hasHome: HAS_HOME, stories, ...(arcs ? { arcs } : {}), preview: asset('/director/preview/'), viewer: asset('/director/viewer/'), template: asset('/downloads/ecoscapes-story-template.docx'), templateDoc: TEMPLATE_DOC, layers, schemes, portalDir: __PORTAL_DIR__ };
+const config = { hasHome: HAS_HOME, stories, ...(arcs ? { arcs } : {}), preview: asset('/director/preview/'), viewer: asset('/director/viewer/'), template: asset('/downloads/ecoscapes-story-template.docx'), templateDoc: TEMPLATE_DOC, ...(import.meta.env.DEV ? { devSave: asset('/__director/save') } : {}), layers, places, panos, sites, base: asset('/'), schemes, portalDir: __PORTAL_DIR__ };
 
 const ICON = (d: string) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const I = {
@@ -83,6 +111,9 @@ const I = {
           <textarea class="sd-name" id="name" rows="1" aria-label="The story's name" spellcheck="true" placeholder="Name the story"></textarea>
           <span class="name-pen" aria-hidden="true" set:html={I.pen} />
         </label>
+        <!-- An EcoSite too: its opening page, set up here (./site.ts). -->
+        <label class="switch site-switch" title="Also make this tour an EcoSite, the page a phone opens at the site"><input type="checkbox" id="site-on" /> EcoSite</label>
+        <button type="button" class="row site-row" id="site-row" hidden aria-selected="false"><span class="nm">Opening page</span><span class="k">360°</span><i class="bad" id="site-bad" hidden></i></button>
       </div>
       <div class="tree-head"><span>Title</span><span>Status <button type="button" class="q" aria-label="What the marks mean" data-key={'bad|Needs fixing\nhere|On screen now\nlook|A closer look\npin|A pinned spot\noff|Hidden from readers'}>?</button></span></div>
       <div class="tree" id="tree" role="listbox" aria-label="Cards"></div>
@@ -138,6 +169,7 @@ const I = {
           <button type="button" class="pill" id="watch-btn" title="See the whole story as readers will, in a new tab"><span set:html={I.play} /><span class="lbl">Preview</span></button>
           <button type="button" class="pill" id="viewer-btn" title="Check, view or present any story file"><span set:html={I.eye} /><span class="lbl">Story Viewer</span></button>
           <button type="button" class="pill" id="phone-btn" title="Film your story for phones and download the clips, ready for the site" aria-haspopup="dialog"><span set:html={I.phone} /><span class="lbl">Export to Mobile</span></button>
+          <button type="button" class="pill" id="save-btn" hidden title="Write your story and its photos straight into the portal folder (npm run dev only)"><span set:html={I.down} /><span class="lbl">Save to portal</span></button>
           <button type="button" class="pill gold" id="download-btn" title="Save your story to your computer, ready to share"><span set:html={I.down} /><span class="lbl">Download</span></button>
           <button type="button" class="help-btn" id="help-btn" title="How this works (?)" aria-label="How the Story Director works" aria-haspopup="dialog">?</button>
         </div>
@@ -147,6 +179,21 @@ const I = {
     <!-- The story as readers will see it. -->
     <main class="sd-stage">
       <div class="stage" id="stage"></div>
+      <!-- The EcoSite's 360° photo, over the story while its opening page is picked. -->
+      <div class="site-view" id="site-view" hidden>
+        <div class="site-psv"></div>
+        <div class="site-dots"></div>
+        <i class="site-cross" aria-hidden="true"></i>
+        <div class="frame-bar site-bar">
+          <div class="fb-say"><b>The 360° photo</b><span class="site-at"></span><span>Drag to look around, scroll to zoom.</span></div>
+          <div class="fb-tools">
+            <button type="button" class="pill gold" data-v="open">Open facing this way</button>
+            <button type="button" class="pill" data-v="north">This way is north</button>
+            <button type="button" class="pill" data-v="mark">Add a marker here</button>
+            <button type="button" class="pill" data-v="close">Back to the story</button>
+          </div>
+        </div>
+      </div>
       <!-- Framing a view: the map is free to move, and this bar keeps it. -->
       <div class="frame-bar" id="frame-bar" hidden>
         <div class="fb-say"><b id="fb-card"></b><span>Drag to move, scroll to zoom, and right-drag (or Ctrl-drag) to tilt and turn.</span></div>
@@ -166,6 +213,7 @@ const I = {
     <!-- The card picked; or the file, edited by hand. -->
     <aside class="sd-edit" id="edit" aria-label="The card picked">
       <div class="form" id="form"></div>
+      <div class="form" id="site-form" hidden></div>
       <div class="file" id="file" hidden>
         <div class="editor" id="editor"></div>
       </div>
@@ -377,6 +425,23 @@ const I = {
   .fb-say span { color: var(--sd-dim); font-size: 12px; }
   .fb-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 
+  /* ---- The EcoSite (./site.ts) ---- */
+  .site-switch { margin: 2px 2px 0; font-size: 12.5px; color: var(--sd-dim); }
+  .site-row { margin-top: 2px; --lvl: 0; }
+  .site-row .nm { font-weight: 600; }
+  .site-view { position: absolute; inset: 0; z-index: 4; background: #000; }
+  .site-view[hidden] { display: none; }
+  .site-psv { position: absolute; inset: 0; }
+  .site-dots { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .site-dot { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 6px; margin: -7px 0 0 -7px; padding: 0; border: 0; background: none; color: #fff; font-size: 12.5px; font-weight: 600; text-shadow: 0 1px 3px #000; cursor: pointer; pointer-events: auto; }
+  .site-dot i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; background: rgba(var(--brand-accent-rgb), 0.7); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); }
+  .site-dot.sel i { background: var(--sd-gold); }
+  .site-cross { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; pointer-events: none;
+    background: linear-gradient(#fff, #fff) center / 2px 100% no-repeat, linear-gradient(#fff, #fff) center / 100% 2px no-repeat; opacity: 0.7; filter: drop-shadow(0 0 2px #000); }
+  .site-mk.sel { border-color: var(--sd-gold); }
+  .site-mk .lyr-top input { flex: 1; min-width: 0; }
+  #site-form .pill input[type='file'] { display: none; }
+
   /* ---- The card picked ---- */
   .sd-edit { grid-area: edit; min-height: 0; display: flex; flex-direction: column; background: var(--sd-raised); border-left: 1px solid var(--sd-line); }
   .form { flex: 1; overflow: auto; overflow-x: hidden; padding: 0 0 60px; }
@@ -559,6 +624,8 @@ const I = {
   .dlg textarea.ai-paste { width: 100%; box-sizing: border-box; min-height: 120px; margin-top: 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--sd-line); background: rgba(0, 0, 0, 0.25); font: 12.5px/1.5 ui-monospace, Menlo, monospace; resize: vertical; }
   .dlg textarea.ai-paste:focus { border-color: var(--sd-gold); outline: none; }
   .dlg pre.ai-prompt { max-height: 220px; overflow: auto; margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.3); font: 11.5px/1.5 ui-monospace, Menlo, monospace; color: var(--sd-dim); white-space: pre-wrap; }
+  .dlg label.ai-lists { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0 12px; font-size: 13px; line-height: 1.4; cursor: pointer; }
+  .dlg label.ai-lists input { margin-top: 2px; accent-color: var(--sd-glacier); }
   .dlg details.ai-peek > summary { margin-top: 10px; font-size: 13px; color: var(--sd-glacier); cursor: pointer; }
   .dlg h3.ai-h { margin: 18px 0 2px; font-size: 14px; }
   .dlg .d-gets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }

@@ -16,14 +16,14 @@ intro: >-
   hunters' spears, the foothills their dogs, still under the same blanket of
   snow.
 hero:
-  src: /media/tantalus-range-01/hero.jpg
+  src: /media/sites/tantalus-range/hero.jpg
   # Framing of the still. Re-rendered from these on build, and on save in dev.
   yaw: 256
   pitch: 2
   vfov: 75
 pano:
-  src: /media/tantalus-range-01/pano.jpg
-  card: /media/tantalus-range-01/pano-card.jpg
+  src: /media/sites/tantalus-range/pano.jpg
+  card: /media/sites/tantalus-range/pano-card.jpg
   # Where the drone was: from the stitched panorama's own data (Cheakamus
   # Valley_pano.dng, the same photo as pano.jpg), 23.8 m above where it took off.
   drone: { lat: 49.845158, lng: -123.151670, altitude: 352.8 }
@@ -37,7 +37,7 @@ pano:
   caption: A full turn over the Cheakamus River, facing the Tantalus Range.
   # From Mt Tantalus's summit in the panorama, at its bearing from here (256,
   # read off the pano). Not yet checked on site. Check it with
-  # /ecosite/tantalus-range-01/?aim before trusting the markers: a residual error is
+  # /ecosite/tantalus-range/?aim before trusting the markers: a residual error is
   # a constant, and correcting it moves this and every bearing below together.
   north: 30.1
   startYaw: 256
@@ -70,10 +70,6 @@ pano:
       body: Where you are right now.
       place: above
       radius: 35
-# The story between the panorama and "Add your photograph": a story in
-# ecosite/stories/, by its file name, filmed for phones with
-# `npm run render:story -- <story>`.
-story: tantalus-range
 capture:
   prompt: Help us tell the story of this landscape. Snap a photo of the view, and share it with us.
   shareTo: EcoScapes

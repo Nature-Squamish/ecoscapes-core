@@ -16,9 +16,12 @@
 //
 // Smooth by keeping the heavy work out of the flight: the photo is loaded
 // and handed to its viewer a card early (prepare), the ground's height and
-// the field of view are eased frame by frame with the flight rather than
-// switched, and the camera's end is worked out before it sets off, at the
-// height and field of view it will end with, so it lands without a jump.
+// the ground's height is eased frame by frame with the flight rather than
+// switched, and the camera's end is worked out before it sets off, on the
+// ground it will end with, so it lands without a jump. The field of view
+// can't change in the flight (MapLibre's flight puts back the one it set
+// off with, every frame), so it's widened to the photo's once there, the
+// camera held at the drone: the lens opening out, not a lurch.
 import type { Map as MapLibre } from 'maplibre-gl';
 
 /** A post's panorama, as the page has it (HomePage.astro's panos): its photo,
@@ -53,7 +56,10 @@ type Opts = {
 export function panoStage({ map, el, mix, exaggeration, reduce }: Opts) {
   /** The flight in, the moment held on the map, the dissolve, and the fade
    *  back out. */
-  const FLY = reduce ? 0 : 7000, HOLD = reduce ? 0 : 1500, DISSOLVE = reduce ? 0 : 2000, OUT = reduce ? 0 : 1400;
+  const HOLD = reduce ? 0 : 300, WIDEN = reduce ? 0 : 900, DISSOLVE = reduce ? 0 : 1600, OUT = reduce ? 0 : 1400;
+  /** The flight in: as the story's other flights (portal/story-page.ts),
+   *  longer the further it zooms, 3s for a short hop, at most 6s. */
+  const flyFor = (zoom: number) => (reduce ? 0 : Math.min(6000, 3000 + 500 * Math.max(0, Math.abs(zoom - map.getZoom()) - 2)));
   const baseFov = map.getVerticalFieldOfView();
   // The photo's viewer, made once and given each panorama in turn.
   let viewer: any = null, loaded = '', making: Promise<any> | null = null, queue: Promise<unknown> = Promise.resolve();
@@ -167,15 +173,32 @@ export function panoStage({ map, el, mix, exaggeration, reduce }: Opts) {
   };
   const groundNow = () => (map as any).terrain?.exaggeration ?? exaggeration;
   /** The camera at the drone as it will be once there: worked out with the
-   *  true ground and the photo's field of view, then the map put back. */
+   *  true ground, then the ground put back. */
   function endCamera(p: PanoSpot) {
-    const fov = map.getVerticalFieldOfView(), ex = groundNow();
-    map.setVerticalFieldOfView(PANO_FOV);
+    const ex = groundNow();
     ground(1);
     const cam = cameraAt(p, p.yaw, p.pitch);
     ground(ex);
-    map.setVerticalFieldOfView(fov);
     return cam;
+  }
+  /** The field of view eased to `fov` over `ms` with the camera held at the
+   *  drone each frame: widened to the photo's once landed, and back to the
+   *  map's own before flying off (in a flight it can't change). */
+  function lens(p: PanoSpot, fov: number, ms: number) {
+    cancelAnimationFrame(easing);
+    const from = map.getVerticalFieldOfView(), t0 = performance.now();
+    // Facing the way it is now (where the reader has looked round to).
+    const yaw = map.getBearing(), pitch = map.getPitch() - 90 - tune.tilt;
+    return new Promise<void>((done) => {
+      const step = (now: number) => {
+        const t = ms ? smooth(Math.min(1, (now - t0) / ms)) : 1;
+        map.setVerticalFieldOfView(from + (fov - from) * t);
+        map.jumpTo({ ...cameraAt(p, yaw, pitch), padding: NO_PAD });
+        if (t < 1) easing = requestAnimationFrame(step);
+        else done();
+      };
+      easing = requestAnimationFrame(step);
+    });
   }
   /** The ground's height and the field of view eased together to `to` over
    *  `ms`, alongside whatever the camera is doing. */
@@ -236,11 +259,15 @@ export function panoStage({ map, el, mix, exaggeration, reduce }: Opts) {
     // map able to tilt past level. Held again once the story flies on.
     map.setCenterClampedToGround(false);
     map.setMaxPitch(MAP_PITCH);
-    const fly = fast ? 0 : FLY;
     const cam = endCamera(p);
-    ease({ ground: 1, fov: PANO_FOV }, fly);
+    const fly = fast ? 0 : flyFor(cam.zoom ?? map.getZoom());
+    ease({ ground: 1, fov: map.getVerticalFieldOfView() }, fly);
     map.flyTo({ ...cam, padding: NO_PAD, duration: fly, essential: false, curve: 1.2 });
     await landed(fly);
+    if (me !== token) return;
+    // (A story height, over the ground, is surer now the ground is in close:
+    // the camera is put at it as the lens widens.)
+    await lens(p, PANO_FOV, fast ? 0 : WIDEN);
     if (me !== token) return;
     // There, on the map, a moment before the photo (and the photo in hand).
     let vw: any;
@@ -256,13 +283,13 @@ export function panoStage({ map, el, mix, exaggeration, reduce }: Opts) {
       return;
     }
     if (me !== token) return;
-    // A story height (over the ground) is surer now the ground is in close.
-    if (height !== undefined) map.jumpTo({ ...cameraAt(p, p.yaw, p.pitch), padding: NO_PAD });
     vw.rotate({ yaw: rad(p.yaw), pitch: rad(Math.max(LOOK_DOWN, Math.min(LOOK_UP, p.pitch))) });
     vw.zoom(vw.dataHelper.fovToZoomLevel(PANO_FOV));
+    // The slider to the photo end before it shows (set after, it cut the
+    // dissolve short to the slider's own quick fade: the photo jumped in).
+    setMix(1);
     on = true;
     show(true, fast ? 0 : DISSOLVE);
-    setMix(1);
     panel?.update();
     // The photo over all of it now: the card's own map put on behind it
     // (heavy, low and looking out to the horizon, but out of sight).
@@ -274,7 +301,7 @@ export function panoStage({ map, el, mix, exaggeration, reduce }: Opts) {
    *  eased back as it goes. */
   function leave(then: () => void) {
     if (!spot) return then();
-    const me = ++token;
+    const me = ++token, was = spot;
     on = false;
     spot = null;
     show(false, OUT);
@@ -283,10 +310,15 @@ export function panoStage({ map, el, mix, exaggeration, reduce }: Opts) {
     setTimeout(() => {
       if (me !== token) return;
       el.hidden = true;
-      // (The steepest tilt goes back once the flight on has landed, the
-      // camera brought down within it: put back now, it would snap.)
-      ease({ ground: exaggeration, fov: baseFov }, reduce ? 0 : 1600);
-      then();
+      // The lens back to the map's own, still at the drone, then the flight
+      // on with the ground eased back as it goes. (The steepest tilt goes
+      // back once that flight has landed, the camera brought down within
+      // it: put back now, it would snap.)
+      void lens(was, baseFov, reduce ? 0 : WIDEN * 0.7).then(() => {
+        if (me !== token) return;
+        ease({ ground: exaggeration, fov: baseFov }, reduce ? 0 : 1600);
+        then();
+      });
     }, OUT);
   }
 

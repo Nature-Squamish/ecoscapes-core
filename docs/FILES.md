@@ -18,11 +18,9 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `src/pages/[director]/viewer.astro` | /director/viewer/: the Story Viewer (director/viewer/ViewerPage.astro). |
 | `src/pages/[ecoplan].astro` | /ecoplan/: the Data Sandbox (ecoplan/SandboxPage.astro). |
 | `src/pages/[ecoprofile].astro` | /ecoprofile/: the report on an area (ecoprofile/ReportPage.astro). |
-| `src/pages/[ecosite]/[agmtest].astro` | /ecosite/agm-test/: the AGM story told as a post's cards, for trying on a phone. |
 | `src/pages/[ecosite]/[slug].astro` | Makes one page for every post file, then hands each to ecosite/PostPage.astro. |
 | `src/pages/[ecosite]/index.astro` | /ecosite/: the list of field sites (ecosite/PostsPage.astro). |
 | `src/pages/[ecosite]/review.astro` | /ecosite/review/: the photos people have added at the posts, waiting for a yes, and those already up (ecosite/ReviewPage.astro). |
-| `src/pages/[ecosite]/story/[slug].astro` | /ecosite/story/&lt;name>/: a site's story over the live map, where its cards are filmed from. |
 | `src/pages/[ecotour]/[slug].astro` | /ecotour/&lt;name>/: a tour on its own page (portal/HomePage.astro). |
 | `src/pages/[ecotour]/index.astro` | /ecotour/: the list of tours (portal/StoriesPage.astro). |
 | `src/pages/index.astro` | /: Home where the portal has home.md, else its tour called home (ecotour/home.md), else the Map. |
@@ -87,13 +85,15 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | File | What it does |
 | --- | --- |
 | `director/DirectorPage.astro` | The Story Director: the story's cards down the left, the story itself in the middle as readers will see it, and the card picked down the right -- its text, its map, its view and the rest. |
-| `director/app.ts` | The Story Director's workings: the story file (the one copy, kept as plain text until Edit with: Markdown first opens its editor), saved in this browser as it changes, with earlier versions; the cards (./tree), the card picked (./form) and the story itself (./stage) kept in step with it and each other; framing a card's view on the map; opening, starting and downloading a story, and filming it for phones (./film); and the keys. |
+| `director/app.ts` | The Story Director's workings: the story file (the one copy, kept as plain text until Edit with: Markdown first opens its editor), saved in this browser as it changes, with earlier versions; the cards (./tree), the card picked (./form) and the story itself (./stage) kept in step with it and each other; framing a card's view on the map; opening, starting and downloading a story, and filming it for phones (./film), with its EcoSite's opening page if it has one (./site); and the keys. |
 | `director/film.ts` | Films the story being written for phones, in this browser: the Story Director's Export to Mobile. |
 | `director/form.ts` | The card picked, down the right of the director: its title and words, its map (layers picked from a searchable list, each with its year, opacity and colours), its view (framed on the map itself), what marks its place (a pin or an area) and the rest under More options. |
 | `director/lib/build.ts` | The story file as the Build tab sees it -- its cards in order, each with its settings and words -- and the changes the tab makes to it: rename, set a setting, set the map's layers, set the words, add, move and delete a card. |
 | `director/lib/editor.ts` | The story file's editor in the director (CodeMirror): markdown with the headings, settings and notes picked out, the card the preview shows lit, and the few calls the page needs -- the text, changes to it, the line the cursor's on, going to a line. |
 | `director/lib/story-file.ts` | The story file, the one copy, as the director keeps it: plain text until Edit with: Markdown is first opened, then the editor (./editor, CodeMirror), loaded only then. |
+| `director/media.ts` | A story's photos and videos in the Story Director: added from a file picker or dropped on a card's words, a photo made about 1600 px wide on the way in (docs/CONTENT.md), kept in this browser (shared/story/local-media.ts) and named in the story as they will be in its media folder. |
 | `director/pop.ts` | The director's one pop-up, opened by a button: a list to pick from (a layer, its colours, a card to add, a problem to go to), with a search box where the list is long. |
+| `director/site.ts` | A tour's EcoSite in the Story Director: the opening page a phone shows before the story's cards (ecosite/&lt;tour>/site.md). |
 | `director/stage.ts` | The story as readers will see it, in the middle of the director: the story page in preview (/director/preview/), drawing the story kept in this browser. |
 | `director/state.ts` | What the Story Director shares across its parts: what the page was built with (the site's stories, layers and colour schemes), keeping things in this browser, a new story to start from, and a few small helpers. |
 | `director/tip.ts` | The little "?" beside a heading in the director: clicked, a short note on what goes there and what it's for, until a click anywhere else (or Escape). |
@@ -119,12 +119,12 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `ecosite/lib/closing-words.ts` | The words on a post's last page (Take this with you), and where they come from: the post's own closing:, else the portal's (portal.md closing:), else these. |
 | `ecosite/lib/photo-checks.ts` | That a photo was taken here, just now, before it can be sent. |
 | `ecosite/lib/photo-prep.ts` | A photo made ready to send, on the phone, before anything leaves it: turned the right way up, 2500 px on its long edge (never larger than it was), and a 480 px thumbnail for the gallery's strip. |
-| `ecosite/lib/story-cards.ts` | A story's steps as pages of a post (/ecosite/&lt;slug>/): each card and closer look in the story's order, with its words, what its colours mean and the clips filmed for it (shared/tools/render-story.mjs). |
+| `ecosite/lib/story-cards.ts` | A story's steps as pages of a post (/ecosite/&lt;slug>/): each card and closer look in the story's order, with its words, what its colours mean and the clips filmed for it (the Story Director's Export to Mobile, or shared/tools/render-story.mjs): a site's in its folder's phone/, Home's in media/stories/home/phone/. |
 | `ecosite/tools/hero-integration.mjs` | Plugs hero.mjs into Astro so the opening pictures redo themselves on every build, and on save while developing. |
 | `ecosite/tools/hero.mjs` | Makes the opening picture of a post by cutting a flat photo out of its 360 panorama at the angle the post asks for. |
 | `ecosite/tools/make-story-wall.py` | Takes a folder of repeat photos, crops them all to one shape and names each by the day it was taken, ready for the closing panel's wall. |
 | `ecosite/tools/prepare-pano.sh` | Shrinks a big panorama from the stitcher to a size a phone can load on a weak signal. |
-| `ecosite/tools/unpublished.mjs` | If a post is switched off (published: false), this also removes its photos and videos from the finished site, and its story's filmed clips. |
+| `ecosite/tools/unpublished.mjs` | If a post is switched off (published: false), this also removes its folder (its photos and its story's filmed clips) from the finished site. |
 
 ## EcoProfiles (`ecoprofile/`)
 
@@ -188,6 +188,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/lib/score-layer.ts` | Draws the Sandbox's coloured score map, using the graphics card to score every pixel at once. |
 | `shared/lib/share.ts` | Squeezes a Sandbox setup into a short link, and reads it back out again. |
 | `shared/lib/smooth.ts` | A value tile, or a part of one, drawn finer, its square pixels smoothed away. |
+| `shared/lib/streams.ts` | A streamed layer in the browser (docs/LAYER-SPEC.md, "A streamed layer"): its source and map layer for each format -- GeoJSON shapes, WMS or picture tiles, vector tiles -- its strength and parts shown, and which of its parts a point is in. |
 | `shared/lib/study-area.ts` | The study area's outline and the grid the layers' samples share, for the pages that count ground inside an area (the story charts, the map's area reports). |
 | `shared/lib/study-style.ts` | The dark, green-tinged look of the basemap, used by the map and the Sandbox; a light one beside it, the same map by day; and Protomaps' own looks, to choose between. |
 | `shared/lib/terrain.ts` | Shaded hills on every map, and the ground actually rising when you tilt the map. |
@@ -204,6 +205,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/story/boundary-names.ts` | The boundaries a story's area can name (area: biosphere-region), and what they're called: kept apart from their shapes (boundaries.ts) so reading a story file doesn't carry them. |
 | `shared/story/chart.ts` | A story card's chart: how much of the area each of a map's classes covers, as bars in the map key's own colours, worked out from the counts in shared/lib/area-count.ts. |
 | `shared/story/files.ts` | The story files, read at build time. |
+| `shared/story/local-media.ts` | Photos and videos added to a story in the Story Director (or in a zip opened in the Story Viewer), kept in this browser until the story is downloaded. |
 | `shared/story/map-stack.ts` | Reads a story step's map -- one layer, or several laid over each other -- from the one string it travels as. |
 | `shared/story/pano.ts` | A story card that is a panorama, not a map (pano:). |
 | `shared/story/parse.ts` | Reads a story file (markdown) into the steps a story page scrolls through: parts, chapters, sections and closer looks, each with its words and what the map does. |
@@ -212,12 +214,15 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/story/rail-lab.ts` | The story bar, the whole story along the foot of the screen, its parts and chapters named across it, a block a card. |
 | `shared/story/render.ts` | A story's steps as the page shows them: its part titles and chapter and section cards, and the line down the left (the rail map). |
 | `shared/story/views.ts` | What a story's map does at each step, worked out from its steps: each card's layers and camera, filled in from the card above where the story leaves them out, and each section's closer looks. |
+| `shared/streams.mjs` | The portal's streamed layers (docs/LAYER-SPEC.md, "A streamed layer"): drawn from their makers' services each time. |
 | `shared/tiles.mjs` | Where a portal's map files are: portal.md's tiles: block -- the tile host the site reads them from, the R2 bucket `npm run layer -- upload` writes them to, and the folder on it this version's layers and outlines sit in. |
 | `shared/tools/build-outlines.py` | Builds the map's outline files -- areas drawn as their edges, not coloured in -- from the vector data in the data folder. |
 | `shared/tools/check-data.mjs` | A safety check before a build. |
 | `shared/tools/cloudflare-redirects.mjs` | The site's redirects (astro.config.mjs) written out as Cloudflare Pages' own _redirects too, as real 301s. |
+| `shared/tools/dev-director.mjs` | `npm run dev` only: the Story Director's Save to portal. |
 | `shared/tools/dev-photos.mjs` | `npm run dev` takes, lists and serves photos as the live site does, kept in a folder on this Mac (.dev-photos/, never committed) in place of the R2 bucket. |
 | `shared/tools/dev-portals.mjs` | /dev/portals/, a page for `npm run dev` only (never in a build): every portal in this repo's portals/ folder, what each one has, and a button that opens it. |
+| `shared/tools/dev-streams.mjs` | `npm run dev` answers the streamed layers' addresses (/streams/&lt;id>, /streams/&lt;id>/&lt;z>/&lt;x>/&lt;y>) as the site's worker does, with the same code (shared/tools/streams-handler.mjs). |
 | `shared/tools/dev-tiles.mjs` | `npm run dev` reads the map files from the portal's bucket, so a fresh clone of the core shows the whole map with nothing to download first. |
 | `shared/tools/docs.py` | The documentation's own checks (npm run check:docs): links, commands, the list of files, and nothing personal committed. |
 | `shared/tools/extract-basemap.py` | Cuts our study area out of the huge Protomaps world map to make the basemap file. |
@@ -234,10 +239,11 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/tools/release.py` | Makes a release of the core: what every portal on "stable" builds. |
 | `shared/tools/render-backdrop.mjs` | Films the slow turn behind Home's A Connected Landscape screen. |
 | `shared/tools/render-story.mjs` | Films a story for phones. |
-| `shared/tools/story-reload.mjs` | In dev, saving a story file (&lt;portal>/ecotour/*.md, &lt;portal>/ecosite/stories/*.md, &lt;portal>/home.md), or the layers (layers.index.json, layers.json), redraws its pages, as saving code does. |
+| `shared/tools/story-reload.mjs` | In dev, saving a story file (&lt;portal>/ecotour/*.md, &lt;portal>/home.md), or the layers (layers.index.json, layers.json), redraws its pages, as saving code does. |
+| `shared/tools/streams-handler.mjs` | A streamed layer's addresses, and the worker's answer for those with a key: /streams/&lt;id> (GeoJSON shapes, one answer) or /streams/&lt;id>/&lt;z>/&lt;x>/&lt;y> (a tile: WMS, picture tiles or vector tiles), asked of its makers' service with the key added here, so the key never reaches the browser. |
 | `shared/tools/sw-version.mjs` | Gives the offline cache a new version name when the photos or videos change, so visitors get the new ones and not stale copies. |
 | `shared/tools/thin-boundaries.mjs` | Thins &lt;portal>/boundaries.geojson as the story pages import it, so each page's script carries the outlines it draws, not the whole file. shared/story/boundaries.ts imports the file as '?raw&thin' and thins it to what a screen shows. |
-| `shared/tools/tiles-worker.mjs` | The site's worker: its own map files, with no domain of its own, and the photos people add at its posts (shared/tools/photos-handler.mjs). |
+| `shared/tools/tiles-worker.mjs` | The site's worker: its own map files, with no domain of its own, the photos people add at its posts (shared/tools/photos-handler.mjs), and its streamed layers, with their keys (shared/tools/streams-handler.mjs). |
 
 ## Served as it is (`public/`)
 
@@ -276,8 +282,7 @@ In a portal's own repo, `<portal>/`. From `shared/portal-files.json`.
 | `header/wp-body-class.txt` | home | The &lt;body> classes the WordPress styles expect |
 | `ecotour/` | ecotour | The tours: one markdown file each, a page each |
 | `ecotour/home.md` | ecotour | The flagship tour: the portal's first page, at / (unless it has home.md) |
-| `ecosite/` | ecosite | The field posts: one markdown file each |
-| `ecosite/stories/` | ecosite | The stories the posts tell, named on a post's `story:` line |
+| `ecosite/` | ecosite | The EcoSites: a folder each, named for its tour, as the Director's Export to Mobile makes it (site.md, the 360° photo, phone/) |
 | `targets.json` | ecoprofile | The targets a report measures an area against |
 | `reports/biodiversity-profile.md` | ecoprofile | The area report's template |
 | `sandbox-presets.json` | ecoplan | The Data Sandbox's examples: each a name, a line about it, how its layers combine, and the layers with their weights |

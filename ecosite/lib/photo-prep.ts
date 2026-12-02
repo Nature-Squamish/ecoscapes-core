@@ -100,6 +100,24 @@ export async function preparePhoto(file: Blob): Promise<Prepared> {
   }
 }
 
+/** A photo at most `edge` on its long side (never larger than it was),
+ *  turned the right way up, as a WebP or a JPEG, with nothing of the
+ *  original file's notes (EXIF, GPS). For a story's photos in the Story
+ *  Director (director/media.ts). */
+export async function shrinkPhoto(file: Blob, edge: number): Promise<Blob> {
+  let src: ImageBitmap | HTMLImageElement | null = await decode(file);
+  const c = document.createElement('canvas');
+  try {
+    drawInto(c, src, edge);
+    if ('close' in src) src.close();
+    src = null;
+    return await encode(c, writesWebp() ? 'image/webp' : 'image/jpeg', 0.82);
+  } finally {
+    if (src && 'close' in src) src.close();
+    c.width = c.height = 0;
+  }
+}
+
 /** A name for one photo's send, made on the phone: when, and random
  *  letters, the way the site makes them. Sent again with a retry, so the site
  *  knows it has it already (shared/tools/photos-handler.mjs). */

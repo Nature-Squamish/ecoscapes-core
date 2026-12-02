@@ -9,12 +9,13 @@
 # resolution at a 90-degree field of view. 4096x2048 is the practical ceiling
 # for a mobile sphere; it also stays under the max texture size of older GPUs.
 #
-# Usage: ecosite/tools/prepare-pano.sh <source.jpg> <slug>
+# Usage: ecosite/tools/prepare-pano.sh <source.jpg> <tour>
+# (into <portal>/ecosite/<tour>/; the Story Director does the same in the browser)
 set -euo pipefail
 
-src="${1:?usage: prepare-pano.sh <source.jpg> <slug>}"
-slug="${2:?usage: prepare-pano.sh <source.jpg> <slug>}"
-out="$(dirname "$0")/../../${PORTAL_DIR:-portals/example}/media/$slug"
+src="${1:?usage: prepare-pano.sh <source.jpg> <tour>}"
+slug="${2:?usage: prepare-pano.sh <source.jpg> <tour>}"
+out="$(dirname "$0")/../../${PORTAL_DIR:-portals/example}/ecosite/$slug"
 mkdir -p "$out"
 
 # The sphere itself. 2:1 equirectangular is preserved exactly.

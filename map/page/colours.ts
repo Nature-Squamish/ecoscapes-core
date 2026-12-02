@@ -17,6 +17,7 @@ import { onOrder, state } from './layers';
 import { renderLegend } from './legend';
 import { panes } from './compare';
 import { hereAgain } from './under-you';
+import { partFilter } from '../../shared/lib/streams';
 
 // ---- How each layer is coloured ------------------------------------------
 // Plain version: The data files only hold numbers. This is where those numbers
@@ -186,6 +187,14 @@ const drawn = (m: maplibregl.Map) => {
  *  compare -- pointed again at its file in the look it has now. */
 function repoint(id: string, known?: Map<maplibregl.Map, string[]>) {
   const l = config.layers.find((x) => x.id === id)!;
+  // A streamed layer has no file to point: only the parts picked in the
+  // legend shown, by its shapes' filter.
+  if (l.stream) {
+    const picked = only.get(id);
+    const ids = picked ? l.stream.parts.filter((p) => picked.has(p.label)).map((p) => p.id) : null;
+    for (const m of [map, ...panes.map((p) => p.map)]) if (m?.getLayer(id)) m.setFilter(id, partFilter(l.stream, ids));
+    return;
+  }
   const s = config.series.find((x) => x.layer === id);
   for (const m of [map, ...panes.map((p) => p.map)]) {
     // A map whose style isn't in yet (a pane just opened, the base map
@@ -268,7 +277,7 @@ export function writeAddress() {
 // is under you reads the tiles the map has already fetched. Opening one
 // fetches nothing until it is read.
 export const archives = new Map(
-  config.layers.map((l) => {
+  config.layers.filter((l) => !l.stream).map((l) => {
     const pm = new PMTiles(abs(l.src));
     protocol.add(pm);
     return [l.id, pm] as const;

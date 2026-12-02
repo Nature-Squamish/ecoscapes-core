@@ -20,6 +20,10 @@ the .qlr, saved from QGIS (Layer > Save as Layer Definition File):
         Linear (interpolated)     a ramp between colours   -> "ramp"
   Transparency > Opacity    how strongly it shows
 
+A streamed layer (a <id>.stream.json beside it, not a GeoTIFF) has a vector
+style instead: Categorized on the field that names each part, one colour a
+part                                                        -> "parts"
+
 Which kind of layer it is (categories, classes, continuous) also needs the
 GeoTIFF's values, so the layer build decides it (kind_of below), unless the
 style's keywords say `kind:`.
@@ -75,6 +79,9 @@ def read(text):
             if m:
                 out["keywords"][m.group(1).lower()] = m.group(2)
     p = out["problems"]
+    if lay.get("type") == "vector":
+        vector(lay, out)
+        return checked(out, meta)
     if lay.get("type") != "raster":
         p.append(f"it styles a {lay.get('type') or 'non-raster'} layer, not a GeoTIFF")
         return out
@@ -111,6 +118,12 @@ def read(text):
             p.append("its colours are only QGIS's default grey ramp")
         if out["draw"] in ("values", "discrete") and out["items"] and all(is_number(l) or not l for _, _, l in out["items"]):
             p.append("its classes are numbered, not named (label them in Symbology)")
+    return checked(out, meta)
+
+
+def checked(out, meta):
+    """What every style needs said: its metadata."""
+    p = out["problems"]
     if not out["about"] or out["about"].lower().endswith((".tif", ".tiff")):
         p.append("no Abstract (a line about it)")
     if not _text(meta, "title"):
@@ -118,6 +131,56 @@ def read(text):
     if not out["credit"]:
         p.append("no Rights (the credit)")
     return out
+
+
+def qcolour(c):
+    """A QGIS colour ("255,0,0,255", maybe with ",rgb:..." after) as #rrggbb."""
+    n = str(c or "").split(",")[:3]
+    try:
+        return "#" + "".join(f"{int(x):02x}" for x in n) if len(n) == 3 else hexcolour(c)
+    except ValueError:
+        return hexcolour(c)
+
+
+def _prop(sym, name):
+    """A symbol layer's setting, as QGIS 3.26+ writes it (<Option name=...>)
+    or as older ones did (<prop k=...>)."""
+    for el in sym.iter("Option"):
+        if el.get("name") == name and el.get("value") is not None:
+            return el.get("value")
+    for el in sym.iter("prop"):
+        if el.get("k") == name:
+            return el.get("v")
+    return None
+
+
+def vector(lay, out):
+    """A vector layer's style: a streamed layer's (docs/LAYER-SPEC.md,
+    "A streamed layer"). Categorized on one field, one colour a category:
+    draw "parts", field the field, items [(value, colour, label)]."""
+    p = out["problems"]
+    out["vector"] = True
+    try:
+        out["opacity"] = float(_text(lay, "layerOpacity") or 1)
+    except ValueError:
+        pass
+    r = lay.find("renderer-v2")
+    kind = r.get("type") if r is not None else None
+    if kind != "categorizedSymbol":
+        p.append(f"its style is '{kind or 'none'}', which a streamed layer can't use (Categorized, on the field that names each part)")
+        return
+    out["draw"], out["field"] = "parts", r.get("attr") or ""
+    symbols = {s.get("name"): s for s in r.findall("./symbols/symbol")}
+    for c in r.findall("./categories/category"):
+        if c.get("render") == "false":
+            continue
+        s = symbols.get(c.get("symbol"))
+        colour = qcolour(_prop(s, "color")) if s is not None else None
+        out["items"].append((c.get("value") or "", colour, (c.get("label") or "").strip()))
+    if not out["items"]:
+        p.append("its style has no categories in it")
+    elif any(c is None for _, c, _ in out["items"]):
+        p.append("some of its categories have no fill colour")
 
 
 def kind_of(style, values, is_integer):
@@ -129,7 +192,7 @@ def kind_of(style, values, is_integer):
         return k
     if style["draw"] == "picture":
         return "imagery"
-    if style["draw"] == "values":
+    if style["draw"] in ("values", "parts"):
         return "categories"
     if style["draw"] == "discrete" and is_integer and values is not None and len(values) <= 20:
         return "classes"

@@ -1,8 +1,10 @@
 // In short: A story's steps as pages of a post (/ecosite/<slug>/): each card and
 // closer look in the story's order, with its words, what its colours mean and
-// the clips filmed for it (shared/tools/render-story.mjs).
+// the clips filmed for it (the Story Director's Export to Mobile, or
+// shared/tools/render-story.mjs): a site's in its folder's phone/, Home's in
+// media/stories/home/phone/.
 import { existsSync, readFileSync } from 'node:fs';
-import { listPostStories, listStories, POST_STORIES_DIR } from '../../shared/story/files';
+import { listStories, STORIES_DIR } from '../../shared/story/files';
 import { paras, parseStory, type Step } from '../../shared/story/parse';
 import { readOntology, readStory, STORY_FILE } from '../../portal/lib/story';
 import { shownOf } from '../../shared/story/views';
@@ -28,6 +30,9 @@ export type CardPage = {
   clips?: CardClips;
   /** It plays its map through years: seen as the Raven, not the Eagle. */
   series: boolean;
+  /** A 360° photo in place of its map (pano:): the post it's from, whose
+   *  photo comes up once the flight in has landed. */
+  pano?: string;
 };
 
 type Manifest = {
@@ -37,18 +42,15 @@ type Manifest = {
   }>;
 };
 
-/** `live`: where the story plays over the live map: a post's own on the page
- *  it's filmed from (/ecosite/story/<name>/), one of the site's on its own page,
- *  Home's ("home") on Home. */
+/** `live`: where the story plays over the live map: a tour on its own page
+ *  (/ecotour/<name>/, with EcoTours on), Home's ("home") on Home. */
 export function storyCards(slug: string): { name: string; cards: CardPage[]; media: string[]; live: string | null } {
-  // A post's own story; or one of the site's, for trying it on a phone
-  // (src/pages/posts/agm-test.astro).
+  // A site's tour (<portal>/ecotour/<name>.md, the site's folder named for it).
   // "home": Home's own story (<portal>/home.md), its cards filmed from
   // / for phones, which get them there in place of the live story.
   const home = slug === 'home';
-  const own = home ? undefined : listPostStories().find((s) => s.slug === slug);
-  const story = home ? { name: 'EcoScapes', text: '', file: STORY_FILE } : (own ?? listStories().find((s) => s.slug === slug));
-  if (!story) throw new Error(`story: ${slug} -- there's no ${POST_STORIES_DIR}/${slug}.md`);
+  const story = home ? { name: 'EcoScapes', text: '', file: STORY_FILE } : listStories().find((s) => s.slug === slug);
+  if (!story) throw new Error(`ecosite/${slug}/: there's no ${STORIES_DIR}/${slug}.md for this EcoSite to tell (a site's folder is named for its tour)`);
   let steps: Step[];
   if (home) steps = readStory(readOntology(), '/media/home/');
   else {
@@ -60,7 +62,7 @@ export function storyCards(slug: string): { name: string; cards: CardPage[]; med
   // A story of no cards would leave the post's page pointing at nothing.
   if (!shown.length) throw new Error(`${story.file}: the story has no cards yet: give it at least one heading`);
   const layers = Object.fromEntries(mapLayers().map((l) => [l.id, l]));
-  const dir = `/media/stories/${slug}/phone`;
+  const dir = home ? '/media/stories/home/phone' : `/media/sites/${slug}/phone`;
   const file = mediaFile(`${dir}/clips.json`);
   const manifest: Manifest = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { steps: {} };
   const media: string[] = [];
@@ -98,8 +100,9 @@ export function storyCards(slug: string): { name: string; cards: CardPage[]; med
       clips,
       // The years its film plays through, as filmed (a closer look's own
       // or its card's); a card not filmed yet, by its years: line.
+      ...(s.pano ? { pano: s.pano.id } : {}),
       series: m ? new Set([...(m.arrive.years ?? []), ...(m.hold?.years ?? [])].map((y) => y.year)).size > 1 : playsYears(shown[i].map, shown[i].years, (id) => layers[id]?.years ?? []),
     };
   });
-  return { name: story.name, cards, media, live: home ? '/' : own ? `${MODULES.ecosite.path}story/${slug}/` : on('ecotour') ? `${MODULES.ecotour.path}${slug}/` : null };
+  return { name: story.name, cards, media, live: home ? '/' : on('ecotour') ? `${MODULES.ecotour.path}${slug}/` : null };
 }

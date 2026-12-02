@@ -12,6 +12,7 @@ import { config, type Layer } from './setup';
 import { tileUrl } from './colours';
 import { addLight, underLight } from './light';
 import { cmpUpdate } from './compare';
+import { addStream } from '../../shared/lib/streams';
 
 // ---- Layers --------------------------------------------------------------
 // Plain version: Switching a layer on and off. A layer is only loaded onto the
@@ -81,6 +82,8 @@ export const raise = (id: string) => {
 /** A layer onto the map, on top of the others: it is the one just put on. */
 export const addToMap = (layer: Layer) => {
   if (!styled || map.getLayer(layer.id)) return;
+  // A streamed layer: its shapes, one fill layer by its id like any other.
+  if (layer.stream) return addStream(map, layer.id, { src: layer.src, stream: layer.stream }, shownOpacity(layer.id), underLight(), state.get(layer.id)!.on);
   map.addSource(layer.id, {
     type: 'raster',
     url: tileUrl(layer.id, layer.src),

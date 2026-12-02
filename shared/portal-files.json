@@ -111,12 +111,7 @@
     },
     "ecosite/": {
       "need": "ecosite",
-      "what": "The field posts: one markdown file each",
-      "folder": true
-    },
-    "ecosite/stories/": {
-      "need": "ecosite",
-      "what": "The stories the posts tell, named on a post's `story:` line",
+      "what": "The EcoSites: a folder each, named for its tour, as the Director's Export to Mobile makes it (site.md, the 360° photo, phone/)",
       "folder": true
     },
     "targets.json": {

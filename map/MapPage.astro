@@ -75,7 +75,8 @@ const layers = allLayers.map((l) => ({
   kind: l.kind as 'classes' | 'categories' | 'continuous' | 'imagery',
   here: data.here[l.id],
   on: false,
-  src: tile(l.src),
+  // A streamed layer's shapes come from the site itself, never the tile host.
+  src: l.stream ? l.src : tile(l.src),
 }));
 // And the headings they are listed under (themes.json).
 const themes = allThemes;
@@ -1964,6 +1965,8 @@ const config = {
     font-size: 0.72rem;
   }
   .legend-body :global(.lg-ends) { display: flex; justify-content: space-between; margin-top: 0.25rem; font-size: 0.7rem; color: var(--ink-dim); }
+  .legend-body :global(.lg-note) { margin: 0.4rem 0 0; font-size: 0.7rem; line-height: 1.35; color: var(--ink-dim); }
+  .legend-body :global(.lg-note a) { color: inherit; }
   /* Categories: no order between them, so a swatch list rather than a ramp. */
   .legend-body :global(.lg-cats) { display: grid; gap: 0.35rem; margin-top: 0.15rem; }
   .legend-body :global(.lg-one) { display: flex; align-items: center; gap: 0.45rem; font-size: 0.74rem; }

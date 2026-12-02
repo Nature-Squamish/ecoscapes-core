@@ -17,7 +17,9 @@ import { on } from './shared/modules.mjs';
 import { portalTiles, tilesBase } from './shared/tiles.mjs';
 import tilesWorker from './shared/tools/tiles-worker.mjs';
 import devTiles from './shared/tools/dev-tiles.mjs';
+import devStreams from './shared/tools/dev-streams.mjs';
 import devPhotos from './shared/tools/dev-photos.mjs';
+import devDirector from './shared/tools/dev-director.mjs';
 import { hostedFiles } from './shared/layers-file.mjs';
 import path from 'node:path';
 import cloudflareRedirects from './shared/tools/cloudflare-redirects.mjs';
@@ -77,9 +79,6 @@ const redirects = {
   ...(on('ecotour') && { '/stories': '/ecotour', ...movedEach('ecotour', '/stories/', '/ecotour/') }),
   ...(on('ecosite') && {
     '/posts': '/ecosite',
-    ...movedEach('ecosite', '/posts/', '/ecosite/'),
-    ...movedEach('ecosite/stories', '/posts/story/', '/ecosite/story/'),
-    '/posts/agm-test': '/ecosite/agm-test',
   }),
   ...(on('ecoprofile') && { '/map/report': '/ecoprofile' }),
   ...(on('ecoplan') && { '/sandbox': '/ecoplan' }),
@@ -91,12 +90,13 @@ export default defineConfig({
   // Re-renders each location's hero still from its frontmatter, on build and on
   // save in dev. See tools/hero.mjs. A post marked `published: false` has its
   // media taken back out of the build (tools/unpublished.mjs).
-  // A saved story file (<portal>/ecotour/, <portal>/ecosite/stories/, <portal>/home.md) redraws its page in dev
+  // A saved story file (<portal>/ecotour/, <portal>/home.md) or site (<portal>/ecosite/*/site.md) redraws its page in dev
   // (tools/story-reload.mjs). In dev, map files not built locally come from
   // the portal's bucket (shared/tools/dev-tiles.mjs), and photos added at a
-  // post are kept in .dev-photos/ (shared/tools/dev-photos.mjs). The portal's media/ folder is served at /media/
+  // post are kept in .dev-photos/ (shared/tools/dev-photos.mjs), and streamed
+  // layers are fetched with their keys (shared/tools/dev-streams.mjs), and the Story Director's Save to portal writes a story and its photos into the portal (shared/tools/dev-director.mjs). The portal's media/ folder is served at /media/
   // (shared/tools/portal-media.mjs), before unpublished() trims it.
-  integrations: [heroes(), portalMedia(base), unpublished(), swVersion(), storyReload(), cloudflareRedirects(redirects, base), tilesWorker(), devTiles(base), devPhotos(base)],
+  integrations: [heroes(), portalMedia(base), unpublished(), swVersion(), storyReload(), cloudflareRedirects(redirects, base), tilesWorker(), devTiles(base), devStreams(base), devPhotos(base), devDirector(base)],
   build: { format: 'directory' },
   redirects,
 

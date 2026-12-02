@@ -135,7 +135,7 @@ def check_paths(files):
         if f.endswith("FILES.md"):
             continue
         for p in sorted(set(re.findall(r"`([\w.\[\]-]+/[\w./\[\]-]+\.(?:ts|mjs|js|py|astro|sh|json|md))`", (ROOT / f).read_text(encoding="utf-8")))):
-            if p.split("/")[0] in tops and p not in have and not p.startswith(("ecotour/", "ecosite/stories/", "portal/", "media/")) and not (ROOT / f).parent.joinpath(p).exists():
+            if p.split("/")[0] in tops and p not in have and not p.startswith(("ecotour/", "portal/", "media/")) and not p.endswith("/site.md") and not (ROOT / f).parent.joinpath(p).exists():
                 yield f"{f}: there's no file {p}"
 
 

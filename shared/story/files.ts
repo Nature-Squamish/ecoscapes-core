@@ -1,15 +1,13 @@
-// In short: The story files, read at build time. The stories the site
-// publishes are in <portal>/ecotour/ (one page each, /ecotour/<file name>/, and
-// a card each on /ecotour/). The stories the posts tell are in <portal>/ecosite/stories/:
-// written the same way, shown only as a post's cards (/ecosite/<post>/).
+// In short: The story files, read at build time. Every story is in
+// <portal>/ecotour/ (one page each, /ecotour/<file name>/, and a card each on
+// /ecotour/ unless it's unlisted). One with an EcoSite folder of the same name
+// (<portal>/ecosite/<file name>/) is also told there, as its phone cards.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { storyTitle } from './parse';
 import { portalRel } from '../lib/portal';
 
 export const STORIES_DIR = portalRel('ecotour');
-/** The posts' stories: each named by a post's `story:` line. */
-export const POST_STORIES_DIR = portalRel('ecosite/stories');
 
 export type StoryFile = { slug: string; name: string; file: string; text: string;
   /** Shown on the list of stories (/ecotour/). A story with `listed: no` above
@@ -84,13 +82,3 @@ function readStories(folder: string, dir: string): StoryFile[] {
 /** The site's stories (<portal>/ecotour/): a page each, /ecotour/<file name>/. */
 export const listStories = () => storiesIn(STORIES_DIR);
 
-/** The posts' stories (<portal>/ecosite/stories/). One can't share a file name with a
- *  story: their photos, videos and filmed clips are kept by that name
- *  (<portal>/media/stories/<file name>/). */
-export function listPostStories(): StoryFile[] {
-  const taken = new Set(listStories().map((s) => s.slug));
-  const mine = storiesIn(POST_STORIES_DIR);
-  const clash = mine.find((s) => taken.has(s.slug));
-  if (clash) throw new Error(`${clash.file}: ${STORIES_DIR}/ has a story of the same file name; give one another`);
-  return mine;
-}

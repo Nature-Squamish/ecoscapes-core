@@ -34,7 +34,7 @@ export default function heroes() {
         // without a second signal -- as long as it is written first, which is
         // why this awaits before letting the reload through.
         const onChange = async (file) => {
-          if (path.dirname(file) !== portalPath('ecosite') || !file.endsWith('.md')) return;
+          if (path.dirname(path.dirname(file)) !== portalPath('ecosite') || path.basename(file) !== 'site.md') return;
           await renderAllHeroes({ log: (m) => logger.info(m) });
         };
         server.watcher.on('change', onChange);

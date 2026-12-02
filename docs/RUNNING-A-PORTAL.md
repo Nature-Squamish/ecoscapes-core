@@ -38,7 +38,7 @@ git checkout main && git merge dev && git push && git checkout dev
 | A layer's search words, role or place in the list | Edit `layers.json`, commit | `main` is pushed |
 | A new or changed GeoTIFF | Put it in the data folder ([LAYER-SPEC.md](LAYER-SPEC.md)), `npm run layer -- sync --dry-run` to look, then `npm run layer -- sync`; commit `layers.index.json` | Uploaded files: at once in the bucket; the site asks for them once the index is committed and `main` pushed |
 | Photos, a panorama, a video | Into `$PORTAL_DIR/media/` (each under 25 MB); a panorama through `ecosite/tools/prepare-pano.sh` | `main` is pushed |
-| A story's phone films | In the Story Director, Export to Mobile, and unzip into `media/stories/`; or `npm run dev` in one Terminal, `npm run render:story -- <story>` in another. Commit the clips | `main` is pushed |
+| An EcoSite (a tour filmed for phones) | In the Story Director, switch on EcoSite, set up its opening page, then Export to Mobile, and unzip into `ecosite/`; or `npm run dev` in one Terminal, `npm run render:story -- <story>` in another. Commit the clips | `main` is pushed |
 | The logo, colours, font | `portal.md` `brand:` and `brand/` | `main` is pushed |
 | Switch a module off or on | `portal.md` `modules:` | `main` is pushed |
 | A new version of the core | Nothing: portals on `stable` rebuild by themselves ([RELEASES.md](RELEASES.md)) | The release |
@@ -64,6 +64,27 @@ npx wrangler r2 bucket list           # their buckets: you're on the right accou
 **If map requests get near 100,000 a day:** give the tiles a domain (step 14
 of [NEW-PORTAL.md](NEW-PORTAL.md)), or move their Cloudflare to Workers Paid
 ($5 a month, 10 million a month).
+
+## Streamed layers
+
+A streamed layer (a `.stream.json` in the data folder: LAYER-SPEC.md, "A
+streamed layer") is fetched through the site's worker at `/streams/<id>`,
+which adds the service's key. The build says which keys it needs
+(`streamed layers at /streams/: ... (NATIVE_LAND_KEY)`). For each, once:
+
+1. The Pages project, *Settings*, *Variables and Secrets*, *Add*, type *Secret*: the name the build gave (`NATIVE_LAND_KEY`), the key as its value. Or: `npx wrangler pages secret put NATIVE_LAND_KEY --project-name <project>`.
+2. Deploy again (a secret only reaches a new deployment).
+
+Until it's set, the layer just doesn't draw, and `/streams/<id>` says which
+secret is missing. The key is never in the repo or the built site. Nothing
+streamed is kept unless its `cache` says so (only where the service's terms
+allow: Native Land's don't).
+
+Streams through the worker count towards the free 100,000 requests a day
+with the map files: one a page view for GeoJSON, one a tile for a tiled
+stream with a key. Cloudflare's dashboard (*Workers & Pages*, the project,
+*Metrics*) shows the count; past about 70,000 a day, give the keyed tiled
+streams a `cache` where allowed, or move to Workers Paid.
 
 ## Photos people add at the posts
 

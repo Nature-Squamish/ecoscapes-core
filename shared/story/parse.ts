@@ -214,8 +214,8 @@ const captioned = (fig: string, cap: string) =>
  *  while its card or closer look is open, a click pausing it; anything else a
  *  photo, which
  *  opens larger when clicked. */
-const MEDIA = /!\[([^\]]*)\]\(\s*([^)\s]+)(?:\s+"([^"]*)")?\s*\)/g;
-const VIDEO = /\.(mp4|webm|mov|m4v)([?#]|$)/i;
+export const MEDIA = /!\[([^\]]*)\]\(\s*([^)\s]+)(?:\s+"([^"]*)")?\s*\)/g;
+export const VIDEO = /\.(mp4|webm|mov|m4v)([?#]|$)/i;
 export function mediaOf(p: string, base = ''): string | null {
   if (!p.replace(MEDIA, '').trim() && p.trim()) {
     return [...p.matchAll(MEDIA)]

@@ -1,9 +1,8 @@
 title: Tantalus Range: Forty Years of Snow and Ice
+listed: no
 
-<!-- The story the Tantalus Range post tells between its panorama and "Add
-your photograph" (ecosite/tantalus-range-01.md, story: tantalus-range),
-on the post at /ecosite/tantalus-range-01/. Over the live map, where it's
-filmed from: /ecosite/story/tantalus-range/. It replaces the post's land cover series: the same
+<!-- The tour the Tantalus Range EcoSite tells (ecosite/tantalus-range/),
+between its panorama and "Add your photograph". It replaces the post's land cover series: the same
 map (land cover, 1984 to 2024) and its one callout, "Snow and ice", now a
 closer look.
 Lines marked CHECK want a look in the Director: the views are framed on the

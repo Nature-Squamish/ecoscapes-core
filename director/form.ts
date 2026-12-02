@@ -14,6 +14,7 @@ import { partColour, PART_COLOUR_NAMES, readOrbit, type Problem } from '../share
 import type { Pop, Opt } from './pop';
 import { esc, REGION, store, viewWords, type Config } from './state';
 import { tip } from './tip';
+import { ACCEPT, addMedia } from './media';
 
 export type FormCtx = {
   cfg: Config;
@@ -48,6 +49,7 @@ const HELP = {
   place: 'Show readers exactly where this closer look is, either with a pin on one spot or an area drawn around it. You can add a label too.',
   area: 'Outline a place on the map for this card, like a park, a watershed or a boundary. You can add a label too.',
   arc: 'What the ontology says threatens this card’s concept, and what protects it: the stops of its story arc, which readers follow with Explore Its Arc. Each one this story has a card for is a link to it. They come from the ontology, so they’re changed there, not here.',
+  pano: 'Show a post’s 360° photo in place of the map. The camera flies down to where it was taken and fades into the photo, which readers can drag to look around. A slider lets them fade the card’s map back in over it.\nLeave the height blank to use the drone’s own, from the post.',
   more: 'The things you’ll only need now and then: a chart of the map’s numbers, a slow turn of the map, how photos show, and hiding a card.',
 };
 const COPY = ICON('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>');
@@ -208,7 +210,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
       '<details class="more-help"><summary>Formatting help</summary><ul class="help">' +
       '<li>A blank line starts a new paragraph.</li>' +
       '<li><code>**bold**</code>, <code>*italic*</code>, <code>[link text](https://…)</code> for a link.</li>' +
-      '<li>A photo or video on a line of its own: <code>![what it shows](file.jpg "credit")</code>. The file goes in the story’s media folder.</li>' +
+      '<li><b>Photo</b> adds a photo or video from your computer, or drop one on the text. It’s kept in this browser and goes in the zip when you download. Written out, it’s a line of its own: <code>![what it shows](file.jpg "credit")</code>.</li>' +
       '<li>A caption on the line after it: <code>((the caption))</code></li>' +
       '<li>Notes to yourself in <code>&lt;!-- --&gt;</code>: kept, never shown.</li></ul></details>');
   }
@@ -227,6 +229,27 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     if (Array.isArray(c.map) || c.map === 'none') return c.set.years;
     const up = c.kind === 'section' || c.kind === 'look' || c.kind === 'pinned' ? parentOf(x.cards(), c) : null;
     return up ? yearsOf(up) : undefined;
+  }
+/** The card's 360° photo, if it has one: its post's name and the height it's seen from. */
+  const panoOfCard = (c: B.Card) => {
+    const [id, h] = (c.set.pano ?? '').trim().split(/\s+/);
+    return id ? { id, height: h } : null;
+  };
+  /** A 360° photo in place of the map: a chapter, a section or a closer look,
+   *  in a portal with posts that have one. */
+  function panoSec(c: B.Card) {
+    const list = x.cfg.panos ?? [];
+    const p = panoOfCard(c);
+    if (!list.length && !p) return '';
+    if (c.kind === 'part' || c.kind === 'pinned') return '';
+    const cur = p?.id ?? '';
+    let h = `<label class="field"><span>Show</span><select data-f="pano">${opt('', 'The map', cur)}${list.map((q) => opt(q.id, `360° photo: ${q.name}`, cur)).join('')}` +
+      (p && !list.some((q) => q.id === p.id) ? opt(p.id, `${p.id} (not a post here)`, cur) : '') + '</select></label>';
+    if (p) {
+      h += `<label class="field"><span>Height</span><input type="text" inputmode="decimal" data-f="pano-height" value="${esc(p.height ?? '')}" placeholder="The drone’s own" aria-label="Height the photo is seen from, in metres above the ground" /></label>` +
+        '<p class="hint">The camera flies to where the photo was taken and fades into it, so this card has no view of its own. Its map shows when readers slide from Photo to Map.</p>';
+    }
+    return sec('pano', '360° photo', HELP.pano, h, { sum: p ? (list.find((q) => q.id === p.id)?.name ?? p.id) : 'off', open: !!p });
   }
   function mapSec(c: B.Card) {
     const own = Array.isArray(c.map), bare = c.map === 'none';
@@ -283,6 +306,8 @@ export function createForm(el: HTMLElement, x: FormCtx) {
   }
   function viewSec(c: B.Card) {
     if (c.kind === 'pinned') return '';
+    // A 360° photo's card is seen from where the photo was taken.
+    if (panoOfCard(c)) return '';
     const framing = x.framingN() === c.n, set = !!c.set.at;
     const say = framing
       ? 'Move the map until it looks right, then press <b>Use this view</b>.'
@@ -389,7 +414,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     if (!c) return void (el.innerHTML = '<p class="empty">Pick a card on the left, or add one.</p>');
     const top = el.scrollTop;
     openNow = !openOne || secsOf(c).includes(openOne) ? openOne : 'words';
-    el.innerHTML = head(c) + `<div class="f-title-row"><input type="text" class="f-title" data-f="name" value="${esc(c.name)}" aria-label="Its title" spellcheck="true" /></div>` + notes(c) + words(c) + mapSec(c) + viewSec(c) + placeSec(c) + arcSec(c) + moreSec(c) +
+    el.innerHTML = head(c) + `<div class="f-title-row"><input type="text" class="f-title" data-f="name" value="${esc(c.name)}" aria-label="Its title" spellcheck="true" /></div>` + notes(c) + words(c) + panoSec(c) + mapSec(c) + viewSec(c) + placeSec(c) + arcSec(c) + moreSec(c) +
       `<label class="switch one-open"><input type="checkbox" data-pref="one"${one ? ' checked' : ''} /> One section open at a time</label>`;
     el.scrollTop = top;
   }
@@ -450,6 +475,19 @@ export function createForm(el: HTMLElement, x: FormCtx) {
       if (areaN === c.n) drawing(-1, null);
       return x.make(B.setSettings(lines, c, { area: v, pin: null }), { form: true, done: `<b>${esc(c.name)}</b> now shows the ${esc(BOUNDARY_NAMES[v])}.` });
     }
+    if (f === 'pano') {
+      // A card of its own place no longer: its view lines go, and its slow turn.
+      if (!v) return x.make(B.setSetting(lines, c, 'pano', null), { form: true });
+      const name = x.cfg.panos?.find((q) => q.id === v)?.name ?? v;
+      return x.make(B.setSettings(lines, c, { pano: v, at: null, pitch: null, bearing: null, orbit: null }), { form: true, done: `<b>${esc(c.name)}</b> now shows the 360° photo from <b>${esc(name)}</b>.` });
+    }
+    if (f === 'pano-height') {
+      const p = panoOfCard(c);
+      if (!p) return;
+      const t = v.trim(), n = Number(t);
+      if (t && !(Number.isFinite(n) && n >= 0)) return draw();
+      return x.make(B.setSetting(lines, c, 'pano', t ? `${p.id} ${n}` : p.id));
+    }
     if (f === 'orbit') {
       // Written only where it isn't what the card does anyway.
       const usual = usualTurn(c);
@@ -503,7 +541,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
       store.set(ONE, one);
       // Several open: each as it was last left. One: the one on top, or Words.
       if (one) openOne = el.querySelector<HTMLElement>('details.f-sec[open]')?.dataset.sec ?? 'words';
-      else for (const id of ['words', 'map', 'view', 'place', 'area', 'more']) id === openOne ? shut.delete(id) : shut.add(id);
+      else for (const id of ['words', 'pano', 'map', 'view', 'place', 'area', 'more']) id === openOne ? shut.delete(id) : shut.add(id);
       store.set(OPEN, openOne);
       store.set(SHUT, [...shut]);
       return draw();
@@ -543,18 +581,77 @@ export function createForm(el: HTMLElement, x: FormCtx) {
   function format(how: string) {
     const ta = el.querySelector<HTMLTextAreaElement>('[data-f="words"]');
     if (!ta) return;
+    if (how === 'photo') return pickMedia(ta);
     const a = ta.selectionStart, b = ta.selectionEnd, sel = ta.value.slice(a, b);
     const [pre, mid, post] =
       how === 'b' ? ['**', sel || 'bold text', '**'] :
       how === 'i' ? ['*', sel || 'italic text', '*'] :
       how === 'link' ? ['[', sel || 'link text', '](https://)'] :
-      how === 'photo' ? [`${a && ta.value[a - 1] !== '\n' ? '\n\n' : ''}![`, sel || 'what it shows', '](photo.jpg "credit")\n'] :
+
       ['((', sel || 'the caption', '))'];
     ta.setRangeText(pre + mid + post, a, b, 'end');
     ta.setSelectionRange(a + pre.length, a + pre.length + mid.length);
     ta.focus();
     ta.dispatchEvent(new Event('input', { bubbles: true }));
   }
+  /** Photos or videos from the computer, for the words box. */
+  function pickMedia(ta: HTMLTextAreaElement) {
+    // Where the line goes, kept now: picking a file takes the focus away.
+    const a = ta.selectionStart, b = ta.selectionEnd;
+    // In the page while it's open: Safari (and the desktop app's browser)
+    // never says what was picked from a file box that isn't in the page.
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = ACCEPT;
+    input.multiple = true;
+    input.hidden = true;
+    document.body.append(input);
+    const done = () => input.remove();
+    input.addEventListener('change', () => {
+      const files = [...(input.files ?? [])];
+      done();
+      if (files.length) putMedia(ta, files, a, b);
+    }, { once: true });
+    input.addEventListener('cancel', done, { once: true });
+    input.click();
+  }
+  /** The files kept, and a line for each put in the words at a..b, the
+   *  first one's "what it shows" picked to write over. */
+  async function putMedia(ta: HTMLTextAreaElement, files: File[], a: number, b: number) {
+    const card = x.picked()?.n;
+    x.note(files.length === 1 ? 'Adding the photo…' : `Adding ${files.length} files…`);
+    const { names, warn } = await addMedia(files);
+    if (warn.length) x.note(warn.map(esc).join('<br>'));
+    if (!names.length) return;
+    // The form may have been drawn again while the photo was picked or made
+    // smaller: its words box now, if the same card is still picked.
+    if (!ta.isConnected) {
+      const now = x.picked()?.n === card ? el.querySelector<HTMLTextAreaElement>('textarea[data-f="words"]') : null;
+      if (!now) return x.note(`${names.length === 1 ? `<b>${esc(names[0])}</b> is` : `${names.length} files are`} kept, but the card changed before it could go in. Pick the card and press Photo again.`);
+      ta = now;
+      a = Math.min(a, ta.value.length);
+      b = Math.min(b, ta.value.length);
+    }
+    const pre = a && ta.value[a - 1] !== '\n' ? '\n\n' : '';
+    const post = ta.value[b] && ta.value[b] !== '\n' ? '\n\n' : '\n';
+    const lines = names.map((n) => `![what it shows](${n} "credit")`).join('\n\n');
+    ta.setRangeText(pre + lines + post, a, b, 'end');
+    ta.setSelectionRange(a + pre.length + 2, a + pre.length + 2 + 'what it shows'.length);
+    ta.focus();
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    if (!warn.length) x.note(names.length === 1 ? `Added <b>${esc(names[0])}</b>. Say what it shows, and who took it.` : `Added ${names.length} files. Say what each one shows, and who took it.`);
+  }
+  // Photos and videos dropped on the words.
+  el.addEventListener('dragover', (e) => {
+    if ((e.target as Element).closest('textarea[data-f="words"]') && e.dataTransfer?.types.includes('Files')) e.preventDefault();
+  });
+  el.addEventListener('drop', (e) => {
+    const ta = (e.target as Element).closest<HTMLTextAreaElement>('textarea[data-f="words"]');
+    const files = [...(e.dataTransfer?.files ?? [])];
+    if (!ta || !files.length) return;
+    e.preventDefault();
+    putMedia(ta, files, ta.selectionStart, ta.selectionEnd);
+  });
   el.addEventListener('click', (e) => {
     const t = e.target as Element;
     const fmt = t.closest<HTMLElement>('[data-fmt]')?.dataset.fmt;

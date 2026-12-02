@@ -49,7 +49,8 @@ const protects = Object.values(r.settings!.measures).some((m) => m.reads === 'pr
 if (protects && !known.has(__PROTECTED_LAYER__)) throw new Error(`${portalRel('portal.md')}: protected: no layer ${__PROTECTED_LAYER__}, which the report measures against`);
 
 // The layers it counts or draws: each needs its area sample.
-const pending = new Set(s.pending);
+// A streamed layer has no counting copy (shared/lib/streams.ts): "data coming" for now.
+const pending = new Set([...s.pending, ...Object.values(all).filter((l) => l.stream).map((l) => l.id)]);
 const used = new Set<string>();
 const use = (id: string) => !pending.has(id) && all[id] && used.add(id);
 for (const m of Object.values(s.measures)) use(m.layer);
@@ -90,7 +91,7 @@ const config = {
         ];
       }),
     ),
-    pending: s.pending,
+    pending: [...pending],
     unfolded: s.unfolded,
     // Every layer it counts or draws; and every other with a sample, for the
     // maps a reader adds at its end ({{extra-maps}}).

@@ -9,7 +9,7 @@ import { timeSeries } from './time';
 import { snapOpacity } from '../lib/lens';
 import { abs, esc } from '../../shared/lib/save';
 import { splitLook } from '../../shared/lib/palettes';
-import { config, el } from './setup';
+import { config, el, type Layer } from './setup';
 import { fewer, groupsOf, looks, only, relook, saveAddress, setFewer, setLook, shownKey, themesFor, toggleOnly } from './colours';
 import { map } from './address';
 import { byStack, cmpSoon, fadeHeld, legendStale, setFadeHeld, setLegendStale, shownOpacity, state, swatch } from './layers';
@@ -202,7 +202,8 @@ export function renderLegend() {
         : `<label class="lg-fade"><span>Opacity</span><input type="range" min="0" max="1" step="0.05" value="${state.get(l.id)!.opacity}" data-fade="${esc(l.id)}" aria-label="${esc(l.name)} opacity" /></label>`;
       // Its colours: its own, or a theme, for anyone the makers' colours
       // do not work for.
-      const look = lensOnly || l.kind === 'imagery'
+      // (A streamed layer keeps its makers' colours: its parts are named by them.)
+      const look = lensOnly || l.kind === 'imagery' || l.stream
         ? ''
         : `<label class="lg-look"><span>Colours</span><select data-look="${esc(l.id)}" aria-label="${esc(l.name)} colours">` +
           `<option value="">Original</option>` +
@@ -214,7 +215,7 @@ export function renderLegend() {
       const few = groupsOf(l.id)
         ? `<button class="lg-fewer" type="button" data-fewer="${esc(l.id)}" aria-pressed="${fewer.has(l.id)}">${fewer.has(l.id) ? 'Show every class' : 'Fewer colours'}</button>`
         : '';
-      return `<div>${lensOnly ? '<span class="lg-where">In the lens</span>' : ''}${name}` + (l.about ? `<p>${esc(l.about)}</p>` : '') + body + few + look + fade + `</div>`;
+      return `<div>${lensOnly ? '<span class="lg-where">In the lens</span>' : ''}${name}` + (l.about ? `<p>${esc(l.about)}</p>` : '') + body + few + look + fade + streamNote(l) + `</div>`;
     })
     .join('');
   legendBody.scrollTop = scrolled;
@@ -320,6 +321,14 @@ info.querySelector('.info-close')!.addEventListener('click', () => info.close())
 info.addEventListener('click', (e) => e.target === info && info.close());
 // Its Escape is its own: not on to what else Escape closes.
 info.addEventListener('keydown', (e) => e.key === 'Escape' && e.stopPropagation());
+/** A streamed layer's makers, linked, and what they ask to be said with it
+ *  (Native Land: not official or legal boundaries). */
+// A function, not a const: the legend is first drawn before this line runs.
+function streamNote(l: Layer) {
+  return l.stream && (l.stream.note || l.stream.link)
+    ? `<p class="lg-note">${l.stream.note ? esc(l.stream.note) + ' ' : ''}${l.stream.link ? `<a href="${esc(l.stream.link)}" target="_blank" rel="noopener">${esc(l.source || l.stream.link)}</a>` : ''}</p>`
+    : '';
+}
 document.getElementById('credits-btn')!.addEventListener('click', () => {
   const on = config.layers.filter((l) => state.get(l.id)!.on);
   const under = [
@@ -335,7 +344,7 @@ document.getElementById('credits-btn')!.addEventListener('click', () => {
     'credits',
     `<h2 id="info-title">Map credits</h2>` +
       (on.length
-        ? `<h3>The current maps enabled</h3>` + on.map((l) => `<p><b>${esc(l.name)}</b><br />${esc(l.source ?? 'EcoScapes')}</p>`).join('')
+        ? `<h3>The current maps enabled</h3>` + on.map((l) => `<p><b>${esc(l.name)}</b><br />${esc(l.source ?? 'EcoScapes')}</p>${streamNote(l)}`).join('')
         : '') +
       `<h3>The map under them</h3><p>${under.join(' · ') || 'Base map © OpenStreetMap, Protomaps · Relief © Mapterhorn'}</p>`,
   );

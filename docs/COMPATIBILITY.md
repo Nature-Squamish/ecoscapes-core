@@ -24,9 +24,9 @@ core is [DEVELOPING.md](DEVELOPING.md).
 | **`portal.md`'s settings** | `src/content.config.ts` (the `portal` schema), explained in `portals/example/portal.md` | Each setting's name, what it takes, and its default |
 | **File formats** | `layers.index.json` and `layers.json` (`shared/layers-file.mjs`, `shared/tools/layer_sync.py`), `themes.json`, `places.json`, `connections.json`, `outlines.json`, `targets.json`, `reports/*.md` | The keys each file has and what they mean |
 | **Story, tour and site files** | [CONTENT.md](CONTENT.md), `shared/story/parse.ts`, the `locations` schema in `src/content.config.ts` | The markdown format: headings, card settings, `{#id}` tags, frontmatter fields |
-| **Media** | `shared/media.mjs` | `<portal>/media/` served at `/media/`, at the same paths |
+| **Media** | `shared/media.mjs` | `<portal>/media/` served at `/media/`, at the same paths; each EcoSite's folder, `<portal>/ecosite/<tour>/`, at `/media/sites/<tour>/` |
 | **Map files** | `shared/tiles.mjs`, `shared/lib/paths.ts`, `shared/tools/layer.py upload` | Where each file sits in the bucket (`<folder>/values/`, `<folder>/outlines/`, basemap and terrain at the top), `/map-files/`, the `TILES` binding |
-| **Addresses** | `src/pages/`, `shared/modules.mjs` (what `/` is), `astro.config.mjs` (redirects) | `/` (`home.md`, else `ecotour/home.md`, else the Map), `/map/`, `/ecotour/<name>/`, `/ecosite/<slug>/`, `/ecoprofile/#area=…`, `/ecoplan/`: printed on QR codes and shared in links |
+| **Addresses** | `src/pages/`, `shared/modules.mjs` (what `/` is), `astro.config.mjs` (redirects) | `/` (`home.md`, else `ecotour/home.md`, else the Map), `/map/`, `/ecotour/<name>/`, `/ecosite/<tour>/`, `/ecoprofile/#area=…`, `/ecoplan/`: printed on QR codes and shared in links |
 | **The build** | `build.sh` (in each portal), `package.json` | `npm ci`, `npm run check:data`, `npm run build` with `PORTAL_DIR`; output in `dist/`; `requirements.txt` for the check |
 | **The tools' commands** | `package.json`, [COMMANDS.md](COMMANDS.md) | `npm run layer -- <step>`, `npm run portal -- check`, and their options, as the guides tell people to type them |
 

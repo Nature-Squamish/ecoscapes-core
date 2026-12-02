@@ -635,6 +635,8 @@ p.caption { margin-top: -4px; }
 :is(.map-key, .card-legend) .key-open { display: block; margin-top: 12px; text-align: center; }
 /* Several layers: one under another, a rule between. */
 :is(.map-key, .card-legend) .key-layer + .key-layer { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.15); }
+:is(.map-key, .card-legend) .key-note { margin: 8px 0 0; font-size: 0.72rem; line-height: 1.35; opacity: 0.75; }
+:is(.map-key, .card-legend) .key-note a { color: inherit; }
 :is(.map-key, .card-legend) .drag { margin: 12px 0 0; font-size: 13px; color: var(--ink-dim); }
 /* No map yet: said in the clear part of the map, right of the words. */
 .pending { position: absolute; z-index: 1; top: 0; bottom: 0; left: 58%; right: calc(var(--side-w) + 28px); display: grid; place-items: center; pointer-events: none; }
