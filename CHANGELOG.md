@@ -2,6 +2,12 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.11.1 (2026-12-02)
+
+- **An EcoSite's export zip is described as it is.** Export to Mobile's `<tour>-site.zip` holds the site's `site.md`, its 360° photo and card, and the clips in `phone/`, not the whole folder: a photo wall's photos (`wall:`) and the hero still (made by the build) aren't in it. The Director's steps after an export, its Opening page note, docs/SITES.md and docs/RUNNING-A-PORTAL.md now say so, and to unzip it over the site's folder rather than replace it.
+- **Nature Squamish: Feather Park filmed again, and its demo photo wall gone.** The EcoSite's phone clips are re-filmed from the updated tour (with the new Eagle eye view card). Its `wall:` and the 20 demo photos behind it are removed, so the last panel has no scrolling photos and the Gallery shows only photos people send.
+- **The story tour from an opening card** (in 2.11.0, missed from its notes). Using EcoScapes (or Help?) on the Introduction or a part's opening now runs the tour over the first Section after it, with its card, key and buttons showing. Before, if the next card was another part's opening, the tour ran over that title card instead. If the tour has to pass another part to reach its Section, the reader is taken back to the card they were on afterwards, with no Start here.
+
 ## v2.11.0 (2026-12-02)
 
 - **Streamed layers.** A layer whose makers let us show it but not store it, or one best read live from a map service, is now drawn from that service each time a page shows it. Nothing of it is built or uploaded. Four kinds of service: GeoJSON shapes (Native Land), WMS (BC's openmaps, in our own colours or the service's style), picture tiles (GBIF) and vector tiles. In the data folder it's a `<id>.stream.json` (its format, the service's address, the key's setting's name, and its parts) and a `<id>.qlr` (its title, words, credit and colours), in place of the GeoTIFF. `npm run layer -- sync` reads both into `layers.index.json`. A service that needs a key comes through the site's own address (`/streams/...`), which adds it, so the key is never in the repo or the built site; one that doesn't is asked straight from the browser. docs/LAYER-SPEC.md, "A streamed layer".
