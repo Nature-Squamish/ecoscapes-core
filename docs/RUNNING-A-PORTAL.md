@@ -38,7 +38,7 @@ git checkout main && git merge dev && git push && git checkout dev
 | A layer's search words, role or place in the list | Edit `layers.json`, commit | `main` is pushed |
 | A new or changed GeoTIFF | Put it in the data folder ([LAYER-SPEC.md](LAYER-SPEC.md)), `npm run layer -- sync --dry-run` to look, then `npm run layer -- sync`; commit `layers.index.json` | Uploaded files: at once in the bucket; the site asks for them once the index is committed and `main` pushed |
 | Photos, a panorama, a video | Into `$PORTAL_DIR/media/` (each under 25 MB); a panorama through `ecosite/tools/prepare-pano.sh` | `main` is pushed |
-| An EcoSite (a tour filmed for phones) | In the Story Director, switch on EcoSite, set up its opening page, then Export to Mobile, and unzip into `ecosite/`; or `npm run dev` in one Terminal, `npm run render:story -- <story>` in another. Commit the clips | `main` is pushed |
+| An EcoSite (a tour filmed for phones) | In the Story Director, switch on EcoSite, set up its opening page, then Export to Mobile, and unzip into `ecosite/` over the site's folder (don't replace it: the zip leaves out the photo wall); or `npm run dev` in one Terminal, `npm run render:story -- <story>` in another. Commit the clips | `main` is pushed |
 | The logo, colours, font | `portal.md` `brand:` and `brand/` | `main` is pushed |
 | Switch a module off or on | `portal.md` `modules:` | `main` is pushed |
 | A new version of the core | Nothing: portals on `stable` rebuild by themselves ([RELEASES.md](RELEASES.md)) | The release |

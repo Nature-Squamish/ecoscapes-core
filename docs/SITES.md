@@ -49,7 +49,10 @@ with that site's settings, and anything the Director doesn't set (the photo
 wall, the Raven's page, the photo prompt) is kept as it was.
 
 **Export to Mobile** then films the cards and downloads `<tour>-site.zip`,
-holding the whole `<tour>/` folder to put in `<portal>/ecosite/`. Without the
+holding a `<tour>/` folder with the site's `site.md`, its 360° photo and card,
+and the clips in `phone/`. Unzip it into `<portal>/ecosite/` over the folder
+that's there: it doesn't hold the photo wall's photos (`wall:`) or the hero
+still (made by the build), so replacing the folder would lose them. Without the
 photo, the spot and the words it refuses and says which are missing. In
 `npm run dev`, **Save to portal** writes the site's `site.md` and photos
 straight into the folder too (not the clips).

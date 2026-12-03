@@ -239,7 +239,7 @@ export function createSite(o: Opts) {
     const others = o.sites.filter((x) => typeof x.data.lat === 'number');
     o.form.innerHTML =
       `<div class="f-head"><span class="f-kind">EcoSite opening page</span></div>` +
-      (need.length ? `<div class="f-note warn">To export it as a site, it needs ${esc(list(need))}.</div>` : '<div class="f-note">Ready to export. Export to Mobile downloads the whole site folder.</div>') +
+      (need.length ? `<div class="f-note warn">To export it as a site, it needs ${esc(list(need))}.</div>` : '<div class="f-note">Ready to export. Export to Mobile downloads the site’s folder: its words, 360° photo and clips.</div>') +
       `<section class="f-sec"><h3>360° photo</h3>` +
       `<p class="say">${s.photo ? 'Shown over the story. Drag it to look around.' : 'Add the stitched 360° photo from the drone. It’s made smaller here, ready for phones.'}</p>` +
       `<div class="btns"><label class="pill"><input type="file" accept="image/jpeg,image/png,image/webp" data-s="photo" hidden />${s.photo ? 'Change the photo' : 'Add the photo'}</label>` +

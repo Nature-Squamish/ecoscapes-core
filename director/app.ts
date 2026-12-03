@@ -738,7 +738,7 @@ async function runFilm(name: string, had: Manifest | null, site?: Site) {
       `<p>${got.made} card${got.made === 1 ? '' : 's'} filmed${got.kept ? `, ${got.kept} unchanged and skipped` : ''} (${mb} MB).</p><ol>` +
       (site
         ? `<li>Unzip it. You’ll get a folder <code>${esc(name)}/</code>, with the site’s opening page, its 360° photo and the clips.</li>` +
-          `<li>In a pull request on GitHub, put that folder in <code>${esc(cfg.portalDir)}/ecosite/</code>${got.kept || siteUi.has(name) ? ', over the one that’s there' : ''}, beside the tour’s folder, <code>ecotour/${esc(name)}/</code>.</li>` +
+          `<li>In a pull request on GitHub, put that folder in <code>${esc(cfg.portalDir)}/ecosite/</code>${got.kept || siteUi.has(name) ? ', over the one that’s there (add its files, don’t replace the folder: a photo wall in it isn’t in the zip)' : ''}, beside the tour’s folder, <code>ecotour/${esc(name)}/</code>.</li>` +
           `<li>Once it’s merged, the EcoSite is live at <code>/ecosite/${esc(name)}/</code>.</li></ol>`
         : `<li>Unzip it. You’ll get a folder <code>${esc(name)}/phone/</code>.</li>` +
           `<li>In a pull request on GitHub, put that folder in <code>${esc(cfg.portalDir)}/</code>, so the clips are in <code>home/phone/</code>${got.kept ? ', over the ones there' : ''}.</li>` +
