@@ -1,4 +1,4 @@
-// In short: Reads the story (<portal>/home.md) and the portal's ontology
+// In short: Reads the story (<portal>/home/home.md) and the portal's ontology
 // (<portal>/ontology/ontology.json) into the steps the home page scrolls through: acts,
 // chapters, sections and stops, each tied to a concept in the ontology and
 // given the documentation's words. The reading itself is any story's
@@ -9,7 +9,7 @@ import { DOCS_FILE, readDocs } from './docs';
 import { HAS_HOME, portalRel, portalText } from '../../shared/lib/portal';
 import { esc, parseStory, type Step } from '../../shared/story/parse';
 
-export const STORY_FILE = portalRel('home.md');
+export const STORY_FILE = portalRel('home/home.md');
 export const ONTOLOGY_FILE = portalRel('ontology/ontology.json');
 
 /** A concept in the ontology. Its role is how the graph colours it: a thing

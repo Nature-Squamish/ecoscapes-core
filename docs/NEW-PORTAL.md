@@ -130,7 +130,7 @@ Stop it with Ctrl-C. (A dev server left running in the background takes over
 3. Take out the demo's content, keeping its settings to edit:
 
    ```sh
-   git rm -rq ecosite media ecotour/the-valley.md docs layers.index.json   # its site, photos, tour and layers
+   git rm -rq ecosite ecotour/the-valley docs layers.index.json   # its site, tour and layers
    echo '[]' > layers.json
    echo '[]' > themes.json
    git commit -qam "Start from the demo: its content out"
@@ -414,29 +414,29 @@ A module is on when its files are there:
 
 | Module | Files | Address |
 | --- | --- | --- |
-| EcoTours | `ecotour/<slug>.md`, one a tour | `/ecotour/` |
+| EcoTours | `ecotour/<name>/<name>.md`, a folder a tour, its photos beside it | `/ecotour/` |
 | EcoSites | `ecosite/<tour>/` (its `site.md`, 360° photo and phone clips), each beside its tour in `ecotour/` | `/ecosite/` |
 | EcoProfiles | `reports/biodiversity-profile.md` + `targets.json` | `/ecoprofile` |
 | EcoPLAN | `layer-descriptions.md` (and its examples, `sandbox-presets.json`) | `/ecoplan` |
-| First page | `ecotour/home.md`, a tour; without it, `/` is the Map | `/` |
+| First page | `ecotour/home/home.md`, a tour; without it, `/` is the Map | `/` |
 
-**Tours.** Copy the demo's `ecotour/the-valley.md` to start: each `##` is a
+**Tours.** Copy the demo's `ecotour/the-valley/` to start (renaming the folder and its file together): each `##` is a
 card, with `map:` (a layer id) and `at:` (lon, lat, zoom). Or write it in the
 Story Director at http://localhost:4321/director/ in dev, beside the story as
 readers see it. [CONTENT.md](CONTENT.md) has the whole story format.
 
-**Your first page.** Name one tour `ecotour/home.md` and the portal opens on
-it: `/` (and `/home`) shows it, as well as its own address, `/ecotour/home/`.
-Its photos and videos go in `media/stories/home/`. Without one, the portal
+**Your first page.** Name one tour `home` (`ecotour/home/home.md`) and the
+portal opens on it: `/` (and `/home`) shows it, as well as its own address,
+`/ecotour/home/`. Its photos and videos go beside it. Without one, the portal
 opens on the Map. Phones can't show a tour, so there it offers the Map instead.
-Put it in `ecotour/`, not beside `portal.md`: a `home.md` there is Nature
+Put it in `ecotour/`, not beside `portal.md`: a `home/home.md` there is Nature
 Squamish's kind of Home, which is used before the tour and, without an ontology,
 stops the build. `npm run portal -- check` says what the portal opens on. In
 dev, restart `npm run dev` after adding or removing it.
 
-**Media.** Photos, panoramas and videos go in `$PORTAL_DIR/media/`, served at
-`/media/`: a story's in `media/stories/<story>/`. Each file must be under 25 MB
-(a Cloudflare Pages limit). An EcoSite's are in its own folder,
+**Media.** A story's photos and videos go in its own folder, beside its
+words (`ecotour/<tour>/`, served at `/media/stories/<tour>/`). Each file must
+be under 25 MB (a Cloudflare Pages limit). An EcoSite's are in its own folder,
 `ecosite/<tour>/`, served at `/media/sites/<tour>/`. To make one: switch on
 EcoSite in the Story Director, set up its opening page, and Export to Mobile,
 which films the cards and downloads the whole folder as a zip to unzip into
@@ -594,7 +594,7 @@ Nothing is uploaded again. To go back, take the `host:` line out.
 ## 15. Go live: the checklist
 
 - [ ] `npm run check:data` passes with no warnings.
-- [ ] `/` opens on what you meant it to: your `ecotour/home.md`, or the Map.
+- [ ] `/` opens on what you meant it to: your `ecotour/home/`, or the Map.
 - [ ] Every page looks right on a laptop and a phone: the Map with several
       layers, each tour from first card to last, each site, the report (if
       on), EcoPLAN (if on).

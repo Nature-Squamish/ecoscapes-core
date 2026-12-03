@@ -1251,18 +1251,20 @@ def ontology_nodes():
 # last accepted: a concept renamed under a card (Species at Risk {#2.2.3} that
 # became Species Occurrences) is then said, until `check --accept`.
 STORY_CONCEPTS = PORTAL / "ontology/story-concepts.json"
-STORY_FILES = ["home.md", "ecotour/*.md"]
+def story_files():
+    """Home's story (home/home.md) and each tour's (ecotour/<name>/<name>.md)."""
+    tours = sorted(d / f"{d.name}.md" for d in (PORTAL / "ecotour").glob("*") if (d / f"{d.name}.md").is_file()) if (PORTAL / "ecotour").is_dir() else []
+    return [f for f in [PORTAL / "home" / "home.md"] if f.is_file()] + tours
 
 
 def story_concepts():
     """Every story card's ontology number: [(file, heading, id)]."""
     out = []
-    for pat in STORY_FILES:
-        for f in sorted(PORTAL.glob(pat)):
-            for line in f.read_text(encoding="utf-8").splitlines():
-                m = re.match(r"^\s*#{1,4}\s+(.*?)\s*\{#([\d.]+|ROOT)\}\s*$", line)
-                if m:
-                    out.append((str(f.relative_to(PORTAL)), m.group(1), m.group(2)))
+    for f in story_files():
+        for line in f.read_text(encoding="utf-8").splitlines():
+            m = re.match(r"^\s*#{1,4}\s+(.*?)\s*\{#([\d.]+|ROOT)\}\s*$", line)
+            if m:
+                out.append((str(f.relative_to(PORTAL)), m.group(1), m.group(2)))
     return out
 
 
@@ -1329,14 +1331,14 @@ def story_step_ids(text):
 
 def stale_clips():
     """Each story's phone clips (an EcoSite's ecosite/<story>/phone/, Home's
-    media/stories/home/phone/) that are of no card the story has now:
+    home/phone/) that are of no card the story has now:
     (where, story, its file or None, [ids]). Every build copies them, so
     these ride along unseen."""
     out = []
-    phones = sorted((PORTAL / "ecosite").glob("*/phone")) + sorted((PORTAL / "media/stories").glob("home/phone"))
+    phones = sorted((PORTAL / "ecosite").glob("*/phone")) + sorted(PORTAL.glob("home/phone"))
     for phone in phones:
         slug = phone.parent.name
-        file = PORTAL / "home.md" if phone.parent.parent.name == "stories" else PORTAL / "ecotour" / f"{slug}.md"
+        file = PORTAL / "home" / "home.md" if phone.parent.parent == PORTAL else PORTAL / "ecotour" / slug / f"{slug}.md"
         story = file if file.exists() else None
         ids = story_step_ids(story.read_text(encoding="utf-8")) if story else set()
         gone = sorted({m.group(1) for f in phone.iterdir() if (m := re.match(r"^([^.]+)\.(arrive|hold|poster)\.", f.name)) and m.group(1) not in ids})
@@ -1405,8 +1407,8 @@ def cmd_check(layers, accept=False):
     if (PORTAL / "ecosite").is_dir() and "ecosite" not in off:
         for site in sorted((PORTAL / "ecosite").glob("*/site.md")):
             name = site.parent.name
-            if not (PORTAL / "ecotour" / f"{name}.md").exists():
-                errors.append(f"ecosite/{name}/: there's no ecotour/{name}.md for this EcoSite to tell (a site's folder is named for its tour)")
+            if not (PORTAL / "ecotour" / name / f"{name}.md").exists():
+                errors.append(f"ecosite/{name}/: there's no ecotour/{name}/{name}.md for this EcoSite to tell (a site's folder is named for its tour)")
             elif not any((site.parent / "phone").glob("*.mp4")):
                 warnings.append(f"ecosite/{name}/: its tour isn't filmed for phones yet (the Director's Export to Mobile)")
 
@@ -1416,7 +1418,7 @@ def cmd_check(layers, accept=False):
             warnings.append(f"{where}: clips of {len(gone)} card{'s' if len(gone) != 1 else ''} no longer in {story.relative_to(PORTAL)} ({', '.join(gone[:3])}{', ...' if len(gone) > 3 else ''}),"
                             f" copied into every build: npm run render:story -- {slug} drops them")
         else:
-            warnings.append(f"{where}: clips of a story there's no file for (ecotour/{slug}.md), copied into every build")
+            warnings.append(f"{where}: clips of a story there's no file for (ecotour/{slug}/{slug}.md), copied into every build")
 
     for w in dict.fromkeys(warnings):
         say(f"  {yellow('warn')}  {w}")

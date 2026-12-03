@@ -1,7 +1,7 @@
 // In short: `npm run dev` only: the Story Director's Save to portal. The story
 // and the photos and videos it uses, sent from the Director in this browser,
-// are written straight into the portal folder (ecotour/<name>.md or home.md,
-// and media/stories/<name>/ or media/home/), and its EcoSite's opening page
+// are written straight into the story's folder (ecotour/<name>/, its words
+// in <name>.md; or Home's, home/home.md), and its EcoSite's opening page
 // and 360° photo if it has one (ecosite/<name>/), where git sees them, with no zip
 // to unzip. Never on the built site: the route exists only while the dev
 // server runs, and takes only paths of those shapes, from the Director's own page.
@@ -11,23 +11,23 @@ import { Readable } from 'node:stream';
 import { PORTAL_DIR, portalPath } from '../portal-dir.mjs';
 
 export const SAVE_PATH = '/__director/save';
-const STORY = /^(home\.md|ecotour\/[a-z0-9]+(-[a-z0-9]+)*\.md)$/;
-const MEDIA = /^media\/(home|stories\/[a-z0-9]+(-[a-z0-9]+)*)$/;
+const STORY = /^(home\/home\.md|ecotour\/([a-z0-9]+(?:-[a-z0-9]+)*)\/\2\.md)$/;
 const FILE = /^[a-z0-9]+(-[a-z0-9]+)*\.[a-z0-9]{2,5}$/;
 const SITE = /^ecosite\/[a-z0-9]+(-[a-z0-9]+)*$/, SITE_FILE = /^(site\.md|pano\.jpg|pano-card\.jpg)$/;
 
 /** What was sent, checked: the story's place and words, its media folder
  *  and files. A message for the writer if anything's wrong. */
 export function checkSave(form) {
-  const story = String(form.get('path') ?? ''), dir = String(form.get('media') ?? ''), text = form.get('story');
-  if (!STORY.test(story)) return { error: `“${story}” isn’t a place for a story (home.md or ecotour/<name>.md).` };
+  const story = String(form.get('path') ?? ''), text = form.get('story');
+  if (!STORY.test(story)) return { error: `“${story}” isn’t a place for a story (home/home.md or ecotour/<name>/<name>.md).` };
   if (typeof text !== 'string' || !text.trim()) return { error: 'There’s no story to save.' };
-  if (!MEDIA.test(dir)) return { error: `“${dir}” isn’t a story’s media folder.` };
+  // Its photos and videos go beside it, in its own folder.
+  const dir = path.posix.dirname(story);
   const files = form.getAll('file');
   for (const f of files) if (typeof f === 'string' || !FILE.test(f.name)) return { error: `“${typeof f === 'string' ? f : f.name}” isn’t a file name the Director makes.` };
   // Its EcoSite, if sent: the folder named for the tour, and only its own files.
   const siteDir = String(form.get('site') ?? ''), siteFiles = form.getAll('site-file');
-  if (siteDir && (!SITE.test(siteDir) || siteDir !== `ecosite/${story.replace(/^ecotour\/|\.md$/g, '')}`)) return { error: `“${siteDir}” isn’t this tour’s EcoSite folder.` };
+  if (siteDir && (!SITE.test(siteDir) || siteDir !== `ecosite/${path.posix.basename(dir)}`)) return { error: `“${siteDir}” isn’t this tour’s EcoSite folder.` };
   for (const f of siteFiles) if (typeof f === 'string' || !SITE_FILE.test(f.name)) return { error: `“${typeof f === 'string' ? f : f.name}” isn’t one of an EcoSite’s files.` };
   return { story, dir, text, files, ...(siteDir ? { siteDir, siteFiles } : {}) };
 }

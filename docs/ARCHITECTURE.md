@@ -78,14 +78,15 @@ ecoscapes-portal-<id>/
   layers.json          changes to those layers a style can't hold      (optional)
   themes.json          descriptions for the menu's headings            (optional)
   places.json          towns and landmarks, for search            (optional)
-  ecotour/             one .md a tour                              (optional: EcoTours)
+  ecotour/             a folder a tour: <name>/<name>.md + photos  (optional: EcoTours)
   ecosite/             a folder a site, named for its tour         (optional: EcoSites)
   reports/, targets.json                                           (optional: EcoProfiles)
   layer-descriptions.md                                            (optional: EcoPLAN)
-  home.md              a Home story at /; without it / is the tour
-                       ecotour/home.md, or the Map                 (optional)
+  home/                a Home story at / (home/home.md, its backdrop,
+                       film, photos, phone/); without it / is the
+                       tour ecotour/home/, or the Map              (optional)
   brand/               logo, map emblem                            (optional)
-  media/               photos, panoramas, videos, filmed stories   (optional)
+  media/               anything else served at /media/             (optional)
   ontology/, connections.json, outlines.json, ...                  (optional)
 ```
 
@@ -338,11 +339,13 @@ starts.
 
 ## Media
 
-A portal's photos and videos are in its `media/` folder
-(`/media/stories/<story>/...`, Home's phone clips in
-`/media/stories/home/phone/`). Each EcoSite's are in its own folder,
-`<portal>/ecosite/<tour>/` (its photo, hero still and phone clips), served at
-`/media/sites/<tour>/` (its `site.md` isn't). In dev they're served straight
+Each story's photos and videos are in its own folder, beside its words: a
+tour's in `<portal>/ecotour/<tour>/`, served at `/media/stories/<tour>/`;
+Home's in `<portal>/home/` (backdrop, film, photos and `phone/`), at
+`/media/home/`; each EcoSite's in `<portal>/ecosite/<tour>/` (its photo, hero
+still and phone clips), at `/media/sites/<tour>/`. Their `.md` files aren't
+served. Anything else under `/media/` comes from a `media/` folder, if the
+portal has one (`shared/media.mjs`). In dev they're served straight
 from the folders (`shared/tools/portal-media.mjs`); a build copies them into
 the site. The tools that make media (hero stills, `render:story`,
 `render:backdrop`, `prepare-pano.sh`) write into those folders. A site marked

@@ -5,11 +5,11 @@
 // the step before) and holding (its years round once, or its slow turn).
 //
 //   npm run render:story -- <story> [--only 1,2,5] [--fps 30] [--url http://localhost:4321]
-//   (<story>: a file's name in <portal>/ecotour/, or "home" for Home's own
-//   story, which phones are shown on /)
+//   (<story>: a tour's name, its folder in <portal>/ecotour/, or "home" for
+//   Home's own story, which phones are shown on /)
 //
 // Needs the dev server running (npm run dev) or a preview of the build.
-// Writes <portal>/ecosite/<story>/phone/ (Home's: <portal>/media/stories/home/phone/):
+// Writes <portal>/ecosite/<story>/phone/ (Home's: <portal>/home/phone/):
 // <step id>.arrive.*, .hold.*, and clips.json, which the EcoSite's phone page
 // reads. The site's site.md, from the Director's Export to Mobile, goes beside it. A step whose view, map and the
 // step before are as they were when last filmed is left alone, and the clips
@@ -46,7 +46,7 @@ const VIEW = { width: 540, height: 960 }, SCALE = 2;
 const TURN_SECONDS = 12;
 /** Longest a flight can be before giving up on it: a stuck step, not a long one. */
 const MOST_FRAMES = FPS * 20;
-const out = slug === 'home' ? portalPath('media/stories', 'home', 'phone') : portalPath('ecosite', slug, 'phone');
+const out = slug === 'home' ? portalPath('home', 'phone') : portalPath('ecosite', slug, 'phone');
 fs.mkdirSync(out, { recursive: true });
 const manifestFile = path.join(out, 'clips.json');
 const manifest = fs.existsSync(manifestFile) ? JSON.parse(fs.readFileSync(manifestFile, 'utf8')) : { story: slug, steps: {} };
@@ -125,10 +125,10 @@ const page = await browser.newPage({ viewport: VIEW, deviceScaleFactor: SCALE })
 page.on('pageerror', (e) => console.error('page:', e.message));
 await page.clock.install();
 // A tour (<portal>/ecotour/) plays at /ecotour/<name>/; Home's own story
-// ("home", <portal>/home.md) at /.
+// ("home", <portal>/home/home.md) at /.
 const isHome = slug === 'home';
-if (!isHome && !fs.existsSync(portalPath('ecotour', `${slug}.md`))) {
-  console.error(`No ${portalPath('ecotour', `${slug}.md`)} (or "home", for Home's own)`);
+if (!isHome && !fs.existsSync(portalPath('ecotour', slug, `${slug}.md`))) {
+  console.error(`No ${portalPath('ecotour', slug, `${slug}.md`)} (or "home", for Home's own)`);
   process.exit(1);
 }
 await page.goto(`${BASE}/${isHome ? '' : `ecotour/${slug}/`}?render`);

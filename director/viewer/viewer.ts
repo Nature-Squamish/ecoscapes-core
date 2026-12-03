@@ -38,8 +38,8 @@ async function open(f: File) {
   read(f.name, await f.text());
 }
 const clearKept = async () => dropFiles('viewer', (await allFiles('viewer')).map((k) => k.name)).catch(() => {});
-/** A zip from the Story Director's Download: its story, and its photos and
- *  videos (media/…) kept in this browser for the preview to show. */
+/** A zip from the Story Director's Download: the story's folder, its words
+ *  and its photos and videos, these kept in this browser for the preview to show. */
 async function openZip(f: File) {
   const { unzipSync, strFromU8 } = await import('fflate');
   let files: Record<string, Uint8Array>;
@@ -53,7 +53,8 @@ async function openZip(f: File) {
   if (!md) return show(null, `There’s no story (.md) in “${f.name}”.`);
   await clearKept();
   try {
-    for (const p of paths.filter((p) => /(^|\/)media\//.test(p))) await putFile('viewer', p.split('/').pop()!, new Blob([files[p] as BlobPart], { type: typeOf(p) }));
+    // Its photos and videos: beside the story in its folder (or, in an older zip, under media/).
+    for (const p of paths.filter((p) => p !== md && typeOf(p))) await putFile('viewer', p.split('/').pop()!, new Blob([files[p] as BlobPart], { type: typeOf(p) }));
   } catch {
     return show(null, 'Your browser couldn’t hold onto the photos. It may be out of space, or saving may be turned off.');
   }

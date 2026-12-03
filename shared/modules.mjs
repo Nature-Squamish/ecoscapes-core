@@ -25,11 +25,11 @@ export function on(id) {
   return !m.needs || portalHas(m.needs);
 }
 
-/** The portal's first page, at /: its Home (home.md); else its tour called
- *  home (ecotour/home.md, with EcoTours on); else the Map. */
+/** The portal's first page, at /: its Home (home/home.md); else its tour called
+ *  home (ecotour/home/home.md, with EcoTours on); else the Map. */
 export function firstPage() {
-  if (portalHas('home.md')) return 'home';
-  if (on('ecotour') && portalHas('ecotour/home.md')) return 'tour';
+  if (portalHas('home/home.md')) return 'home';
+  if (on('ecotour') && portalHas('ecotour/home/home.md')) return 'tour';
   return 'map';
 }
 

@@ -2,7 +2,7 @@
 // In short: The Home page: the organisation's own site header, the hero, then a
 // living graph of the portal's ontology to step into the story, then the story itself
 // told as you scroll -- one map behind it all, changing and flying about as each
-// part comes up. The words and maps come from <portal>/home.md, the graph from
+// part comes up. The words and maps come from <portal>/home/home.md, the graph from
 // <portal>/ontology/ontology.json (portal/tools/extract-ontology.py).
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -59,7 +59,8 @@ const file = own?.file ?? STORY_FILE;
  *  tour that isn't listed (a site's tour, say). */
 const unlisted = preview || (own ? !own.listed : false);
 /** Where a story's photos and videos are (a file named alone in its words):
- *  <portal>/media/stories/<story>/, and Home's <portal>/media/home/. */
+ *  its folder, <portal>/ecotour/<story>/ (at /media/stories/<story>/), and
+ *  Home's <portal>/home/ (at /media/home/). */
 const media = asset(own ? `/media/stories/${own.slug}/` : '/media/home/');
 const steps = own ? ownStory(own) : readStory(ont, media);
 const byId = new Map(ont.nodes.map((n) => [n.id, n]));
@@ -330,14 +331,14 @@ const phoneNext = (id: string) => { const k = phoneOpen.indexOf(id); return k < 
 const phonePrev = (id: string) => { const k = phoneOpen.indexOf(id); return k > 0 ? `#${phoneOpen[k - 1]}` : undefined; };
 /** A story address (#s-1) as the phone card told from it. */
 const phoneCardFor = (href: string) => `#${phoneCards?.find((c) => c.step === href.slice(1))?.id ?? phoneCards?.[0]?.id}`;
-const hasBackdrop = portalHas('media/home/backdrop.mp4');
+const hasBackdrop = portalHas('home/backdrop.mp4');
 /** One film behind Home's opening and its big ideas, the words sliding over
- *  it (<portal>/media/home/film.*), in place of the hero's own film and the
+ *  it (<portal>/home/film.*), in place of the hero's own film and the
  *  turning backdrop. Without it, those two as before. */
-const hasFilm = portalHas('media/home/film.mp4');
+const hasFilm = portalHas('home/film.mp4');
 const backName = hasFilm ? 'film' : 'backdrop';
-const backHevc = portalHas(`media/home/${backName}.hevc.mp4`);
-const backPoster = portalHas(`media/home/${backName}.jpg`) ? asset(`/media/home/${backName}.jpg`) : undefined;
+const backHevc = portalHas(`home/${backName}.hevc.mp4`);
+const backPoster = portalHas(`home/${backName}.jpg`) ? asset(`/media/home/${backName}.jpg`) : undefined;
 const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The human footprint'], ['3.1.2', 'Wildlife corridors']].filter(([id]) => byId.has(id));
 ---
 <Shell

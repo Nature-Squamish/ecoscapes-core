@@ -9,7 +9,7 @@
 //   npm run render:backdrop -- [--layers land-cover,habitat-cores,...] [--hold 5] [--speed 2] [--fps 24] [--url http://localhost:4321]
 //
 // Needs the dev server running (npm run dev) or a preview of the build.
-// Writes <portal>/media/home/backdrop.{hevc.mp4,mp4,jpg}: the film twice
+// Writes <portal>/home/backdrop.{hevc.mp4,mp4,jpg}: the film twice
 // (HEVC, H.264), and its first frame as the still shown until it plays.
 import { chromium } from 'playwright';
 import { spawn, execFileSync } from 'node:child_process';
@@ -39,7 +39,7 @@ const FADE_MS = 700;
 /** Landscape, as the screens are: filmed a size up and made 1280 wide, so it
  *  stays sharp. */
 const VIEW = { width: 1600, height: 900 };
-const out = portalPath('media/home');
+const out = portalPath('home');
 fs.mkdirSync(out, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

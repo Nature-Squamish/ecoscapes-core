@@ -118,7 +118,7 @@ def check(portal: Path) -> int:
     off_md = switched_off(portal)
     mod = lambda m, there: there and m not in off_md
     parts = [
-        ("Home at /", has.get("home.md")),
+        ("Home at /", has.get("home/home.md")),
         ("the Map", True),
         ("the web of connections", has.get("connections.json")),
         ("EcoTours", mod("ecotour", has.get("ecotour/"))),
@@ -126,8 +126,8 @@ def check(portal: Path) -> int:
         ("EcoProfiles", mod("ecoprofile", has.get("reports/biodiversity-profile.md"))),
         ("EcoPLAN", mod("ecoplan", True)),
     ]
-    tour = mod("ecotour", has.get("ecotour/home.md"))
-    first = "Home" if has.get("home.md") else "its home tour" if tour else "the Map"
+    tour = mod("ecotour", has.get("ecotour/home/home.md"))
+    first = "Home" if has.get("home/home.md") else "its home tour" if tour else "the Map"
     print(f"\n  Opens on {first}. Has: {', '.join(p for p, on in parts if on and p != 'Home at /')}.")
     off = [p for p, on in parts if not on and p != "Home at /"]
     if off:

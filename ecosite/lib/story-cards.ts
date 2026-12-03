@@ -2,9 +2,9 @@
 // closer look in the story's order, with its words, what its colours mean and
 // the clips filmed for it (the Story Director's Export to Mobile, or
 // shared/tools/render-story.mjs): a site's in its folder's phone/, Home's in
-// media/stories/home/phone/.
+// home/phone/.
 import { existsSync, readFileSync } from 'node:fs';
-import { listStories, STORIES_DIR } from '../../shared/story/files';
+import { listStories, STORIES_DIR, tourFile } from '../../shared/story/files';
 import { paras, parseStory, type Step } from '../../shared/story/parse';
 import { readOntology, readStory, STORY_FILE } from '../../portal/lib/story';
 import { shownOf } from '../../shared/story/views';
@@ -45,12 +45,12 @@ type Manifest = {
 /** `live`: where the story plays over the live map: a tour on its own page
  *  (/ecotour/<name>/, with EcoTours on), Home's ("home") on Home. */
 export function storyCards(slug: string): { name: string; cards: CardPage[]; media: string[]; live: string | null } {
-  // A site's tour (<portal>/ecotour/<name>.md, the site's folder named for it).
-  // "home": Home's own story (<portal>/home.md), its cards filmed from
+  // A site’s tour (<portal>/ecotour/<name>/<name>.md, the site’s folder named for it).
+  // "home": Home's own story (<portal>/home/home.md), its cards filmed from
   // / for phones, which get them there in place of the live story.
   const home = slug === 'home';
   const story = home ? { name: 'EcoScapes', text: '', file: STORY_FILE } : listStories().find((s) => s.slug === slug);
-  if (!story) throw new Error(`ecosite/${slug}/: there's no ${STORIES_DIR}/${slug}.md for this EcoSite to tell (a site's folder is named for its tour)`);
+  if (!story) throw new Error(`ecosite/${slug}/: there's no ${tourFile(STORIES_DIR, slug)} for this EcoSite to tell (a site's folder is named for its tour)`);
   let steps: Step[];
   if (home) steps = readStory(readOntology(), '/media/home/');
   else {
@@ -62,7 +62,7 @@ export function storyCards(slug: string): { name: string; cards: CardPage[]; med
   // A story of no cards would leave the post's page pointing at nothing.
   if (!shown.length) throw new Error(`${story.file}: the story has no cards yet: give it at least one heading`);
   const layers = Object.fromEntries(mapLayers().map((l) => [l.id, l]));
-  const dir = home ? '/media/stories/home/phone' : `/media/sites/${slug}/phone`;
+  const dir = home ? '/media/home/phone' : `/media/sites/${slug}/phone`;
   const file = mediaFile(`${dir}/clips.json`);
   const manifest: Manifest = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { steps: {} };
   const media: string[] = [];

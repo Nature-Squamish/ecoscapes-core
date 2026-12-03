@@ -8,11 +8,11 @@ works offline.
 ## Adding a location
 
 An EcoSite is a tour made ready for phones. Every story is a tour
-(`<portal>/ecotour/<tour>.md`); a tour is also a site when it has a folder of
+(`<portal>/ecotour/<tour>/<tour>.md`, its photos beside it); a tour is also a site when it has a folder of
 the same name in `<portal>/ecosite/`:
 
 ```
-<portal>/ecotour/<tour>.md            # the story, a tour like any other
+<portal>/ecotour/<tour>/<tour>.md     # the story, a tour like any other
 <portal>/ecosite/<tour>/site.md       # the opening page: where it is, its words, how the photo opens, its markers
 <portal>/ecosite/<tour>/pano.jpg      # 4096x2048 equirectangular
 <portal>/ecosite/<tour>/pano-card.jpg # 1200x600 crop for the index
@@ -250,7 +250,7 @@ Everything degrades: if registration fails, every view still works online.
 - **Git LFS does not work on Cloudflare Pages**: it serves the pointer file,
   not the asset. Don't put the panoramas in LFS.
 - **Binaries in git history are permanent.** At about 1.5 MB a location this
-  is fine for a while. When it starts to hurt, move the portal's `media/` to
+  is fine for a while. When it starts to hurt, move the portal's photos and videos to
   R2 or a separate repo rather than rewriting history.
 - **Use a custom domain.** QR codes are printed on physical posts and outlive
   every hosting decision, so point them at a domain you control.

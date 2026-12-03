@@ -31,7 +31,7 @@ export const TOUR_DEMO = { map: demos.map ? asset(demos.map) : undefined };
 
 /** Whether the portal has a Home: its own story at /, as Nature Squamish's
  *  does. Without one, its tour called home is the first page, or the Map. */
-export const HAS_HOME = portalHas('home.md');
+export const HAS_HOME = portalHas('home/home.md');
 
 export { firstPage, MODULES, modulesOn, on } from '../modules.mjs';
 import { on } from '../modules.mjs';

@@ -2791,7 +2791,7 @@ addEventListener('click', (e) => {
 });
 
 // ---- The story file (d) ------------------------------------------------------------
-// For working on the story: <portal>/home.md as written, beside the page, with
+// For working on the story: <portal>/home/home.md as written, beside the page, with
 // the step you're on lit up and kept in view, and what the page made of it
 // (its kind, concept, map and view) at the top.
 // ---- L: every layer, by its id ----------------------------------------------------

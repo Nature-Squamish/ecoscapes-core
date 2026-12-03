@@ -573,30 +573,27 @@ async function bundle() {
   save();
   const { isHome, name } = whose();
   const text = isHome ? draft.text : withTitle(draft.text, draft.name);
-  const file = `${name}.md`;
-  return { isHome, name, text, file, storyPath: isHome ? 'home.md' : `ecotour/${file}`, mediaDir: `media/${isHome ? 'home' : `stories/${name}`}`, kept: await keptFor(text) };
+  // A story is a folder, its words in a file of the same name, its photos and videos beside them.
+  const mediaDir = isHome ? 'home' : `ecotour/${name}`;
+  return { isHome, name, text, storyPath: `${mediaDir}/${name}.md`, mediaDir, kept: await keptFor(text) };
 }
 $('download-btn').addEventListener('click', async () => {
-  const { isHome, name, text, file, storyPath, mediaDir, kept } = await bundle();
-  // Photos and videos added here: in a zip with the story.
-  const zip = kept.length ? await zipStory(storyPath, text, mediaDir, kept) : null;
-  const got = zip ? `${name}.zip` : file;
+  const { isHome, name, text, storyPath, mediaDir, kept } = await bundle();
+  // The story's folder, zipped: its words and the photos and videos added here.
+  const zip = await zipStory(storyPath, text, mediaDir, kept);
+  const got = `${name}.zip`;
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(zip ?? new Blob([text], { type: 'text/markdown' }));
+  a.href = URL.createObjectURL(zip);
   a.download = got;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000); // long enough for a big file to start saving (Safari)
-  const where = `${cfg.portalDir}/${storyPath}`;
   const live = `<li>Once it’s merged, your story will be live at <code>${isHome ? '/' : `/ecotour/${esc(name)}/`}</code>.</li></ol>`;
   dlg.innerHTML =
     `<div class="d-in"><h2>Downloaded ${esc(got)}</h2><p>Your story is saved to your computer. Nobody else can see it until it’s added to the site. Here’s how:</p><ol>` +
-    (zip
-      ? `<li>Unzip it. Inside are the story (<code>${esc(storyPath)}</code>) and its ${kept.length === 1 ? 'photo' : `${kept.length} photos and videos`} (<code>${esc(mediaDir)}/</code>), in the same folders the portal has.</li>` +
-        `<li>In a pull request on GitHub, add them to <code>${esc(cfg.portalDir)}/</code>, so the story is <code>${esc(where)}</code>${isHome ? ' (replacing the one that’s there)' : ''}.</li>`
-      : `<li>In a pull request on GitHub, add the file as <code>${esc(where)}</code>${isHome ? ' (replacing the one that’s there)' : ''}.</li>` +
-        `<li>Add any photos or videos to <code>${esc(cfg.portalDir)}/${esc(mediaDir)}/</code> in the same pull request.</li>`) +
+    `<li>Unzip it. You’ll get the story’s folder, <code>${esc(mediaDir)}/</code>, with its words (<code>${esc(name)}.md</code>)${kept.length ? ` and ${kept.length === 1 ? 'its photo' : `its ${kept.length} photos and videos`}` : ''}.</li>` +
+    `<li>In a pull request on GitHub, copy what’s in it into <code>${esc(cfg.portalDir)}/${esc(mediaDir)}/</code>${isHome ? ', replacing home.md (its backdrop and film stay as they are)' : ', making the folder if it’s new'}.</li>` +
     live +
-    `<p>Not on GitHub? Just send the ${zip ? 'zip' : 'file'} to whoever looks after the site.</p><div class="d-btns"><button type="button" class="pill gold" data-close>Got it</button></div></div>`;
+    `<p>Not on GitHub? Just send the zip to whoever looks after the site.</p><div class="d-btns"><button type="button" class="pill gold" data-close>Got it</button></div></div>`;
   dlg.querySelector('[data-close]')!.addEventListener('click', () => dlg.close());
   dlg.showModal();
 });
@@ -618,7 +615,6 @@ if (cfg.devSave) {
     const form = new FormData();
     form.set('path', storyPath);
     form.set('story', text);
-    form.set('media', mediaDir);
     for (const f of kept) form.append('file', f.blob, f.name);
     // Its EcoSite too, once its opening page is ready.
     const site = siteUi.get();
@@ -742,10 +738,10 @@ async function runFilm(name: string, had: Manifest | null, site?: Site) {
       `<p>${got.made} card${got.made === 1 ? '' : 's'} filmed${got.kept ? `, ${got.kept} unchanged and skipped` : ''} (${mb} MB).</p><ol>` +
       (site
         ? `<li>Unzip it. You’ll get a folder <code>${esc(name)}/</code>, with the site’s opening page, its 360° photo and the clips.</li>` +
-          `<li>In a pull request on GitHub, put that folder in <code>${esc(cfg.portalDir)}/ecosite/</code>${got.kept || siteUi.has(name) ? ', over the one that’s there' : ''}, beside the tour’s <code>ecotour/${esc(name)}.md</code>.</li>` +
+          `<li>In a pull request on GitHub, put that folder in <code>${esc(cfg.portalDir)}/ecosite/</code>${got.kept || siteUi.has(name) ? ', over the one that’s there' : ''}, beside the tour’s folder, <code>ecotour/${esc(name)}/</code>.</li>` +
           `<li>Once it’s merged, the EcoSite is live at <code>/ecosite/${esc(name)}/</code>.</li></ol>`
         : `<li>Unzip it. You’ll get a folder <code>${esc(name)}/phone/</code>.</li>` +
-          `<li>In a pull request on GitHub, put that folder in <code>${esc(cfg.portalDir)}/media/stories/</code>${got.kept ? ', over the one that’s there' : ''}.</li>` +
+          `<li>In a pull request on GitHub, put that folder in <code>${esc(cfg.portalDir)}/</code>, so the clips are in <code>home/phone/</code>${got.kept ? ', over the ones there' : ''}.</li>` +
           '<li>Once it’s merged, phones play your story’s cards as videos.</li></ol>') +
       (got.hevc ? '' : '<p>These are the standard videos only. Phones play them fine.</p>') +
       '<p>Changed a card’s map or view later? Export again, adding the new <code>clips.json</code>, and only that card is filmed.</p>' +

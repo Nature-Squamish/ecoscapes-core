@@ -6,7 +6,7 @@
 // a time with every tile in, the map drawn straight into the videos
 // (mediabunny), and the lot zipped (fflate) as <story>/phone/, with the
 // EcoSite's own files beside it (site.md, its 360° photo: ./site), ready for
-// <portal>/ecosite/ (Home's: <portal>/media/stories/). Same files, same clips.json and the same keys as
+// <portal>/ecosite/ (Home's: home/phone/, for <portal>/). Same files, same clips.json and the same keys as
 // the script, so either can carry on from the other.
 export const FPS = 30;
 /** The page at half size, drawn at twice the pixels: a phone's layout (the

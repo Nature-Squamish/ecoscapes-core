@@ -1,8 +1,10 @@
-// In short: The story files, read at build time. Every story is in
-// <portal>/ecotour/ (one page each, /ecotour/<file name>/, and a card each on
-// /ecotour/ unless it's unlisted). One with an EcoSite folder of the same name
-// (<portal>/ecosite/<file name>/) is also told there, as its phone cards.
-import { readdirSync, readFileSync } from 'node:fs';
+// In short: The story files, read at build time. Every story is a folder in
+// <portal>/ecotour/, named for it, with its words in a file of the same name
+// and its photos and videos beside it (<portal>/ecotour/<name>/<name>.md):
+// one page each, /ecotour/<name>/, and a card each on /ecotour/ unless it's
+// unlisted. One with an EcoSite folder of the same name
+// (<portal>/ecosite/<name>/) is also told there, as its phone cards.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { storyTitle } from './parse';
 import { portalRel } from '../lib/portal';
@@ -52,8 +54,8 @@ export function storyListed(text: string) {
 const cached = new Map<string, StoryFile[]>();
 const KEEP = !!import.meta.env?.PROD;
 
-/** Each story file in a folder, by its file name: its address, its name (its
- *  title: line, else made from the file name) and what it says. */
+/** Each story in a folder, by its folder's name: its address, its name (its
+ *  title: line, else made from the folder's name) and what it says. */
 function storiesIn(folder: string): StoryFile[] {
   const dir = resolve(folder);
   if (KEEP && cached.has(dir)) return cached.get(dir)!;
@@ -63,22 +65,25 @@ function storiesIn(folder: string): StoryFile[] {
 }
 
 function readStories(folder: string, dir: string): StoryFile[] {
-  let files: string[] = [];
+  let slugs: string[] = [];
   try {
-    files = readdirSync(dir).filter((f) => f.endsWith('.md') && !f.startsWith('_') && f !== 'README.md');
+    // A folder starting with _ is a draft, left out.
+    slugs = readdirSync(dir).filter((f) => !f.startsWith('_') && !f.startsWith('.') && existsSync(join(dir, f, `${f}.md`)));
   } catch {
     return [];
   }
-  return files.sort().map((f) => {
-    const text = readFileSync(join(dir, f), 'utf8');
-    const slug = f.replace(/\.md$/, '');
+  return slugs.sort().map((slug) => {
+    const text = readFileSync(join(dir, slug, `${slug}.md`), 'utf8');
     const fallback = slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
     const name = storyTitle(text) ?? fallback;
-    const file = `${folder}/${f}`;
+    const file = tourFile(folder, slug);
     return { slug, name, file, text, listed: storyListed(text), pin: storyPin(text, name, file) };
   });
 }
 
-/** The site's stories (<portal>/ecotour/): a page each, /ecotour/<file name>/. */
+/** A tour's file: <portal>/ecotour/<name>/<name>.md. */
+export const tourFile = (folder: string, slug: string) => `${folder}/${slug}/${slug}.md`;
+
+/** The site's stories (<portal>/ecotour/): a page each, /ecotour/<name>/. */
 export const listStories = () => storiesIn(STORIES_DIR);
 

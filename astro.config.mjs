@@ -90,7 +90,7 @@ export default defineConfig({
   // Re-renders each location's hero still from its frontmatter, on build and on
   // save in dev. See tools/hero.mjs. A post marked `published: false` has its
   // media taken back out of the build (tools/unpublished.mjs).
-  // A saved story file (<portal>/ecotour/, <portal>/home.md) or site (<portal>/ecosite/*/site.md) redraws its page in dev
+  // A saved story file (<portal>/ecotour/*/, <portal>/home/home.md) or site (<portal>/ecosite/*/site.md) redraws its page in dev
   // (tools/story-reload.mjs). In dev, map files not built locally come from
   // the portal's bucket (shared/tools/dev-tiles.mjs), and photos added at a
   // post are kept in .dev-photos/ (shared/tools/dev-photos.mjs), and streamed

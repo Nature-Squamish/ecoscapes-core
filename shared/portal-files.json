@@ -76,9 +76,9 @@
       "what": "The ontology workbook (SCM-EcoScapes-Ontology_*.xlsx) and the documentation (EcoScapes-documentation-v*.md) it is read from",
       "folder": true
     },
-    "home.md": {
+    "home/home.md": {
       "need": "home",
-      "what": "Home's story. Without it there's no Home, and the portal's first page is its tour called home (ecotour/home.md), or the map"
+      "what": "Home's story, with its backdrop, film, photos and phone clips beside it in home/. Without it there's no Home, and the portal's first page is its tour called home (ecotour/home/home.md), or the map"
     },
     "home-concepts.md": {
       "need": "home",
@@ -102,12 +102,12 @@
     },
     "ecotour/": {
       "need": "ecotour",
-      "what": "The tours: one markdown file each, a page each",
+      "what": "The tours: a folder each, with its words in a file of the same name (<name>/<name>.md) and its photos and videos beside it; a page each",
       "folder": true
     },
-    "ecotour/home.md": {
+    "ecotour/home/home.md": {
       "need": "ecotour",
-      "what": "The flagship tour: the portal's first page, at / (unless it has home.md)"
+      "what": "The flagship tour: the portal's first page, at / (unless it has home/home.md)"
     },
     "ecosite/": {
       "need": "ecosite",

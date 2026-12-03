@@ -1,15 +1,17 @@
-// In short: Puts a portal's media/ folder at /media/ on the site, beside the
-// core's public/media/ (shared/media.mjs). In dev, its files are served
-// straight from the folder (with byte ranges, which Safari needs for video);
-// in a build, the folder is copied into the finished site. Each EcoSite's
-// folder (<portal>/ecosite/<name>/) goes at /media/sites/<name>/ the same
-// way, all but its site.md.
+// In short: Puts a portal's story folders on the site under /media/, beside
+// the core's public/media/ (shared/media.mjs): each tour's folder
+// (<portal>/ecotour/<name>/) at /media/stories/<name>/, Home's (<portal>/home/)
+// at /media/home/, each EcoSite's (<portal>/ecosite/<name>/) at
+// /media/sites/<name>/, all but their .md files; and a media/ folder, if the
+// portal has one, at /media/. In dev, the files are served straight from the
+// folders (with byte ranges, which Safari needs for video); in a build, they
+// are copied into the finished site.
 import { createReadStream, existsSync, readdirSync, statSync } from 'node:fs';
 import { cp } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lookup } from 'mrmime';
-import { MEDIA_DIR, SITES_AT, SITES_DIR } from '../media.mjs';
+import { MEDIA_DIR, MOUNTS } from '../media.mjs';
 
 /** @param {string} base the site's base path ('/' or '/<repo>/') */
 export default function portalMedia(base = '/') {
@@ -21,10 +23,10 @@ export default function portalMedia(base = '/') {
         server.middlewares.use((req, res, next) => {
           const url = decodeURIComponent((req.url || '').split('?')[0]);
           if (!url.startsWith(prefix)) return next();
-          const rel = url.slice(prefix.length), site = `media/${rel}`.startsWith(SITES_AT);
-          const root = site ? SITES_DIR : MEDIA_DIR;
-          const file = path.join(root, site ? `media/${rel}`.slice(SITES_AT.length) : rel);
-          if (!file.startsWith(root + path.sep) || (site && file.endsWith('.md')) || !existsSync(file) || !statSync(file).isFile()) return next();
+          const rel = `media/${url.slice(prefix.length)}`, mount = MOUNTS.find((m) => rel.startsWith(m.at));
+          const root = mount ? mount.dir : MEDIA_DIR;
+          const file = path.join(root, rel.slice(mount ? mount.at.length : 'media/'.length));
+          if (!file.startsWith(root + path.sep) || (mount && file.endsWith('.md')) || !existsSync(file) || !statSync(file).isFile()) return next();
           const size = statSync(file).size;
           res.setHeader('content-type', lookup(file) || 'application/octet-stream');
           res.setHeader('accept-ranges', 'bytes');
@@ -50,13 +52,23 @@ export default function portalMedia(base = '/') {
           await cp(MEDIA_DIR, path.join(fileURLToPath(dir), 'media'), { recursive: true, force: true });
           logger.info(`media/ copied from ${path.relative(process.cwd(), MEDIA_DIR) || '.'}`);
         }
-        if (!existsSync(SITES_DIR)) return;
-        for (const name of readdirSync(SITES_DIR)) {
-          const from = path.join(SITES_DIR, name);
-          if (!existsSync(path.join(from, 'site.md'))) continue;
-          await cp(from, path.join(fileURLToPath(dir), SITES_AT, name), { recursive: true, force: true, filter: (f) => !f.endsWith('.md') });
+        // The story folders after, so theirs win: each tour's, Home's and each
+        // site's, without their words (.md). A folder of folders only those
+        // that are a story (a tour's <name>.md, a site's site.md), not drafts (_).
+        const noMd = { recursive: true, force: true, filter: (f) => !f.endsWith('.md') };
+        for (const m of MOUNTS) {
+          if (!existsSync(m.dir)) continue;
+          const to = path.join(fileURLToPath(dir), m.at);
+          if (!m.each) {
+            await cp(m.dir, to, noMd);
+            continue;
+          }
+          for (const name of readdirSync(m.dir)) {
+            if (name.startsWith('_') || !existsSync(path.join(m.dir, name, m.each(name)))) continue;
+            await cp(path.join(m.dir, name), path.join(to, name), noMd);
+          }
         }
-        logger.info('the EcoSites\' folders copied to media/sites/');
+        logger.info('the stories\' and sites\' folders copied to media/');
       },
     },
   };

@@ -30,7 +30,8 @@ function portals() {
 function about(id) {
   const dir = path.join(PORTALS, id);
   const has = (f) => existsSync(path.join(dir, f));
-  const md = (f) => (has(f) ? readdirSync(path.join(dir, f)).filter((n) => n.endsWith('.md')).length : 0);
+  // A tour is a folder with its own <name>.md; a site, one with a site.md.
+  const md = (f, file) => (has(f) ? readdirSync(path.join(dir, f)).filter((n) => has(`${f}/${n}/${file(n)}`)).length : 0);
   const m = readFileSync(path.join(dir, 'portal.md'), 'utf8').match(/^---\r?\n([\s\S]*?)\r?\n---/);
   const s = (m && parse(m[1])) || {};
   const layers = has('layers.index.json') ? JSON.parse(readFileSync(path.join(dir, 'layers.index.json'), 'utf8')).layers.length : 0;
@@ -44,9 +45,9 @@ function about(id) {
     org: s.org?.name || '',
     colours: s.brand?.colours || {},
     font: s.brand?.font || '',
-    opens: has('home.md') ? 'Home' : has('ecotour/home.md') && s.modules?.ecotour !== false ? 'its home tour' : 'the Map',
+    opens: has('home/home.md') ? 'Home' : has('ecotour/home/home.md') && s.modules?.ecotour !== false ? 'its home tour' : 'the Map',
     header: has('header') ? 'WordPress header' : '',
-    modules, tours: md('ecotour'), sites: md('ecosite'),
+    modules, tours: md('ecotour', (n) => `${n}.md`), sites: md('ecosite', () => 'site.md'),
     layers,
     tiles: s.tiles?.host ? `${s.tiles.host.replace(/^https?:\/\//, '')}/${s.tiles.folder || ''}` : s.tiles?.bucket ? `R2 ${s.tiles.bucket}, served by the site` : 'public/tiles',
     files: readdirSync(dir).filter((n) => !n.startsWith('.')).length,

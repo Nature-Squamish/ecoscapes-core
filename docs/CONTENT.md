@@ -6,7 +6,7 @@ running the site see the [README](../README.md).
 
 All of these but the GeoTIFFs are the portal's, in
 `<portal>/` (or the folder `PORTAL_DIR` names). A file named on its own
-below (`layers.json`, `home.md`) is in that folder.
+below (`layers.json`, `home/home.md`) is in that folder.
 
 ## 1. The files
 
@@ -17,10 +17,10 @@ below (`layers.json`, `home.md`) is in that folder.
 | The map's headings | The data folder's folders; descriptions in `<portal>/themes.json` | Map | `npm run layer -- sync`; `npm run ontology` writes the descriptions, or by hand |
 | The map layers | A data folder of GeoTIFFs and styles → `<portal>/layers.index.json` and the bucket | Every map page | `npm run layer -- sync` |
 | Changes to layers | `<portal>/layers.json` | Map, Home, Data Sandbox | By hand |
-| Home's story (needs an ontology) | `<portal>/home.md` | Home, at `/` | By hand, or in the Story Director (`/director/`) |
+| Home's story (needs an ontology) | `<portal>/home/home.md`, its photos beside it | Home, at `/` | By hand, or in the Story Director (`/director/`) |
 | The area report | `<portal>/reports/biodiversity-profile.md` | `/ecoprofile/` (Area, then Make the report, on the Map) | By hand (the guide is at its foot) |
-| Other stories | `<portal>/ecotour/<name>.md` | Each its own page, `/ecotour/<name>/` | In the Story Director, then a pull request |
-| The flagship story (optional) | `<portal>/ecotour/home.md` | `/`, in a portal without its own `home.md` (else the Map is there), and `/ecotour/home/` | As any other story |
+| Other stories | `<portal>/ecotour/<name>/<name>.md`, its photos beside it | Each its own page, `/ecotour/<name>/` | In the Story Director, then a pull request |
+| The flagship story (optional) | `<portal>/ecotour/home/home.md` | `/`, in a portal without its own `home/home.md` (else the Map is there), and `/ecotour/home/` | As any other story |
 | Map connections | `<portal>/connections.json` | Map (the web, and short names in the search) | Its links: `npm run ontology`, from the workbook's Connections sheet, where it has one; its names and starts, by hand |
 | Home's big ideas (optional) | `<portal>/home-concepts.md` | Home's second screen, in place of the network of concepts | By hand |
 | The stories page (optional) | `<portal>/ecotour.md` | `/ecotour/`: its themes, a row of stories each | By hand |
@@ -46,7 +46,7 @@ Run everything from the repo root. You'll need `brew install gdal pmtiles` and
    the layers of those concepts (a concept no layer has stands for up to three
    of its sub-concepts' layers), under the linked layer's role. Its names and
    starts are kept as written.
-3. `npm run build`. If a card in `home.md` names a concept (`{#1.1.2}`) or a
+3. `npm run build`. If a card in `home/home.md` names a concept (`{#1.1.2}`) or a
    heading that's gone, the build stops and names the line: fix the number, or
    add a `doc: <heading>` line under the card.
 4. `npm run check:data` warns where a concept was renamed under a card; once
@@ -60,7 +60,7 @@ Run everything from the repo root. You'll need `brew install gdal pmtiles` and
 Put its GeoTIFF and style in the data folder and sync:
 [LAYER-SPEC.md](LAYER-SPEC.md). Then, as you like, add it to `layers.json`
 (below), `connections.json` (its links), `layer-descriptions.md` (if it's in the
-Sandbox), `home.md` (`map: <id>` on a card) and `portal.md` `here:` (what someone
+Sandbox), `home/home.md` (`map: <id>` on a card) and `portal.md` `here:` (what someone
 standing in it is told).
 
 ### The story, and other stories
@@ -112,17 +112,20 @@ look's `pin:` itself, as a first guess for the writer to check and frame.
 Unticked, it leaves out `map:` and the views, suggesting them in `<!-- -->`
 notes, for the writer to add.
 
-- **Home's story** is `<portal>/home.md`. Open it from Stories, Portal stories, and the
-  download (`home.md`) replaces it in a pull request. Home adds what the
+- **Home's story** is `<portal>/home/home.md`, with its backdrop, film,
+  photos and phone clips beside it. Open it from Stories, Portal stories, and
+  the download's `home.md` replaces it in a pull request. Home adds what the
   ontology and documentation give it (arcs, tags, Learn more), which the
   Director's story leaves out.
-- **Any other story** is a file in `<portal>/ecotour/`, which becomes its own page,
-  `/ecotour/<file name>/`: the story over its map with just the logo above
-  it, no ontology needed. Its name is the `title:` line at the top, which the
-  director writes on download. `ecotour/wildlife-corridors.md` is an example.
-  The one named `ecotour/home.md` is also the portal's first page, at `/`, in a
-  portal without its own `home.md` (the director's download is named after the
-  story's title: rename it).
+- **Any other story** is a folder in `<portal>/ecotour/`, named for it, with
+  its words in a file of the same name and its photos and videos beside them
+  (`ecotour/<name>/<name>.md`). It becomes its own page, `/ecotour/<name>/`:
+  the story over its map with just the logo above it, no ontology needed. Its
+  name is the `title:` line at the top, which the director writes on
+  download. A folder starting with `_` is a draft, left out. The one named
+  `ecotour/home/` is also the portal's first page, at `/`, in a portal
+  without its own Home (the director's download is named after the story's
+  title: rename the folder and its file).
   Every story has a card on the list at `/ecotour/`, unless a `listed: no`
   line sits above its first heading (its page stays up, for those sent it).
   For a pin on the Map, with a card that floats open over it, add above the
@@ -138,7 +141,7 @@ notes, for the writer to add.
   `listed: no`.
   A mistake in a story file stops the build, naming the line.
 
-Editing `home.md` by hand still works: with `npm run dev` the page
+Editing `home/home.md` by hand still works: with `npm run dev` the page
 updates on save, and on the page `d` shows the file beside it.
 
 ### Everything else
@@ -165,7 +168,7 @@ the one that starts `Node ID` / `Edge ID`, and the rows above it are ignored.
 
 | Column | Format |
 | --- | --- |
-| `Node ID` | Dotted number, `1.1.2`. This is what `{#1.1.2}` in `home.md` refers to |
+| `Node ID` | Dotted number, `1.1.2`. This is what `{#1.1.2}` in `home/home.md` refers to |
 | `Label` | Name |
 | `Taxonomy Depth` | Whole number (0 = root) |
 | `Parent Node ID` | Parent's Node ID, blank for the root |
@@ -240,9 +243,9 @@ note at the foot of the file. `npm run build` stops on a tag, layer, class,
 measure or documentation heading that doesn't exist, naming the line. A
 layer it counts needs an area sample (the layer build makes one).
 
-### `home.md` and `ecotour/*.md`
+### `home/home.md` and `ecotour/<name>/<name>.md`
 
-The full guide is in the comment at the top of `home.md`. A story in
+The full guide is in the comment at the top of `home/home.md`. A story in
 `ecotour/` is written the same way, except the `{#…}` numbers are optional
 (`# Introduction {#ROOT}` still marks an introduction before the parts) and
 it can start with `title: Its Name`. In short:
@@ -361,21 +364,21 @@ place for one is a closer look pinned to the spot it shows.
   warning over 25 MB. Each is kept in the browser (IndexedDB,
   `shared/story/local-media.ts`) under a name of its own, written into the
   card as a file named alone, and the preview shows the kept copy at once.
-  **Download** then gives a zip laid out as the portal is
-  (`ecotour/<name>.md` or `home.md`, and `media/stories/<name>/` or
-  `media/home/` with the files the story names): unzipped into the portal
-  folder, it's all in place. Kept files no story in the browser (or its
+  **Download** then gives a zip of the story's folder (`ecotour/<name>/`, or
+  Home's `home/`), with its words and the files the story names: copied into
+  the portal folder, it's all in place. Kept files no story in the browser (or its
   History) names are let go when the Director opens.
 - Under `npm run dev`, the Director also has **Save to portal**: the story
   and the photos and videos it names are written straight into the portal
-  folder, in the same places the zip has them, for git to see, with no zip to
+  folder, in the same places the zip has them (the story's own folder), for git to see, with no zip to
   unzip (`shared/tools/dev-director.mjs`). Replacing a story file that's
   there asks first. The route only exists on the dev server, takes only
   those paths and file names, and only from a page of the same server; the
   built site has neither it nor the button.
-- A file named alone lives in `<portal>/media/stories/<story file name>/`
-  (Home's: `<portal>/media/home/`). A path from `/`, or a web address, is used
-  as written.
+- A file named alone lives in the story's folder, beside its words
+  (`<portal>/ecotour/<name>/`, served at `/media/stories/<name>/`; Home's:
+  `<portal>/home/`, at `/media/home/`). A path from `/`, or a web address, is
+  used as written.
 - Photos: about 1600 px wide, JPEG or WebP, a few hundred KB.
 - Videos: landscape 16:9, H.264 MP4, 720p or 1080p, with
   `-movflags +faststart` so they start before they've all arrived. Cloudflare
@@ -480,11 +483,11 @@ with its words, `go:` the part of the story it opens (its heading's words, or
 
 On a phone, Home opens the same way, a screen at a time: Welcome over the hero
 film, then the big ideas' title and words, a screen for each big idea over the
-turning backdrop (`media/home/backdrop.*`), then Where to start: each part to
+turning backdrop (`home/backdrop.*`), then Where to start: each part to
 pick up the story at, or From the Beginning. Then the story's filmed cards.
 Without big ideas, one screen of A Connected Landscape.
 
-### `<portal>/media/home/film.*`
+### `<portal>/home/film.*`
 
 One film behind Home's opening and its big ideas, the words sliding over it,
 in place of the hero's own film and the turning backdrop: `film.mp4`, and if
