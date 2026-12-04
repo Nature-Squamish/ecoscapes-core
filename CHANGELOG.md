@@ -2,6 +2,11 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.11.5 (2026-12-04)
+
+- The web shows the ring to everyone. Pressing W on the web shows or hides a switch to try-out views: Network, 3D, Graph and a new Floating 3D view.
+- Floating 3D view: every map a floating node, no threads at rest, broad hub maps kept to the outside, and a map's threads light up when pointed at.
+
 ## v2.11.4 (2026-12-03)
 
 - **Legend tags in a story's words.** Write a colour from the map's legend between `<` and `>`, like `<Freshwater>`, and readers see a small box in that colour. Hovering shows its legend entry, and clicking it fades the rest of the layer back so only that colour stands out. In the Story Director, typing `<` lists the legend entries of the card's layers, and a name no layer has is flagged.
