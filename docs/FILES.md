@@ -38,6 +38,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `map/lib/area.ts` | Drawing an area on the map -- a site, a watershed, anywhere -- for a report on what EcoScapes knows about it; or uploading one from a file, or picking a boundary EcoScapes has (the whole study area, the biosphere region, the Squamish Estuary, the District of Squamish). |
 | `map/lib/explore.ts` | The map's front door: one question and a forgiving search box, plus the two other ways in. |
 | `map/lib/lens.ts` | The old lens: a circle dragged over the map that shows another layer through it. |
+| `map/lib/map-themes.ts` | Reads a portal's MAP_THEMES.md: the preset map views shown as cards on the map's search page. |
 | `map/lib/measure.ts` | Measuring a distance on the map: click points along a route, and the length of the line through them is shown at its end. |
 | `map/lib/web-graph.ts` | The web as an explorable graph: every map a dot, pulled together by its links, to pan, zoom, pick and follow. |
 | `map/lib/web-network.ts` | The web as a network of themes: each ontology theme one big node, the strongest links between themes as ribbons, and a click opens a theme into its maps. |
