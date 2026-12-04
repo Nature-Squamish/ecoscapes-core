@@ -130,6 +130,10 @@ export type Step = View & Walked & {
   /** What its chart says for this card (chart-desc:), a line or two shown
    *  with the chart: **bold**, *italic* and links work. */
   chartDesc?: string;
+  /** How to read its map (interpret:): a line or two under its words, headed
+   *  "Interpret this layer", as HTML; left out, nothing is added. Chapters
+   *  and sections only. */
+  interpret?: string;
   /** Its years (years:): its map played through the years its layers have,
    *  "yes" for all of them, else the years named ("1985, 2005, 2022"). */
   years?: string;
@@ -195,7 +199,9 @@ export const inline = (s: string) =>
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, text: string, url: string) => (safeHref(url) ? `<a href="${url}">${text}</a>` : text))
-    .replace(/\(\((.+?)\)\)/g, '<span class="caption">$1</span>');
+    .replace(/\(\((.+?)\)\)/g, '<span class="caption">$1</span>')
+    // <Freshwater>: a legend entry, as a small coloured box. The page fills in its colour from the card's map (shared/story/tags.ts), or puts the words back as typed if no layer there has one.
+    .replace(/&lt;([A-Za-z](?:(?:(?!&[lg]t;)[^\n<]){0,58}[^\s<])?)&gt;/g, '<span class="lg-tag" data-tag="$1">$1</span>');
 
 /** A caption, ((in double brackets)), on a line of its own: under the photo
  *  or video just before it (and with it in the lightbox), or else a small
@@ -251,6 +257,9 @@ function undisplayed(text: string): string {
   return lines.join('\n');
 }
 
+/** A card's "Interpret this layer" box (interpret:), under its words: nothing if it has none. */
+export const interpretBox = (s: { interpret?: string }) =>
+  s.interpret ? `<div class="interpret"><h4>Interpret this layer</h4><p>${s.interpret}</p></div>` : '';
 /** A card's paragraphs as HTML: each in a <p>, a photo or video as it is. */
 export const paras = (text: string[]) => text.map((p) => (p.startsWith('<figure') || p.startsWith('<p ') ? p : `<p>${p}</p>`)).join('');
 
@@ -369,7 +378,7 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
       continue;
     }
     const s = steps.at(-1);
-    const set = !inBody && s && line.match(/^(map|chart-desc|chart|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|label|label-at|label-style|display|pano|present):\s*(.*)$/);
+    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|label|label-at|label-style|display|pano|present):\s*(.*)$/);
     if (set && pinned) {
       const [, key, v] = set;
       const pin = v.split(',').map(Number);
@@ -400,6 +409,10 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
       } else if (key === 'display') {
         // Shown (true, as when left out); display: false was left out above.
         if (!['true', 'false', 'yes', 'no', 'on', 'off'].includes(v.trim().toLowerCase())) problem('"display:" wants true or false');
+      } else if (key === 'interpret') {
+        if (s.kind !== 'chapter' && s.kind !== 'section') problem('"interpret:" goes on a chapter (##) or a section (###)');
+        else if (!v.trim()) problem('"interpret:" wants a line or two saying how to read the map here');
+        else s.interpret = inline(v.trim());
       } else if (key === 'chart-desc') {
         if (s.kind !== 'chapter' && s.kind !== 'section') problem('"chart-desc:" goes on a chapter (##) or a section (###), with its "chart:"');
         else if (!v.trim()) problem('"chart-desc:" wants a line saying what the chart shows here');

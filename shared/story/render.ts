@@ -4,7 +4,7 @@
 // (the director, redrawing as the story is written). What only Home has --
 // part icons, the documentation's words, arcs, the ontology's tags,
 // Connections -- comes in as options; a story without them goes without.
-import { esc, inline, paras, type Step } from './parse';
+import { esc, inline, interpretBox, paras, type Step } from './parse';
 
 /** What a page adds to its story, each left out where it isn't given. */
 export type Extras = {
@@ -142,7 +142,7 @@ export function renderBeats(m: StoryModel, x: Extras = {}) {
           `<article class="beat chapter" id="${attr(s.id)}" data-i="${i}" style="--c:${c}"><div class="stack"><div class="card">` +
           tabsOf(s) +
           where() +
-          `<h2>${esc(s.name)}</h2>${presentLine(s)}${paras(s.text)}` +
+          `<h2>${esc(s.name)}</h2>${presentLine(s)}${paras(s.text)}${interpretBox(s)}` +
           (secs.length ? `<ol class="toc">${secs.map((y) => `<li><a href="#${attr(y.id)}">${esc(y.name)}</a></li>`).join('')}</ol>` : '') +
           (x.docHtml?.(s) ?? '') +
           looksHtml(s, i) +
@@ -159,7 +159,7 @@ export function renderBeats(m: StoryModel, x: Extras = {}) {
           `<article class="beat section" id="${attr(s.id)}" data-i="${i}" data-node="${attr(s.node)}" style="--c:${c}"><div class="stack"><div class="card">` +
           tabsOf(s) +
           where() +
-          `<h3><span class="crumb">${esc(steps[s.chapter]?.name ?? '')}</span><span class="leaf">${esc(s.name)}</span></h3>${presentLine(s)}${paras(s.text)}` +
+          `<h3><span class="crumb">${esc(steps[s.chapter]?.name ?? '')}</span><span class="leaf">${esc(s.name)}</span></h3>${presentLine(s)}${paras(s.text)}${interpretBox(s)}` +
           (x.docHtml?.(s) ?? '') +
           looksHtml(s, i) +
           `<div class="actions">${arc}${x.connections ? `<button type="button" class="button blue small open-graph" data-node="${attr(s.node)}">Connections</button>` : ''}</div>` +

@@ -9,6 +9,7 @@ import outlines from '@portal/outlines.json';
 /** The outlines' ids (<portal>/outlines.json): drawn, never counted. */
 const OUTLINE_IDS = new Set(outlines.outlines.map((o) => o.id));
 import { mapStack, OUTLINE_LOOK } from './map-stack';
+import { tagKey } from './tags';
 import { BOUNDARIES } from './boundaries';
 import { paras, type Area, type Problem, type Step } from './parse';
 import type { StoryModel } from './render';
@@ -96,7 +97,7 @@ export function looksOf(steps: Step[], shown: Shown[]) {
  *  (`layers`), or a colour scheme that isn't one (`schemes`); and charts that
  *  can't be counted: a layer without an area sample (not in `countable`), or
  *  chart: yes on a card with no map. */
-export function mapProblems(steps: Step[], shown: Shown[], layers: Set<string>, schemes: string[], countable: Set<string>, yearsOf: Record<string, number[]> = {}): Problem[] {
+export function mapProblems(steps: Step[], shown: Shown[], layers: Set<string>, schemes: string[], countable: Set<string>, yearsOf: Record<string, number[]> = {}, legends?: Record<string, string[]>): Problem[] {
   const out: Problem[] = [];
   steps.forEach((s, i) => {
     if (s.years) {
@@ -106,6 +107,13 @@ export function mapProblems(steps: Step[], shown: Shown[], layers: Set<string>, 
         const no = s.years.split(',').filter((y) => !have.has(Number(y)));
         if (no.length) out.push({ line: s.line, message: `"${s.name}": its map has no ${no.join(', ')}: it has ${[...have].sort().join(', ')}` });
       }
+    }
+    // <Freshwater>: a legend entry the card's map has none of (where the layers' keys are known).
+    if (legends) {
+      const keys = new Set(mapStack(shown[i].map).flatMap((x) => legends[x.id] ?? []).map(tagKey));
+      const names = [...[...s.text, s.interpret ?? ''].join('\n').matchAll(/class="lg-tag" data-tag="([^"]*)"/g)].map((m) => m[1]);
+      for (const n of new Set(names))
+        if (!keys.has(tagKey(n))) out.push({ line: s.line, message: `"${s.name}": <${n}> isn't an entry in the legend of its map${keys.size ? '' : ' (it has no layer with a legend)'}` });
     }
     if (s.chartDesc && !s.chart) out.push({ line: s.line, message: `"${s.name}" has a chart-desc: but no chart: to go with it` });
     if (s.chart && s.kind !== 'stop') {

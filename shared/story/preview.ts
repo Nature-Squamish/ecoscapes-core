@@ -4,7 +4,7 @@
 // director around it -- where the reader is, what's wrong with the story,
 // and the director asking it to go somewhere.
 import { areaOf, mapProblems, storyConfig, viewOf, type ShownView } from './views';
-import { esc, paras, parseStory, slug, type Problem, type Step } from './parse';
+import { esc, interpretBox, paras, parseStory, slug, type Problem, type Step } from './parse';
 import { renderBeats, renderRail, storyModel } from './render';
 import { showKept } from './local-media';
 
@@ -68,9 +68,9 @@ export function storyShape(text: string) {
 }
 export const tellDirector = (m: FromPreview) => parent !== window && parent.postMessage(m, location.origin);
 
-function tellProblems(steps: Step[], problems: Problem[], conf: ReturnType<typeof storyConfig>, layers: Record<string, { sample?: unknown; stream?: unknown; years?: number[] }>, schemes: string[]) {
+function tellProblems(steps: Step[], problems: Problem[], conf: ReturnType<typeof storyConfig>, layers: Record<string, { sample?: unknown; stream?: unknown; years?: number[]; legend?: { label: string }[] }>, schemes: string[]) {
   const countable = new Set(Object.entries(layers).filter(([, l]) => l.sample || l.stream).map(([id]) => id));
-  problems.push(...mapProblems(steps, conf.steps, new Set(Object.keys(layers)), schemes, countable, Object.fromEntries(Object.entries(layers).map(([id, l]) => [id, l.years ?? []]))));
+  problems.push(...mapProblems(steps, conf.steps, new Set(Object.keys(layers)), schemes, countable, Object.fromEntries(Object.entries(layers).map(([id, l]) => [id, l.years ?? []])), Object.fromEntries(Object.entries(layers).map(([id, l]) => [id, (l.legend ?? []).map((k) => k.label)]))));
   tellDirector({ type: 'problems', problems: problems.sort((a, b) => a.line - b.line) });
 }
 
@@ -111,14 +111,14 @@ export function wordsInPlace(cfg: { steps: object[]; looks: unknown; told: Recor
     }
   });
   steps.forEach((s, i) => {
-    const box = wordsBox(i, s), html = paras(s.text);
+    const box = wordsBox(i, s), html = paras(s.text) + interpretBox(s);
     const head = box?.querySelector(':scope > h2, :scope > h3');
-    if (s.kind !== 'stop' && cfg.told[s.node]) cfg.told[s.node].html = html;
+    if (s.kind !== 'stop' && cfg.told[s.node]) cfg.told[s.node].html = paras(s.text);
     // Only a card whose words changed: the rest left as they are, so a video
     // playing on the card on show isn't put back to its start (or blanked),
     // and a long story's 170-odd cards aren't all written again each pause.
     if (!box || !head || shownWords.get(box) === html) return;
-    box.querySelectorAll(':scope > p, :scope > figure.media').forEach((p) => p.remove());
+    box.querySelectorAll(':scope > p, :scope > figure.media, :scope > .interpret').forEach((p) => p.remove());
     head.insertAdjacentHTML('afterend', html);
     shownWords.set(box, html);
   });
@@ -127,6 +127,7 @@ export function wordsInPlace(cfg: { steps: object[]; looks: unknown; told: Recor
   tellProblems(steps, problems, conf, cfg.layers, schemes);
   // Photos and videos added in the Director, kept in this browser, in place of the files to come.
   void showKept(document, mediaOf(cfg, draft.name), keptScope());
+  dispatchEvent(new Event('story:tags')); // legend tags read again against the draft's maps
 }
 
 /** The draft drawn into the page: its part titles and cards in place of the
@@ -160,7 +161,7 @@ export function applyDraft(story: HTMLElement, schemes: string[]) {
   // Each card's words as drawn, so wordsInPlace changes only those that change.
   steps.forEach((s, i) => {
     const box = wordsBox(i, s);
-    if (box) shownWords.set(box, paras(s.text));
+    if (box) shownWords.set(box, paras(s.text) + interpretBox(s));
   });
   const outro = beats.querySelector<HTMLElement>('.outro')!;
   outro.dataset.i = String(steps.length);
@@ -181,4 +182,5 @@ export function applyDraft(story: HTMLElement, schemes: string[]) {
   const told = { ...(Object.keys(arcs).length ? cfg.told : {}), ...drafted };
   const anchorOf = { ...(Object.keys(arcs).length ? cfg.anchorOf : {}), ...Object.fromEntries(steps.filter((s) => s.kind !== 'stop').map((s) => [s.node, s.id])) };
   story.dataset.config = JSON.stringify({ ...cfg, ...conf, told, anchorOf, arcs });
+  dispatchEvent(new Event('story:tags'));
 }

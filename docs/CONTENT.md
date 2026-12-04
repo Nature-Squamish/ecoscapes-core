@@ -286,6 +286,11 @@ chart: yes                       (a chart on the card's Chart tab (under the
 chart-desc: What to read in it   (a line or two over the chart, saying what it
                                   shows for this card; **bold**, *italic* and
                                   links work. Only with a chart:)
+interpret: Darker means denser   (a line or two on how to read this card's map,
+                                  shown under its words with the heading
+                                  "Interpret this layer"; left out, nothing
+                                  is added. Chapters and sections. Legend
+                                  tags work in it too)
 years: yes                       (its map played through its layers' years,
                                   1985 to 2022 for the satellite pictures; or
                                   name them: years: 1985, 2005, 2022. Not on
@@ -318,6 +323,25 @@ present: The valley is mostly forest.
 Two or three short sentences. **bold**, *italic* and [links](https://…) work
 (web, `mailto:` and `tel:` links, or a path on the site; any other kind shows
 as plain words).
+
+**Legend tags.** Put a colour from the map's legend between `<` and `>` and
+readers see a small box in that colour, so they know what to look for:
+
+```markdown
+Look for <Freshwater> along the valley floor and <Old forest> on the slopes.
+```
+
+The name is an entry of the legend of a layer on the card's map (or, in a
+closer look or an arc's words, the map showing), found from the top layer
+down; capitals and spacing don't matter. Hovering the box shows its legend
+entry (the colour, its label and the layer); clicking it fades the rest of
+that layer back so only that colour stands out, and a second click puts it
+back. Moving to another card puts it back too. A name no layer has stays as
+typed, in its brackets, and the Story Director warns about it. Layers with a
+ramp (elevation, temperature) have only their end labels to name, so tags
+suit layers with classes or categories. In the Story Director, typing `<` in
+the words lists the entries of the card's layers to pick from. The boxes take
+the colour scheme the card's map is drawn in.
 
 ![What it shows](grizzly-hwy99.mp4 "Video: who made it")
                                  (a photo or video, a paragraph of its own, in

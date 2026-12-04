@@ -569,7 +569,26 @@ p.caption { margin-top: -4px; }
 .card h2 { margin: 8px 0 14px; font-size: 30px; font-weight: 800; line-height: 1.3; }
 .card h3 { margin: 8px 0 12px; font-size: 24px; font-weight: 700; line-height: 1.3; }
 .card > p { margin: 0 0 14px; font-size: 16px; line-height: 1.65; color: #d6e1e7; }
-.card > p a { color: var(--accent); }
+.card > p a, .interpret p a { color: var(--accent); }
+/* "Interpret this layer" (interpret:): how to read the map, under the card's words. */
+.interpret { margin: 4px 0 14px; padding: 10px 14px 4px; border-left: 3px solid var(--c, var(--gold)); border-radius: 0 8px 8px 0; background: rgba(255, 255, 255, 0.06); }
+.interpret h4 { margin: 0 0 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); }
+.interpret p { margin: 0 0 10px; font-size: 15px; line-height: 1.55; color: #d6e1e7; }
+/* A legend colour named in the words, <Freshwater>: its box, then its name. Until a layer on the card's map
+   has the entry it reads as typed, in its brackets. */
+.lg-tag:not([data-ok])::before { content: "<"; }
+.lg-tag:not([data-ok])::after { content: ">"; }
+.lg-tag[data-ok] { display: inline-flex; align-items: center; gap: 0.4em; margin: 0 0.1em; padding: 0 0.55em 0 0.3em; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 6px; background: rgba(255, 255, 255, 0.08); font-weight: 600; line-height: 1.35; white-space: nowrap; cursor: pointer; }
+.lg-tag[data-ok]:hover { background: rgba(255, 255, 255, 0.16); }
+.lg-tag[data-ok]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lg-tag[aria-pressed="true"] { border-color: #fff; background: rgba(255, 255, 255, 0.22); box-shadow: 0 0 0 1px #fff; }
+.lg-sw { flex: none; width: 0.85em; height: 0.85em; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
+/* What its entry says, over the box on hover or focus: the colour, its label and the layer it's from. */
+.lg-tip { position: fixed; z-index: 1000; display: flex; align-items: center; gap: 10px; max-width: 280px; padding: 8px 12px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 10px; background: var(--deep, #0a1824); color: var(--ink, #fff); font-size: 13px; line-height: 1.3; pointer-events: none; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4); }
+.lg-tip[hidden] { display: none; }
+.lg-tip i { flex: none; width: 22px; height: 22px; border-radius: 5px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
+.lg-tip b { display: block; font-weight: 700; }
+.lg-tip em { display: block; font-style: normal; color: var(--ink-dim, #b8c7cf); font-size: 12px; }
 .toc { margin: 16px 0 0; padding: 0; list-style: none; counter-reset: toc; display: grid; gap: 4px; }
 .toc li { counter-increment: toc; }
 .toc a { display: flex; align-items: center; gap: 12px; padding: 6px 0; color: var(--ink); font-size: 16px; text-decoration: none; }

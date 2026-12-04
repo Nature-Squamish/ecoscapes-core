@@ -36,6 +36,7 @@ import { countAll, type Shape, type Source } from '../shared/lib/area-count';
 import { barsOf, chartHtml, classTable, type ChartLayer } from '../shared/story/chart';
 // rail lab: the story bar, key 0; the old line is key 1.
 import { railLab } from '../shared/story/rail-lab';
+import { wireTags, type TagLayer } from '../shared/story/tags';
 import { presentMode, type Shot, type Steer } from '../shared/story/present';
 
 /** A layer as the page has it; an outline (outlineLayers) has `outline` and no file of values. */
@@ -987,6 +988,7 @@ function showKeyOf(spec: string | null) {
   if (metaBody) metaBody += `<div class="meta-layer"><strong>Credits</strong>${[...stack].reverse().filter((x) => cfg.layers[x.id]?.source).map((x) => `<p class="meta-ref"><b>${esc(cfg.layers[x.id].name)}</b>: ${esc(cfg.layers[x.id].source!)}</p>`).join('')}<p class="meta-ref">${esc(BASEMAP_CREDIT)}</p></div>`;
   fillLegends();
   keyStack = stack.map((x) => ({ ...x, year: yearOf(cfg.layers[x.id], x.year) }));
+  dispatchEvent(new Event('story:tags')); // legend tags in the words, read against what the map now has
   keyOpen = `${cfg.explore}#${open}`;
   probeAgain();
 }
@@ -1388,6 +1390,8 @@ function enter(i: number) {
   beatOf(current)?.classList.remove('now');
   current = i;
   beatOf(i)?.classList.add('now');
+  // A colour picked out from a tag in the words goes back with the card.
+  if (keyPick) pickKey(keyPick.id, []);
   swapCards(was, i);
   dispatchEvent(new Event('story:at')); // rail lab
   next.disabled = i >= cfg.steps.length;
@@ -3268,6 +3272,22 @@ function pickKey(id: string, ks: number[]) {
   for (const g of currentLayer ?? [])
     if (g.id === id && !l?.outline && !l?.stream) (map.getSource(g.lid) as maplibregl.RasterTileSource | undefined)?.setTiles([`${layerUrl(l, g.look, g.year, keyPick?.ks)}/{z}/{x}/{y}`]);
 }
+// <Freshwater> in a card's words: a box in that legend entry's colour, read against the map the card has (a
+// closer look's or an arc's words, against the map showing), clicked to pick that colour out on the map.
+const tags = wireTags({
+  layersFor: (t) => {
+    const beat = t.closest<HTMLElement>('.beat[data-i]');
+    const own = beat && !t.closest('#arc-pop, #detour') ? cfg.steps[Number(beat.dataset.i)] : null;
+    const stack = own ? mapStack(own.map ?? null) : keyStack;
+    return [...stack].reverse().flatMap((x): TagLayer[] => {
+      const l = cfg.layers[x.id];
+      return l && !l.outline && l.legend.length ? [{ id: x.id, name: l.name, legend: keyOf(l, x.look) }] : [];
+    });
+  },
+  pick: (id, k) => pickKey(id, k === null ? [] : [k]),
+  picked: () => (keyPick && keyPick.ks.length === 1 ? { id: keyPick.id, k: keyPick.ks[0] } : null),
+});
+addEventListener('story:tags', () => tags.again());
 /** The map moved from the presenter's notes: zoomed, turned or tilted from
  *  where it is (its slow turn stopped, so it stays put), or flown back to
  *  the view the story has for what's showing (and turning again if it does). */

@@ -50,7 +50,7 @@ const places: Place[] = [
 /** Every layer a story can show, under its documentation chapter. */
 const layers = LAYERS.filter((e) => e.map && drawable.has(e.id)).map((e) => {
   const theme = themes.find((t) => t.id === e.map!.theme);
-  return { id: e.id, name: e.name, chapter: theme?.name ?? 'Other', years: e.series?.at ?? [], about: firstSentence(e.map!.about) } as Layer;
+  return { id: e.id, name: e.name, chapter: theme?.name ?? 'Other', years: e.series?.at ?? [], about: firstSentence(e.map!.about), ...(e.legend?.length ? { legend: e.legend } : {}) } as Layer;
 }).concat(
   // The outlines (<portal>/outlines.json): edges laid over any layer.
   OUTLINES.map((o) => ({ id: o.id, name: o.name, chapter: 'Outlines', years: [], outline: true as const, colour: o.colour })),
@@ -279,6 +279,15 @@ const I = {
     position: fixed; z-index: 60; max-width: 300px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--sd-line);
     background: rgba(var(--brand-glass), 0.98); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5); font-size: 12.5px; line-height: 1.5; color: var(--sd-ink);
   }
+  /* The legend entries offered when < is typed in a card's words (director/tagpick.ts). */
+  .tag-pick { position: fixed; z-index: 70; overflow-y: auto; padding: 4px; border-radius: 12px; border: 1px solid var(--sd-line); background: rgba(var(--brand-glass), 0.98); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5); font-size: 13px; color: var(--sd-ink); }
+  .tag-pick[hidden] { display: none; }
+  .tp-opt { appearance: none; display: flex; align-items: center; gap: 9px; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .tp-opt.on, .tp-opt:hover { background: rgba(255, 255, 255, 0.1); }
+  .tp-opt i { flex: none; width: 14px; height: 14px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4); }
+  .tp-opt span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .tp-opt em { flex: none; max-width: 40%; font-style: normal; font-size: 11px; color: var(--sd-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tp-none { margin: 0; padding: 8px; font-size: 12.5px; color: var(--sd-dim); }
   .tip p { margin: 0; }
   .tip p + p { margin-top: 6px; }
   .tip[hidden] { display: none; }

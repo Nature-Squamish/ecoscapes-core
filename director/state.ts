@@ -2,7 +2,9 @@
 // built with (the site's stories, layers and colour schemes), keeping things
 // in this browser, a new story to start from, and a few small helpers.
 
-export type Layer = { id: string; name: string; chapter: string; years: number[]; outline?: true; colour?: string; about?: string };
+export type Layer = { id: string; name: string; chapter: string; years: number[]; outline?: true; colour?: string; about?: string;
+  /** Its key, lowest class first: what a <legend tag> in a card's words can name. */
+  legend?: { colour: string; label: string }[] };
 /** A town or landmark from the portal's places.json, for the AI prompt's list. */
 export type Place = { name: string; kind: string; lon: number; lat: number };
 export type Scheme = { id: string; name: string; set: boolean; look: string };
@@ -127,6 +129,7 @@ export function aiPrompt(site?: { layers: Layer[]; places: Place[] }) {
   - \`pitch:\` how far the camera tilts, from 0 (straight down) to 75 (low, looking across). Around 40 to 60 shows the mountains best.
   - \`bearing:\` the way the camera faces, in degrees: 0 north, 90 east, 180 south, -90 west.
   - \`pin: <longitude>, <latitude>\`: on a closer look, a ring on the place it's about.
+  - \`interpret:\` on a chapter or section only, and only if I've told you how to read its map: one or two plain sentences, on one line, that explain what the colours mean. It shows under the card's text as \"Interpret this layer\". Leave it out otherwise.
 - A card without a \`map:\` keeps the map before it, so you only need one where the map changes. The views are a first guess, so keep them simple. If you're not sure of a map or a view, leave it out and put your idea in a note instead (see below).
 - Please don't add any other lines under the headings, and no images, HTML or \`#####\` headings.
 - To leave me an idea or a question about a card, put it in a note straight under the heading. Readers never see notes. For example: \`<!-- View: looking north up the valley, from the river mouth. -->\`
