@@ -2,6 +2,13 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.11.3 (2026-12-03)
+
+- **License and Credits in the Metadata tabs.** The Map's (i) and a story card's Metadata tab show each layer's licence rows (its licence, what is allowed and restricted, and what EcoScapes changed) under a **License** heading, then its References. A story card also ends with **Credits**: who made each map showing, and the base map and relief under them. A portal with documentation no longer needs its name in the story map's credits (the ⓘ stays for the base map). The help tours mention the Metadata tab. docs/CONTENT.md.
+- **A None choice when three or more maps are compared.** The first button is now None, and the default: every map shows as it is, with no circle. Filter and Pizza are the other two.
+- **What's here names every overlapping part of a streamed layer.** Where territories overlap, the pin's tag lists each one by its own name (before, only the top one), and its opened card names the layer once.
+- **Nature Squamish: the seven per-Nation territory layers are taken off.** Their makers' terms allow live display only, which the streamed Land-Based Stewardship layer already does for all of them. Their files are deleted from the map's storage. The portal's documentation is the 3 December copy.
+
 ## v2.11.2 (2026-12-03)
 
 - **The Map's legend has an (i) by each layer with documentation.** It opens a card with a tab each for the layer's Context, Methods, Metadata and References, and one for the section above it. A story card shows the same Metadata as a last tab for each map layer it shows. A portal with no documentation has neither. docs/CONTENT.md.
