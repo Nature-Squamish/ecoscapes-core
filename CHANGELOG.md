@@ -2,6 +2,12 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.13.0 (2026-12-04)
+
+- **Preset map views on the map's search page.** Add a `MAP_THEMES.md` to a portal and each `## Title` in it becomes a card under the search ("Or start from a view"). A card puts its layers on in order, each at its own opacity and in its own colours, and flies to its place if it has one. A view with an `interpret:` gets a pulsing "Learn about this map" button at the foot of the map that opens how to read it. Left out, nothing changes. docs/NEW-PORTAL.md, "Preset map views".
+- **Name a legend colour in the words of a view or a story with `<layer:Entry>`.** `<Freshwater>` still finds the entry in the top layer that has it; `<land-cover:Freshwater>` says which layer (its id or name). In a view's words the tag is the colour box alone, with its name on hover and a click to pick the colour out on the map; write the name beside it.
+- **Nature Squamish and the demo portal have starter views.**
+
 ## v2.12.0 (2026-12-04)
 
 - **Count how the site is used, in your own Umami (optional).** Add `analytics:` with a `site:` id to `portal.md` and the Map and stories report a few named events (layers put on, tools used, how far a story is read, reports made, links followed). No cookies, nothing about who someone is, Do Not Track is honoured, and the Director and the photo review are never counted. Left out, nothing loads and nothing changes. Which events, and how to set it up: docs/NEW-PORTAL.md, "Counting how the site is used".
