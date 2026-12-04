@@ -2,6 +2,12 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.12.0 (2026-12-04)
+
+- **Count how the site is used, in your own Umami (optional).** Add `analytics:` with a `site:` id to `portal.md` and the Map and stories report a few named events (layers put on, tools used, how far a story is read, reports made, links followed). No cookies, nothing about who someone is, Do Not Track is honoured, and the Director and the photo review are never counted. Left out, nothing loads and nothing changes. Which events, and how to set it up: docs/NEW-PORTAL.md, "Counting how the site is used".
+- **Which map files are used (optional).** Bind an Analytics Engine dataset to the Pages project as `ANALYTICS` and the site's worker counts each map file it serves, inside the request it was already answering, so it uses none of the free allowance. Without the binding nothing is written. docs/NEW-PORTAL.md.
+- **Nature Squamish: counting is switched on** with its own Umami site.
+
 ## v2.11.5 (2026-12-04)
 
 - The web shows the ring to everyone. Pressing W on the web shows or hides a switch to try-out views: Network, 3D, Graph and a new Floating 3D view.
