@@ -10,6 +10,8 @@ import type { Map as MlMap } from 'maplibre-gl';
  *  mesh want their tiles at different zooms, and sharing a source would have
  *  each evict the other's. */
 
+/** The base map and relief under every map, as the credits say them in words. */
+export const BASEMAP_CREDIT = 'Base map © OpenStreetMap, Protomaps · Relief © Mapterhorn';
 export const TERRAIN_ATTRIBUTION = '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>';
 
 /** How much taller than life the 3D ground stands. The corridor's relief is

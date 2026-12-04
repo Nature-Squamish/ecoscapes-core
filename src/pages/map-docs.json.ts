@@ -12,7 +12,7 @@ export const GET: APIRoute = () => {
   for (const [id, m] of Object.entries(found)) {
     if (!at.has(m)) {
       at.set(m, docs.length);
-      docs.push({ name: m.name, context: m.context, methods: m.methods, tables: m.tables, refs: m.refs, parent: m.parent });
+      docs.push({ name: m.name, context: m.context, methods: m.methods, tables: m.tables, refs: m.refs, license: m.license, parent: m.parent });
     }
     of[id] = at.get(m)!;
   }

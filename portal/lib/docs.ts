@@ -144,8 +144,10 @@ export type DocPart = { name: string; context: string[]; relevance: string[]; co
  *  Context, Methods, the Metadata table(s) and References, and the heading
  *  above it (its section) as a DocPart. Cells and references are HTML (text
  *  escaped, links kept); `files` are the "Layer Name" values (lower case,
- *  letters and digits only, no .tif or [year]). */
-export type LayerMeta = { name: string; files: string[]; context: string[]; methods: string[]; tables: [string, string][][]; refs: string[]; parent?: DocPart };
+ *  letters and digits only, no .tif or [year]). `license` is the Metadata table's
+ *  licence rows (License Type, Allowed & Restricted Uses, EcoScapes Modifications),
+ *  kept out of `tables` and shown on their own. */
+export type LayerMeta = { name: string; files: string[]; context: string[]; methods: string[]; tables: [string, string][][]; refs: string[]; license: [string, string][]; parent?: DocPart };
 
 const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** A cell or reference as safe HTML: [text](address) and <address> become links. */
@@ -202,7 +204,7 @@ export function readLayerMeta(): LayerMeta[] {
   }
   const out: LayerMeta[] = [];
   nodes.forEach((cur, at) => {
-    const tables: [string, string][][] = [], refs: string[] = [], files: string[] = [];
+    const tables: [string, string][][] = [], refs: string[] = [], files: string[] = [], license: [string, string][] = [];
     let mode: 'meta' | 'refs' | null = null, rows: [string, string][] | null = null;
     for (const line of cur.lines) {
       const t = line.trim();
@@ -218,10 +220,12 @@ export function readLayerMeta(): LayerMeta[] {
         const label = cells[0].replace(/:$/, '');
         if (/^Layer Names?(\(s\))?$/i.test(label)) for (const f of cells[1].split(/[,;]|\s\/\s/)) files.push(fileKey(f));
         if (!label && !cells[1]) continue;
-        rows.push([escHtml(label), cellHtml(cells.slice(1).join(' | '))]);
+        const row: [string, string] = [escHtml(label), cellHtml(cells.slice(1).join(' | '))];
+        if (/^(License|Licence)( Type)?$|^Allowed (&|and) Restricted Uses$|^EcoScapes Modifications$/i.test(label)) license.push(row);
+        else rows.push(row);
       } else if (mode === 'refs' && t && !t.startsWith('|')) refs.push(cellHtml(t.replace(/\s*\\\|\s*/g, ' \u2014 ')));
     }
-    if (!tables.length) return;
+    if (!tables.length && !license.length) return;
     const words = wordsOf(cur.lines);
     // The heading above it (its section): Context, Relevance and Connections.
     const up = nodes.slice(0, at).reverse().find((n) => n.level < cur.level);
@@ -229,7 +233,7 @@ export function readLayerMeta(): LayerMeta[] {
     const parent = up && upWords && (upWords.context.length || upWords.relevance.length)
       ? { name: up.name, context: upWords.context, relevance: upWords.relevance, connections: connectionsOf(up.lines) }
       : undefined;
-    out.push({ name: cur.name, files, context: words.context, methods: words.methods, tables, refs: refs.filter(Boolean), parent });
+    out.push({ name: cur.name, files, context: words.context, methods: words.methods, tables, refs: refs.filter(Boolean), license, parent });
   });
   return out;
 }

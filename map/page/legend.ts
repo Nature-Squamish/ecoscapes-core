@@ -8,6 +8,7 @@
 import { timeSeries } from './time';
 import { snapOpacity } from '../lib/lens';
 import { abs, esc } from '../../shared/lib/save';
+import { BASEMAP_CREDIT } from '../../shared/lib/terrain';
 import { splitLook } from '../../shared/lib/palettes';
 import { config, el, type Layer } from './setup';
 import { fewer, groupsOf, looks, only, relook, saveAddress, setFewer, setLook, shownKey, themesFor, toggleOnly } from './colours';
@@ -331,11 +332,11 @@ const openInfo = (key: string, html: string) => {
 info.addEventListener('close', () => (infoFor = null));
 
 // ---- A layer's (i): the documentation's words, a tab each ------------------
-// Context, Methods, Metadata and References of the layer, and its section's
+// Context, Methods and Metadata (with its License and References) of the layer, and its section's
 // own Context, Relevance and Connections: read from /map-docs.json the first
 // time one is opened, made at build from the portal's documentation.
 type DocPart = { name: string; context: string[]; relevance: string[]; connections: { label: string; items: string[] }[] };
-type LayerDoc = { name: string; context: string[]; methods: string[]; tables: [string, string][][]; refs: string[]; parent?: DocPart };
+type LayerDoc = { name: string; context: string[]; methods: string[]; tables: [string, string][][]; refs: string[]; license?: [string, string][]; parent?: DocPart };
 let docsFile: Promise<{ docs: LayerDoc[]; of: Record<string, number> }> | null = null;
 const loadDocs = () => (docsFile ??= fetch(abs(config.docs.url)).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))));
 const paras = (a: string[]) => a.map((t) => `<p>${esc(t)}</p>`).join('');
@@ -351,8 +352,11 @@ function docsHtml(name: string, d: LayerDoc, hosting: string) {
   const tabs: [string, string, string][] = [];
   if (d.context.length) tabs.push(['Context', 'Context', paras(d.context)]);
   if (d.methods.length) tabs.push(['Methods', 'Methods', paras(d.methods)]);
-  if (d.tables.length) tabs.push(['Metadata', 'Metadata', d.tables.map((t, ti) => `<table class="doc-table"><thead><tr><th>Type</th><th>Description</th></tr></thead><tbody>${t.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('')}${ti === d.tables.length - 1 && hosting ? `<tr><th scope="row">Hosting</th><td>${esc(hosting)}</td></tr>` : ''}</tbody></table>`).join('')]);
-  if (d.refs.length) tabs.push(['References', 'References', d.refs.map((r) => `<p class="doc-ref">${r}</p>`).join('')]);
+  // Metadata: the table(s), then the licence and the references under their own headings.
+  if (d.tables.length || d.license?.length || d.refs.length) tabs.push(['Metadata', 'Metadata',
+    d.tables.map((t, ti) => `<table class="doc-table"><thead><tr><th>Type</th><th>Description</th></tr></thead><tbody>${t.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('')}${ti === d.tables.length - 1 && hosting ? `<tr><th scope="row">Hosting</th><td>${esc(hosting)}</td></tr>` : ''}</tbody></table>`).join('') +
+    (d.license?.length ? `<h3>License</h3><table class="doc-table"><tbody>${d.license.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('')}</tbody></table>` : '') +
+    (d.refs.length ? `<h3>References</h3>${d.refs.map((r) => `<p class="doc-ref">${r}</p>`).join('')}` : '')]);
   const p = d.parent;
   if (p) {
     tabs.push([p.name, p.name,
@@ -411,7 +415,7 @@ document.getElementById('credits-btn')!.addEventListener('click', () => {
       (on.length
         ? `<h3>The current maps enabled</h3>` + on.map((l) => `<p><b>${esc(l.name)}</b><br />${esc(l.source ?? 'EcoScapes')}</p>${streamNote(l)}`).join('')
         : '') +
-      `<h3>The map under them</h3><p>${under.join(' · ') || 'Base map © OpenStreetMap, Protomaps · Relief © Mapterhorn'}</p>`,
+      `<h3>The map under them</h3><p>${under.join(' · ') || BASEMAP_CREDIT}</p>`,
   );
 });
 // The keys: everything the page answers to. ? opens it as well.

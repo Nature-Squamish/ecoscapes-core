@@ -160,7 +160,7 @@ const classOf = (layer: Layer, [r, g, b]: number[]) => {
 
 /** One thing the tag names: a layer that is on and what class of it you
  *  are in, or (none on) a layer with words of its own that you are in. */
-type Here = { layer: Layer; value?: string; colour: string };
+type Here = { layer: Layer; value?: string; colour: string; bare?: boolean };
 
 // Fixes can land faster than tiles decode: only the latest one writes.
 let asked = 0;
@@ -198,7 +198,18 @@ export async function updateHere() {
       .sort((a, b) => (cmpMulti ? cmpMulti.indexOf(a.id) - cmpMulti.indexOf(b.id) : 0));
     if (on.length) {
       const reads = await Promise.all(on.map((l) => pixel(l, at).catch(() => undefined)));
+      // A streamed layer's shapes can overlap (territories do): every part here is named, top first.
+      let partRows = 0;
+      const parts = await Promise.all(on.map((l) => (l.stream ? partsHere(map, [l.id], { src: l.src, stream: l.stream }, at).catch(() => null) : null)));
       on.forEach((l, i) => {
+        const here = (parts[i] ?? []).filter((p) => !only.get(l.id) || only.get(l.id)!.has(p.label));
+        if (l.stream && here.length) {
+          const shown = shownKey(l.id, l.legend);
+          // Named by the part alone (a Nation), not the layer's name over each.
+          for (const p of here) now.push({ layer: { ...l, legend: shown }, value: p.label, colour: p.colour, bare: true });
+          partRows += here.length;
+          return;
+        }
         const px = reads[i];
         // A read that failed keeps the answer it had -- unless what is
         // looked at has just changed, when that answer may be another year's.
@@ -218,7 +229,8 @@ export async function updateHere() {
           now.push({ layer: { ...l, legend: shown }, value: g.label, colour });
         }
       });
-      now = now.slice(0, cmpMulti ? SLICES : HERE_MOST);
+      // A streamed layer's overlapping parts all count as shown, over the usual two.
+      now = now.slice(0, cmpMulti ? SLICES : HERE_MOST + partRows);
     }
   }
   if (ask !== asked) return;
@@ -261,10 +273,10 @@ export async function updateHere() {
   const forPin = !!probe;
   if (changed || !el.childElementCount || el.classList.contains('at-pin') !== forPin) {
     el.classList.toggle('at-pin', forPin);
-    const words = (h: Here) => (h.value ? `${shortName(h.layer)}: ${h.value}` : h.layer.here!.label);
+    const words = (h: Here) => (h.value ? (h.bare ? h.value : `${shortName(h.layer)}: ${h.value}`) : h.layer.here!.label);
     el.innerHTML =
       inLayers
-      .map((h) => `<span class="ht-row"><i style="background:${esc(h.colour)}"></i>${h.value ? `<span>${esc(shortName(h.layer))}: <b>${esc(h.value)}</b></span>` : esc(h.layer.here!.label)}</span>`)
+      .map((h) => `<span class="ht-row"><i style="background:${esc(h.colour)}"></i>${h.value ? `<span>${h.bare ? '' : `${esc(shortName(h.layer))}: `}<b>${esc(h.value)}</b></span>` : esc(h.layer.here!.label)}</span>`)
       .join('<span class="sep">·</span>') +
       more();
     // More than two: a short list, a row each, not one long line.
@@ -295,8 +307,10 @@ export const hereAgain = () => {
  *  classes made the old card a wall of them. Its name over its words where
  *  the tag names more than one. */
 const more = () => {
-  const many = inLayers.length > 1;
-  const parts = inLayers
+  // A layer once, though several of its parts are named.
+  const layers = inLayers.filter((h, i, a) => a.findIndex((x) => x.layer.id === h.layer.id) === i);
+  const many = layers.length > 1;
+  const parts = layers
     .map(({ layer: l }) => {
       const words = [l.about, l.here?.body].filter(Boolean) as string[];
       if (!words.length && !l.source) return '';

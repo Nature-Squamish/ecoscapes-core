@@ -197,9 +197,13 @@ Under each heading, the paragraphs that are read start with a bold-italic
 label: `***Context:***`, `***Relevance:***` or `***Methods:***`. Anything
 else is ignored by those, except that a heading's `**Metadata**` table and
 `**References:**` paragraphs are shown on a story card's Metadata tab (the last
-tab) for each map layer the card shows. A layer finds its heading by its
+tab) for each map layer the card shows, with the table's licence rows (`License Type`,
+`Allowed & Restricted Uses`, `EcoScapes Modifications`) taken out of it and shown under a **License**
+heading, then the References (the Map's Metadata tab is in the same order), then a **Credits** block: who made each
+map showing (the style's `Rights`) and the base map and relief under them. A portal with documentation no longer
+needs its name in the map's top-right credits, so that shows only what the maps' own sources say. A layer finds its heading by its
 file name (the table's `Layer Name`), else by its concept's name. A portal
-with no documentation has no Metadata tab. The Map's legend has an (i) by each of those layers, opening a card with a tab each for its Context, Methods, Metadata and References, and one named for the heading above it (Context, Relevance and Connections); a portal with no documentation has no (i). Themes are numbered by the
+with no documentation has no Metadata tab. The Map's legend has an (i) by each of those layers, opening a card with a tab each for its Context, Methods and Metadata (the table, then a License heading with those licence rows, then References), and one named for the heading above it (Context, Relevance and Connections); a portal with no documentation has no (i). Themes are numbered by the
 order headings appear in, so inserting a chapter renumbers the ones after it.
 A target suffix on a heading, such as `(Target 3)` or `(Target T11)`, is
 dropped from the theme's name.

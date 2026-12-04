@@ -162,7 +162,7 @@ const used = new Set([
  *  else the one named most like its ontology concept. A layer the documentation
  *  has none for gets none (its card's tab is greyed out). */
 const metaOf = Object.fromEntries(
-  Object.entries(docsFor(LAYERS.filter((e) => preview || used.has(e.id)))).map(([id, m]) => [id, { name: m.name, tables: m.tables, refs: m.refs }]),
+  Object.entries(docsFor(LAYERS.filter((e) => preview || used.has(e.id)))).map(([id, m]) => [id, { name: m.name, tables: m.tables, refs: m.refs, license: m.license }]),
 );
 const animals = !preview && !!(data.eagle && data.raven);
 const config = {

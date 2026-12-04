@@ -120,7 +120,6 @@ export function cmpUpdate() {
       `<span class="cmp-and">Home</span>${dot(home)}<span>${esc(nameOf(home))}</span>` +
       `<span class="cmp-and">then</span>${rest.map((id) => `${dot(id)}<span>${esc(nameOf(id))}</span>`).join('<span class="cmp-and">·</span>')}`;
     ringIdx %= cmpMulti.length - 1;
-    if (cmpMode === 'opacity') cmpMode = 'filter';
   }
   cmpRender();
 }
@@ -130,8 +129,9 @@ let paneDropTimer: ReturnType<typeof setTimeout> | undefined;
 let wantCount = 0;
 function cmpRender() {
   cmpBar.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === cmpMode)));
-  cmpOpacity.hidden = cmpMode !== 'opacity';
-  cmpOpacityBtn.hidden = !!cmpMulti;
+  // Three or more: no slider, and the first choice is None (every map showing as it is); the rest cut through.
+  cmpOpacity.hidden = cmpMode !== 'opacity' || !!cmpMulti;
+  cmpOpacityBtn.textContent = cmpMulti ? 'None' : 'Opacity';
   // Three or more, the swipe is a pizza, and called one.
   cmpBar.querySelector('[data-mode="swipe"]')!.textContent = cmpMulti ? 'Pizza' : 'Swipe';
   cmpRoot.classList.toggle('cmp-multi', !!cmpMulti);

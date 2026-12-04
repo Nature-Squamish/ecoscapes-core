@@ -8,7 +8,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { PMTiles } from 'pmtiles';
 import { forgetReader, pmtilesAction, pmtilesProtocol, readerFor } from '../shared/lib/pmtiles';
 import { BASEMAPS, setStudyBase, studyStyle, type Basemap } from '../shared/lib/study-style';
-import { addRelief, EXAGGERATION } from '../shared/lib/terrain';
+import { addRelief, BASEMAP_CREDIT, EXAGGERATION } from '../shared/lib/terrain';
 import { panoStage, type PanoSpot } from '../shared/story/pano';
 import { areaOverlay, areaSpot, type AreaHow } from '../shared/story/area';
 import type { Area } from '../shared/story/parse';
@@ -48,7 +48,7 @@ type Told = View & { name: string; html: string; anchor: string };
 type Look = View & { name: string; html: string; present?: string; story?: false; lightbox?: true; tuck?: true; pins?: (Area & { name: string; html: string; present?: string; pin?: [number, number]; map?: string | null; tuck?: true })[] };
 type Config = {
   /** Each layer's documentation Metadata table(s) and References, as safe HTML. */
-  meta?: Record<string, { name: string; tables: [string, string][][]; refs: string[] }>;
+  meta?: Record<string, { name: string; tables: [string, string][][]; refs: string[]; license?: [string, string][] }>;
   steps: Shown[];
   names: string[];
   acts: number[];
@@ -215,7 +215,7 @@ const map = new maplibregl.Map({
 // For checking the page in a browser while developing; not in the built site.
 if (import.meta.env.DEV) Object.assign(window, { __homeMap: map });
 // The credits in the top right corner, out of the way; the map's buttons in the bottom right.
-map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'TerrAdapt-Cascadia, Nature Squamish' }), 'top-right');
+map.addControl(new maplibregl.AttributionControl({ compact: true, ...(Object.keys(cfg.meta ?? {}).length ? {} : { customAttribution: 'TerrAdapt-Cascadia, Nature Squamish' }) }), 'top-right');
 
 // ---- Exploring -------------------------------------------------------------------
 // In the story the wheel walks it. A click on the map is still the story
@@ -980,7 +980,11 @@ function showKeyOf(spec: string | null) {
   // The Metadata tab: each layer's table and references from the documentation.
   metaBody = [...stack].reverse().map((x) => cfg.meta?.[x.id]).filter((m, i, a): m is NonNullable<typeof m> => !!m && a.indexOf(m) === i).map((m) =>
     `<div class="meta-layer"><strong>${esc(m.name)} metadata</strong>${m.tables.map((t) => `<table class="meta-table"><thead><tr><th>Type</th><th>Description</th></tr></thead><tbody>${t.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('')}</tbody></table>`).join('')}` +
+    (m.license?.length ? `<h4>License</h4><table class="meta-table"><tbody>${m.license.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('')}</tbody></table>` : '') +
     (m.refs.length ? `<h4>References</h4>${m.refs.map((r) => `<p class="meta-ref">${r}</p>`).join('')}` : '') + '</div>').join('');
+  // With the documentation's words, the credits too: who made each map showing, and the map under them
+  // (what the map's own (i) strip said, which a portal with documentation no longer shows).
+  if (metaBody) metaBody += `<div class="meta-layer"><strong>Credits</strong>${[...stack].reverse().filter((x) => cfg.layers[x.id]?.source).map((x) => `<p class="meta-ref"><b>${esc(cfg.layers[x.id].name)}</b>: ${esc(cfg.layers[x.id].source!)}</p>`).join('')}<p class="meta-ref">${esc(BASEMAP_CREDIT)}</p></div>`;
   fillLegends();
   keyStack = stack.map((x) => ({ ...x, year: yearOf(cfg.layers[x.id], x.year) }));
   keyOpen = `${cfg.explore}#${open}`;
