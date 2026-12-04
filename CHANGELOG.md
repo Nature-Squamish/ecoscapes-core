@@ -2,6 +2,11 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.11.2 (2026-12-03)
+
+- **The Map's legend has an (i) by each layer with documentation.** It opens a card with a tab each for the layer's Context, Methods, Metadata and References, and one for the section above it. A story card shows the same Metadata as a last tab for each map layer it shows. A portal with no documentation has neither. docs/CONTENT.md.
+- **Nature Squamish: all 128 layers are on the map.** The 12 layers taken off for licensing are back, built again. Soils, hydrology, human disturbance, the BEC layers and land cover have their colours from the data's ArcGIS styles, which the QGIS ones lacked. The non-CPCAD conservation level reads Very Low, Low and Moderate, the garter snake and alligator lizard have styles, and the duplicate "gentle slope" class in the macro-landforms is merged. Credits and descriptions come from the newer documentation.
+
 ## v2.11.1 (2026-12-02)
 
 - **An EcoSite's export zip is described as it is.** Export to Mobile's `<tour>-site.zip` holds the site's `site.md`, its 360° photo and card, and the clips in `phone/`, not the whole folder: a photo wall's photos (`wall:`) and the hero still (made by the build) aren't in it. The Director's steps after an export, its Opening page note, docs/SITES.md and docs/RUNNING-A-PORTAL.md now say so, and to unzip it over the site's folder rather than replace it.
