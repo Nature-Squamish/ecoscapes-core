@@ -11,6 +11,8 @@ export type WebNet = {
   roles: Record<string, { name: string; colour: string; layers: string[] }>;
   names: Record<string, string>;
   links: Record<string, Record<string, string[]>>;
+  /** The maps the web starts from: shown larger, glowing and named at rest. */
+  starts?: string[];
 };
 
 const esc = (s: string) =>
