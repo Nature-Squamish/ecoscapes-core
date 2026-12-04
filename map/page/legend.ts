@@ -298,10 +298,14 @@ export const openSheet = (key: string, html: string) => {
   requestAnimationFrame(placeLegend);
   main.classList.add('sheet-open');
 };
+/** Called as the sheet closes (a view's colour picked out from its words is put back). */
+export const sheetClosed: (() => void)[] = [];
 export const closeSheet = () => {
+  const was = sheetFor;
   sheet.hidden = true;
   main.classList.remove('sheet-open');
   sheetFor = null;
+  if (was === 'theme') for (const h of sheetClosed) h();
   placeLegend();
   // Following you: with the sheet gone, back to the middle of the screen.
   if (following) recentre();

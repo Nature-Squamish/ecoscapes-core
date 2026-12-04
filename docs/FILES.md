@@ -276,6 +276,7 @@ In a portal's own repo, `<portal>/`. From `shared/portal-files.json`.
 | `layers.index.json` | map | Every data layer and the map's headings, written by `npm run layer -- sync` from the portal's data folder (docs/LAYER-SPEC.md). Never edited by hand |
 | `layers.json` | map | Changes to layers.index.json's layers by id (sandbox, words, groups, role, hide, order) |
 | `themes.json` | map | Each of the map's headings' description (or another name), by id |
+| `MAP_THEMES.md` | map | Preset map views, shown as cards on the map's search page: each a title, a line about it, its layers (opacity, colours), where to go, and how to read it |
 | `outlines.json` | map | Areas drawn as their edges, and the vector files they're cut from |
 | `places.json` | map | Towns and landmarks, for the map's search and for naming places |
 | `report-areas.geojson` | ecoprofile | More areas a report can be made for, beyond the study area |

@@ -375,6 +375,38 @@ your Mac shares. Sync checks each file is this portal's own before sending it,
 and builds it again if another portal's layer of the same name has taken its
 place.
 
+### Preset map views: `MAP_THEMES.md`
+
+Optional, in the portal's root. Each `## Title` becomes a card under the map's
+search ("Or start from a view"); clicking it puts the map's layers on, in
+order, and takes the reader to a place. The `map:` lines are a story's
+(without years):
+
+```markdown
+## Parks and conserved land
+about: Where land is set aside, over the ground it protects.
+map: land-cover 0.5                (a layers.json id, then if wanted an opacity,
+map: protected-areas 0.8 gold       0 to 1, and a colour scheme; first is at the bottom)
+at: -123.15, 49.72, 11             (longitude, latitude, zoom; left out, the map stays)
+pitch: 40
+bearing: -20
+interpret: How to read the map. A blank line starts a new paragraph.
+```
+
+In `interpret:`, put a colour from a layer's legend between `<` and `>` and
+readers see a small box in that colour (the box alone, so write its name
+beside it; the name shows when it is pointed at): `<Freshwater Wetland>` for an entry of any of the
+view's layers (the top one first), or `<land-cover:Freshwater Wetland>` to name
+the layer (its id or its name). Hovering it shows the entry; clicking it fades
+the rest of that layer back so only that colour stands out, and again puts it
+back (it's put back when the words are closed too). A name no layer of the view
+has stops the build.
+
+With an `interpret:`, a pulsing "Learn about this map" button sits at the foot
+of the map while the view's layers are on, and opens those words. A layer the
+map doesn't have, or a mistake in a line, stops the build and says which line.
+The demo portal has an example.
+
 ### Extras: `layers.json` and `themes.json`
 
 Both optional. `layers.json` adds what a style can't hold, by layer id:

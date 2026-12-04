@@ -127,6 +127,10 @@ export function explore(opts: {
   /** The web of every map and its connections: opened on its own, the
    *  landing giving way to it. */
   onWeb: () => void;
+  /** Preset views (MAP_THEMES.md), as cards under the search; one picked,
+   *  the map set to it and the landing giving way. */
+  themes: { id: string; title: string; about: string; colours: string[] }[];
+  onTheme: (id: string) => void;
 }) {
   const { root } = opts;
   const index = opts.layers.map((l) => {
@@ -227,6 +231,21 @@ export function explore(opts: {
     // For someone who'd rather just look round: the map, nothing on. (The
     // tour's pill joins it here: map/page/tools.ts.)
     `<div class="ex-ways"><button class="ex-skip" type="button">Jump straight in</button></div>` +
+    // Preset views: each a card that sets the map up and takes you in.
+    (opts.themes.length
+      ? `<div class="ex-themes"><p class="ex-themes-head">Or start from a view</p><ul class="ex-theme-list">` +
+        opts.themes
+          .map(
+            (t) =>
+              `<li><button class="ex-theme" type="button" data-theme="${esc(t.id)}">` +
+              `<span class="ex-theme-dots" aria-hidden="true">${t.colours.map((c) => `<i style="background:${esc(c)}"></i>`).join('')}</span>` +
+              `<b>${esc(t.title)}</b>` +
+              (t.about ? `<span class="ex-theme-about">${esc(t.about)}</span>` : '') +
+              `</button></li>`,
+          )
+          .join('') +
+        `</ul></div>`
+      : '') +
     `</div>`;
   const input = root.querySelector<HTMLInputElement>('.ex-input')!;
   const hint = root.querySelector<HTMLElement>('.ex-hint')!;
@@ -261,6 +280,12 @@ export function explore(opts: {
     drawRoster();
     draw();
   });
+  root.querySelectorAll<HTMLElement>('.ex-theme').forEach((b) =>
+    b.addEventListener('click', () => {
+      opts.onTheme(b.dataset.theme!);
+      close();
+    }),
+  );
   root.querySelector('.ex-go')!.addEventListener('click', () => close());
   root.querySelector('.ex-skip')!.addEventListener('click', () => close());
 

@@ -1,6 +1,6 @@
 // In short: Legend tags in a story's words: <Freshwater> becomes a small box in that legend entry's colour, with its entry shown on hover and the colour picked out on the map when clicked.
 /** A story's words can name a colour from the map's legend between < and >,
- *  so a reader knows what to look for: <Freshwater>. parse.ts writes each as
+ *  so a reader knows what to look for: <Freshwater>, or <land-cover:Freshwater> to say which layer. parse.ts writes each as
  *  a `.lg-tag` with its name; this fills in the colour from the legend of the
  *  layers the card's map has (the first layer, from the top, with an entry of
  *  that name), shows the entry as a tip on hover or focus, and on a click
@@ -30,7 +30,13 @@ export function findEntry(name: string, layers: TagLayer[]) {
     const k = l.legend.findIndex((e) => tagKey(e.label) === want);
     if (k >= 0) return { layer: l, k, entry: l.legend[k] };
   }
-  return null;
+  // <land-cover:Freshwater>: the layer (its id or its name) named first, then its entry.
+  const [from, ...rest] = want.split(':');
+  if (!rest.length) return null;
+  const entry = rest.join(':').trim();
+  const l = layers.find((x) => tagKey(x.id) === from.trim() || tagKey(x.name) === from.trim());
+  const k = l ? l.legend.findIndex((e) => tagKey(e.label) === entry) : -1;
+  return l && k >= 0 ? { layer: l, k, entry: l.legend[k] } : null;
 }
 
 export function wireTags(host: TagHost) {

@@ -11,12 +11,99 @@ import { explore } from '../lib/explore';
 import { TOWNS, LANDMARKS } from '../../shared/lib/towns';
 import { config, el, type LngLat } from './setup';
 import { map } from './address';
-import { layersAsked, state } from './layers';
-import { setLayer } from './lens';
-import { closeSheet, openSheet, sheet, sheetFor, years } from './legend';
+import { layersAsked, state, swatch } from './layers';
+import { layerHooks, setLayer } from './lens';
+import { only, relook, setLook, shownKey } from './colours';
+import { tagKey, wireTags, type TagLayer } from '../../shared/story/tags';
+import { closeSheet, openSheet, setOpacity, sheet, sheetClosed, sheetFor, years } from './legend';
 import { setFollowing } from './follow';
 import { closeWeb, lensBtn, openWeb, roleColour, whereOf } from './start';
 import { ruler } from './tools';
+
+// ---- Preset views (MAP_THEMES.md) -----------------------------------------
+// A card on the search page sets the map up: what is on put away, the view's
+// layers on bottom first, each at its opacity and in its colours, and the map
+// taken to its place. Its "Learn about this map" button then waits at the foot
+// of the map, until one of its layers is taken off or Clear is pressed.
+const learn = document.getElementById('learn-btn') as HTMLButtonElement;
+let theme: (typeof config.mapThemes)[number] | null = null;
+let applying = false;
+const learnHide = () => {
+  unpick();
+  theme = null;
+  learn.hidden = true;
+  if (sheetFor === 'theme') closeSheet();
+};
+layerHooks.push(() => {
+  if (theme && !applying && !theme.layers.every((l) => state.get(l.id)!.on)) learnHide();
+});
+function applyTheme(id: string) {
+  const t = config.mapThemes.find((x) => x.id === id);
+  if (!t) return;
+  applying = true;
+  unpick();
+  if (!sheet.hidden) closeSheet();
+  for (const l of config.layers) if (state.get(l.id)!.on) setLayer(l.id, false);
+  for (const l of t.layers) {
+    if (l.opacity !== undefined) setOpacity(l.id, l.opacity);
+    setLayer(l.id, true);
+    // Its colours once it is on the map, as the legend's own picker does.
+    if (l.look) setLook(l.id, l.look);
+  }
+  applying = false;
+  if (t.at) {
+    setFollowing(false);
+    map.flyTo({ center: [t.at[0], t.at[1]], zoom: t.at[2], pitch: t.pitch ?? map.getPitch(), bearing: t.bearing ?? map.getBearing(), duration: 2400, essential: true });
+  }
+  theme = t;
+  learn.hidden = !t.interpret.length;
+}
+// <Freshwater> or <land-cover:Freshwater> in a view's words (shared/story/tags.ts): a box in that legend
+// entry's colour, as the map draws it now, read against the view's layers (top first). Clicked, it
+// picks that colour out on the map, as the legend's own picker does, and again to put it back.
+const tagLayers = (): TagLayer[] =>
+  [...(theme?.layers ?? [])].reverse().flatMap((x): TagLayer[] => {
+    const l = config.layers.find((y) => y.id === x.id);
+    return l && l.legend.length ? [{ id: l.id, name: l.name, legend: shownKey(l.id, l.legend), together: !!l.stream?.together }] : [];
+  });
+const tags = wireTags({
+  layersFor: () => tagLayers(),
+  pick: (id, k) => {
+    // One colour at a time: any other put back first.
+    for (const l of tagLayers()) if (only.has(l.id) && l.id !== id) (only.delete(l.id), relook(l.id));
+    const label = k === null ? null : shownKey(id, config.layers.find((y) => y.id === id)!.legend)[k]?.label;
+    if (label) only.set(id, new Set([label]));
+    else only.delete(id);
+    relook(id);
+  },
+  picked: () => {
+    for (const l of tagLayers()) {
+      const set = only.get(l.id);
+      if (set?.size === 1) {
+        const k = l.legend.findIndex((e) => tagKey(e.label) === tagKey([...set][0]));
+        if (k >= 0) return { id: l.id, k };
+      }
+    }
+    return null;
+  },
+});
+/** Whatever a tag picked out put back. */
+const unpick = () => {
+  for (const l of tagLayers()) if (only.has(l.id)) (only.delete(l.id), relook(l.id));
+  tags.mark();
+};
+sheetClosed.push(unpick);
+// A layer's tags are `<Name>` or `<layer:Name>` in the words, made into boxes (the same as a story's).
+const withTags = (p: string) =>
+  esc(p).replace(/&lt;([A-Za-z](?:(?:(?!&[lg]t;)[^\n<]){0,58}[^\s<])?)&gt;/g, '<span class="lg-tag" data-tag="$1">$1</span>');
+learn.addEventListener('click', () => {
+  if (!theme) return;
+  if (sheetFor === 'theme') return closeSheet();
+  openSheet(
+    'theme',
+    `<p class="eyebrow">About this map</p><h2 id="sheet-title">${esc(theme.title)}</h2>` + theme.interpret.map((p) => `<p>${withTags(p)}</p>`).join(''),
+  );
+});
 
 export const search = explore({
   root: document.getElementById('explore')!,
@@ -48,6 +135,13 @@ export const search = explore({
   },
   onRemove: (id) => setLayer(id, false),
   onWeb: () => openWeb(),
+  themes: config.mapThemes.map((t) => ({
+    id: t.id,
+    title: t.title,
+    about: t.about,
+    colours: t.layers.slice(0, 4).map((l) => roleColour.get(l.id) ?? swatch(config.layers.find((x) => x.id === l.id)!)),
+  })),
+  onTheme: applyTheme,
 });
 document.getElementById('search-btn')!.addEventListener('click', () => {
   if (!sheet.hidden) closeSheet();
@@ -104,6 +198,7 @@ document.getElementById('clear-btn')!.addEventListener('click', () => {
   if (wmOn) wmToggle(false, true);
   if (lensBtn.getAttribute('aria-pressed') === 'true') lensBtn.click();
   years.close();
+  learnHide();
   closeWeb();
   search.close();
   if (!sheet.hidden) closeSheet();

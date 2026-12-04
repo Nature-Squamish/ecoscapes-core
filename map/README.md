@@ -4,10 +4,12 @@
 | --- | --- |
 | `<portal>/layers.index.json`, `layers.json` | Every data layer, for the map and the Data Sandbox alike (see `shared/README.md`): its name, legend, its makers' colours (`colours`), fewer colours (`groups`), search words (`words`), where it is listed on the map (`map`), its years (`series`). The last on the map is drawn on top. |
 | `<portal>/themes.json` | A description for each heading the layer list is grouped under. |
+| `<portal>/MAP_THEMES.md` | Preset views, cards under the landing's search: a title, a line, layers (opacity, colours), a place to go, and how to read it (the "Learn about this map" button). Read at build time by `lib/map-themes.ts`; applied by `page/landing.ts`. |
 | `<portal>/connections.json` | How the maps connect, for the web: its three roles (Life, Pressures, Protection) short names, and every layer's links (`links`). |
 | `<portal>/portal.md` | The site's own words: the map's area, opening text, the Bear, the "you're standing in…" cards (by layer id), pins. Shared with the Data Sandbox. |
 | `MapPage.astro` | The page: its settings (worked out when the site is built), its HTML and its styles. |
 | `page/` | The page's script, a module a part of the page (colours, the address, layers, the legend, compare, the area…). **`page/index.ts` lists them and says how their order is kept: read it before adding one.** New features go in the module they belong to, or a new one. Each layer's tiles are values, coloured as they come in (How each layer is coloured): its makers' colours, its fewer colours, or a theme picked in its legend. |
+| `lib/map-themes.ts` | Reads `MAP_THEMES.md` and checks it. |
 | `lib/explore.ts` | The landing: "What do you want to explore?", the search, and the ways in. |
 | `lib/web.ts` | The web: every map round one circle, with a line for each link. |
 | `lib/web-graph.ts` | The web as a graph to explore (another way to look, beside the ring, chosen by the Ring / Network / Graph switch on the Web card): every map a dot, drawn towards the maps it links to, to pan, zoom, point at, pick and follow. Needs only `connections.json`. |

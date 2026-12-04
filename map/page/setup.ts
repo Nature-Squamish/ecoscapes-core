@@ -11,6 +11,7 @@ import type { WebNet } from '../lib/web';
 import type { Shape, Grid } from '../../shared/lib/area-count';
 import { type Series } from './time';
 import type { StreamInfo } from '../../shared/lib/streams';
+import type { MapTheme } from '../lib/map-themes';
 
 
 export type Layer = {
@@ -59,6 +60,8 @@ type Config = {
   glyphs: string;
   layers: Layer[];
   themes: Theme[];
+  /** The preset views on the search page (MAP_THEMES.md). */
+  mapThemes: MapTheme[];
   lensGroups: { id: string; name: string; layers: string[] }[];
   network: WebNet;
   searchWords: Record<string, string[]>;

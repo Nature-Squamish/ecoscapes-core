@@ -14,7 +14,8 @@ import { join } from 'node:path';
 import AnimalButton from '../shared/components/AnimalButton.astro';
 import { asset, tile } from '../shared/lib/paths';
 import { mediaFile } from '../shared/media.mjs';
-import { LOGO, moduleHref, on, portalHas, SEARCHABLE, TOUR_DEMO } from '../shared/lib/portal';
+import { LOGO, moduleHref, on, portalHas, portalText, SEARCHABLE, TOUR_DEMO } from '../shared/lib/portal';
+import { parseMapThemes } from './lib/map-themes';
 import { ICONS, MOVE_HTML } from '../shared/lib/map-tools-markup';
 import { LAYERS, mapLayers, yearsFile } from '../shared/lib/layers';
 import { docsFor } from '../portal/lib/docs';
@@ -79,6 +80,16 @@ const layers = allLayers.map((l) => ({
   // A streamed layer's shapes come from the site itself, never the tile host.
   src: l.stream ? l.src : tile(l.src),
 }));
+// The preset views on the search page (MAP_THEMES.md), each layer one the map has.
+const mapThemes = parseMapThemes(
+  portalText('MAP_THEMES.md'),
+  (id) => layers.some((l) => l.id === id),
+  (id) => {
+    const l = layers.find((x) => x.id === id);
+    // Its own legend, and its fewer colours' names (the tags are read against what the map draws).
+    return l && { name: l.name, labels: [...l.legend.map((k) => k.label), ...(fewerColours[id] ?? []).map((g) => g.label)] };
+  },
+);
 // And the headings they are listed under (themes.json).
 const themes = allThemes;
 
@@ -174,6 +185,7 @@ const config = {
   // The layers the documentation has words for, and where they are (the legend's (i), /map-docs.json).
   docs: { url: asset('/map-docs.json'), ids: Object.keys(docsFor(LAYERS.filter((e) => e.map))) },
   themes,
+  mapThemes,
   lensGroups,
   network: connections,
   searchWords,
@@ -549,6 +561,10 @@ const config = {
       </button>
       <div class="sheet-body" id="sheet-body"></div>
     </section>
+
+    <!-- A preset view's "Learn about this map": in the middle at the foot while
+         its layers are on, opening how to read it in the sheet (landing.ts). -->
+    <button class="learn-map" id="learn-btn" type="button" aria-controls="sheet" hidden>Learn about this map</button>
 
     <!-- Credits and the keyboard shortcuts: in the middle, the map dimmed. -->
     <dialog class="info" id="info" aria-labelledby="info-title">
@@ -945,6 +961,82 @@ const config = {
   /* Only with the search itself open: not while the row is opened out on
      the web. */
   .explore :global(.ex-card:has(.ex-row[data-wide]) .ex-sub) { display: none; }
+  /* The preset views (MAP_THEMES.md): cards under the search. Out of the way
+     while a search has results to show. */
+  .explore :global(.ex-themes) { display: grid; gap: 0.6rem; }
+  .explore :global(.ex-card:has(.ex-results:not([hidden])) .ex-themes),
+  .explore :global(.ex-card:has(.ex-row[data-wide]) .ex-themes) { display: none; }
+  .explore :global(.ex-themes-head) { margin: 0; text-align: center; font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); }
+  .explore :global(.ex-theme-list) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(13.5rem, 100%), 1fr)); gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+  .explore :global(.ex-theme) {
+    appearance: none;
+    display: grid;
+    align-content: start;
+    gap: 0.3rem;
+    width: 100%;
+    height: 100%;
+    padding: 0.75rem 0.85rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: rgba(var(--glass), 0.9);
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  .explore :global(.ex-theme:hover), .explore :global(.ex-theme:focus-visible) { border-color: var(--accent); transform: translateY(-2px); }
+  .explore :global(.ex-theme-dots) { display: flex; gap: 0.25rem; }
+  .explore :global(.ex-theme-dots i) { width: 9px; height: 9px; border-radius: 50%; }
+  .explore :global(.ex-theme b) { font-size: 0.95rem; line-height: 1.25; }
+  .explore :global(.ex-theme-about) { font-size: 0.8rem; line-height: 1.4; color: var(--ink-dim); }
+  /* "Learn about this map": middle, at the foot, its yellow edge breathing. */
+  .learn-map {
+    position: absolute;
+    z-index: 5;
+    left: 50%;
+    bottom: calc(1rem + var(--foot));
+    transform: translateX(-50%);
+    padding: 0.6rem 1.3rem;
+    border: 2px solid var(--accent);
+    border-radius: 999px;
+    background: rgba(var(--glass), 0.92);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    animation: learn-pulse 2.6s ease-in-out infinite;
+  }
+  .learn-map[hidden] { display: none; }
+  /* A legend entry named in a view's words, <Freshwater>: its box, then its name (as shared/story/story.css draws it in a story). */
+  :global(.lg-tag:not([data-ok])::before) { content: "<"; }
+  :global(.lg-tag:not([data-ok])::after) { content: ">"; }
+  /* The box alone: its name is the writer's to add beside it, and shows on hover (its text, however it was tagged, is hidden). */
+  :global(.lg-tag[data-ok]) { display: inline-flex; align-items: center; vertical-align: -0.2em; margin: 0 0.15em; padding: 0.2em; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 7px; background: rgba(255, 255, 255, 0.08); font-size: 0; line-height: 0; cursor: pointer; }
+  :global(.lg-tag[data-ok][data-together]) { cursor: default; }
+  :global(.lg-tag[data-ok]:not([data-together]):hover) { background: rgba(255, 255, 255, 0.16); }
+  :global(.lg-tag[data-ok]:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+  :global(.lg-tag[aria-pressed="true"]) { border-color: #fff; background: rgba(255, 255, 255, 0.22); box-shadow: 0 0 0 1px #fff; }
+  :global(.lg-sw) { flex: none; width: 1.05rem; height: 1.05rem; border-radius: 4px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
+  :global(.lg-tip) { position: fixed; z-index: 1000; display: flex; align-items: center; gap: 10px; max-width: 280px; padding: 8px 12px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 10px; background: var(--bg); color: var(--ink); font-size: 13px; line-height: 1.3; pointer-events: none; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4); }
+  :global(.lg-tip[hidden]) { display: none; }
+  :global(.lg-tip i) { flex: none; width: 22px; height: 22px; border-radius: 5px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
+  :global(.lg-tip b) { display: block; font-weight: 700; }
+  :global(.lg-tip em) { display: block; font-style: normal; color: var(--ink-dim); font-size: 12px; }
+  .learn-map:hover, .learn-map:focus-visible { background: var(--accent); color: var(--bg); }
+  /* Clear of the compare bar (about 5.6rem tall) and the years bar (4.4rem), with a gap above. */
+  .map-page:has(.ts-bar:not([hidden])) .learn-map { bottom: calc(1rem + var(--foot) + 4.4rem + 0.5rem); }
+  .map-page:has(.cmp-bar:not([hidden])) .learn-map { bottom: calc(1rem + var(--foot) + 5.2rem + 0.5rem); }
+  .map-page:has(.ts-bar:not([hidden]) ~ .cmp-bar:not([hidden])) .learn-map { bottom: calc(1rem + var(--foot) + 4.4rem + 5.2rem + 0.5rem); }
+  /* While the sheet is open (it takes the foot of a phone's screen). */
+  .map-page.sheet-open .learn-map { opacity: 0; pointer-events: none; }
+  @keyframes learn-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.45); }
+    50% { box-shadow: 0 0 0 7px rgba(var(--accent-rgb), 0); }
+  }
+  @media (prefers-reduced-motion: reduce) { .learn-map { animation: none; } }
   /* Jump straight in, and Learn how to use EcoScapes (the tour): the
      landing's quiet ways out, small pills side by side under the row. Only
      on the landing itself, before anything is on. */

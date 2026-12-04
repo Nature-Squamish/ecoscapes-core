@@ -101,6 +101,8 @@ export const decoded = new Map<string, { key: string; pixels: Uint8Array; size: 
 function forgetTile(id: string) {
   for (const k of [...decoded.keys()]) if (k === id || k.startsWith(`${id}@`)) decoded.delete(k);
 }
+/** Called after any layer is put on or taken off (the preset view's "Learn about this map" button watches them). */
+export const layerHooks: (() => void)[] = [];
 export const setLayer = (id: string, on: boolean) => {
   const was = state.get(id)!.on;
   state.get(id)!.on = on;
@@ -121,4 +123,5 @@ export const setLayer = (id: string, on: boolean) => {
   lensUi.refresh();
   hereAgain();
   saveAddress();
+  for (const h of layerHooks) h();
 };

@@ -24,6 +24,11 @@
       "what": "Each of the map's headings' description (or another name), by id",
       "default": []
     },
+    "MAP_THEMES.md": {
+      "need": "map",
+      "what": "Preset map views, shown as cards on the map's search page: each a title, a line about it, its layers (opacity, colours), where to go, and how to read it",
+      "default": ""
+    },
     "outlines.json": {
       "need": "map",
       "what": "Areas drawn as their edges, and the vector files they're cut from",

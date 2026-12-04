@@ -331,6 +331,10 @@ readers see a small box in that colour, so they know what to look for:
 Look for <Freshwater> along the valley floor and <Old forest> on the slopes.
 ```
 
+To say which layer, put its id or its name and a colon first:
+`<land-cover:Freshwater>`. The same tags work in a preset map view's
+`interpret:` (`MAP_THEMES.md`, [NEW-PORTAL.md](NEW-PORTAL.md)).
+
 The name is an entry of the legend of a layer on the card's map (or, in a
 closer look or an arc's words, the map showing), found from the top layer
 down; capitals and spacing don't matter. Hovering the box shows its legend
