@@ -46,6 +46,8 @@ type Theme = { id: string; name: string; subthemes: Subtheme[] };
 export type Spot = { kind: 'post' | 'story'; href: string; title: string; text: string; lat: number; lng: number; image?: string };
 export type LngLat = [number, number];
 type Config = {
+  /** The layers the documentation has words for (the legend's (i)), and the file they're read from. */
+  docs: { url: string; ids: string[] };
   bounds: [LngLat, LngLat];
   limit: [LngLat, LngLat];
   declination: number;

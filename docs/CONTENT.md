@@ -195,7 +195,11 @@ Rows whose ids aren't in the nodes sheet are skipped silently.
 
 Under each heading, the paragraphs that are read start with a bold-italic
 label: `***Context:***`, `***Relevance:***` or `***Methods:***`. Anything
-else (metadata tables, references) is ignored. Themes are numbered by the
+else is ignored by those, except that a heading's `**Metadata**` table and
+`**References:**` paragraphs are shown on a story card's Metadata tab (the last
+tab) for each map layer the card shows. A layer finds its heading by its
+file name (the table's `Layer Name`), else by its concept's name. A portal
+with no documentation has no Metadata tab. The Map's legend has an (i) by each of those layers, opening a card with a tab each for its Context, Methods, Metadata and References, and one named for the heading above it (Context, Relevance and Connections); a portal with no documentation has no (i). Themes are numbered by the
 order headings appear in, so inserting a chapter renumbers the ones after it.
 A target suffix on a heading, such as `(Target 3)` or `(Target T11)`, is
 dropped from the theme's name.

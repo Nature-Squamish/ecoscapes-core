@@ -63,14 +63,16 @@ const attr = (s: string | number) => esc(String(s));
 /** The pill at the top of a card that slides the story's cards away to the
  *  left (the page brings them back from an Unhide pill by the line). */
 /** Along a card's top: its words, or the key to its map (filled by the page). */
-export const TABS = '<div class="card-tabs" role="tablist" aria-label="Story, legend or chart"><button type="button" role="tab" data-tab="story" aria-selected="true">Story</button><button type="button" role="tab" data-tab="legend" aria-selected="false">Legend</button></div>';
+export const TABS = '<div class="card-tabs" role="tablist" aria-label="Story, legend, chart or metadata"><button type="button" role="tab" data-tab="story" aria-selected="true">Story</button><button type="button" role="tab" data-tab="legend" aria-selected="false">Legend</button></div>';
 /** The card's strip along its top: the tabs, and Hide at its end. */
 const head = (tabs: string) => `<div class="card-head">${tabs}${AWAY}</div>`;
 const LEGEND = '<div class="card-legend" role="tabpanel" hidden></div>';
 /** A card with a chart (chart:): a third tab, Chart, its words (chart-desc:)
  *  over the chart, which the page counts and draws. On a small screen the
  *  chart sits under the card instead (chartBox). */
-const tabsOf = (s: Step) => head(s.chart ? TABS.replace('</div>', '<button type="button" role="tab" data-tab="chart" aria-selected="false">Chart</button></div>') : TABS);
+const tabsOf = (s: Step) => head(TABS.replace('</div>', `${s.chart ? '<button type="button" role="tab" data-tab="chart" aria-selected="false">Chart</button>' : ''}<button type="button" role="tab" data-tab="meta" aria-selected="false">Metadata</button></div>`));
+/** The last tab, Metadata: the documentation's table and references for the map's layers (filled by the page). */
+const META = '<div class="card-meta" role="tabpanel" hidden></div>';
 const chartTab = (s: Step, i: number) =>
   s.chart ? `<div class="card-chart" role="tabpanel" hidden>${s.chartDesc ? `<p class="chart-desc">${inline(s.chartDesc)}</p>` : ''}<figure class="chart in-card" data-chart="${i}"><div class="chart-body"><p class="chart-wait">Counting…</p></div></figure></div>` : '';
 /** A card's line for the screen in Present mode (present:), hidden otherwise (story.css). */
@@ -147,6 +149,7 @@ export function renderBeats(m: StoryModel, x: Extras = {}) {
           arc +
           LEGEND +
           chartTab(s, i) +
+          META +
           `</div>${s.chart ? chartBox(i) : ''}</div>` +
           '</article>'
         );
@@ -162,6 +165,7 @@ export function renderBeats(m: StoryModel, x: Extras = {}) {
           `<div class="actions">${arc}${x.connections ? `<button type="button" class="button blue small open-graph" data-node="${attr(s.node)}">Connections</button>` : ''}</div>` +
           LEGEND +
           chartTab(s, i) +
+          META +
           `</div>${s.chart ? chartBox(i) : ''}</div></article>`
         );
       }

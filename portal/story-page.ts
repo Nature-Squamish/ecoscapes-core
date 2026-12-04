@@ -47,6 +47,8 @@ type View = Area & { map: string | null; at?: [number, number, number]; pitch: n
 type Told = View & { name: string; html: string; anchor: string };
 type Look = View & { name: string; html: string; present?: string; story?: false; lightbox?: true; tuck?: true; pins?: (Area & { name: string; html: string; present?: string; pin?: [number, number]; map?: string | null; tuck?: true })[] };
 type Config = {
+  /** Each layer's documentation Metadata table(s) and References, as safe HTML. */
+  meta?: Record<string, { name: string; tables: [string, string][][]; refs: string[] }>;
   steps: Shown[];
   names: string[];
   acts: number[];
@@ -936,11 +938,11 @@ map.on('error', (ev) => {
  *  them; and the same layers, at the same opacities, in the Map. */
 /** The key in full, for a card's Legend tab; and its layers alone, no
  *  links, for the presenter's notes (Present mode), '' when there's no map. */
-let fullKey = '', keyBody = '';
+let fullKey = '', keyBody = '', metaBody = '';
 function showKeyOf(spec: string | null) {
   const stack = mapStack(spec).filter((x) => cfg.layers[x.id]);
   keyEl.hidden = !stack.length;
-  if (!stack.length) return void (keyBody = '');
+  if (!stack.length) return void ((keyBody = ''), (metaBody = ''), fillLegends());
   // Fewer entries each when there are several, so the key stays short;
   // every one in the card's Legend tab, which has the room.
   const short = stack.length > 1 ? 5 : 8;
@@ -975,6 +977,10 @@ function showKeyOf(spec: string | null) {
   keyEl.innerHTML = [...stack].reverse().map((x) => one(x)).join('') + foot;
   keyBody = [...stack].reverse().map((x) => one(x, Infinity)).join('');
   fullKey = keyBody + foot;
+  // The Metadata tab: each layer's table and references from the documentation.
+  metaBody = [...stack].reverse().map((x) => cfg.meta?.[x.id]).filter((m, i, a): m is NonNullable<typeof m> => !!m && a.indexOf(m) === i).map((m) =>
+    `<div class="meta-layer"><strong>${esc(m.name)} metadata</strong>${m.tables.map((t) => `<table class="meta-table"><thead><tr><th>Type</th><th>Description</th></tr></thead><tbody>${t.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('')}</tbody></table>`).join('')}` +
+    (m.refs.length ? `<h4>References</h4>${m.refs.map((r) => `<p class="meta-ref">${r}</p>`).join('')}` : '') + '</div>').join('');
   fillLegends();
   keyStack = stack.map((x) => ({ ...x, year: yearOf(cfg.layers[x.id], x.year) }));
   keyOpen = `${cfg.explore}#${open}`;
@@ -1075,16 +1081,23 @@ const probeAgain = () => probeAt && probe(probeAt);
 // words. Chart (chart:): its words (chart-desc:) and the chart, counted
 // when the card comes up. Each card opens on its story; Legend is greyed
 // out while there's no map to key.
-type Tab = 'story' | 'legend' | 'chart';
+type Tab = 'story' | 'legend' | 'chart' | 'meta';
 function fillLegends() {
   for (const b of document.querySelectorAll<HTMLButtonElement>('.card-tabs [data-tab="legend"]')) b.disabled = !!keyEl.hidden;
+  // Metadata: greyed out where the documentation has nothing for the map showing.
+  const anyMeta = Object.keys(cfg.meta ?? {}).length > 0;
+  for (const b of document.querySelectorAll<HTMLButtonElement>('.card-tabs [data-tab="meta"]')) (b.hidden = !anyMeta), (b.disabled = !metaBody);
+  for (const c of document.querySelectorAll<HTMLElement>('.card[data-tab="meta"]')) {
+    if (!metaBody) cardTab(c, 'story');
+    else c.querySelector<HTMLElement>('.card-meta')!.innerHTML = metaBody;
+  }
   for (const c of document.querySelectorAll<HTMLElement>('.card[data-tab="legend"]')) {
     if (keyEl.hidden) cardTab(c, 'story');
     else c.querySelector<HTMLElement>('.card-legend')!.innerHTML = fullKey;
   }
 }
 function cardTab(card: HTMLElement, want: Tab) {
-  const tab: Tab = want === 'legend' && keyEl.hidden ? 'story' : want === 'chart' && !card.querySelector('.card-chart') ? 'story' : want;
+  const tab: Tab = want === 'legend' && keyEl.hidden ? 'story' : want === 'chart' && !card.querySelector('.card-chart') ? 'story' : want === 'meta' && !metaBody ? 'story' : want;
   if (tab === 'story') delete card.dataset.tab;
   else card.dataset.tab = tab;
   card.querySelectorAll<HTMLElement>('.card-tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
@@ -1092,6 +1105,11 @@ function cardTab(card: HTMLElement, want: Tab) {
   legend.hidden = tab !== 'legend';
   if (tab === 'legend') legend.innerHTML = fullKey;
   if (chart) chart.hidden = tab !== 'chart';
+  const meta = card.querySelector<HTMLElement>('.card-meta');
+  if (meta) {
+    meta.hidden = tab !== 'meta';
+    if (tab === 'meta') meta.innerHTML = metaBody;
+  }
   card.scrollTop = 0;
 }
 document.addEventListener('click', (e) => {

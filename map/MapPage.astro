@@ -17,6 +17,7 @@ import { mediaFile } from '../shared/media.mjs';
 import { LOGO, moduleHref, on, portalHas, SEARCHABLE, TOUR_DEMO } from '../shared/lib/portal';
 import { ICONS, MOVE_HTML } from '../shared/lib/map-tools-markup';
 import { LAYERS, mapLayers, yearsFile } from '../shared/lib/layers';
+import { docsFor } from '../portal/lib/docs';
 import { webRoles } from '../shared/layer-roles.mjs';
 import { sampleGrid, studyArea } from '../shared/lib/study-area';
 import { simplify, type Shape as AreaShape } from '../shared/lib/area-count';
@@ -170,6 +171,8 @@ const config = {
   tourAt: TOUR_DEMO.map,
   glyphs: asset('/tiles/fonts/{fontstack}/{range}.pbf'),
   layers,
+  // The layers the documentation has words for, and where they are (the legend's (i), /map-docs.json).
+  docs: { url: asset('/map-docs.json'), ids: Object.keys(docsFor(LAYERS.filter((e) => e.map))) },
   themes,
   lensGroups,
   network: connections,
@@ -1588,6 +1591,25 @@ const config = {
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
   }
   .info-body { padding: 1.6rem 1.7rem 1.4rem; }
+  /* A layer's (i): wider, with tabs as a story card's. */
+  .info.info-docs { width: min(46rem, calc(100vw - 2rem)); height: min(38rem, calc(100dvh - 2rem)); overflow: hidden; }
+  .info.info-docs[open] { display: flex; flex-direction: column; }
+  .info.info-docs .info-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .info.info-docs :global(.doc-panel) { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.3rem; }
+  .info :global(.doc-tabs) { display: flex; gap: 0.25rem; margin: 0 0 1rem; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+  .info :global(.doc-tabs button) { flex: none; padding: 0.5rem 0.65rem 0.45rem; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ink-dim); font: 600 0.8rem/1 inherit; letter-spacing: 0.04em; cursor: pointer; }
+  .info :global(.doc-tabs button:hover) { color: var(--ink); }
+  .info :global(.doc-tabs button[aria-selected='true']) { color: var(--ink); border-bottom-color: var(--accent); }
+  .info :global(.doc-tabs button:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+  .info :global(.doc-panel h3:first-child) { margin-top: 0; }
+  .info :global(.doc-table) { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 0.8rem; line-height: 1.35; }
+  .info :global(.doc-table th), .info :global(.doc-table td) { padding: 0.3rem 0.65rem; border-top: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+  .info :global(.doc-table thead th) { border-top: 0; background: rgba(255, 255, 255, 0.07); color: var(--ink-dim); }
+  .info :global(.doc-table tbody th) { width: 36%; border-right: 1px solid var(--line); }
+  .info :global(.doc-ref) { font-size: 0.8rem; color: var(--ink-dim); }
+  .info :global(.doc-conn) { margin: 0; font-size: 0.88rem; line-height: 1.45; }
+  .info :global(.doc-conn dt) { margin-top: 0.6rem; font-weight: 700; }
+  .info :global(.doc-conn dd) { margin: 0.1rem 0 0; color: var(--ink-dim); }
   .info[open] { animation: info-in 0.22s ease-out; }
   /* Analysing an area: the panel the right third of the screen (never
      narrower than a phone's), the map and everything on it in the rest. On a
@@ -1996,8 +2018,20 @@ const config = {
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
-  .legend-body :global(.lg-off svg) { width: 12px; height: 12px; }
-  .legend-body :global(.lg-off:hover) { color: var(--ink); border-color: var(--ink-dim); }
+  .legend-body :global(.lg-off svg) { width: 13px; height: 13px; }
+  .legend-body :global(.lg-about) { appearance: none; flex: none; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--ink-dim); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .legend-body :global(.lg-about svg) { width: 13px; height: 13px; }
+  .legend-body :global(.lg-about:hover) { color: var(--ink); border-color: var(--ink-dim); }
+  .legend-body :global(.lg-about:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .legend-body :global(.lg-off) { margin-left: 0; color: #e5484d; border-color: color-mix(in srgb, #e5484d 55%, transparent); }
+  .legend-body :global(.lg-off:hover) { color: #fff; background: #e5484d; border-color: #e5484d; }
+  /* On a phone: a bar over the key with the X that closes it; wide, the head is the fold. */
+  .legend-body :global(.lg-bar) { display: none; }
+  @media (max-width: 47.99rem), (max-height: 30rem) {
+    .legend-body :global(.lg-bar) { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); }
+    .legend-body :global(.lg-close) { appearance: none; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--ink-dim); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .legend-body :global(.lg-close svg) { width: 12px; height: 12px; }
+  }
   .legend-body :global(.lg-off:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
   /* A layer that is only in the lens. */
   .legend-body :global(.lg-fewer) {

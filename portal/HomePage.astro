@@ -18,6 +18,7 @@ import navHtml from '@portal/header/wp-nav.html?raw';
 import bodyClass from '@portal/header/wp-body-class.txt?raw';
 import '@portal/header/wp-nav.css';
 import { readOntology, readStory, STORY_FILE, type Step } from './lib/story';
+import { docsFor } from './lib/docs';
 import { HAS_HOME, SEARCHABLE } from '../shared/lib/portal';
 import { LOGO, moduleHref, on, OWN_LOGO, portalHas, portalText } from '../shared/lib/portal';
 import { inline, paras as mdParas, partColour, slug as slugOf } from '../shared/story/parse';
@@ -156,6 +157,13 @@ const used = new Set([
  *  through the Eagle, or the Raven where it plays its map through years (story-page.ts
  *  swaps them card by card). The Bear is the map's alone. Not in
  *  the director's preview. */
+/** Each shown layer's Metadata table and References from the documentation, for
+ *  a card's Metadata tab: the heading whose "Layer Name" is the layer's file,
+ *  else the one named most like its ontology concept. A layer the documentation
+ *  has none for gets none (its card's tab is greyed out). */
+const metaOf = Object.fromEntries(
+  Object.entries(docsFor(LAYERS.filter((e) => preview || used.has(e.id)))).map(([id, m]) => [id, { name: m.name, tables: m.tables, refs: m.refs }]),
+);
 const animals = !preview && !!(data.eagle && data.raven);
 const config = {
   ...storyConfig(model, file, own?.text ?? (HAS_HOME ? readFileSync(resolve(STORY_FILE), 'utf8') : '')),
@@ -185,6 +193,8 @@ const config = {
       return [id, { ...l, src: tile(l.src), yearsSrc: tile(l.yearsSrc), ...('sample' in l && l.sample ? { sample: { ...l.sample, src: tile(l.sample.src) } } : {}) }];
     }),
   ),
+  // Each layer's Metadata table and References (the card's Metadata tab).
+  meta: metaOf,
   // The study area's outline, which the charts count inside.
   study: studyOutline,
   /** Every layer the Map has, for the list behind L: its id to write in the

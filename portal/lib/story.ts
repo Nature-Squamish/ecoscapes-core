@@ -5,7 +5,7 @@
 // (shared/story/parse.ts); this adds what only Home has.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { DOCS_FILE, readDocs } from './docs';
+import { alike, DOCS_FILE, readDocs } from './docs';
 import { HAS_HOME, portalRel, portalText } from '../../shared/lib/portal';
 import { esc, parseStory, type Step } from '../../shared/story/parse';
 
@@ -40,24 +40,6 @@ export function readStory(ont: Ontology, media = ''): Step[] {
   attachDocs(steps, ids);
   return steps;
 }
-
-/** The words that name a heading, for matching the ontology's names with the
- *  documentation's: lower case, no "(Target 2)" or "(T8)", no plurals. */
-const nameWords = (s: string) =>
-  new Set(
-    s
-      .toLowerCase()
-      .replace(/\([^)]*\)/g, ' ')
-      .match(/[a-z]+/g)
-      ?.filter((w) => !['and', 'the', 'of', 'to', 'for'].includes(w))
-      .map((w) => w.replace(/s$/, '')) ?? [],
-  );
-/** How alike two names are: the share of words they have in common. */
-const alike = (a: string, b: string) => {
-  const x = nameWords(a), y = nameWords(b);
-  const both = [...x].filter((w) => y.has(w)).length;
-  return both / Math.max(x.size, y.size, 1);
-};
 
 /** Each act, chapter and section given the documentation's words for it:
  *  an act the documentation's section in the same place ("#" headings in

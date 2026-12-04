@@ -136,3 +136,125 @@ export function wordsUnder(name: string): Words | null {
   }
   return lines ? wordsOf(lines) : null;
 }
+
+/** A heading's words as the Map's (i) shows them: its Context, Relevance and
+ *  Connections (the "Values: ... | Vulnerable to: ..." line, one entry per kind). */
+export type DocPart = { name: string; context: string[]; relevance: string[]; connections: { label: string; items: string[] }[] };
+/** One layer's documentation, as the documentation has it under its heading:
+ *  Context, Methods, the Metadata table(s) and References, and the heading
+ *  above it (its section) as a DocPart. Cells and references are HTML (text
+ *  escaped, links kept); `files` are the "Layer Name" values (lower case,
+ *  letters and digits only, no .tif or [year]). */
+export type LayerMeta = { name: string; files: string[]; context: string[]; methods: string[]; tables: [string, string][][]; refs: string[]; parent?: DocPart };
+
+const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/** A cell or reference as safe HTML: [text](address) and <address> become links. */
+function cellHtml(raw: string): string {
+  const parts: string[] = [];
+  const src = raw
+    .replace(/\\\|/g, '|')
+    .replace(/\[([^\]]*)\]\((https?:[^)\s]+)\)/g, (_m, t, u) => `\u0001${parts.push(`<a href="${escHtml(u)}" target="_blank" rel="noopener">${escHtml(t.replace(/\\([_*#\[\]()])/g, '$1'))}</a>`) - 1}\u0002`)
+    .replace(/<(https?:[^>\s]+)>/g, (_m, u) => `\u0001${parts.push(`<a href="${escHtml(u)}" target="_blank" rel="noopener">${escHtml(u)}</a>`) - 1}\u0002`);
+  const text = escHtml(src.replace(/\\([_*#\[\]()\\])/g, '$1').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1').replace(/\s+/g, ' ').trim());
+  return text.replace(/\u0001(\d+)\u0002/g, (_m, i) => parts[Number(i)]);
+}
+export const fileKey = (s: string) => s.toLowerCase().replace(/\\/g, '').replace(/\[year\]/g, '').replace(/\.(tiff?|gpkg)$/, '').replace(/[^a-z0-9]/g, '');
+
+/** The words that name a heading, for matching names with the ontology's:
+ *  lower case, no "(Target 2)" or "(T8)", no plurals. */
+export const nameWords = (s: string) =>
+  new Set(
+    s
+      .toLowerCase()
+      .replace(/\([^)]*\)/g, ' ')
+      .match(/[a-z]+/g)
+      ?.filter((w) => !['and', 'the', 'of', 'to', 'for'].includes(w))
+      .map((w) => w.replace(/s$/, '')) ?? [],
+  );
+/** How alike two names are: the share of words they have in common. */
+export const alike = (a: string, b: string) => {
+  const x = nameWords(a), y = nameWords(b);
+  const both = [...x].filter((w) => y.has(w)).length;
+  return both / Math.max(x.size, y.size, 1);
+};
+
+/** A heading's "**Connections:** Values: A; B | Vulnerable to: C" line, by kind. */
+function connectionsOf(lines: string[]): DocPart['connections'] {
+  const line = lines.map((l) => l.trim()).find((l) => /^\**\s*Connections\s*:?\s*\**\s*:?/i.test(l));
+  if (!line) return [];
+  return plain(line.replace(/^\**\s*Connections\s*:?\s*\**\s*:?/i, ''))
+    .split(/\s\|\s/)
+    .map((seg) => {
+      const at = seg.indexOf(':');
+      return { label: at < 0 ? '' : seg.slice(0, at).trim(), items: (at < 0 ? seg : seg.slice(at + 1)).split(';').map((x) => x.trim().replace(/\.$/, '')).filter(Boolean) };
+    })
+    .filter((c) => c.label && c.items.length);
+}
+
+/** Every heading that has a Metadata table, with its words, the table and its References. */
+export function readLayerMeta(): LayerMeta[] {
+  if (!hasDocs()) return [];
+  const nodes: { level: number; name: string; lines: string[] }[] = [];
+  for (const line of readFileSync(resolve(DOCS_FILE), 'utf8').split('\n')) {
+    const m = line.match(/^(#{1,4})\s+(.*)$/);
+    if (m) nodes.push({ level: m[1].length, name: plain(m[2]), lines: [] });
+    else nodes.at(-1)?.lines.push(line);
+  }
+  const out: LayerMeta[] = [];
+  nodes.forEach((cur, at) => {
+    const tables: [string, string][][] = [], refs: string[] = [], files: string[] = [];
+    let mode: 'meta' | 'refs' | null = null, rows: [string, string][] | null = null;
+    for (const line of cur.lines) {
+      const t = line.trim();
+      if (/^\**\s*Metadata\s*:?\s*\**(\s+Notes?:.*)?$/i.test(t)) { mode = 'meta'; rows = null; continue; }
+      // A table with the Type / Description header counts as Metadata even with no label above it.
+      if (/^\|\s*Type\s*\|\s*Description\s*\|/.test(t) && mode !== 'meta') { mode = 'meta'; rows = null; continue; }
+      if (/^\**\s*References\s*:?\s*\**$/i.test(t)) { mode = 'refs'; continue; }
+      if (/^\**\s*(Connections|Geospatial|Map Symbology|Growing|Natural)/i.test(t) || (/^\*\*[^*]+\*\*$/.test(t) && mode !== null)) { mode = null; rows = null; continue; }
+      if (mode === 'meta' && t.startsWith('|')) {
+        const cells = t.replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim());
+        if (cells.length < 2 || /^-+$/.test(cells[0]) || cells[0] === 'Type') continue;
+        if (!rows) { rows = []; tables.push(rows); }
+        const label = cells[0].replace(/:$/, '');
+        if (/^Layer Names?(\(s\))?$/i.test(label)) for (const f of cells[1].split(/[,;]|\s\/\s/)) files.push(fileKey(f));
+        if (!label && !cells[1]) continue;
+        rows.push([escHtml(label), cellHtml(cells.slice(1).join(' | '))]);
+      } else if (mode === 'refs' && t && !t.startsWith('|')) refs.push(cellHtml(t.replace(/\s*\\\|\s*/g, ' \u2014 ')));
+    }
+    if (!tables.length) return;
+    const words = wordsOf(cur.lines);
+    // The heading above it (its section): Context, Relevance and Connections.
+    const up = nodes.slice(0, at).reverse().find((n) => n.level < cur.level);
+    const upWords = up ? wordsOf(up.lines) : null;
+    const parent = up && upWords && (upWords.context.length || upWords.relevance.length)
+      ? { name: up.name, context: upWords.context, relevance: upWords.relevance, connections: connectionsOf(up.lines) }
+      : undefined;
+    out.push({ name: cur.name, files, context: words.context, methods: words.methods, tables, refs: refs.filter(Boolean), parent });
+  });
+  return out;
+}
+
+/** Each ontology concept's name, by id (<portal>/ontology/ontology.json); none without one. */
+export function conceptNames(): Map<string, string> {
+  const file = portalFile('ontology/ontology.json');
+  if (!existsSync(file)) return new Map();
+  return new Map((JSON.parse(readFileSync(file, 'utf8')).nodes as { id: string; name: string }[]).map((n) => [n.id, n.name]));
+}
+
+/** The documentation entry for each of the layers that has one: the heading
+ *  whose "Layer Name" is the layer's file, else the one named most like its
+ *  concept in the ontology (or its own name). */
+export function docsFor(layers: { id: string; name: string; concept?: string; build?: { source?: string } }[]): Record<string, LayerMeta> {
+  const all = readLayerMeta();
+  if (!all.length) return {};
+  const names = conceptNames();
+  const out: Record<string, LayerMeta> = {};
+  for (const e of layers) {
+    const file = fileKey((e.build?.source ?? '').split('/').pop() ?? '');
+    const concept = (e.concept && names.get(e.concept)) || e.name;
+    const best = (file && all.find((m) => m.files.includes(file))) ||
+      all.map((m) => ({ m, n: alike(concept, m.name) })).filter((x) => x.n >= 0.5).sort((a, b) => b.n - a.n)[0]?.m;
+    if (best) out[e.id] = best;
+  }
+  return out;
+}

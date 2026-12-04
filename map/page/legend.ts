@@ -94,6 +94,9 @@ legendBody.addEventListener('change', (e) => {
   if (pick) setLook(pick.dataset.look!, pick.value || null);
 });
 legendBody.addEventListener('click', (e) => {
+  if ((e.target as HTMLElement).closest('[data-close]')) return foldLegend(false);
+  const doc = (e.target as HTMLElement).closest<HTMLElement>('[data-doc]');
+  if (doc) return void showDocs(doc.dataset.doc!, doc.dataset.name ?? '');
   const off = (e.target as HTMLElement).closest<HTMLElement>('[data-off]');
   if (off) return setLayer(off.dataset.off!, false);
   const few = (e.target as HTMLElement).closest<HTMLElement>('[data-fewer]');
@@ -148,6 +151,7 @@ export function legendLayers() {
     // The lens's layer first: it is drawn over everything, where it is.
     .sort((a, b) => Number(b.id === lensId) - Number(a.id === lensId));
 }
+const docIds = new Set(config.docs.ids);
 export function renderLegend() {
   // Whenever what is on changes, so does whether there are two to compare.
   cmpSoon();
@@ -162,7 +166,9 @@ export function renderLegend() {
   legendDots.innerHTML = on.map((l) => `<i style="background:${esc(swatch(l))}"></i>`).join('');
   // A long key scrolls: drawn again, it stays where it was scrolled to.
   const scrolled = legendBody.scrollTop;
-  legendBody.innerHTML = on
+  // On a phone the key has an X of its own, to close it (the trash by each layer takes it off the map).
+  const bar = `<div class="lg-bar"><span>Legend</span><button class="lg-close" type="button" data-close aria-label="Close the legend" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg></button></div>`;
+  legendBody.innerHTML = bar + on
     .map((l) => {
       const key = l.legend;
       const body =
@@ -189,10 +195,16 @@ export function renderLegend() {
       const off =
         lensOnly
           ? ''
-          : `<button class="lg-off" type="button" data-off="${esc(l.id)}" aria-label="Turn off ${esc(l.name)}" title="Turn off">` +
-            `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg></button>`;
+          : `<button class="lg-off" type="button" data-off="${esc(l.id)}" aria-label="Take ${esc(l.name)} off the map" title="Take off the map">` +
+            `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6" /></svg></button>`;
+      // The documentation's words for it, in a card with tabs (not where it has none).
+      const about = docIds.has(l.id)
+        ? `<button class="lg-about" type="button" data-doc="${esc(l.id)}" data-name="${esc(l.name)}" aria-label="About ${esc(l.name)}" title="About this layer">` +
+          `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg></button>`
+        : '';
       const name =
         `<div class="lg-name"><b>${esc(l.name)}</b>` +
+        about +
         off +
         `</div>`;
       // How much of it shows: a small slider under its key, to let the base
@@ -311,11 +323,64 @@ let infoFor: string | null = null;
 const openInfo = (key: string, html: string) => {
   if (info.open && infoFor === key) return info.close();
   infoFor = key;
+  info.classList.toggle('info-docs', key.startsWith('doc:'));
   infoBody.innerHTML = html;
   if (!info.open) info.showModal();
   info.scrollTop = 0;
 };
 info.addEventListener('close', () => (infoFor = null));
+
+// ---- A layer's (i): the documentation's words, a tab each ------------------
+// Context, Methods, Metadata and References of the layer, and its section's
+// own Context, Relevance and Connections: read from /map-docs.json the first
+// time one is opened, made at build from the portal's documentation.
+type DocPart = { name: string; context: string[]; relevance: string[]; connections: { label: string; items: string[] }[] };
+type LayerDoc = { name: string; context: string[]; methods: string[]; tables: [string, string][][]; refs: string[]; parent?: DocPart };
+let docsFile: Promise<{ docs: LayerDoc[]; of: Record<string, number> }> | null = null;
+const loadDocs = () => (docsFile ??= fetch(abs(config.docs.url)).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))));
+const paras = (a: string[]) => a.map((t) => `<p>${esc(t)}</p>`).join('');
+/** How the layer reaches the map, from how the site holds it: streamed live from
+ *  its makers' service (its `stream`), or hosted by the site, built into tiles. */
+function hostingOf(id: string) {
+  const l = config.layers.find((x) => x.id === id);
+  if (!l) return '';
+  if (l.stream) return `Streamed from its makers (${l.stream.format === 'wms' || l.stream.format === 'xyz' ? 'map tiles' : l.stream.format === 'mvt' ? 'vector tiles' : 'vector shapes'})`;
+  return `Hosted by the site (${l.kind === 'imagery' ? 'raster picture' : 'raster'} tiles)`;
+}
+function docsHtml(name: string, d: LayerDoc, hosting: string) {
+  const tabs: [string, string, string][] = [];
+  if (d.context.length) tabs.push(['Context', 'Context', paras(d.context)]);
+  if (d.methods.length) tabs.push(['Methods', 'Methods', paras(d.methods)]);
+  if (d.tables.length) tabs.push(['Metadata', 'Metadata', d.tables.map((t, ti) => `<table class="doc-table"><thead><tr><th>Type</th><th>Description</th></tr></thead><tbody>${t.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('')}${ti === d.tables.length - 1 && hosting ? `<tr><th scope="row">Hosting</th><td>${esc(hosting)}</td></tr>` : ''}</tbody></table>`).join('')]);
+  if (d.refs.length) tabs.push(['References', 'References', d.refs.map((r) => `<p class="doc-ref">${r}</p>`).join('')]);
+  const p = d.parent;
+  if (p) {
+    tabs.push([p.name, p.name,
+      (p.context.length ? `<h3>Context</h3>${paras(p.context)}` : '') +
+      (p.relevance.length ? `<h3>Relevance</h3>${paras(p.relevance)}` : '') +
+      (p.connections.length ? `<h3>Connections</h3><dl class="doc-conn">${p.connections.map((c) => `<dt>${esc(c.label)}</dt><dd>${c.items.map(esc).join(', ')}</dd>`).join('')}</dl>` : '')]);
+  }
+  return `<h2>${esc(name)}</h2>` +
+    `<div class="doc-tabs" role="tablist">${tabs.map(([, label], i) => `<button type="button" role="tab" data-doc-tab="${i}" aria-selected="${i === 0}">${esc(label)}</button>`).join('')}</div>` +
+    tabs.map(([, , html], i) => `<div class="doc-panel" role="tabpanel" data-doc-panel="${i}"${i ? ' hidden' : ''}>${html}</div>`).join('');
+}
+async function showDocs(id: string, name: string) {
+  const key = `doc:${id}`;
+  openInfo(key, `<h2>${esc(name)}</h2><p>Loading…</p>`);
+  if (infoFor !== key) return;
+  try {
+    const { docs, of } = await loadDocs();
+    if (infoFor === key) infoBody.innerHTML = docsHtml(name, docs[of[id]], hostingOf(id));
+  } catch {
+    if (infoFor === key) infoBody.innerHTML = `<h2>${esc(name)}</h2><p>Couldn't read its description just now.</p>`;
+  }
+}
+infoBody.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-doc-tab]');
+  if (!b) return;
+  for (const t of infoBody.querySelectorAll<HTMLElement>('[data-doc-tab]')) t.setAttribute('aria-selected', String(t === b));
+  for (const p of infoBody.querySelectorAll<HTMLElement>('[data-doc-panel]')) p.hidden = p.dataset.docPanel !== b.dataset.docTab;
+});
 info.querySelector('.info-close')!.addEventListener('click', () => info.close());
 // A click on the dimmed map round it closes it too.
 info.addEventListener('click', (e) => e.target === info && info.close());
