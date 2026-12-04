@@ -200,6 +200,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/lib/terrain.ts` | Shaded hills on every map, and the ground actually rising when you tilt the map. |
 | `shared/lib/tile-worker.ts` | Downloads and unpacks the map's data tiles in the background so panning stays smooth. |
 | `shared/lib/towns.ts` | The portal's towns and landmarks with their positions, for search and for naming places. |
+| `shared/lib/track.ts` | Counting how the site is used, with no cookies and nothing personal. |
 | `shared/lib/ui-menu.ts` | U opens a little menu of what is on the screen, a tick for each part, so a talk can keep the legend, say, and lose the buttons. |
 | `shared/lib/value-tiles.ts` | Sets up how a layer's data gets turned into colours, for every page that draws a layer. |
 | `shared/media.mjs` | Where a /media/... file lives. |

@@ -21,7 +21,7 @@ const config = {
   presenter: asset('/presenter/'),
 };
 ---
-<Shell title="Story Viewer" description="Open an EcoScapes story file to check it, view it or present it." noindex bodyClass="sv">
+<Shell title="Story Viewer" description="Open an EcoScapes story file to check it, view it or present it." noindex analytics={false} bodyClass="sv">
   <div class="sv-app" id="app" data-config={JSON.stringify(config)}>
     <header class="sv-top">
       <span class="brand">Story Viewer</span>

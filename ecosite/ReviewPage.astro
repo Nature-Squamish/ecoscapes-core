@@ -11,7 +11,7 @@ import { getCollection } from 'astro:content';
 
 const names = Object.fromEntries((await getCollection('locations')).map((p) => [p.id, p.data.title]));
 ---
-<Shell title="Photos to check · EcoScapes" noindex>
+<Shell title="Photos to check · EcoScapes" noindex analytics={false}>
   <main class="rv" data-api={asset('/photos/')} data-names={JSON.stringify(names)}>
     <header class="rv-head">
       <h1>Photos</h1>

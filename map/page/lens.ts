@@ -15,6 +15,7 @@ import { map } from './address';
 import { addToMap, onOrder, raise, shownOpacity, state } from './layers';
 import { main, renderLegend } from './legend';
 import { hereAgain } from './under-you';
+import { collect, trackOnce } from '../../shared/lib/track';
 
 // ---- The lens ------------------------------------------------------------
 // Plain version: The old circle you dragged around to look through to another
@@ -107,6 +108,11 @@ export const setLayer = (id: string, on: boolean) => {
   if (onOrder.includes(id) && (!on || !was)) onOrder.splice(onOrder.indexOf(id), 1);
   if (on && !onOrder.includes(id)) onOrder.push(id);
   if (!on) forgetTile(id);
+  // Counted (shared/lib/track.ts): the layers put on this visit, and the first.
+  if (on && !was) {
+    collect('map_layers', 'layers', id);
+    trackOnce('map_layer_first', { layer: id }, 'first');
+  }
   if (map.getLayer(id)) {
     map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
     if (on && !was) raise(id);

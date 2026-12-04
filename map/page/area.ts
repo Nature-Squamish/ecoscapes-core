@@ -6,6 +6,7 @@
  *  `export`, and names what it uses of the others below. */
 // Runs after this one: keep it the first import (see ./index.ts).
 import { mapPage, showSave } from './save';
+import { quietly, track } from '../../shared/lib/track';
 import * as maplibregl from 'maplibre-gl';
 import { decodeShape, areaTool } from '../lib/area';
 import { config } from './setup';
@@ -49,6 +50,7 @@ function openReport(area: string, name: string) {
     reportFor = area;
     reportName = name;
     reportFrame.src = reportSrc(area, name);
+    track('map_report_made');
   }
   areaClose();
   search.close();
@@ -70,6 +72,9 @@ function closeReport() {
 /** The analysis's layers on the map, bottom first, the one `over` them at
  *  half strength to see through; null puts back what was on before. */
 function showForReport(ask: { layers: string[]; over: string[] } | null) {
+  quietly(() => showForReportQuietly(ask));
+}
+function showForReportQuietly(ask: { layers: string[]; over: string[] } | null) {
   const known = (id: string) => state.has(id);
   for (const id of reportShown) if (state.get(id)!.on) setLayer(id, false);
   for (const [id, o] of reportOpacity) setOpacity(id, o);

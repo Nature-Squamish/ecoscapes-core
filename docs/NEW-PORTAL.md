@@ -195,6 +195,7 @@ build with the setting's name rather than breaking a page.
 | `tiles` | `bucket`, `folder`, and optionally `host` (step 6) |
 | `site` | The portal's address: `https://ecoscapes-portal-<id>.pages.dev` until step 14 |
 | `search-engines` | `true` once you want Google and others to list the portal: its first page, the Map, its tours and EcoPLAN. Left out or `false`, they're asked not to. Field sites can be listed either way; the Director, the report and tours with `listed: no` never are |
+| `analytics` | Counts how the site is used, in your own Umami (below). `site:` the website's id; optionally `script:` and `pageviews:`. Left out, nothing is counted |
 | `data` | `source:`, a name for the folder its GeoTIFFs and styles are in (step 8) |
 | `protected` | The id of its layer of protected areas, which reports measure against (default `protected-areas`) |
 | `tour` | What the Map's help tour sets up first, so everything it points at is on screen: `map:` a `/map/` address with a layer on and a view (`/map/#layers=<id>&view=<lng>,<lat>,<zoom>`). Only its layers are used: put on over the map as it is, with no reload (and taken off again after, unless the tour was started from the Map's opening search). Left out, it shows the page as it is. A story's tour needs nothing here: it runs on the reader's own card, or from the Introduction or a part's opening (each has a Using EcoScapes button), on the card after, so give that card a map and a chart |
@@ -407,6 +408,65 @@ A heading's id is its folder's number and name with hyphens.
 Without an ontology, layers are listed without roles. To give one a role,
 add `"role": "life"` (or `"pressures"`, or `"protection"`) to its entry in
 `layers.json`.
+
+### Counting how the site is used (optional)
+
+To see which layers, tools and stories get used, add your own
+[Umami](https://umami.is) (free and open source; its hosted free plan allows
+100,000 events a month and one website) and give `portal.md` its website id:
+
+```yaml
+analytics:
+  site: 00000000-0000-0000-0000-000000000000   # Umami's id for the website
+  # script: https://cloud.umami.is/script.js   # unless you run your own Umami
+  # pageviews: true                            # also count each page opened
+```
+
+Nothing is counted without it, and `npm run dev` never counts. There are no
+cookies and nothing about who someone is or where they are: layer, story and
+tool names, and counts. A browser's Do Not Track is honoured. The Director,
+the photo review and pages shown inside another page are never counted.
+`pageviews` is off so the free plan's events go on what people do; use
+Cloudflare Web Analytics (a switch in Cloudflare, no code) for the pages.
+
+What is sent (`shared/lib/track.ts`), most once a visit:
+
+| Event | With | When |
+| --- | --- | --- |
+| `map_layers` | `layers`: the ids put on, a list | As the reader leaves the Map |
+| `map_layer_first` | `layer` | The first layer a visit puts on |
+| `map_tool` | `tool`: search, web, lens, satellite, inspect, measure, follow, area, 3d, light | The first use of each tool |
+| `map_report_made` | | An area's report opened |
+| `map_share` | `how`: link or picture | The first copy of the link, or save of a picture |
+| `map_device` | `kind`: phone or desktop | Once a visit, on the Map |
+| `story_depth` | `story`, `card` (the furthest reached), `of` | As the reader leaves a story |
+| `story_finished` | `story` | The story's last card reached |
+| `story_detour` | `story`, `arc` | The first time each detour is taken |
+| `story_pano` | `story` | A story's first 360° photo |
+| `to_map` | `from` | The first link from a page to the Map |
+| `outbound` | `host` | The first link to each other website; the host only |
+
+**Which map files are used** needs no code and no Umami. In the Pages
+project, Settings, Bindings, add an Analytics Engine dataset (name it
+`ecoscapes_tiles`) with the variable name `ANALYTICS`. The site's worker then
+writes one data point for each map file it answers (the file, and its
+bytes), inside the request it was already serving, so it adds none and the
+free allowance is not touched. Without the binding nothing is written. Read it
+with Cloudflare's SQL API (an API token with Account Analytics Read):
+
+```sh
+curl "https://api.cloudflare.com/client/v4/accounts/<account id>/analytics_engine/sql" \
+  -H "Authorization: Bearer <token>" \
+  --data "SELECT blob1 AS file, SUM(_sample_interval) AS requests, SUM(_sample_interval * double2) AS bytes FROM ecoscapes_tiles WHERE timestamp > NOW() - INTERVAL '7' DAY GROUP BY file ORDER BY requests DESC LIMIT 30"
+```
+
+The same query without `GROUP BY file`, over a day, is the day's request
+count to set against the free plan's 100,000 a day. Cloudflare's free plan
+limits for Analytics Engine are on its pricing page: check them.
+
+Each portal counts in its own Umami, so another organisation's portal can
+count into theirs, or nothing. Umami's hosted plan keeps six months: export
+the data (Settings, Data, Export) every few months to keep a longer record.
 
 ## 10. The content (each part optional)
 

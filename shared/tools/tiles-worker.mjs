@@ -9,7 +9,9 @@
 // page and file is served as it is, free and without running the worker.
 //
 // The bucket is bound once, in the Pages project: Settings, Bindings, Add,
-// R2 bucket, variable name TILES. Give the bucket a custom domain later and
+// R2 bucket, variable name TILES. Optionally an Analytics Engine dataset
+// bound as ANALYTICS: each map file answered is then counted (which file, how
+// many bytes) inside the request already being served, so it adds no request. Give the bucket a custom domain later and
 // name it in portal.md's tiles: host, and the next build reads from that
 // instead, without the worker.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -81,6 +83,11 @@ export default {
       return new Response('The map files are not answering just now.', { status: 503, headers: { 'retry-after': '2' } });
     }
     if (!obj) return new Response('Not found', { status: 404 });
+    // Counted, if a dataset is bound as ANALYTICS: one data point a request
+    // answered, by file. It is written without waiting and costs no request.
+    const count = (bytes) => {
+      try { env.ANALYTICS?.writeDataPoint({ indexes: [key.slice(0, 96)], blobs: [key], doubles: [1, bytes] }); } catch { /* counting must never break a tile */ }
+    };
     const headers = new Headers();
     obj.writeHttpMetadata(headers);
     headers.set('etag', obj.httpEtag);
@@ -101,9 +108,11 @@ export default {
       const length = Math.min('suffix' in range ? range.suffix : (range.length ?? obj.size - offset), obj.size - offset);
       headers.set('content-range', \`bytes \${offset}-\${offset + length - 1}/\${obj.size}\`);
       headers.set('content-length', String(length));
+      count(length);
       return new Response(obj.body, { status: 206, headers });
     }
     headers.set('content-length', String(obj.size));
+    count(obj.size);
     return new Response(obj.body, { headers });
   },
 };

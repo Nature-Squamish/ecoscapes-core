@@ -10,6 +10,7 @@ import { brandVars, brandProblems, fontHref, portalApp, portalBrand } from '../b
 import release from '../content/version.json';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { portalSettings } from '../tools/portal-files.mjs';
 // The line links to its release's notes on GitHub: the core's repo as the
 // portal's core.json names it, and the tag every release gets (vX.Y.Z, its
 // GitHub Release made by .github/workflows/release.yml). No core.json, no link.
@@ -31,8 +32,13 @@ interface Props {
   noindex?: boolean;
   /** Classes for <body>, for a page that wears another site's styles. */
   bodyClass?: string;
+  /** False for a page where the site is written, not read (the Director): it
+   *  is never counted. */
+  analytics?: boolean;
 }
-const { title, description = portalApp().line, noindex = false, bodyClass } = Astro.props;
+const { title, description = portalApp().line, noindex = false, bodyClass, analytics = true } = Astro.props;
+/** portal.md's analytics: (a built site only; `npm run dev` counts no one). */
+const counting = (analytics && !import.meta.env.DEV ? (portalSettings().analytics ?? null) : null) as { site: string; script?: string; pageviews?: boolean } | null;
 /** The portal's look (<portal>/portal.md's brand:), on every page. */
 const brand = portalBrand();
 const app = portalApp();
@@ -57,6 +63,10 @@ if (!g.__brandWarned) {
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content={app.short} />
+    {/* How the site is used (portal.md's analytics:), counted by the portal's
+        own Umami: no cookies, and it asks the browser's Do Not Track first.
+        Off for the pages that write the site, and in `npm run dev`. */}
+    {counting && <script is:inline defer src={counting.script ?? 'https://cloud.umami.is/script.js'} data-website-id={counting.site} data-auto-track={counting.pageviews ? 'true' : 'false'} data-do-not-track="true"></script>}
     {/* The font's two hosts opened while the page is still read, so its CSS and files come sooner. */}
     {fontHref(brand).startsWith('https://fonts.googleapis.com') && <link rel="preconnect" href="https://fonts.googleapis.com" />}
     {fontHref(brand).startsWith('https://fonts.googleapis.com') && <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />}
@@ -115,6 +125,11 @@ if (!g.__brandWarned) {
       })();
     </script>
     <slot />
+    <script>
+      // The events that need no code of their own (shared/lib/track.ts).
+      import { startTracking } from '../lib/track';
+      startTracking();
+    </script>
     <script>
       // Progressive enhancement only: every view works without the worker.
       //

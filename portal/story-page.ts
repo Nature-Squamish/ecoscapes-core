@@ -38,6 +38,7 @@ import { barsOf, chartHtml, classTable, type ChartLayer } from '../shared/story/
 import { railLab } from '../shared/story/rail-lab';
 import { wireTags, type TagLayer } from '../shared/story/tags';
 import { presentMode, type Shot, type Steer } from '../shared/story/present';
+import { atLeave, pageId, track as send, trackOnce } from '../shared/lib/track';
 
 /** A layer as the page has it; an outline (outlineLayers) has `outline` and no file of values. */
 type Layer = ReturnType<typeof mapLayers>[number] & { outline?: { layer: string; colour: string; width: number; fields: { field: string; label: string }[] } };
@@ -842,6 +843,7 @@ const fly = (i: number) => {
   if (spot) {
     if (!ready) return;
     stopSpin();
+    trackOnce('story_pano', { story: pageId() });
     const go = () => current === i && pano.enter(spot, p.height, reduce || instant, () => current === i && putOn(cardMap(i)));
     // From one panorama straight to another: the first faded back into the map first.
     return void (pano.active() && !pano.showing(spot) ? pano.leave(go) : go());
@@ -1370,6 +1372,14 @@ const chGroups = [...document.querySelectorAll<HTMLElement>('.ch')];
 const actBars = [...document.querySelectorAll<HTMLElement>('.act-bar')];
 const shade = document.getElementById('shade')!;
 let current = -1;
+// Counted (shared/lib/track.ts): how far into the story a reader gets, sent
+// once as they leave, and whether they reached the end.
+let furthest = 0, furthestSent = -1;
+atLeave(() => {
+  if (furthest === furthestSent) return;
+  furthestSent = furthest;
+  send('story_depth', { story: pageId(), card: furthest, of: cfg.steps.length });
+});
 /** On a computer the cards stand still (story.css): one card at a time,
  *  in the same place, the new one's words sliding in over the old. Into a
  *  part's title, the card (and the overview and key under it) slides out
@@ -1390,6 +1400,8 @@ function enter(i: number) {
   beatOf(current)?.classList.remove('now');
   current = i;
   beatOf(i)?.classList.add('now');
+  furthest = Math.max(furthest, i);
+  if (i >= cfg.steps.length) trackOnce('story_finished', { story: pageId() });
   // A colour picked out from a tag in the words goes back with the card.
   if (keyPick) pickKey(keyPick.id, []);
   swapCards(was, i);
@@ -2166,6 +2178,7 @@ const toneOf = (p: Pt) => (p.kind === 'press' ? ROLE_COLOUR.stressor : p.kind ==
 function startDetour(node: string) {
   const pts = arcPts(node);
   if (pts.length < 3) return;
+  trackOnce('story_detour', { story: pageId(), arc: node });
   closePop(false);
   detour = { root: node, pts, k: -1, from: current };
   document.body.classList.add('detour');

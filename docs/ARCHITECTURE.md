@@ -190,7 +190,7 @@ site: https://ecoscapes-portal-demo.pages.dev   # the portal's own address
 | | No `host:` (the default) | With `host:` |
 | --- | --- | --- |
 | Address | `<site>/map-files/<key>` | `https://tiles.<domain>/<key>` |
-| How | A small worker added to the build (`_worker.js`, `shared/tools/tiles-worker.mjs`) reads the bucket, bound to the Pages project as `TILES`. Only `/map-files/*` runs it (`_routes.json`); every page and photo is served without it | R2 serves the bucket at the domain itself, cached at Cloudflare's edge |
+| How | A small worker added to the build (`_worker.js`, `shared/tools/tiles-worker.mjs`) reads the bucket, bound to the Pages project as `TILES` (and counts each file answered if an Analytics Engine dataset is bound as `ANALYTICS`: docs/NEW-PORTAL.md). Only `/map-files/*` runs it (`_routes.json`); every page and photo is served without it | R2 serves the bucket at the domain itself, cached at Cloudflare's edge |
 | Needs | The binding. No domain | The domain's DNS on **the same Cloudflare account** as the bucket, a CORS rule |
 | Limit | Cloudflare's free plan: 100,000 worker requests a day per account | None that matters |
 | Good for | Starting, demos, small and medium portals | Busy portals |

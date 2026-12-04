@@ -6,6 +6,10 @@
  *  `export`, and names what it uses of the others below. */
 // Runs after this one: keep it the first import (see ./index.ts).
 import './area';
+import { trackOnce } from '../../shared/lib/track';
+
+// Counted (shared/lib/track.ts): how many readers are on a phone.
+trackOnce('map_device', { kind: matchMedia('(max-width: 760px)').matches ? 'phone' : 'desktop' });
 
 // ---- A phone's control column, folded away but for the search --------------
 // Plain version: On a phone, the controls fold away and leave just the search.

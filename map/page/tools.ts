@@ -6,6 +6,7 @@
  *  `export`, and names what it uses of the others below. */
 // Runs after this one: keep it the first import (see ./index.ts).
 import { here, locate, place, placing, say, spoof, spoofing, toast } from './here';
+import { quietly } from '../../shared/lib/track';
 import * as maplibregl from 'maplibre-gl';
 import { esc } from '../../shared/lib/save';
 import { measureTool } from '../lib/measure';
@@ -182,10 +183,10 @@ const startTour = (keep = false) => {
   const demo = config.tourAt ? new URL(config.tourAt, location.href) : null;
   const ids = (demo ? new URLSearchParams(demo.hash.slice(1)).get('layers') ?? '' : '').split(',').filter((id) => state.has(id) && !state.get(id)!.on);
   if (search.isOpen()) search.close();
-  ids.forEach((id) => setLayer(id, true));
+  quietly(() => ids.forEach((id) => setLayer(id, true)));
   startHelp('map', undefined, tourSetup, () => {
     tourDone();
-    if (!keep) ids.forEach((id) => state.get(id)!.on && setLayer(id, false));
+    if (!keep) quietly(() => ids.forEach((id) => state.get(id)!.on && setLayer(id, false)));
   });
 };
 document.getElementById('tour-btn')!.addEventListener('click', () => startTour());

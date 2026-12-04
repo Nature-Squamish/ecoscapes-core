@@ -297,6 +297,22 @@ const portal = defineCollection({
     /** Whether search engines may list the portal's pages (SEARCHABLE in
      *  shared/lib/portal.ts). Off until a portal is ready to be found. */
     'search-engines': z.boolean().default(false),
+    /** How the site is used, counted by the portal's own Umami
+     *  (shared/lib/track.ts, Shell.astro). Left out, nothing is counted and no
+     *  script loads. */
+    analytics: z
+      .object({
+        /** The website's id, from Umami's settings. */
+        site: z.string().regex(/^[\w-]+$/, "the website id Umami gives, like 1a2b3c4d-..."),
+        /** Umami's script. Umami Cloud's unless this names the portal's own. */
+        script: z.string().regex(/^https:\/\//, 'a web address, starting https://').default('https://cloud.umami.is/script.js'),
+        /** Count each page opened as well as the events. Off, so the free
+         *  plan's events go on what people do; Cloudflare Web Analytics
+         *  counts pages. */
+        pageviews: z.boolean().default(false),
+      })
+      .strict()
+      .optional(),
     /** Where the map files are (shared/tiles.mjs): the R2 bucket, the folder
      *  in it, and optionally a custom domain on the bucket. */
     tiles: z
