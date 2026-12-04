@@ -2,6 +2,11 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.13.1 (2026-12-04)
+
+- **The story check reads `<layer:Entry>` tags.** A legend tag that names its layer, like `<land-cover:Freshwater>`, no longer gets a false "isn't an entry in the legend" warning in the Story Director or the build. The layer can be named by its id or its name, and a plain `<Freshwater>` works as before. In a story the colour box keeps its name beside it; on the map's preset views it is the box alone.
+- **Nature Squamish: a new story and site, Moving Through Sea to Sky.** Its story and its EcoSite for phones, listed under Places on the stories page.
+
 ## v2.13.0 (2026-12-04)
 
 - **Preset map views on the map's search page.** Add a `MAP_THEMES.md` to a portal and each `## Title` in it becomes a card under the search ("Or start from a view"). A card puts its layers on in order, each at its own opacity and in its own colours, and flies to its place if it has one. A view with an `interpret:` gets a pulsing "Learn about this map" button at the foot of the map that opens how to read it. Left out, nothing changes. docs/NEW-PORTAL.md, "Preset map views".
