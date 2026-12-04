@@ -25,6 +25,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `src/pages/[ecotour]/index.astro` | /ecotour/: the list of tours (portal/StoriesPage.astro). |
 | `src/pages/index.astro` | /: Home where the portal has home/home.md, else its tour called home (ecotour/home/home.md), else the Map. |
 | `src/pages/manifest.webmanifest.ts` | The install-as-app manifest, made at build from the portal: its names (portal.md's app:) and the colour behind the splash screen and in the phone's bar (the brand's bg). |
+| `src/pages/map-docs.json.ts` | The documentation's words for the Map's layers (/map-docs.json), read by the legend's (i) when it is first opened. |
 | `src/pages/map.astro` | /map/: the Map (map/MapPage.astro). |
 | `src/pages/presenter.astro` | /presenter/: a story's presenter notes, for Present mode (portal/PresenterPage.astro). |
 
