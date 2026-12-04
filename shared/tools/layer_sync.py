@@ -270,7 +270,10 @@ def stream_entry(L, style, cfg, ontology=False):
                    **({"tileSize": int(cfg["tileSize"])} if cfg.get("tileSize") else {}),
                    **({"cache": int(cfg["cache"])} if cfg.get("cache") else {}),
                    **({"proxy": True} if cfg.get("proxy") else {}),
+                   **({"together": True} if cfg.get("together") is True else {}),
                    "parts": parts, **{k: cfg[k] for k in ("link", "note") if cfg.get(k)}}
+    if "together" in cfg and not isinstance(cfg["together"], bool):
+        p.append('"together" wants true or false')
     if len(e["stream"].get("sld", "")) > 6000:
         p.append(f"its colours make a WMS style too long to send ({len(e['stream']['sld'])} characters): fewer parts, or the service's own style")
     e["map"] = {"theme": slug(tn, tname), "subtheme": slug(sn, sname), "about": style.get("about") or cfg.get("about", ""),

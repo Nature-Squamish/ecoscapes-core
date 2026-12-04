@@ -56,7 +56,8 @@ export const shared = (() => {
         const labels = ls.split('|').filter(Boolean).flatMap((x) => { try { return [decodeURIComponent(x)]; } catch { return []; } });
         return [id, new Set(labels)] as const;
       })
-      .filter(([id, ls]) => ids.has(id) && ls.size),
+      // Not a layer whose parts show together (together: true).
+      .filter(([id, ls]) => ids.has(id) && ls.size && !config.layers.find((l) => l.id === id)?.stream?.together),
     // look=a:gold,b:distinct -- a layer in a theme, not its own colours.
     looks: list('look')
       .map((p) => p.split(':') as [string, string])

@@ -8,7 +8,9 @@
  *  put it back). A name no layer has is left as typed, in its brackets. */
 
 /** A layer's key as the map draws it: its name and each entry's colour and label. */
-export type TagLayer = { id: string; name: string; legend: { colour: string; label: string }[] };
+export type TagLayer = { id: string; name: string; legend: { colour: string; label: string }[];
+  /** Its parts always show together (a streamed layer): the box names the colour but can't pick it out. */
+  together?: boolean };
 export type TagHost = {
   /** The layers a tag's words are read against, top of the map first: the card's own, or what the map is showing. */
   layersFor(tag: Element): TagLayer[];
@@ -54,10 +56,13 @@ export function wireTags(host: TagHost) {
       const { layer, k, entry } = found;
       t.dataset.ok = '1';
       Object.assign(t.dataset, { layer: layer.id, k: String(k), colour: entry.colour, label: entry.label, layerName: layer.name });
-      t.tabIndex = 0;
-      t.setAttribute('role', 'button');
-      t.setAttribute('aria-pressed', 'false');
-      t.setAttribute('aria-label', `${entry.label}, ${layer.name}. Show only this colour on the map.`);
+      if (layer.together) t.dataset.together = '1';
+      else {
+        t.tabIndex = 0;
+        t.setAttribute('role', 'button');
+        t.setAttribute('aria-pressed', 'false');
+        t.setAttribute('aria-label', `${entry.label}, ${layer.name}. Show only this colour on the map.`);
+      }
       const sw = document.createElement('i');
       sw.className = 'lg-sw';
       sw.style.background = entry.colour;
@@ -68,14 +73,14 @@ export function wireTags(host: TagHost) {
   /** Which tags are the one picked out. */
   function mark() {
     const p = host.picked();
-    for (const t of document.querySelectorAll<HTMLElement>('.lg-tag[data-ok]'))
+    for (const t of document.querySelectorAll<HTMLElement>('.lg-tag[data-ok]:not([data-together])'))
       t.setAttribute('aria-pressed', String(!!p && t.dataset.layer === p.id && Number(t.dataset.k) === p.k));
   }
   /** Tags read again: the map under a card has changed, so what they name may have. */
   function again() {
     for (const t of document.querySelectorAll<HTMLElement>('.lg-tag[data-ok]')) {
       t.querySelector('.lg-sw')?.remove();
-      for (const a of ['ok', 'layer', 'k', 'colour', 'label', 'layerName']) delete t.dataset[a];
+      for (const a of ['ok', 'layer', 'k', 'colour', 'label', 'layerName', 'together']) delete t.dataset[a];
       t.removeAttribute('tabindex'), t.removeAttribute('role'), t.removeAttribute('aria-pressed'), t.removeAttribute('aria-label');
     }
     resolve();
@@ -87,11 +92,11 @@ export function wireTags(host: TagHost) {
     mark();
   };
   document.addEventListener('click', (e) => {
-    const t = (e.target as Element).closest<HTMLElement>('.lg-tag[data-ok]');
+    const t = (e.target as Element).closest<HTMLElement>('.lg-tag[data-ok]:not([data-together])');
     if (t) press(t);
   });
   document.addEventListener('keydown', (e) => {
-    const t = (e.target as Element).closest?.<HTMLElement>('.lg-tag[data-ok]');
+    const t = (e.target as Element).closest?.<HTMLElement>('.lg-tag[data-ok]:not([data-together])');
     if (t && (e.key === 'Enter' || e.key === ' ')) (e.preventDefault(), press(t));
   });
   document.addEventListener('mouseover', (e) => {

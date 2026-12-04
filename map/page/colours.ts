@@ -222,6 +222,8 @@ export function setFewer(id: string, on: boolean) {
 /** A category clicked in the legend: with every one showing, it alone;
  *  else it put in or taken out of those showing, and with none left, all. */
 export function toggleOnly(id: string, label: string) {
+  // A streamed layer whose parts show together (together: true): none picked alone, whatever asks (a link's only= too).
+  if (config.layers.find((x) => x.id === id)?.stream?.together) return;
   const set = only.get(id);
   if (!set) only.set(id, new Set([label]));
   else if (!set.delete(label)) set.add(label);

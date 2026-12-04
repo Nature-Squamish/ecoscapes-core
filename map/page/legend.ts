@@ -178,6 +178,8 @@ export function renderLegend() {
           : l.kind === 'categories'
           ? `<div class="lg-cats">${shortList(l.id, key)
               .map((k) => {
+                // A streamed layer that says its parts show together (together: true; Native Land's territories overlap, and one alone would read as the whole): plain rows, nothing to pick.
+                if (l.stream?.together) return `<div class="lg-one"><i style="background:${esc(k.colour)}"></i>${esc(k.label)}</div>`;
                 // A category to show alone, or among a few; the rest dimmed.
                 const picked = only.get(l.id);
                 const dim = picked && !picked.has(k.label);

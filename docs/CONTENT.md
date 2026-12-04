@@ -336,7 +336,8 @@ closer look or an arc's words, the map showing), found from the top layer
 down; capitals and spacing don't matter. Hovering the box shows its legend
 entry (the colour, its label and the layer); clicking it fades the rest of
 that layer back so only that colour stands out, and a second click puts it
-back. Moving to another card puts it back too. A name no layer has stays as
+back (not for a streamed layer set to `together`, whose box names the colour and
+shows the tip, with no click). Moving to another card puts it back too. A name no layer has stays as
 typed, in its brackets, and the Story Director warns about it. Layers with a
 ramp (elevation, temperature) have only their end labels to name, so tags
 suit layers with classes or categories. In the Story Director, typing `<` in

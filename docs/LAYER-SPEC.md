@@ -105,6 +105,7 @@ service draws: neither works for them.
   "key": "NATIVE_LAND_KEY",
   "field": "Slug",
   "name": "Name",
+  "together": true,
   "parts": [
     { "id": "stolo-treaty-association" },
     { "id": "skwxwu7mesh-uxwumixw", "label": "Squamish Nation", "colour": "#ff0000" }
@@ -140,6 +141,7 @@ service draws: neither works for them.
 | `tileSize` | `wms`, `xyz` | 256 (the default) or 512 |
 | `parts` | all | Its kinds, **bottom first** (the last is drawn on top), each with an `id` (its value in `field`), and a `label` and `colour` where the style doesn't give them. Left out, the style's categories, in their order. `geojson` ids go into an address: write them as the service's field has them (Native Land writes `ə` as `%c9%99`) |
 | `cache` | any | Seconds browsers and Cloudflare may keep what comes back, **only where the service's terms allow it**. Left out, nothing is kept |
+| `together` | all | `true` if its parts must always show together: the Map's legend lists them but has no "show only this", a link's `only=` is ignored, and a story's legend tag names the colour without picking it out. For Native Land's territories, which overlap: one shown alone would read as the whole. Left out, a part can be shown alone |
 | `proxy` | tiled | `true` to come through the site even without a key: for a service that won't answer another site's pages |
 | `link`, `note` | all | The makers' site, and what their terms ask to be said with the layer: shown in the map's key and credits |
 

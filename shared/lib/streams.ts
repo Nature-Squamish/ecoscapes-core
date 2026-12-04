@@ -22,6 +22,8 @@ export type StreamInfo = {
   /** Where the service draws, its least and most zoom. */
   zoom?: [number, number];
   tileSize?: number;
+  /** Its parts always show together: none can be picked out alone (together: true in its .stream.json). */
+  together?: boolean;
   parts: StreamPart[];
   link?: string;
   note?: string;

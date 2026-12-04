@@ -3281,7 +3281,7 @@ const tags = wireTags({
     const stack = own ? mapStack(own.map ?? null) : keyStack;
     return [...stack].reverse().flatMap((x): TagLayer[] => {
       const l = cfg.layers[x.id];
-      return l && !l.outline && l.legend.length ? [{ id: x.id, name: l.name, legend: keyOf(l, x.look) }] : [];
+      return l && !l.outline && l.legend.length ? [{ id: x.id, name: l.name, legend: keyOf(l, x.look), together: !!l.stream?.together }] : [];
     });
   },
   pick: (id, k) => pickKey(id, k === null ? [] : [k]),

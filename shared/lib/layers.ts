@@ -59,6 +59,8 @@ export type LayerEntry = {
     tileSize?: number;
     cache?: number;
     proxy?: boolean;
+    /** Its parts always show together: none picked out alone (the Map's legend, a story's legend tag). */
+    together?: boolean;
     parts: StreamPart[];
     link?: string;
     note?: string;
@@ -155,6 +157,7 @@ const streamInfo = (e: LayerEntry): StreamInfo => {
     ...(s.geometry ? { geometry: s.geometry } : {}),
     ...(s.zoom ? { zoom: s.zoom } : {}),
     ...(s.tileSize ? { tileSize: s.tileSize } : {}),
+    ...(s.together ? { together: true } : {}),
     parts: s.parts,
     ...(s.link ? { link: s.link } : {}),
     ...(s.note ? { note: s.note } : {}),

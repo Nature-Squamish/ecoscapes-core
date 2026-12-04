@@ -579,7 +579,8 @@ p.caption { margin-top: -4px; }
 .lg-tag:not([data-ok])::before { content: "<"; }
 .lg-tag:not([data-ok])::after { content: ">"; }
 .lg-tag[data-ok] { display: inline-flex; align-items: center; gap: 0.4em; margin: 0 0.1em; padding: 0 0.55em 0 0.3em; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 6px; background: rgba(255, 255, 255, 0.08); font-weight: 600; line-height: 1.35; white-space: nowrap; cursor: pointer; }
-.lg-tag[data-ok]:hover { background: rgba(255, 255, 255, 0.16); }
+.lg-tag[data-ok][data-together] { cursor: default; }
+.lg-tag[data-ok]:not([data-together]):hover { background: rgba(255, 255, 255, 0.16); }
 .lg-tag[data-ok]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .lg-tag[aria-pressed="true"] { border-color: #fff; background: rgba(255, 255, 255, 0.22); box-shadow: 0 0 0 1px #fff; }
 .lg-sw { flex: none; width: 0.85em; height: 0.85em; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
