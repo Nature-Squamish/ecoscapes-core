@@ -332,7 +332,7 @@ Look for <Freshwater> along the valley floor and <Old forest> on the slopes.
 ```
 
 To say which layer, put its id or its name and a colon first:
-`<land-cover:Freshwater>`. The same tags work in a preset map view's
+`<land-cover:Freshwater>` (the Director's check knows this form too). In a story the box keeps its name beside it; on the map's preset views it is the box alone. The same tags work in a preset map view's
 `interpret:` (`MAP_THEMES.md`, [NEW-PORTAL.md](NEW-PORTAL.md)).
 
 The name is an entry of the legend of a layer on the card's map (or, in a

@@ -97,7 +97,7 @@ export function looksOf(steps: Step[], shown: Shown[]) {
  *  (`layers`), or a colour scheme that isn't one (`schemes`); and charts that
  *  can't be counted: a layer without an area sample (not in `countable`), or
  *  chart: yes on a card with no map. */
-export function mapProblems(steps: Step[], shown: Shown[], layers: Set<string>, schemes: string[], countable: Set<string>, yearsOf: Record<string, number[]> = {}, legends?: Record<string, string[]>): Problem[] {
+export function mapProblems(steps: Step[], shown: Shown[], layers: Set<string>, schemes: string[], countable: Set<string>, yearsOf: Record<string, number[]> = {}, legends?: Record<string, string[]>, layerNames: Record<string, string> = {}): Problem[] {
   const out: Problem[] = [];
   steps.forEach((s, i) => {
     if (s.years) {
@@ -110,10 +110,17 @@ export function mapProblems(steps: Step[], shown: Shown[], layers: Set<string>, 
     }
     // <Freshwater>: a legend entry the card's map has none of (where the layers' keys are known).
     if (legends) {
-      const keys = new Set(mapStack(shown[i].map).flatMap((x) => legends[x.id] ?? []).map(tagKey));
+      const stack = mapStack(shown[i].map);
+      const keys = new Set(stack.flatMap((x) => legends[x.id] ?? []).map(tagKey));
+      // <land-cover:Freshwater>: the layer (its id, or its name where known), then its entry.
+      const named = (n: string) => {
+        const [from, ...rest] = tagKey(n).split(':');
+        const l = rest.length ? stack.find((x) => tagKey(x.id) === from.trim() || tagKey(layerNames[x.id] ?? '') === from.trim()) : undefined;
+        return !!l && (legends[l.id] ?? []).map(tagKey).includes(rest.join(':').trim());
+      };
       const names = [...[...s.text, s.interpret ?? ''].join('\n').matchAll(/class="lg-tag" data-tag="([^"]*)"/g)].map((m) => m[1]);
       for (const n of new Set(names))
-        if (!keys.has(tagKey(n))) out.push({ line: s.line, message: `"${s.name}": <${n}> isn't an entry in the legend of its map${keys.size ? '' : ' (it has no layer with a legend)'}` });
+        if (!keys.has(tagKey(n)) && !named(n)) out.push({ line: s.line, message: `"${s.name}": <${n}> isn't an entry in the legend of its map${keys.size ? '' : ' (it has no layer with a legend)'}` });
     }
     if (s.chartDesc && !s.chart) out.push({ line: s.line, message: `"${s.name}" has a chart-desc: but no chart: to go with it` });
     if (s.chart && s.kind !== 'stop') {

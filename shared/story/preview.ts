@@ -68,9 +68,9 @@ export function storyShape(text: string) {
 }
 export const tellDirector = (m: FromPreview) => parent !== window && parent.postMessage(m, location.origin);
 
-function tellProblems(steps: Step[], problems: Problem[], conf: ReturnType<typeof storyConfig>, layers: Record<string, { sample?: unknown; stream?: unknown; years?: number[]; legend?: { label: string }[] }>, schemes: string[]) {
+function tellProblems(steps: Step[], problems: Problem[], conf: ReturnType<typeof storyConfig>, layers: Record<string, { name?: string; sample?: unknown; stream?: unknown; years?: number[]; legend?: { label: string }[] }>, schemes: string[]) {
   const countable = new Set(Object.entries(layers).filter(([, l]) => l.sample || l.stream).map(([id]) => id));
-  problems.push(...mapProblems(steps, conf.steps, new Set(Object.keys(layers)), schemes, countable, Object.fromEntries(Object.entries(layers).map(([id, l]) => [id, l.years ?? []])), Object.fromEntries(Object.entries(layers).map(([id, l]) => [id, (l.legend ?? []).map((k) => k.label)]))));
+  problems.push(...mapProblems(steps, conf.steps, new Set(Object.keys(layers)), schemes, countable, Object.fromEntries(Object.entries(layers).map(([id, l]) => [id, l.years ?? []])), Object.fromEntries(Object.entries(layers).map(([id, l]) => [id, (l.legend ?? []).map((k) => k.label)])), Object.fromEntries(Object.entries(layers).map(([id, l]) => [id, l.name ?? id]))));
   tellDirector({ type: 'problems', problems: problems.sort((a, b) => a.line - b.line) });
 }
 
