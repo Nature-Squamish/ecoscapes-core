@@ -2,6 +2,12 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.11.4 (2026-12-03)
+
+- **Legend tags in a story's words.** Write a colour from the map's legend between `<` and `>`, like `<Freshwater>`, and readers see a small box in that colour. Hovering shows its legend entry, and clicking it fades the rest of the layer back so only that colour stands out. In the Story Director, typing `<` lists the legend entries of the card's layers, and a name no layer has is flagged.
+- **"Interpret this layer".** A chapter or section can have an `interpret:` line, shown under its words with that heading, to explain how to read its map. Left blank, nothing is added. The Story Director has a box for it.
+- **A streamed layer can keep its parts together.** `"together": true` in a `.stream.json` means the Map's legend has no "show only this" for its parts, a link's `only=` is ignored, and a story's legend tag names the colour without picking it out. For Native Land's overlapping territories, so no one Nation is shown alone.
+
 ## v2.11.3 (2026-12-03)
 
 - **License and Credits in the Metadata tabs.** The Map's (i) and a story card's Metadata tab show each layer's licence rows (its licence, what is allowed and restricted, and what EcoScapes changed) under a **License** heading, then its References. A story card also ends with **Credits**: who made each map showing, and the base map and relief under them. A portal with documentation no longer needs its name in the story map's credits (the ⓘ stays for the base map). The help tours mention the Metadata tab. docs/CONTENT.md.
