@@ -177,6 +177,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/lib/held-clock.js` | A clock that can be stopped, for filming a page a frame at a time. |
 | `shared/lib/help-stops.mjs` | The help tours' stops, for stories and /map: what each part of the screen is, and where. |
 | `shared/lib/help-tour.ts` | The help tour: the page set up with everything showing, and a light moved over its parts. |
+| `shared/lib/layer-picker.ts` | A dialog listing every map by chapter and section, with a search box and tick boxes, to add many at once. |
 | `shared/lib/layers.ts` | Reads the layer list (layers.index.json) and gives each page the layers it needs. |
 | `shared/lib/leave.ts` | The 'Are you sure you want to leave the map?' question. |
 | `shared/lib/map-sheet.ts` | Saving a map as a picture: the view as it is, or a finished map with its keys. |
