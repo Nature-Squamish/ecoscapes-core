@@ -2,6 +2,13 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.13.2 (2026-12-04)
+
+- **A Methods tab, with the References, on story cards and in the Map's (i).** A story card has a new Methods tab before Metadata, with each layer's methods and then its References. The Map's (i) now shows References under Methods instead of Metadata, which keeps the table and the License. docs/CONTENT.md.
+- **A "Show all categories" chip on a story chart.** Pick a category on a card's chart and a small chip appears under it to show every category on the map again, with a note that clicking the item again undoes it too. A small line above the chart (and above each categories list in the Map's legend) says to click a bar or category to filter the map.
+- **Pick many maps at once from the search page.** A round button at the end of the search opens a wide list of every map, each chapter in its own column with its sections under it, a tick box each and a search box that narrows the list. Tick any number and Add to map puts them all on and takes you in; maps already on show ticked.
+- **A way into the Map from any story card.** Under the overview and What's here (now 4:3 landscape cards) there is a search of the whole catalogue, a button for the same tick-box list of every dataset as the Map's search page has, and a round map button (Open this exact view in the map viewer). A layer picked from the search opens in the Map on its own, and the list's Open in map viewer button opens its ticks in a new tab; the round map button opens what the story's map shows now, as it is. The Map's first-visit tour no longer starts when you arrive with layers already chosen, so its demo layers don't go on top of yours. The Map then shows a Back to story button where Learn about this map sits (which stays away then).
+
 ## v2.13.1 (2026-12-04)
 
 - **The story check reads `<layer:Entry>` tags.** A legend tag that names its layer, like `<land-cover:Freshwater>`, no longer gets a false "isn't an entry in the legend" warning in the Story Director or the build. The layer can be named by its id or its name, and a plain `<Freshwater>` works as before. In a story the colour box keeps its name beside it; on the map's preset views it is the box alone.
