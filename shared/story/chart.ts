@@ -89,7 +89,8 @@ export function chartHtml(l: ChartLayer, scope: string, r: ReturnType<typeof bar
     );
   }
   const bi = bivariateOf(r.bars);
-  if (bi) return head + gridHtml(r, bi, scope, covers) + foot([covers, source].filter(Boolean).join(' · '));
+  const hint = (what: string) => `<p class="chart-hint">✨ Click any ${what} to filter the map.</p>`;
+  if (bi) return head + hint('square') + gridHtml(r, bi, scope, covers) + foot([covers, source].filter(Boolean).join(' · '));
   const most = Math.max(...r.bars.map((b) => b.share)) || 1;
   const rows = r.bars
     .map(
@@ -100,7 +101,7 @@ export function chartHtml(l: ChartLayer, scope: string, r: ReturnType<typeof bar
         `<span class="bar-val">${pct(b.share)}</span></button></li>`,
     )
     .join('');
-  return head + `<ul class="chart-bars">${rows}</ul>` + foot([covers, source].filter(Boolean).join(' · '));
+  return head + hint('bar') + `<ul class="chart-bars">${rows}</ul>` + foot([covers, source].filter(Boolean).join(' · '));
 }
 
 /** A bivariate layer's chart: its nine combinations as a 3x3 grid, one

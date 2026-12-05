@@ -26,6 +26,17 @@ import { ruler } from './tools';
 // taken to its place. Its "Learn about this map" button then waits at the foot
 // of the map, until one of its layers is taken off or Clear is pressed.
 const learn = document.getElementById('learn-btn') as HTMLButtonElement;
+// Came from a story's Open View in Map (?back=<the story's own address>): a Back to story button
+// where Learn about this map sits, which doesn't show then. Only an address on this site counts.
+const backTo = (() => {
+  const b = new URLSearchParams(location.search).get('back');
+  return b && b.startsWith('/') && !b.startsWith('//') && !b.includes('\\') ? b : null;
+})();
+const backBtn = document.getElementById('back-btn') as HTMLAnchorElement;
+if (backTo) {
+  backBtn.href = backTo;
+  backBtn.hidden = false;
+}
 let theme: (typeof config.mapThemes)[number] | null = null;
 let applying = false;
 const learnHide = () => {
@@ -56,7 +67,7 @@ function applyTheme(id: string) {
     map.flyTo({ center: [t.at[0], t.at[1]], zoom: t.at[2], pitch: t.pitch ?? map.getPitch(), bearing: t.bearing ?? map.getBearing(), duration: 2400, essential: true });
   }
   theme = t;
-  learn.hidden = !t.interpret.length;
+  learn.hidden = !t.interpret.length || !!backTo;
 }
 // <Freshwater> or <land-cover:Freshwater> in a view's words (shared/story/tags.ts): a box in that legend
 // entry's colour, as the map draws it now, read against the view's layers (top first). Clicked, it

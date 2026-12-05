@@ -39,6 +39,7 @@ import { railLab } from '../shared/story/rail-lab';
 import { wireTags, type TagLayer } from '../shared/story/tags';
 import { presentMode, type Shot, type Steer } from '../shared/story/present';
 import { atLeave, pageId, track as send, trackOnce } from '../shared/lib/track';
+import { openLayerPicker } from '../shared/lib/layer-picker';
 
 /** A layer as the page has it; an outline (outlineLayers) has `outline` and no file of values. */
 type Layer = ReturnType<typeof mapLayers>[number] & { outline?: { layer: string; colour: string; width: number; fields: { field: string; label: string }[] } };
@@ -50,7 +51,7 @@ type Told = View & { name: string; html: string; anchor: string };
 type Look = View & { name: string; html: string; present?: string; story?: false; lightbox?: true; tuck?: true; pins?: (Area & { name: string; html: string; present?: string; pin?: [number, number]; map?: string | null; tuck?: true })[] };
 type Config = {
   /** Each layer's documentation Metadata table(s) and References, as safe HTML. */
-  meta?: Record<string, { name: string; tables: [string, string][][]; refs: string[]; license?: [string, string][] }>;
+  meta?: Record<string, { name: string; methods?: string[]; tables: [string, string][][]; refs: string[]; license?: [string, string][] }>;
   steps: Shown[];
   names: string[];
   acts: number[];
@@ -941,11 +942,11 @@ map.on('error', (ev) => {
  *  them; and the same layers, at the same opacities, in the Map. */
 /** The key in full, for a card's Legend tab; and its layers alone, no
  *  links, for the presenter's notes (Present mode), '' when there's no map. */
-let fullKey = '', keyBody = '', metaBody = '';
+let fullKey = '', keyBody = '', metaBody = '', methodsBody = '';
 function showKeyOf(spec: string | null) {
   const stack = mapStack(spec).filter((x) => cfg.layers[x.id]);
   keyEl.hidden = !stack.length;
-  if (!stack.length) return void ((keyBody = ''), (metaBody = ''), fillLegends());
+  if (!stack.length) return void ((keyBody = ''), (metaBody = ''), (methodsBody = ''), (keyHash = ''), (keyOpen = ''), fillLegends());
   // Fewer entries each when there are several, so the key stays short;
   // every one in the card's Legend tab, which has the room.
   const short = stack.length > 1 ? 5 : 8;
@@ -976,14 +977,17 @@ function showKeyOf(spec: string | null) {
   const open = `layers=${stack.map((x) => x.id).join(',')}` +
     (stack.some((x) => x.opacity !== undefined) ? `&opacity=${stack.filter((x) => x.opacity !== undefined).map((x) => `${x.id}:${x.opacity}`).join(',')}` : '') +
     (stack.some((x) => x.look) ? `&look=${stack.filter((x) => x.look).map((x) => `${x.id}:${x.look}`).join(',')}` : '');
-  const foot = `${fine ? '<p class="drag">ⓘ Click the map to see what\'s there.</p>' : ''}<a class="button blue small key-open" href="${cfg.explore}#${open}">Open in the Map</a>`;
+  const foot = `${fine ? '<p class="drag">ⓘ Click the map to see what\'s there.</p>' : ''}<a class="button blue small key-open" href="${mapUrl(open)}">Open in the Map</a>`;
   keyEl.innerHTML = [...stack].reverse().map((x) => one(x)).join('') + foot;
   keyBody = [...stack].reverse().map((x) => one(x, Infinity)).join('');
   fullKey = keyBody + foot;
   // The Metadata tab: each layer's table and references from the documentation.
   metaBody = [...stack].reverse().map((x) => cfg.meta?.[x.id]).filter((m, i, a): m is NonNullable<typeof m> => !!m && a.indexOf(m) === i).map((m) =>
     `<div class="meta-layer"><strong>${esc(m.name)} metadata</strong>${m.tables.map((t) => `<table class="meta-table"><thead><tr><th>Type</th><th>Description</th></tr></thead><tbody>${t.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('')}</tbody></table>`).join('')}` +
-    (m.license?.length ? `<h4>License</h4><table class="meta-table"><tbody>${m.license.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('')}</tbody></table>` : '') +
+    (m.license?.length ? `<h4>License</h4><table class="meta-table"><tbody>${m.license.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('')}</tbody></table>` : '') + '</div>').join('');
+  // The Methods tab: each layer's methods, then its references.
+  methodsBody = [...stack].reverse().map((x) => cfg.meta?.[x.id]).filter((m, i, a): m is NonNullable<typeof m> => !!m && a.indexOf(m) === i && (!!m.methods?.length || !!m.refs.length)).map((m) =>
+    `<div class="meta-layer"><strong>${esc(m.name)} methods</strong>${(m.methods ?? []).map((t) => `<p>${esc(t)}</p>`).join('')}` +
     (m.refs.length ? `<h4>References</h4>${m.refs.map((r) => `<p class="meta-ref">${r}</p>`).join('')}` : '') + '</div>').join('');
   // With the documentation's words, the credits too: who made each map showing, and the map under them
   // (what the map's own (i) strip said, which a portal with documentation no longer shows).
@@ -991,7 +995,8 @@ function showKeyOf(spec: string | null) {
   fillLegends();
   keyStack = stack.map((x) => ({ ...x, year: yearOf(cfg.layers[x.id], x.year) }));
   dispatchEvent(new Event('story:tags')); // legend tags in the words, read against what the map now has
-  keyOpen = `${cfg.explore}#${open}`;
+  keyOpen = mapUrl(open);
+  keyHash = open;
   probeAgain();
 }
 /** The year a layer is shown at: the one playing, the story's, or its newest. */
@@ -999,6 +1004,10 @@ const yearOf = (l: Layer, year?: number) => (!l.years.length ? undefined : yearN
 /** The layers the key is of, top last, each at the year it's shown. */
 let keyStack: { id: string; look?: string; year?: number }[] = [];
 let keyOpen = '';
+/** The Map at an address (#layers=...), with the way back to this card: the Map shows a Back to story button for it. */
+const mapUrl = (hash: string) => `${cfg.explore}?back=${encodeURIComponent(location.pathname + location.search + location.hash)}${hash ? `#${hash}` : ''}`;
+/** The key's layers as the Map's address has them (empty with no map showing). */
+let keyHash = '';
 
 // ---- What's here: a click on the map -------------------------------------------------
 // Any click on the map, any time: a small marker dropped there, and in the
@@ -1089,15 +1098,20 @@ const probeAgain = () => probeAt && probe(probeAt);
 // words. Chart (chart:): its words (chart-desc:) and the chart, counted
 // when the card comes up. Each card opens on its story; Legend is greyed
 // out while there's no map to key.
-type Tab = 'story' | 'legend' | 'chart' | 'meta';
+type Tab = 'story' | 'legend' | 'chart' | 'methods' | 'meta';
 function fillLegends() {
   for (const b of document.querySelectorAll<HTMLButtonElement>('.card-tabs [data-tab="legend"]')) b.disabled = !!keyEl.hidden;
   // Metadata: greyed out where the documentation has nothing for the map showing.
   const anyMeta = Object.keys(cfg.meta ?? {}).length > 0;
   for (const b of document.querySelectorAll<HTMLButtonElement>('.card-tabs [data-tab="meta"]')) (b.hidden = !anyMeta), (b.disabled = !metaBody);
+  for (const b of document.querySelectorAll<HTMLButtonElement>('.card-tabs [data-tab="methods"]')) (b.hidden = !anyMeta), (b.disabled = !methodsBody);
+  for (const c of document.querySelectorAll<HTMLElement>('.card[data-tab="methods"]')) {
+    if (!methodsBody) cardTab(c, 'story');
+    else c.querySelector<HTMLElement>('.card-methods')!.innerHTML = methodsBody;
+  }
   for (const c of document.querySelectorAll<HTMLElement>('.card[data-tab="meta"]')) {
     if (!metaBody) cardTab(c, 'story');
-    else c.querySelector<HTMLElement>('.card-meta')!.innerHTML = metaBody;
+    else c.querySelector<HTMLElement>('.card-meta:not(.card-methods)')!.innerHTML = metaBody;
   }
   for (const c of document.querySelectorAll<HTMLElement>('.card[data-tab="legend"]')) {
     if (keyEl.hidden) cardTab(c, 'story');
@@ -1105,7 +1119,7 @@ function fillLegends() {
   }
 }
 function cardTab(card: HTMLElement, want: Tab) {
-  const tab: Tab = want === 'legend' && keyEl.hidden ? 'story' : want === 'chart' && !card.querySelector('.card-chart') ? 'story' : want === 'meta' && !metaBody ? 'story' : want;
+  const tab: Tab = want === 'legend' && keyEl.hidden ? 'story' : want === 'chart' && !card.querySelector('.card-chart') ? 'story' : want === 'meta' && !metaBody ? 'story' : want === 'methods' && !methodsBody ? 'story' : want;
   if (tab === 'story') delete card.dataset.tab;
   else card.dataset.tab = tab;
   card.querySelectorAll<HTMLElement>('.card-tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
@@ -1113,7 +1127,12 @@ function cardTab(card: HTMLElement, want: Tab) {
   legend.hidden = tab !== 'legend';
   if (tab === 'legend') legend.innerHTML = fullKey;
   if (chart) chart.hidden = tab !== 'chart';
-  const meta = card.querySelector<HTMLElement>('.card-meta');
+  const methods = card.querySelector<HTMLElement>('.card-methods');
+  if (methods) {
+    methods.hidden = tab !== 'methods';
+    if (tab === 'methods') methods.innerHTML = methodsBody;
+  }
+  const meta = card.querySelector<HTMLElement>('.card-meta:not(.card-methods)');
   if (meta) {
     meta.hidden = tab !== 'meta';
     if (tab === 'meta') meta.innerHTML = metaBody;
@@ -1341,6 +1360,14 @@ function markPick(fig: HTMLElement) {
   fig.classList.toggle('picking', tell !== undefined);
   const foot = fig.querySelector<HTMLElement>('.chart-foot');
   if (foot) foot.textContent = tell ?? foot.dataset.rest ?? '';
+  // While one is picked: a chip to show every category again, and how else to undo it.
+  // On the card it sits below the chart's own frame, so the chart keeps its size.
+  const outside = fig.parentElement?.classList.contains('card-chart') ? fig.parentElement : null;
+  const undo = (outside ?? fig).querySelector<HTMLElement>(':scope > .chart-undo, :scope > .chart-body .chart-undo');
+  if (tell === undefined) return void undo?.remove();
+  if (!undo && foot) {
+    (outside ?? foot).insertAdjacentHTML(outside ? 'beforeend' : 'afterend', '<div class="chart-undo"><button type="button" class="chip">Show all categories</button><small>or click the legend item again.</small></div>');
+  }
 }
 function pick(fig: HTMLElement, k: string | null) {
   const was = picked?.fig;
@@ -1356,6 +1383,8 @@ function pick(fig: HTMLElement, k: string | null) {
   }
 }
 document.addEventListener('click', (e) => {
+  const undo = (e.target as Element).closest<HTMLElement>('.chart-undo .chip');
+  if (undo) return picked && pick(picked.fig, null);
   const b = (e.target as Element).closest<HTMLElement>('.chart .bar'), fig = b?.closest<HTMLElement>('.chart');
   if (!b || !fig) return;
   pick(fig, picked?.fig === fig && picked.k === b.dataset.k ? null : b.dataset.k!);
@@ -3501,4 +3530,63 @@ if (new URLSearchParams(location.search).has('render')) {
       },
     },
   });
+}
+
+// ---- Under the overview: the way into the Map, any time --------------------------------
+// A search of the Map's layers and a button that opens the Map with what the story's map
+// shows now. The Map has a Back to story button for the way back (map/page/landing.ts).
+{
+  const find = document.getElementById('dock-find') as HTMLInputElement | null, results = document.getElementById('dock-results'), open = document.getElementById('dock-open');
+  const go = (...ids: string[]) => {
+    // A search or tick-list pick opens just what was chosen; the button with no layers opens the card's own view.
+    location.href = mapUrl(ids.length ? `layers=${ids.join(',')}` : keyHash);
+  };
+  open?.addEventListener('click', () => go());
+  // The whole catalogue to tick from, shared with the Map's search page.
+  const all = document.getElementById('dock-all');
+  all?.addEventListener('click', () =>
+    openLayerPicker({
+      layers: cfg.catalogue.map((l) => ({ id: l.id, name: l.name, chapter: l.chapter, section: l.section })),
+      on: new Set(keyStack.map((x) => x.id)),
+      returnFocus: all,
+      addLabel: 'Open in map viewer',
+      // In a new tab, so the story stays where it is.
+      onAdd: (ids) => window.open(mapUrl(`layers=${ids.join(',')}`), '_blank', 'noopener'),
+    }),
+  );
+  if (find && results) {
+    let rows: typeof cfg.catalogue = [];
+    let at = -1;
+    const draw = () => {
+      const qs = find.value.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+      const on = new Set(keyStack.map((x) => x.id));
+      rows = qs.length ? cfg.catalogue.filter((l) => !on.has(l.id) && qs.every((q) => `${l.name} ${l.chapter} ${l.section}`.toLowerCase().split(/[^a-z0-9]+/).some((w) => w.startsWith(q)))).slice(0, 6) : [];
+      at = -1;
+      results.hidden = !qs.length;
+      results.innerHTML = rows.length
+        ? rows.map((l, i) => `<li role="option" id="df-${i}" data-i="${i}"><b>${esc(l.name)}</b><small>${esc([l.chapter, l.section].filter(Boolean).join(' · '))}</small></li>`).join('')
+        : '<li class="none">No map matches.</li>';
+    };
+    const mark = () => results.querySelectorAll('[role="option"]').forEach((li, i) => li.setAttribute('aria-selected', String(i === at)));
+    find.addEventListener('input', draw);
+    find.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (rows.length) (at = (at + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length), mark();
+      } else if (e.key === 'Enter') {
+        const pick = rows[at >= 0 ? at : 0];
+        if (pick) go(pick.id);
+      } else if (e.key === 'Escape') {
+        find.value = '';
+        draw();
+        e.stopPropagation();
+      }
+    });
+    results.addEventListener('click', (e) => {
+      const li = (e.target as Element).closest<HTMLElement>('[data-i]');
+      if (li) go(rows[Number(li.dataset.i)].id);
+    });
+    find.addEventListener('blur', () => setTimeout(() => (results.hidden = true), 150));
+    find.addEventListener('focus', () => find.value && draw());
+  }
 }

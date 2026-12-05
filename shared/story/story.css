@@ -338,7 +338,13 @@ body.charts-off .chart-toggle { position: static; }
 .chart-figure { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 4px; outline: none; }
 .chart-figure b { font-size: 48px; font-weight: 700; line-height: 1; }
 .chart-figure span { font-size: 15px; color: #d6e1e7; }
+.chart-hint { margin: 0 0 6px; font-size: 12px; line-height: 1.4; color: var(--ink-dim); }
 .chart-foot { min-height: 1.4em; margin: 0; font-size: 12px; line-height: 1.4; color: var(--ink-dim); }
+.chart-undo { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 8px; }
+.chart-undo .chip { padding: 3px 10px; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px; background: none; color: var(--ink-dim); font: inherit; font-size: 12px; cursor: pointer; }
+.chart-undo .chip:hover { color: var(--ink); border-color: var(--ink-dim); }
+.chart-undo .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chart-undo small { font-size: 11px; color: var(--ink-dim); }
 .chart-wait { margin: auto; font-size: 14px; color: var(--ink-dim); }
 /* The button on a chart that shows and hides every chart. */
 .chart-toggle {
@@ -714,10 +720,10 @@ body.in-story .side { transform: none; }
    Side by side at the foot of the cards' column, each half its width; the
    cards stop short of them. */
 /* Shorter on a short screen, leaving the card its room. */
-:root { --dock-h: clamp(140px, 26vh, 218px); }
+:root { --dock-h: 222px; }
 .dock {
   position: fixed; z-index: 29; left: calc(var(--rail-x) + var(--rail-w) + 16px); bottom: var(--card-foot); width: 460px; height: var(--dock-h);
-  display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+  display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; align-content: end; gap: 14px;
   opacity: 0; visibility: hidden; transform: translateY(24px); transition: opacity 0.4s, visibility 0.4s, transform 0.4s ease-out;
 }
 body.in-story .dock { opacity: 1; visibility: visible; transform: none; }
@@ -726,7 +732,7 @@ body.overlay-open .dock { opacity: 0; visibility: hidden; }
 @media (max-width: 760px) { body.story-hidden .dock { opacity: 0; visibility: hidden; } }
 .dock > * { min-width: 0; min-height: 0; box-sizing: border-box; }
 .minimap {
-  position: relative; overflow: hidden; border-radius: 12px;
+  position: relative; overflow: hidden; aspect-ratio: 4 / 3; border-radius: 12px;
   border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); background: var(--panel);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); transition: border-color 0.4s;
 }
@@ -745,10 +751,25 @@ body div.animal { z-index: 80; }
    card beside the overview (the key itself is on the card's Legend tab). */
 .dock > .map-key { display: none !important; }
 .probe {
-  height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 14px 16px; border-radius: 12px; color: var(--ink);
+  aspect-ratio: 4 / 3; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 14px 16px; border-radius: 12px; color: var(--ink);
   border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); transition: border-color 0.4s; font-size: 13px; line-height: 1.35;
 }
+.dock-find { grid-column: 1 / -1; position: relative; display: flex; align-items: center; gap: 8px; height: 41px; }
+.dock-find input { flex: 1; min-width: 0; height: 100%; box-sizing: border-box; padding: 0 16px; border-radius: 999px; border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); color: var(--ink); font: inherit; font-size: 13px; }
+.dock-find input::placeholder { color: var(--ink-dim); }
+.dock-find input:focus { outline: none; }
+.dock-round { flex: none; display: grid; place-items: center; width: 41px; height: 100%; padding: 0; border-radius: 50%; border: 2px solid var(--accent); background: rgba(var(--glass), 0.5); color: #fff; cursor: pointer; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.dock-round:hover { background: rgba(var(--glass), 0.85); }
+.dock-round:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dock-round svg { width: 20px; height: 20px; }
+.dock-results { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 2; margin: 0; padding: 4px; list-style: none; border-radius: 14px; border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); background: var(--bg); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); }
+.dock-results[hidden] { display: none; }
+.dock-results li { display: grid; padding: 7px 12px; border-radius: 10px; cursor: pointer; font-size: 13px; }
+.dock-results li b { font-weight: 600; color: #fff; }
+.dock-results li small { font-size: 11.5px; color: var(--ink-dim); }
+.dock-results li:hover, .dock-results li[aria-selected='true'] { background: rgba(255, 255, 255, 0.1); }
+.dock-results li.none { cursor: default; color: var(--ink-dim); }
 .probe strong { display: block; margin-bottom: 8px; font-size: 11.5px; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: var(--c, var(--ink)); }
 .probe-hint { margin: 0; color: var(--ink-dim); }
 .probe ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 9px; }
@@ -1254,7 +1275,7 @@ body.overlay-open .map .maplibregl-ctrl-bottom-right { visibility: hidden; }
   .dock { left: 30px; right: auto; bottom: auto; top: calc(var(--nav-h, 0px) + 10px); width: auto; height: auto; display: block; }
   .minimap { display: none; }
   .dock > .map-key:not([hidden]) { display: block !important; height: auto; }
-  .probe { display: none; }
+  .probe, .dock-find { display: none; }
   .dock > .map-key[hidden] { display: none; }
   .map-key { padding: 8px 14px; }
   .map-key ul, .map-key .ramp, .map-key .ends, .map-key .drag { display: none; }

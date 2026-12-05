@@ -565,6 +565,8 @@ const config = {
     <!-- A preset view's "Learn about this map": in the middle at the foot while
          its layers are on, opening how to read it in the sheet (landing.ts). -->
     <button class="learn-map" id="learn-btn" type="button" aria-controls="sheet" hidden>Learn about this map</button>
+    <!-- Arrived from a story's "Open View in Map": the way back, where Learn about this map would be. -->
+    <a class="learn-map" id="back-btn" hidden>Back to story</a>
 
     <!-- Credits and the keyboard shortcuts: in the middle, the map dimmed. -->
     <dialog class="info" id="info" aria-labelledby="info-title">
@@ -921,7 +923,7 @@ const config = {
     12%, 88% { opacity: 1; }
     100% { opacity: 0; }
   }
-  .explore :global(.ex-mode) {
+  .explore :global(.ex-mode), .explore :global(.ex-all) {
     flex: 0 0 var(--round);
     width: auto;
     height: var(--round);
@@ -935,7 +937,7 @@ const config = {
     background: rgba(var(--glass), 0.92);
     transition: flex-grow var(--ease), gap var(--ease), border-color 0.18s;
   }
-  .explore :global(.ex-mode svg) { width: 22px; height: 22px; flex: none; }
+  .explore :global(.ex-mode svg), .explore :global(.ex-all svg) { width: 22px; height: 22px; flex: none; }
   .explore :global(.ex-label) {
     max-width: 0;
     opacity: 0;
@@ -1010,6 +1012,7 @@ const config = {
     animation: learn-pulse 2.6s ease-in-out infinite;
   }
   .learn-map[hidden] { display: none; }
+  a.learn-map { text-decoration: none; }
   /* A legend entry named in a view's words, <Freshwater>: its box, then its name (as shared/story/story.css draws it in a story). */
   :global(.lg-tag:not([data-ok])::before) { content: "<"; }
   :global(.lg-tag:not([data-ok])::after) { content: ">"; }
@@ -1344,6 +1347,9 @@ const config = {
   :global(.web-node.near text) { fill: var(--ink); }
   :global(.web-node.on circle) { r: 5.5; }
   :global(.web-node:focus-visible text) { fill: var(--accent); }
+
+  /* The list of every map, to tick and add together. */
+  .explore :global(.ex-all:hover) { border-color: var(--ink-dim); }
 
   /* Opened from the Search button: the search alone. */
   .explore.search-only :global(.ex-mode) { display: none; }
@@ -2285,6 +2291,7 @@ const config = {
     .legend-body :global(.lg-close svg) { width: 12px; height: 12px; }
   }
   .legend-body :global(.lg-off:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .legend-body :global(.lg-hint) { margin: 0 0 0.35rem; font-size: 0.68rem; color: var(--ink-dim); }
   /* A layer that is only in the lens. */
   .legend-body :global(.lg-fewer) {
     margin-top: 0.45rem;

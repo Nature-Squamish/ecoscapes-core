@@ -13,6 +13,8 @@
  *  nothing matches at all it offers the nearest by spelling, rather than
  *  nothing. */
 
+import { openLayerPicker } from '../../shared/lib/layer-picker';
+
 export type ExploreLayer = {
   id: string;
   name: string;
@@ -221,6 +223,9 @@ export function explore(opts: {
     `<button class="step ex-mode" type="button" data-mode="web" aria-label="The Web">` +
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5C11 9 7 13 4.6 16.3M19.4 16.3C16 14 10 13 4.6 16.3M12 3.5c1 5.5 4.5 9.5 7.4 12.8M3.6 11c5 .5 11.5.5 16.8 0" stroke-width="1.1" /></svg>` +
     `<span class="ex-label" aria-hidden="true">The Web</span></button>` +
+    // Every map in the collection, to tick and add in one go.
+    `<button class="step ex-all" type="button" aria-haspopup="dialog" aria-label="Choose from all the maps" title="Choose from all the maps">` +
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4" /><path d="m3 7 2 2 4-4" /><path d="M13 6h8" /><path d="M13 12h8" /><path d="M13 18h8" /></svg></button>` +
     `</div>` +
     `<ul class="ex-results" id="ex-results" role="listbox" aria-label="Maps" hidden></ul>` +
     // What has been put on so far, to keep adding to, and Go to see it.
@@ -287,6 +292,28 @@ export function explore(opts: {
     }),
   );
   root.querySelector('.ex-go')!.addEventListener('click', () => close());
+
+  // ---- Every map, to tick: added together -----------------------------------------
+  // A dialog over the card (shared/lib/layer-picker.ts) listing each map under its chapter and
+  // section. Those already on are ticked and fixed; "Add to map" puts the rest on and goes in.
+  let picker: ReturnType<typeof openLayerPicker> | null = null;
+  root.querySelector('.ex-all')!.addEventListener('click', () => {
+    if (picker?.isOpen()) return;
+    picker = openLayerPicker({
+      layers: opts.layers.map((l) => {
+        const [chapter, ...rest] = (opts.whereOf(l) || 'Other').split(' · ');
+        return { id: l.id, name: l.name, chapter, section: rest.join(' · '), extra: `${opts.names[l.id] ?? ''} ${(opts.searchWords[l.id] ?? []).join(' ')}` };
+      }),
+      on: new Set(opts.current()),
+      colourOf: opts.colourOf,
+      host: root,
+      returnFocus: root.querySelector<HTMLElement>('.ex-all'),
+      onAdd: (ids) => {
+        for (const id of ids) opts.onPick(id);
+        close();
+      },
+    });
+  });
   root.querySelector('.ex-skip')!.addEventListener('click', () => close());
 
   // ---- The question's first word, turning -----------------------------------
@@ -526,6 +553,7 @@ export function explore(opts: {
     clearTimeout(hiding);
     root.classList.remove('leaving');
     root.hidden = false;
+    picker?.close();
     root.classList.toggle('search-only', !modes);
     widen();
     input.value = '';

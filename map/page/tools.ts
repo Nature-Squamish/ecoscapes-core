@@ -18,7 +18,7 @@ import { map } from './address';
 import { setFollowing } from './follow';
 import { search } from './landing';
 import { setLayer } from './lens';
-import { state } from './layers';
+import { layersAsked, state } from './layers';
 import { lookChanged, openTag, setLookChanged, setTag, setTagShown, tag, tagShown, updateHere } from './under-you';
 import { showSave } from './save';
 
@@ -197,7 +197,10 @@ document.querySelector('#explore .ex-tour')?.addEventListener('click', () => sta
 // A first visit's tour: once the person is on the map itself -- the
 // landing's search put away, and the browser's question about their
 // location answered (or eight seconds gone by).
-if (helpFits() && !resumeHelp('map', tourSetup, tourDone) && !helpSeen('map') && !new URLSearchParams(location.search).has('render')) {
+// Not for someone sent here with a map already chosen (a link's layers, or a story's Open View in Map):
+// the tour's demo layers would go on top of theirs.
+const sentHere = layersAsked.size > 0 || new URLSearchParams(location.search).has('back');
+if (helpFits() && !resumeHelp('map', tourSetup, tourDone) && !helpSeen('map') && !sentHere && !new URLSearchParams(location.search).has('render')) {
   let since = 0;
   const wait = setInterval(async () => {
     if (document.getElementById('land-dim')?.dataset.level || document.querySelector('.help-tour')) return void (since = 0);

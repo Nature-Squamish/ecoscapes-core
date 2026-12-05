@@ -176,7 +176,7 @@ export function renderLegend() {
         l.kind === 'imagery'
           ? ''
           : l.kind === 'categories'
-          ? `<div class="lg-cats">${shortList(l.id, key)
+          ? (l.stream?.together ? '' : '<p class="lg-hint">✨ Click any category to filter the map.</p>') + `<div class="lg-cats">${shortList(l.id, key)
               .map((k) => {
                 // A streamed layer that says its parts show together (together: true; Native Land's territories overlap, and one alone would read as the whole): plain rows, nothing to pick.
                 if (l.stream?.together) return `<div class="lg-one"><i style="background:${esc(k.colour)}"></i>${esc(k.label)}</div>`;
@@ -185,7 +185,7 @@ export function renderLegend() {
                 const dim = picked && !picked.has(k.label);
                 return `<button class="lg-one lg-pick${dim ? ' lg-dim' : ''}" type="button" data-only="${esc(l.id)}" data-label="${esc(k.label)}" aria-pressed="${!!picked && !dim}" title="${picked ? (dim ? 'Show this too' : 'Hide this') : 'Show only this'}"><i style="background:${esc(k.colour)}"></i>${esc(k.label)}</button>`;
               })
-              .join('')}</div>` + moreButton(l.id, key.length) + (only.has(l.id) ? `<button class="lg-fewer" type="button" data-only-all="${esc(l.id)}">Show every category</button>` : '')
+              .join('')}</div>` + moreButton(l.id, key.length) + (only.has(l.id) ? `<button class="lg-fewer" type="button" data-only-all="${esc(l.id)}">Show all categories</button>` : '')
           : key.length > 1
             ? `<div class="lg-ramp">${key.map((k) => `<i style="background:${esc(k.colour)}" title="${esc(k.label)}"></i>`).join('')}</div>` +
               `<div class="lg-ends"><span>${esc(key[0].label)}</span><span>${esc(key.at(-1)!.label)}</span></div>`
@@ -338,7 +338,7 @@ const openInfo = (key: string, html: string) => {
 info.addEventListener('close', () => (infoFor = null));
 
 // ---- A layer's (i): the documentation's words, a tab each ------------------
-// Context, Methods and Metadata (with its License and References) of the layer, and its section's
+// Context, Methods (with its References) and Metadata (with its License) of the layer, and its section's
 // own Context, Relevance and Connections: read from /map-docs.json the first
 // time one is opened, made at build from the portal's documentation.
 type DocPart = { name: string; context: string[]; relevance: string[]; connections: { label: string; items: string[] }[] };
@@ -357,12 +357,13 @@ function hostingOf(id: string) {
 function docsHtml(name: string, d: LayerDoc, hosting: string) {
   const tabs: [string, string, string][] = [];
   if (d.context.length) tabs.push(['Context', 'Context', paras(d.context)]);
-  if (d.methods.length) tabs.push(['Methods', 'Methods', paras(d.methods)]);
-  // Metadata: the table(s), then the licence and the references under their own headings.
-  if (d.tables.length || d.license?.length || d.refs.length) tabs.push(['Metadata', 'Metadata',
+  // Methods: the words, then the references under their own heading.
+  if (d.methods.length || d.refs.length) tabs.push(['Methods', 'Methods',
+    paras(d.methods) + (d.refs.length ? `<h3>References</h3>${d.refs.map((r) => `<p class="doc-ref">${r}</p>`).join('')}` : '')]);
+  // Metadata: the table(s), then the licence under its own heading.
+  if (d.tables.length || d.license?.length) tabs.push(['Metadata', 'Metadata',
     d.tables.map((t, ti) => `<table class="doc-table"><thead><tr><th>Type</th><th>Description</th></tr></thead><tbody>${t.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('')}${ti === d.tables.length - 1 && hosting ? `<tr><th scope="row">Hosting</th><td>${esc(hosting)}</td></tr>` : ''}</tbody></table>`).join('') +
-    (d.license?.length ? `<h3>License</h3><table class="doc-table"><tbody>${d.license.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('')}</tbody></table>` : '') +
-    (d.refs.length ? `<h3>References</h3>${d.refs.map((r) => `<p class="doc-ref">${r}</p>`).join('')}` : '')]);
+    (d.license?.length ? `<h3>License</h3><table class="doc-table"><tbody>${d.license.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('')}</tbody></table>` : '')]);
   const p = d.parent;
   if (p) {
     tabs.push([p.name, p.name,
