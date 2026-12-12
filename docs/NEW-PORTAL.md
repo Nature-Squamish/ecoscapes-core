@@ -433,6 +433,7 @@ A heading's id is its folder's number and name with hyphens.
 | File | What it adds | How to make it |
 | --- | --- | --- |
 | `places.json` | Towns and landmarks for the search (and the Director's Write with AI prompt) | `{"towns": [["Name", lon, lat]], "landmarks": []}` |
+| `map-names.json` | Peaks and their heights, valleys, passes and glaciers the Map view can write on the map (without it, only towns, rivers and lakes) | `python3 shared/tools/extract-names.py`, after the base map. A valley the sources don't name goes in places.json: `"valleys": [["Name", lon, lat]]` |
 | `outlines.json` | Areas drawn as their edges (parks, watersheds) | Copy an entry from Nature Squamish's, then `python3 shared/tools/build-outlines.py`, then `npm run layer -- upload outlines/<file>.pmtiles` |
 | `ontology/` + `connections.json` | Layer roles (Life, Pressure, Protection) and the web of connections | The workbook into `ontology/`, name it in `portal.md` (`ontology:`), then `npm run ontology` ([LAYER-SPEC.md](LAYER-SPEC.md#an-ontology-optional)) |
 | `layer-descriptions.md` | The longer text behind each layer's (i), and EcoPLAN | Copy Nature Squamish's layout |

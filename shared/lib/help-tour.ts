@@ -120,9 +120,18 @@ async function run(kind: Kind, setup: () => Promise<void>, back: string | null, 
     const pad = 8;
     Object.assign(light.style, { left: `${r.left - pad}px`, top: `${r.top - pad}px`, width: `${r.right - r.left + pad * 2}px`, height: `${r.bottom - r.top + pad * 2}px` });
   };
+  /** The button of the panel this tour has open, if it has one. */
+  let shown: HTMLElement | null = null;
+  const panel = (sel?: string) => {
+    const btn = sel ? document.querySelector<HTMLElement>(sel) : null;
+    if (shown && shown !== btn && shown.getAttribute('aria-expanded') === 'true') shown.click();
+    shown = btn;
+    if (btn && btn.getAttribute('aria-expanded') !== 'true') btn.click();
+  };
   const show = (k: number) => {
     at = Math.max(0, Math.min(stops.length - 1, k));
     const s = stops[at];
+    panel(s.shows);
     box.querySelector('.help-n')!.textContent = `${at + 1} of ${stops.length}`;
     box.querySelector('h3')!.textContent = s.title;
     box.querySelector('.help-words')!.innerHTML = s.words;
@@ -131,6 +140,7 @@ async function run(kind: Kind, setup: () => Promise<void>, back: string | null, 
     place();
   };
   const end = () => {
+    panel();
     el.classList.add('going');
     setTimeout(() => el.remove(), 200);
     removeEventListener('resize', place);

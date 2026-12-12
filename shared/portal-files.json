@@ -45,6 +45,11 @@
         "landmarks": []
       }
     },
+    "map-names.json": {
+      "need": "optional",
+      "what": "Peaks and their heights, glaciers, valleys and passes the map's Map view can name, written by `shared/tools/extract-names.py`",
+      "default": {"names": []}
+    },
     "report-areas.geojson": {
       "need": "ecoprofile",
       "what": "More areas a report can be made for, beyond the study area",

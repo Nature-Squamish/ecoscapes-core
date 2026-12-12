@@ -180,6 +180,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/lib/layer-picker.ts` | A dialog listing every map by chapter and section, with a search box and tick boxes, to add many at once. |
 | `shared/lib/layers.ts` | Reads the layer list (layers.index.json) and gives each page the layers it needs. |
 | `shared/lib/leave.ts` | The 'Are you sure you want to leave the map?' question. |
+| `shared/lib/map-names.ts` | The names on the map's ground (peaks and their heights, valleys, rivers, lakes, glaciers, villages), each kind switched on or off in the Map view. |
 | `shared/lib/map-sheet.ts` | Saving a map as a picture: the view as it is, or a finished map with its keys. |
 | `shared/lib/map-tools-markup.ts` | The markup of the map's basic buttons (map-tools.ts), for a page's server side as well as its script. |
 | `shared/lib/map-tools.ts` | The map's basic buttons, the same on every map page: zoom, move, 3D, light map, save. |
@@ -236,6 +237,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/tools/dev-tiles.mjs` | `npm run dev` reads the map files from the portal's bucket, so a fresh clone of the core shows the whole map with nothing to download first. |
 | `shared/tools/docs.py` | The documentation's own checks (npm run check:docs): links, commands, the list of files, and nothing personal committed. |
 | `shared/tools/extract-basemap.py` | Cuts our study area out of the huge Protomaps world map to make the basemap file. |
+| `shared/tools/extract-names.py` | Writes the portal's map-names.json: the peaks, glaciers, valleys and passes the map can name. |
 | `shared/tools/extract-terrain.py` | Cuts our study area's heights out of the world elevation data. |
 | `shared/tools/layer.py` | The layer tool. |
 | `shared/tools/layer_sync.py` | `npm run layer -- sync`. |
@@ -281,6 +283,7 @@ In a portal's own repo, `<portal>/`. From `shared/portal-files.json`.
 | `MAP_THEMES.md` | map | Preset map views, shown as cards on the map's search page: each a title, a line about it, its layers (opacity, colours), where to go, and how to read it |
 | `outlines.json` | map | Areas drawn as their edges, and the vector files they're cut from |
 | `places.json` | map | Towns and landmarks, for the map's search and for naming places |
+| `map-names.json` | optional | Peaks and their heights, glaciers, valleys and passes the map's Map view can name, written by `shared/tools/extract-names.py` |
 | `report-areas.geojson` | ecoprofile | More areas a report can be made for, beyond the study area |
 | `brand/ecoscapes-logo.svg` | map | The logo on the map |
 | `connections.json` | connections | Where the map's web of connections starts, the links between layers, and short names for them. Each layer's role (Fellow Life, Pressured By, Protected By) is worked out from the ontology, or its own `role` in layers.json (shared/layer-roles.mjs) |

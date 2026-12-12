@@ -428,7 +428,7 @@ document.getElementById('credits-btn')!.addEventListener('click', () => {
 // The keys: everything the page answers to. ? opens it as well.
 const KEYS: [string, string][] = [
   ['/', 'Search the maps'],
-  ['T', 'Hide or show the dots, pins and town names on the map'],
+  ['T', 'Hide or show the dots, pins and names on the map'],
   ['U', 'Pick which buttons and panels show, for a clean view'],
   ['Shift + U', 'Hide or show all the buttons and panels at once'],
   ['P', 'Sweep the top map from clear to solid and back. Each press goes faster (0.5x, 1x, 2x, 5x), then off'],

@@ -119,7 +119,7 @@ const setAdvanced = (on: boolean, keep = true) => {
   // Out, the button puts them away again: back to the basic tools.
   advLabel.textContent = on ? 'Basic' : 'Advanced';
   advBtn.setAttribute('aria-label', on ? 'Basic tools: put the advanced ones away' : 'Advanced tools');
-  advBtn.title = on ? 'Back to the basic tools' : 'Advanced tools: satellite, inspect, measure, locate, area report, clear';
+  advBtn.title = on ? 'Back to the basic tools' : 'Advanced tools: inspect, measure, locate, area report, clear';
   // Kept for next time, unless it's the tour's.
   if (keep)
     try {

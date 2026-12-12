@@ -24,6 +24,10 @@ declare module '@portal/outlines.json' {
   export default outlines;
 }
 /** Given its own type by the page that reads it, as are the next two. */
+declare module '@portal/map-names.json' {
+  const value: { names: unknown[] };
+  export default value;
+}
 declare module '@portal/connections.json' {
   const connections: object;
   export default connections;

@@ -3,9 +3,10 @@
  *  each a title, a few words, and the parts of the screen it lights up (`at`,
  *  CSS selectors, every match's box joined; none: the words alone). A stop
  *  whose parts aren't showing is passed over: the tour sets the page up to
- *  show them first (portal.md's tour:). */
+ *  show them first (portal.md's tour:). `shows` is the button of a panel to
+ *  have open while the stop is up, and closed again after. */
 
-/** @typedef {{ title: string, words: string, at?: string[] }} HelpStop */
+/** @typedef {{ title: string, words: string, at?: string[], shows?: string }} HelpStop */
 
 /** @type {Record<'story' | 'map', HelpStop[]>} */
 export const HELP = {
@@ -26,8 +27,9 @@ export const HELP = {
     { at: ['#ways'], title: 'Finding a map', words: '<p>Use <b>Search</b> to find a map by name or topic, or open the <b>Web</b> to see how all the maps connect to one another. Clicking a map here opens it up.</p>' },
     { at: ['.legend'], title: 'The legend', words: '<p>This shows the maps you have switched on, answering what do the colours mean? Click a colour to show just that variable, or change how see-through a map is with the slider. The <b>ⓘ</b> beside a map opens its Context, Methods (with its references) and Metadata (with its license).</p>' },
     { at: ['.here-tag'], title: 'What\'s here', words: '<p>Click anywhere on the map at any time and this tells you what\'s there, from each map you have on. Click the tooltip to read more.</p>' },
-    { at: ['#adv-btn', '#side-advanced'], title: 'More tools', words: '<p><b>Advanced</b> adds handy extras: satellite imagery, inspect, measure, your location, EcoProfile Reports, and clear layers. <b>Basic</b> tucks them away again.</p>' },
-    { at: ['.tilt-wrap', '#light-btn', '#save-wrap', '.map-side .tool-pad', '.map-side .tool-zoom'], title: 'Map tools', words: '<p>Switch between a 3D and top-down view, change the basemap to light mode, save a picture, or move and zoom the map. You can also drag and scroll the map itself.</p>' },
+    { at: ['#adv-btn', '#side-advanced'], title: 'More tools', words: '<p><b>Advanced</b> adds handy extras: inspect, measure, your location, EcoProfile Reports, and clear layers. <b>Basic</b> tucks them away again.</p>' },
+    { at: ['#view-wrap', '#view-menu'], shows: '#view-btn', title: 'Map view', words: '<p><b>Map view</b> changes how the map looks. Choose a dark, light or satellite base map, and tick the names you want written on it, such as towns, rivers and lakes. Press <kbd>T</kbd> to hide the names, and again to bring them back.</p>' },
+    { at: ['.tilt-wrap', '#save-wrap', '.map-side .tool-pad', '.map-side .tool-zoom'], title: 'Map tools', words: '<p>Switch between a 3D and top-down view, save a picture, or move and zoom the map. You can also drag and scroll the map itself.</p>' },
     { at: ['.animal-btn'], title: 'Animal use profile', words: '<p>Each part of EcoScapes invites users to interact with the landscapes like one of our iconic species. The Map Portal embidies the bear.</p>' },
     { at: ['.foot-left'], title: 'Help and credits', words: '<p>Find this tour again, the keyboard shortcuts, and who made each map.</p>' },
     { at: ['#tour-btn'], title: 'You\'re ready to go!', words: '<p>That\'s the Map! Press the <b>?</b> button any time to see this tour again.</p>' },

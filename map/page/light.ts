@@ -8,6 +8,7 @@
 import { firstRoad, state, styled } from './layers';
 import * as maplibregl from 'maplibre-gl';
 import { type Basemap, setStudyBase } from '../../shared/lib/study-style';
+import { type NameKind, keepNames, keptNames, showNames } from '../../shared/lib/map-names';
 import { tilting, reliefColours } from '../../shared/lib/terrain';
 import { uiMenu } from '../../shared/lib/ui-menu';
 import { esc, abs } from '../../shared/lib/save';
@@ -74,6 +75,19 @@ const usualPaint = () => ({
   'hillshade-highlight-color': rgba(hexA(SUN.usualLight)),
   'hillshade-accent-color': rgba([...hexA(SUN.usualShadow).slice(0, 3), SUN.usualShadow[1] / 2]),
 }) as const;
+/** The shading over the satellite picture, which is flat on its own: stronger
+ *  than over a layer, with light on the faces turned to it as well. */
+const satellitePaint = () => ({
+  'hillshade-method': 'combined',
+  'hillshade-exaggeration': 0.68,
+  'hillshade-illumination-direction': 315,
+  'hillshade-illumination-altitude': 40,
+  'hillshade-shadow-color': 'rgba(2, 5, 10, 0.95)',
+  'hillshade-highlight-color': 'rgba(255, 244, 222, 0.22)',
+  'hillshade-accent-color': 'rgba(0, 0, 0, 0.35)',
+});
+/** The shading over whatever is on the ground, with the sun away. */
+const overPaint = () => (satellite ? satellitePaint() : { ...usualPaint(), 'hillshade-illumination-altitude': 45 });
 /** The relief's own paint, as terrain.ts set it, for when the sun goes. */
 let reliefPaint: Record<string, unknown> | undefined;
 /** A paint property's name, as MapLibre lists them. */
@@ -90,12 +104,13 @@ export function addLight() {
   map.addLayer({ id: 'glow', type: 'color-relief', source: 'relief', layout: { visibility: 'none' }, paint: { 'color-relief-color': ['interpolate', ['linear'], ['elevation'], 0, 'rgba(0, 0, 0, 0)', 1, 'rgba(0, 0, 0, 0)'] } }, 'light');
   syncLight();
 }
-/** Over the layers only while there are layers to light -- or while the
+/** Over the layers and the satellite picture only while there are any to
+ *  light -- or while the
  *  sun is out, lighting its glow on the peaks as well. */
 export function syncLight() {
   if (!map.getLayer('light')) return;
   const sun = !document.getElementById('sun-bar')!.hidden;
-  const any = sun || config.layers.some((l) => state.get(l.id)?.on);
+  const any = sun || satellite || config.layers.some((l) => state.get(l.id)?.on);
   map.setLayoutProperty('light', 'visibility', any ? 'visible' : 'none');
   map.setLayoutProperty('glow', 'visibility', sun ? 'visible' : 'none');
   lightChanged?.();
@@ -239,7 +254,7 @@ function openSun(open: boolean) {
   // Back to the usual light.
   const usual = { 'hillshade-illumination-anchor': 'viewport', 'hillshade-illumination-altitude': 45 };
   if (map.getLayer('relief') && reliefPaint) setPaint('relief', { ...reliefPaint, ...usual });
-  if (map.getLayer('light')) setPaint('light', { ...usualPaint(), ...usual });
+  if (map.getLayer('light')) setPaint('light', { ...usual, ...overPaint() });
   lightChanged?.();
 }
 // Played: the day goes by, round through midnight on the same date, at
@@ -284,12 +299,12 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Escape' && !sunBar.hidden) openSun(false);
 });
 // T: everything pinned to the map put away, and back -- the dots, the pins
-// and the town names. (U, the menu of what shows, is below.)
+// and the names. (U, the menu of what shows, is below.)
 document.addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement;
   if (e.metaKey || e.ctrlKey || e.altKey || t.closest('input:not([type="range"]), textarea, select, [contenteditable]')) return;
   if ((e.key === 't' || e.key === 'T') && !e.repeat) {
-    townsOn = !el.closest('.map-page')!.classList.toggle('markers-off');
+    namesOn = !el.closest('.map-page')!.classList.toggle('markers-off');
     showTowns();
   }
 });
@@ -314,10 +329,10 @@ document.addEventListener('keydown', (e) => {
       { key: 'panels', label: 'Other panels (sheets, network, web…)', sel: `.map-page > :not(${named})` },
       // T's switch: the tick and the key stay in step.
       {
-        key: 'markers', label: 'Pins, dots and town names',
+        key: 'markers', label: 'Pins, dots and names',
         get: () => !document.querySelector('.map-page')!.classList.contains('markers-off'),
         set: (on) => {
-          townsOn = on;
+          namesOn = !!on;
           document.querySelector('.map-page')!.classList.toggle('markers-off', !on);
           showTowns();
         },
@@ -432,7 +447,7 @@ if (new URLSearchParams(location.search).has('sun-light')) {
     } catch {}
     show();
     if (!sunBar.hidden) lightBySun();
-    else if (map.getLayer('light')) setPaint('light', usualPaint());
+    else if (map.getLayer('light')) setPaint('light', overPaint());
   };
   panel.addEventListener('input', (e) => {
     const i = e.target as HTMLInputElement;
@@ -513,18 +528,22 @@ const SATELLITE = [
     paint: { 'raster-contrast': 0.08, 'raster-saturation': 0.1, 'raster-brightness-min': 0.03 },
   },
 ] as const;
-const satBtn = document.getElementById('sat-btn')!;
 let satellite = false;
-/** The town names: put away with T, and while the satellite is on (the
- *  picture speaks for itself). */
-let townsOn = true;
+/** Which names are on (the Map view's ticks, remembered), and whether any are
+ *  shown at all (T, which puts them all away and back). */
+const names = keptNames();
+let namesOn = true;
 const showTowns = () => {
-  if (map.getLayer('towns')) map.setLayoutProperty('towns', 'visibility', townsOn && !satellite ? 'visible' : 'none');
+  if (!styled) return;
+  const on = namesOn ? names : (Object.fromEntries(Object.keys(names).map((k) => [k, false])) as typeof names);
+  showNames(map, on, base === 'ecoscapes-light');
 };
 const putSatellite = () => {
-  satBtn.setAttribute('aria-pressed', String(satellite));
   if (!styled) return;
   showTowns();
+  // The shading that gives the picture its shape (the sun's own, if it is out).
+  if (map.getLayer('light') && sunBar.hidden) setPaint('light', overPaint());
+  syncLight();
   for (const l of SATELLITE) {
     if (!satellite) {
       if (map.getLayer(l.id)) map.removeLayer(l.id);
@@ -548,10 +567,6 @@ const putSatellite = () => {
     );
   }
 };
-satBtn.addEventListener('click', () => {
-  satellite = !satellite;
-  putSatellite();
-});
 // Pressed while the map was still loading: put on once it has.
 map.on('load', putSatellite);
 
@@ -559,7 +574,6 @@ map.on('load', putSatellite);
 // The ground dark or light, as on Home: the map and the compare's maps
 // together, the layers over it as they are. The new ground faded in over
 // a picture of the old.
-const lightBtn = document.getElementById('light-btn')!;
 export let base: Basemap = 'ecoscapes-dark';
 const dress = (m: maplibregl.Map) => setStudyBase(m, { basemap: abs(config.basemap), glyphs: abs(config.glyphs), limit: config.limit }, base);
 function fadeTo(m: maplibregl.Map) {
@@ -587,22 +601,71 @@ function fadeTo(m: maplibregl.Map) {
 }
 function putBase() {
   const light = base === 'ecoscapes-light';
-  lightBtn.setAttribute('aria-pressed', String(light));
   if (!styled) return;
   // The relief's own shading, for when the sun goes, to match; the sun's,
   // if it is out, put back over the ground's.
   if (reliefPaint) reliefPaint = { ...reliefPaint, ...reliefColours(light) };
   map.once('style.load', () => {
     if (!sunBar.hidden) lightBySun();
+    // The names in the new ground's colours.
+    showTowns();
     lightChanged?.();
   });
   fadeTo(map);
   for (const p of panes) if (p.map && p.styled) dress(p.map);
 }
-lightBtn.addEventListener('click', () => {
-  base = base === 'ecoscapes-light' ? 'ecoscapes-dark' : 'ecoscapes-light';
-  putBase();
+
+// ---- Map view ---------------------------------------------------------------
+// Plain version: The panel that opens beside its button: the ground (dark,
+// light or satellite) and which names are written on it.
+const viewBtn = document.getElementById('view-btn')!;
+const viewMenu = document.getElementById('view-menu')!;
+const grounds = [...viewMenu.querySelectorAll<HTMLButtonElement>('[data-ground]')];
+const ticks = [...viewMenu.querySelectorAll<HTMLInputElement>('input[data-names]')];
+const groundNow = () => (satellite ? 'satellite' : base === 'ecoscapes-light' ? 'light' : 'dark');
+const markView = () => {
+  for (const b of grounds) b.setAttribute('aria-pressed', String(b.dataset.ground === groundNow()));
+  for (const t of ticks) t.checked = namesOn && names[t.dataset.names as NameKind];
+};
+const showView = (open: boolean) => {
+  viewMenu.hidden = !open;
+  viewBtn.setAttribute('aria-expanded', String(open));
+  if (open) markView();
+};
+viewBtn.addEventListener('click', () => showView(!!viewMenu.hidden));
+document.addEventListener('click', (e) => {
+  // The tour's own buttons don't count: it opens the panel to show it.
+  if (!viewMenu.hidden && !(e.target as Element).closest?.('#view-wrap, .help-tour')) showView(false);
 });
+document.addEventListener('keydown', (e) => e.key === 'Escape' && !viewMenu.hidden && showView(false));
+for (const b of grounds)
+  b.addEventListener('click', () => {
+    const want = b.dataset.ground!;
+    if (want === groundNow()) return;
+    satellite = want === 'satellite';
+    putSatellite();
+    // The satellite keeps whichever of the two grounds is under it.
+    const next: Basemap = want === 'light' ? 'ecoscapes-light' : want === 'dark' ? 'ecoscapes-dark' : base;
+    if (next !== base) {
+      base = next;
+      putBase();
+    }
+    markView();
+  });
+for (const t of ticks)
+  t.addEventListener('change', () => {
+    // Ticked while T had them all away: back, with just what is ticked now.
+    if (!namesOn) {
+      namesOn = true;
+      el.closest('.map-page')!.classList.remove('markers-off');
+    }
+    names[t.dataset.names as NameKind] = t.checked;
+    keepNames(names);
+    showTowns();
+    markView();
+  });
+markView();
+map.on('load', showTowns);
 map.on('load', () => base !== 'ecoscapes-dark' && putBase());
 // A shared view's turn and tilt, once the map is there to raise the ground.
 if (shared.view && (shared.view.bearing || shared.view.pitch)) {
