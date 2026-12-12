@@ -5,6 +5,7 @@
 // part comes up. The words and maps come from <portal>/home/home.md, the graph from
 // <portal>/ontology/ontology.json (portal/tools/extract-ontology.py).
 import { readFileSync } from 'node:fs';
+import { parse as parseYaml } from 'yaml';
 import { join, resolve } from 'node:path';
 import { getCollection, getEntry, type CollectionEntry } from 'astro:content';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -25,7 +26,7 @@ import { inline, paras as mdParas, partColour, slug as slugOf } from '../shared/
 import { mapStack } from '../shared/story/map-stack';
 import { sectionNav } from './lib/nav';
 import { AWAY, renderBeats, renderRail, storyModel, type Extras } from '../shared/story/render';
-import { paras as storyParas, parseStory, plainText } from '../shared/story/parse';
+import { DRAFT_MARK, paras as storyParas, parseStory, plainText, storyDraft } from '../shared/story/parse';
 import { listStories, type StoryFile } from '../shared/story/files';
 import { mapProblems, shownOf, storyConfig, viewOf } from '../shared/story/views';
 import '../shared/story/story.css';
@@ -116,10 +117,64 @@ for (const n of own ? [] : ont.nodes) {
 }
 // A story of its own: each card its own side path.
 if (own) steps.forEach((s, i) => s.kind !== 'stop' && (told[s.node] ??= { name: s.name, html: paras(s.text), ...view(i), anchor: s.id }));
+/** Marked `draft: yes`: stamped as not final. */
+const draft = !preview && storyDraft(own?.text ?? (HAS_HOME ? readFileSync(resolve(STORY_FILE), 'utf8') : ''));
 /** The story's shape: its parts, each card's place and colour (shared/story/render.ts). */
 const model = storyModel(steps);
 const { parts } = model;
 const sectionCount = steps.filter((s) => s.kind === 'section').length;
+/** A story on its own page opens on a welcome screen, ahead of its title
+ *  card: what this is, its parts, and where to start. Not in the director. */
+const welcome = !!given && !preview;
+/** A portal's own landing screen (<portal>/home/landing.md), ahead of the home
+ *  tour's welcome and over the portal's film, with the organisation's header in
+ *  place of a story's slim one. Without the file the welcome comes first. */
+type Way = { title: string; text?: string; link: string; icon?: string };
+type Landing = { title?: string; text?: string; cards?: Way[]; menus?: string[] };
+const landed: Landing | null = !preview && portalHas('home/landing.md')
+  ? parseYaml(portalText('home/landing.md').match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? '') ?? {}
+  : null;
+const landing = welcome && given!.slug === 'home' && (portalHas('home/film.mp4') || portalHas('home/backdrop.mp4')) ? landed : null;
+/** The stories behind the header's three menus (landing.md's menus:), which
+ *  wear that header too, so going between them is seamless. */
+const menuStories = (landed?.menus ?? []).map((slug) => {
+  const s = listStories().find((x) => x.slug === slug);
+  if (!s) throw new Error(`home/landing.md: menus: no story called ${slug} in ecotour/`);
+  return s;
+});
+/** The icons a landing card can name, from Lucide (ISC licence: README.md, Licence). */
+const WAY_ICONS: Record<string, string> = {
+  book: '<path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  map: '<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0zM15 5.764v15M9 3.236v15"/>',
+  library: '<path d="m16 6 4 14M12 6v14M8 8v12M4 4v16"/>',
+  compass: '<circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/>',
+};
+for (const c of landing?.cards ?? []) {
+  if (!c.title || !c.link) throw new Error('home/landing.md: every card needs a title: and a link:');
+  if (c.icon && !WAY_ICONS[c.icon]) throw new Error(`home/landing.md: no icon called ${c.icon}: one of ${Object.keys(WAY_ICONS).join(', ')}`);
+}
+const homeHero = !!landing;
+const siteNav = homeHero || (!!given && !preview && menuStories.some((s) => s.slug === given.slug));
+/** The welcome stands in for a title card (an opening that's no part), which
+ *  would only say it all again: the story starts at the card after. */
+const titled = welcome && steps[0].node === 'ROOT' && steps.length > 1;
+const start = steps[titled ? 1 : 0].id;
+/** The other stories, for the end of this one. */
+const others = welcome ? listStories().filter((s) => s.listed && s.slug !== given.slug) : [];
+/** And under the story's name, the words of its first card. */
+const opening = welcome ? steps[0].text.map(plainText).filter((t) => t.trim()) : [];
+/** Its overview there: each part with a line on what's in it, its chapters'
+ *  names, or with no chapters its own first sentence. */
+const overview = welcome
+  ? parts.map((a) => ({
+      id: a.id,
+      name: a.name,
+      colour: model.colourOf(a),
+      inside:
+        steps.filter((s) => s.kind === 'chapter' && s.act === steps.indexOf(a)).map((c) => c.name.split(':')[0]).join(' · ') ||
+        (plainText(a.text[0] ?? '').match(/^.*?[.?!](?=\s|$)/)?.[0] ?? ''),
+    }))
+  : [];
 
 /** The panoramas the story's cards fly into (pano:), from the posts: each
  *  one's photo, where it was taken, where north sits on it, and the way it
@@ -181,6 +236,7 @@ const config = {
   basemap: tile(data.basemap),
   terrain: tile('/tiles/terrain.pmtiles'),
   glyphs: asset('/tiles/fonts/{fontstack}/{range}.pbf'),
+  hasNames: portalHas('map-names.json'),
   explore: asset('/map/'),
   // The logo on a map saved as a picture (shared/lib/map-sheet.ts).
   logo: LOGO,
@@ -226,12 +282,24 @@ const config = {
 };
 const nav = sectionNav(
   navHtml,
-  parts.map((a) => ({
-    name: a.name,
-    href: `#${a.id}`,
-    topics: steps.filter((s) => s.kind === 'chapter' && s.act === steps.indexOf(a)).map((c) => ({ name: c.name, href: `#${c.id}` })),
-  })),
+  // Each menu a story, its chapters the items; without menus:, this story's parts.
+  menuStories.length
+    ? menuStories.map((s) => {
+        const page = s.slug === given?.slug ? '' : moduleHref('ecotour', `${s.slug}/`);
+        const chapters = parseStory(s.text, () => true).steps.filter((c) => c.kind === 'chapter');
+        return {
+          name: s.name,
+          href: page || `#${steps[0].id}`,
+          topics: chapters.map((c) => ({ name: c.name.split(':')[0], href: `${page}#${c.id}` })),
+        };
+      })
+    : parts.map((a) => ({
+        name: a.name,
+        href: `#${a.id}`,
+        topics: steps.filter((s) => s.kind === 'chapter' && s.act === steps.indexOf(a)).map((c) => ({ name: c.name, href: `#${c.id}` })),
+      })),
   asset('/map/'),
+  asset('/'),
 );
 /** A station's interchange tags, as on a carriage map: how many threats and
  *  ways to mitigate them the ontology connects to its concept. */
@@ -352,7 +420,7 @@ const backPoster = portalHas(`home/${backName}.jpg`) ? asset(`/media/home/${back
 const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The human footprint'], ['3.1.2', 'Wildlife corridors']].filter(([id]) => byId.has(id));
 ---
 <Shell
-  bodyClass={`${bodyClass.trim()}${preview ? ' story-preview' : ''}${own ? ' story-page' : ''}`}
+  bodyClass={`${bodyClass.trim()}${preview ? ' story-preview' : ''}${own ? ' story-page' : ''}${siteNav ? ' site-nav' : ''}${homeHero ? ' home-story' : ''}`}
   title={own ? `${own.name} · EcoScapes` : preview ? 'Story preview' : 'EcoScapes Home'}
   description={own ? (plainText(steps.find((x) => x.text.length)?.text[0] ?? '') || own.name) : 'Learn about how our wild places are changing, and what we must do to protect them for future generations.'}
   noindex={unlisted || !SEARCHABLE}
@@ -360,17 +428,34 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
   {/* The director's preview filmed for phones (Export to Mobile): a clock
       that can be stopped, in place before any module runs (shared/lib/held-clock.js). */}
   {preview && <script is:inline set:html={heldClock} />}
-  {own ? (
+  {/* Always there in the director's preview, which shows it as its own story says. */}
+  {(draft || preview) && <p class="draft-mark" id="draft-mark" hidden={!draft}>{DRAFT_MARK}</p>}
+  {own && !siteNav ? (
     <header class="story-top" id="story-top">
       {OWN_LOGO
         ? <a href={asset('/')} aria-label="Home"><img src={OWN_LOGO} alt="" width="150" height="34" /></a>
-        : <a href="https://ecoscapes.naturesquamish.ca/" aria-label="EcoScapes"><img src="https://ecoscapes.naturesquamish.ca/wp-content/uploads/2026/02/EcoScapes_White_Logo_with_tagline_v2-300x98.png" alt="EcoScapes" width="150" height="49" /></a>}
+        : <a href={asset('/')} aria-label="EcoScapes"><img src="https://ecoscapes.naturesquamish.ca/wp-content/uploads/2026/02/EcoScapes_White_Logo_with_tagline_v2-300x98.png" alt="EcoScapes" width="150" height="49" /></a>}
       <span class="story-name">{own.name}</span>
+      {/* The way back to the welcome, from anywhere in the story. */}
+      {welcome && (
+        <a class="story-welcome" href="#welcome">
+          {/* Lucide "house" (ISC licence: README.md, Licence) */}
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
+          Back to welcome page
+        </a>
+      )}
       {/* The way to EcoScapes' other parts, in the far corner. Not in the
           director's preview, which is a frame inside the Director. */}
       {!preview && <SiteMenu here="ecotour" align="end" class="story-menu" />}
     </header>
   ) : <div class="wp-nav" set:html={nav} />}
+  {siteNav && welcome && (
+    <a class="story-welcome on-nav" href="#welcome">
+        {/* Lucide "house" (ISC licence: README.md, Licence) */}
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
+        Back to welcome page
+      </a>
+  )}
 
   <!-- The animals' pages, opened from their pills. Here, above the phone's
        deck, as everything after it is put away on a phone. -->
@@ -495,6 +580,77 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
     </section>
   )}
 
+  {homeHero && (
+    <section class="hero home-hero" id="home-hero" aria-label="Welcome">
+      <div class="hero-text">
+        <h1>{landing!.title ?? 'Welcome to EcoScapes'}</h1>
+        {landing!.text && <h3>{landing!.text}</h3>}
+        {/* The ways in: plain cards, easy to copy to another site. */}
+        {!!landing!.cards?.length && (
+          <ul class="home-ways">
+            {landing!.cards.map((c, i) => (
+              <li><a class={i ? undefined : 'main'} href={c.link.startsWith('/') ? asset(c.link) : c.link}>
+                {c.icon && <svg viewBox="0 0 24 24" aria-hidden="true" set:html={WAY_ICONS[c.icon]} />}
+                <strong>{c.title}</strong>
+                {c.text && <span>{c.text}</span>}
+              </a></li>
+            ))}
+          </ul>
+        )}
+        <a class="hero-down" href="#welcome" aria-label="Scroll down">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        </a>
+      </div>
+    </section>
+  )}
+
+  {welcome && (
+    <section class="welcome" id="welcome" aria-labelledby="welcome-title" data-replaces={titled ? '' : undefined}>
+      {(hasFilm || hasBackdrop) && !homeHero && (
+        <video muted loop playsinline preload="none" poster={backPoster} aria-hidden="true">
+          {backHevc && <source src={asset(`/media/home/${backName}.hevc.mp4`)} type='video/mp4; codecs="hvc1"' />}
+          <source src={asset(`/media/home/${backName}.mp4`)} type="video/mp4" />
+        </video>
+      )}
+      <div class={`welcome-in${overview.length ? ' has-overview' : ''}`}>
+        <div class="welcome-words">
+          {/* Under the hero the greeting has been said already. */}
+          <h1 id="welcome-title">EcoScapes</h1>
+          <p class="welcome-kicker">Intro</p>
+          <p class="welcome-lead">An <strong>ecoscape</strong> is a place where people and nature shape each other over time. This website, <strong>EcoScapes</strong>, is named after them. It tells stories on maps, showing how these places are changing and helping you make good decisions about looking after them.</p>
+          <p class="welcome-kicker">Story</p>
+          <h2 class="welcome-story">{given.name}</h2>
+          {opening.map((t) => <p class="welcome-opening">{t}</p>)}
+          <div class="welcome-actions">
+            <a class="button gold" href={`#${start}`}>Start the Story</a>
+            <button type="button" class="button howto">How It Works</button>
+            {on('ecotour') && <a class="button blue" href={moduleHref('ecotour')}>More Stories</a>}
+          </div>
+        </div>
+        {overview.length > 0 && (
+          <nav class="welcome-overview" aria-labelledby="overview-title">
+            <h3 id="overview-title">Story overview</h3>
+            <p>{overview.length === 1 ? 'One part.' : `${overview.length} parts, told in order.`} Pick any part to jump straight to it.</p>
+            <ol>
+              {overview.map((part, n) => (
+                <li style={`--c:${part.colour}`}>
+                  <a href={`#${part.id}`}>
+                    <b>{n + 1}</b>
+                    <span class="wo-name">{part.name}</span>
+                    {part.inside && <span class="wo-inside">{part.inside}</span>}
+                    <i aria-hidden="true">→</i>
+                  </a>
+                </li>
+              ))}
+            </ol>
+            {/* As a story card's: more below, and a way to it (story-page.ts). */}
+            <div class="wo-more"><button type="button" tabindex="-1">Scroll <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button></div>
+          </nav>
+        )}
+      </div>
+    </section>
+  )}
+
   <section class={`hero${hasFilm && !own ? ' hero-shared' : ''}`} id="hero" aria-label="Welcome">
     {/* Not autoplay, nor fetched ahead: on a phone the hero is hidden and the
         story's script never runs, so it's never downloaded there; on a
@@ -524,8 +680,8 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
       its still under it, and started by the page's script ahead of the
       story's, so the first screen is never a bare colour while they load.
       The story's script plays and rests it from then on. */}
-  {!own && (
-    <div class={`home-backdrop${hasFilm ? ' with-hero on' : ''}`} id="home-backdrop" aria-hidden="true" style={hasFilm && backPoster ? `background:#070f16 url(${backPoster}) center / cover` : undefined}>
+  {(!own || homeHero) && (
+    <div class={`home-backdrop${hasFilm || homeHero ? ' with-hero on' : ''}`} id="home-backdrop" aria-hidden="true" style={(hasFilm || homeHero) && backPoster ? `background:#070f16 url(${backPoster}) center / cover` : undefined}>
       <video muted loop playsinline preload="none" poster={backPoster}>
         {backHevc && <source src={asset(`/media/home/${backName}.hevc.mp4`)} type='video/mp4; codecs="hvc1"' />}
         <source src={asset(`/media/home/${backName}.mp4`)} type="video/mp4" />
@@ -632,9 +788,18 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
           <div class="act-words">
             <h2>{own.name}</h2>
             <p>That's the end of the story. Every map in it, and many more, can be explored in the EcoScapes Map.</p>
+            {others.length > 0 && on('ecotour') && (
+              <div class="outro-more">
+                <h3>More stories</h3>
+                <ul>
+                  {others.slice(0, 4).map((s) => <li><a href={moduleHref('ecotour', `${s.slug}/`)}>{s.name}<i aria-hidden="true">→</i></a></li>)}
+                </ul>
+              </div>
+            )}
             <div class="outro-actions">
-              <a class="button gold" href={asset('/map/')}>Open the Map</a>
-              <a class="button blue" href={`#${steps[0].id}`}>Back to the Start</a>
+              {on('ecotour') && <a class="button gold" href={moduleHref('ecotour')}>All Stories</a>}
+              <a class="button blue" href={asset('/map/')}>Open the Map</a>
+              <a class="button blue" href={welcome ? '#welcome' : `#${steps[0].id}`}>Back to the Start</a>
             </div>
           </div>
         ) : (
@@ -892,7 +1057,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
   // Filmed for phones (?render, shared/tools/render-story.mjs): at a phone's
   // size, but the live story, so the phone's version taken away.
   const filming = new URLSearchParams(location.search).has('render');
-  if (filming) document.querySelectorAll('#phone-note, #phone-deck').forEach((el) => el.remove());
+  if (filming) document.querySelectorAll('#phone-note, #phone-deck, #welcome').forEach((el) => el.remove());
   if (!phone || filming || story?.dataset.preview !== undefined) {
     // The film behind the hero started now, not once the story's (large)
     // script has loaded: never on a phone, where it's hidden, nor fetched.

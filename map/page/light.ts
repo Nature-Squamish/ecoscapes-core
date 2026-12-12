@@ -8,7 +8,8 @@
 import { firstRoad, state, styled } from './layers';
 import * as maplibregl from 'maplibre-gl';
 import { type Basemap, setStudyBase } from '../../shared/lib/study-style';
-import { type NameKind, keepNames, keptNames, showNames } from '../../shared/lib/map-names';
+import { keptNames, showNames } from '../../shared/lib/map-names';
+import { putSatellite, satelliteShade, wireViewPanel } from '../../shared/lib/map-view';
 import { tilting, reliefColours } from '../../shared/lib/terrain';
 import { uiMenu } from '../../shared/lib/ui-menu';
 import { esc, abs } from '../../shared/lib/save';
@@ -75,19 +76,8 @@ const usualPaint = () => ({
   'hillshade-highlight-color': rgba(hexA(SUN.usualLight)),
   'hillshade-accent-color': rgba([...hexA(SUN.usualShadow).slice(0, 3), SUN.usualShadow[1] / 2]),
 }) as const;
-/** The shading over the satellite picture, which is flat on its own: stronger
- *  than over a layer, with light on the faces turned to it as well. */
-const satellitePaint = () => ({
-  'hillshade-method': 'combined',
-  'hillshade-exaggeration': 0.68,
-  'hillshade-illumination-direction': 315,
-  'hillshade-illumination-altitude': 40,
-  'hillshade-shadow-color': 'rgba(2, 5, 10, 0.95)',
-  'hillshade-highlight-color': 'rgba(255, 244, 222, 0.22)',
-  'hillshade-accent-color': 'rgba(0, 0, 0, 0.35)',
-});
 /** The shading over whatever is on the ground, with the sun away. */
-const overPaint = () => (satellite ? satellitePaint() : { ...usualPaint(), 'hillshade-illumination-altitude': 45 });
+const overPaint = () => (satellite ? satelliteShade() : { ...usualPaint(), 'hillshade-illumination-altitude': 45 });
 /** The relief's own paint, as terrain.ts set it, for when the sun goes. */
 let reliefPaint: Record<string, unknown> | undefined;
 /** A paint property's name, as MapLibre lists them. */
@@ -497,37 +487,8 @@ if (new URLSearchParams(location.search).has('sun-light')) {
 export const ground = tilting(map, abs(config.terrain), document.getElementById('three-d')!, document.getElementById('tilt')!);
 
 // ---- Satellite ---------------------------------------------------------
-// Plain version: A button for the ground as it looks from space, in place of
-// the drawn base map; tilted into 3D it lies over the mountains' shape.
-// Two pictures, each where it's best, faded one into the other as you zoom:
-// Sentinel-2 cloudless (EOX) for the region -- a whole year of Copernicus
-// pictures with the clouds taken out, one even colour across the corridor,
-// but 10 m to a pixel, so soft up close -- and Esri World Imagery close in,
-// under a metre to a pixel but a patchwork of flights and seasons that
-// shows its seams from further out. Over the base map's water and land (it
-// has its own), under the layers, the light and the roads and towns. Off,
-// both are taken away entirely, so they aren't fetched or credited.
-const SATELLITE = [
-  {
-    id: 'satellite-region',
-    tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg'],
-    maxzoom: 14,
-    attribution: '<a href="https://s2maps.eu">Sentinel-2 cloudless 2024</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2024)',
-    // Shown until close in, then gone (the close one is over it by then).
-    opacity: ['interpolate', ['linear'], ['zoom'], 13.5, 1, 14.5, 0],
-    // The forest lifted out of black, the snow held back from glare.
-    paint: { 'raster-brightness-min': 0.12, 'raster-brightness-max': 0.96, 'raster-contrast': -0.05, 'raster-saturation': 0.2 },
-  },
-  {
-    id: 'satellite-close',
-    tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
-    maxzoom: 18,
-    minzoom: 12,
-    attribution: 'Imagery © <a href="https://www.esri.com">Esri</a>, Maxar, Earthstar Geographics, and the GIS User Community',
-    opacity: ['interpolate', ['linear'], ['zoom'], 12.5, 0, 13.5, 1],
-    paint: { 'raster-contrast': 0.08, 'raster-saturation': 0.1, 'raster-brightness-min': 0.03 },
-  },
-] as const;
+// Plain version: The ground as it looks from space, in place of the drawn base
+// map; tilted into 3D it lies over the mountains' shape (shared/lib/map-view.ts).
 let satellite = false;
 /** Which names are on (the Map view's ticks, remembered), and whether any are
  *  shown at all (T, which puts them all away and back). */
@@ -538,37 +499,16 @@ const showTowns = () => {
   const on = namesOn ? names : (Object.fromEntries(Object.keys(names).map((k) => [k, false])) as typeof names);
   showNames(map, on, base === 'ecoscapes-light');
 };
-const putSatellite = () => {
+const applySatellite = () => {
   if (!styled) return;
   showTowns();
   // The shading that gives the picture its shape (the sun's own, if it is out).
   if (map.getLayer('light') && sunBar.hidden) setPaint('light', overPaint());
   syncLight();
-  for (const l of SATELLITE) {
-    if (!satellite) {
-      if (map.getLayer(l.id)) map.removeLayer(l.id);
-      if (map.getSource(l.id)) map.removeSource(l.id);
-      continue;
-    }
-    if (map.getLayer(l.id)) continue;
-    map.addSource(l.id, { type: 'raster', tiles: [...l.tiles], tileSize: 256, maxzoom: l.maxzoom, attribution: l.attribution });
-    // Just over the water: the layer after it in the order.
-    const order = map.getLayersOrder();
-    const over = order[order.indexOf('water') + 1];
-    map.addLayer(
-      {
-        id: l.id,
-        type: 'raster',
-        source: l.id,
-        ...('minzoom' in l ? { minzoom: l.minzoom } : {}),
-        paint: { 'raster-fade-duration': 200, 'raster-opacity': l.opacity as unknown as number, ...l.paint },
-      },
-      over,
-    );
-  }
+  putSatellite(map, satellite);
 };
 // Pressed while the map was still loading: put on once it has.
-map.on('load', putSatellite);
+map.on('load', applySatellite);
 
 // ---- Day or night ----------------------------------------------------------
 // The ground dark or light, as on Home: the map and the compare's maps
@@ -618,53 +558,31 @@ function putBase() {
 // ---- Map view ---------------------------------------------------------------
 // Plain version: The panel that opens beside its button: the ground (dark,
 // light or satellite) and which names are written on it.
-const viewBtn = document.getElementById('view-btn')!;
-const viewMenu = document.getElementById('view-menu')!;
-const grounds = [...viewMenu.querySelectorAll<HTMLButtonElement>('[data-ground]')];
-const ticks = [...viewMenu.querySelectorAll<HTMLInputElement>('input[data-names]')];
-const groundNow = () => (satellite ? 'satellite' : base === 'ecoscapes-light' ? 'light' : 'dark');
-const markView = () => {
-  for (const b of grounds) b.setAttribute('aria-pressed', String(b.dataset.ground === groundNow()));
-  for (const t of ticks) t.checked = namesOn && names[t.dataset.names as NameKind];
-};
-const showView = (open: boolean) => {
-  viewMenu.hidden = !open;
-  viewBtn.setAttribute('aria-expanded', String(open));
-  if (open) markView();
-};
-viewBtn.addEventListener('click', () => showView(!!viewMenu.hidden));
-document.addEventListener('click', (e) => {
-  // The tour's own buttons don't count: it opens the panel to show it.
-  if (!viewMenu.hidden && !(e.target as Element).closest?.('#view-wrap, .help-tour')) showView(false);
-});
-document.addEventListener('keydown', (e) => e.key === 'Escape' && !viewMenu.hidden && showView(false));
-for (const b of grounds)
-  b.addEventListener('click', () => {
-    const want = b.dataset.ground!;
-    if (want === groundNow()) return;
+wireViewPanel({
+  button: document.getElementById('view-btn')!,
+  panel: document.getElementById('view-menu')!,
+  wrap: '#view-wrap',
+  ground: () => (satellite ? 'satellite' : base === 'ecoscapes-light' ? 'light' : 'dark'),
+  pick: (want) => {
     satellite = want === 'satellite';
-    putSatellite();
+    applySatellite();
     // The satellite keeps whichever of the two grounds is under it.
     const next: Basemap = want === 'light' ? 'ecoscapes-light' : want === 'dark' ? 'ecoscapes-dark' : base;
     if (next !== base) {
       base = next;
       putBase();
     }
-    markView();
-  });
-for (const t of ticks)
-  t.addEventListener('change', () => {
-    // Ticked while T had them all away: back, with just what is ticked now.
-    if (!namesOn) {
-      namesOn = true;
-      el.closest('.map-page')!.classList.remove('markers-off');
-    }
-    names[t.dataset.names as NameKind] = t.checked;
-    keepNames(names);
-    showTowns();
-    markView();
-  });
-markView();
+  },
+  names,
+  shown: () => namesOn,
+  // Ticked while T had them all away: back, with just what is ticked now.
+  ticked: () => {
+    if (namesOn) return;
+    namesOn = true;
+    el.closest('.map-page')!.classList.remove('markers-off');
+  },
+  showNames: showTowns,
+});
 map.on('load', showTowns);
 map.on('load', () => base !== 'ecoscapes-dark' && putBase());
 // A shared view's turn and tilt, once the map is there to raise the ground.

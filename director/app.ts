@@ -9,7 +9,7 @@ import { createStoryFile } from './lib/story-file';
 import type { Change } from './lib/build';
 import * as B from './lib/build';
 import { DRAFT_KEY, readDraft, type Draft } from '../shared/story/preview';
-import { parseStory, slug, storyTitle, withTitle, type Problem } from '../shared/story/parse';
+import { parseStory, slug, storyDraft, storyTitle, withDraft, withTitle, type Problem } from '../shared/story/parse';
 import { createStage } from './stage';
 import { canFilm, film, isCancel, type Manifest } from './film';
 import { createPop, type Opt } from './pop';
@@ -57,6 +57,7 @@ function save() {
   saveSoon = 0;
   const site = siteUi?.get();
   draft = { name: nameEl.value.trim() || 'Untitled story', text: editor.text(), saved: Date.now(), ...(site ? { site } : {}) };
+  showDraft();
   if (store.set(DRAFT_KEY, draft)) ((saveFailed = false), savedSay(draft.saved));
   else if (!saveFailed) ((saveFailed = true), note('Your browser couldn’t save your work, so please <b>Download</b> it now to be safe.'));
   // A copy every five minutes; one that couldn't be kept tried again in a
@@ -558,6 +559,22 @@ function welcome() {
   });
   dlg.showModal();
 }
+
+// ---- Draft story ----
+function showDraft() {
+  const on = storyDraft(draft.text), b = $('draft-toggle');
+  b.setAttribute('aria-pressed', String(on));
+  b.querySelector('b')!.textContent = on ? 'On' : 'Off';
+}
+$('draft-toggle').addEventListener('click', () => {
+  const text = withDraft(editor.text(), !storyDraft(editor.text()));
+  editor.setText(text);
+  cards = B.readCards(text);
+  save();
+  form.draw();
+  stage.changed();
+});
+showDraft();
 
 // ---- Watching it, and sending it in ----
 $('watch-btn').addEventListener('click', () => (save(), window.open(cfg.preview, '_blank')));

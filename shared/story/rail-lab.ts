@@ -161,7 +161,7 @@ export function railLab(host: LabHost) {
             '</div></div>',
         )
         .join('') +
-      `<div class="sb-end"><button type="button" class="sb-help" title="How this bar and the cards work" aria-haspopup="dialog">Help?</button><span class="sb-count"><b>${Math.max(0, at) + 1}</b> of ${n}</span></div>` +
+      `<div class="sb-end"><button type="button" class="sb-help" title="How this bar and the cards work" aria-haspopup="dialog">How It Works</button><span class="sb-count"><b>${Math.max(0, at) + 1}</b> of ${n}</span></div>` +
       '</nav>'
     );
   }

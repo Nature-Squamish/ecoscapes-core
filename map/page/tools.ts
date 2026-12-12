@@ -192,7 +192,7 @@ const startTour = (keep = false) => {
 document.getElementById('tour-btn')!.addEventListener('click', () => startTour());
 // On the landing's search, beside its way straight in: the tour instead.
 if (helpFits())
-  document.querySelector('#explore .ex-skip')?.insertAdjacentHTML('afterend', '<button class="ex-skip ex-tour" type="button">Learn how to use EcoScapes</button>');
+  document.querySelector('#explore .ex-skip')?.insertAdjacentHTML('afterend', '<button class="ex-skip ex-tour" type="button">How It Works</button>');
 document.querySelector('#explore .ex-tour')?.addEventListener('click', () => startTour(true));
 // A first visit's tour: once the person is on the map itself -- the
 // landing's search put away, and the browser's question about their

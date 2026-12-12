@@ -499,3 +499,24 @@ export function withTitle(text: string, name: string) {
   if (storyTitle(text) !== null) return text.replace(/^title:.*$/m, () => line); // a function, so a $ in the title is kept as it is
   return `${line}\n\n${text}`;
 }
+
+/** The words a draft story carries (portal/HomePage.astro). */
+export const DRAFT_MARK = 'DRAFT STORY - THIS IS NOT FINAL CONTENT';
+
+/** Whether a story is marked as a draft, by a `draft: yes` line above its
+ *  first heading. */
+export function storyDraft(text: string) {
+  const top = text.replace(/<!--[\s\S]*?-->/g, '').split(/^#{1,4}\s/m)[0];
+  return /^draft:\s*(yes|true|on)\s*$/im.test(top);
+}
+
+/** The story marked as a draft, or not: its `draft:` line added just above the
+ *  first heading, or taken out. */
+export function withDraft(text: string, on: boolean) {
+  // Headings inside comments (the notes at the top) aren't the story's.
+  const hidden = text.replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, ' '));
+  const at = hidden.search(/^#{1,4}\s/m);
+  const end = at < 0 ? text.length : at;
+  const top = text.slice(0, end).replace(/^draft:.*\n(\n)?/gm, '');
+  return `${top}${on ? 'draft: yes\n\n' : ''}${text.slice(end)}`;
+}

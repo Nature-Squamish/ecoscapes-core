@@ -134,7 +134,7 @@ export function renderBeats(m: StoryModel, x: Extras = {}) {
           `<h2>${esc(s.name)}</h2>${presentLine(s)}${paras(s.text)}` +
           // Every story's opening and parts: the help tour, for a reader come
           // straight to a part from a link, or who's forgotten.
-          '<button type="button" class="button blue small howto">Using EcoScapes</button>' +
+          '<button type="button" class="button blue small howto">How It Works</button>' +
           '</div></article>'
         );
       }

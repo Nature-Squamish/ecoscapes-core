@@ -16,6 +16,8 @@ import { abs, stamp } from '../shared/lib/save';
 import { uiMenu } from '../shared/lib/ui-menu';
 import { ICONS, MOVE_HTML, wireMove } from '../shared/lib/map-tools';
 import { helpSeen, resumeHelp, startHelp } from '../shared/lib/help-tour';
+import { keptNames, showNames } from '../shared/lib/map-names';
+import { putSatellite, satelliteShade, viewPanelHtml, wireViewPanel } from '../shared/lib/map-view';
 import { drawSheet, screengrab, sheetAspect, shoot, type SheetInfo, type Shot as MapShot } from '../shared/lib/map-sheet';
 import { entryOf, ownTable, themeColour, themeTable, toHex, valueProtocol, viewTiles } from '../shared/lib/value-tiles';
 import { grey } from '../shared/lib/grey';
@@ -53,6 +55,8 @@ type Config = {
   /** Each layer's documentation Metadata table(s) and References, as safe HTML. */
   meta?: Record<string, { name: string; methods?: string[]; tables: [string, string][][]; refs: string[]; license?: [string, string][] }>;
   steps: Shown[];
+  /** The portal has map-names.json, for the Map view. */
+  hasNames: boolean;
   names: string[];
   acts: number[];
   chapters: number[];
@@ -364,7 +368,10 @@ tools.innerHTML =
       '<span class="tools-divider" aria-hidden="true"></span>'
     : '') +
   '<button type="button" class="step" id="tool-3d" aria-pressed="true" aria-label="3D view" title="3D view: the cards\' views tilted over the ground, or flat from above"><span class="step-text">3D</span></button>' +
-  `<button type="button" class="step" id="light-btn" aria-pressed="false" aria-label="Light map" title="Light map: the base map in light colours (M to choose the base maps)">${ICONS.sun}</button>` +
+  '<div class="tool-view-wrap" id="view-wrap">' +
+  `<div class="view-menu" id="view-menu" role="group" aria-label="Map view" hidden>${viewPanelHtml(cfg.hasNames)}</div>` +
+  `<button type="button" class="step" id="view-btn" aria-expanded="false" aria-controls="view-menu" aria-label="Map view" title="Map view: the base map and the names on it (M for more base maps)">${ICONS.layers}</button>` +
+  '</div>' +
   '<div class="tool-save-wrap">' +
   '<div class="tool-menu" id="tool-save-menu" hidden>' +
   '<button type="button" data-save="full">Map: Full<small>The whole area, with its key</small></button>' +
@@ -470,10 +477,18 @@ saveMenu.addEventListener('click', async (e) => {
     for (const x of all) x.disabled = false;
   }
 });
-const lightButton = tools.querySelector<HTMLButtonElement>('#light-btn')!;
-const dress = (m: maplibregl.Map) => setStudyBase(m, { basemap: abs(cfg.basemap), glyphs: abs(cfg.glyphs), limit: cfg.limit }, baseNow());
+/** The satellite picture over the ground (Map view), and which names are on. */
+let satellite = false;
+const names = keptNames();
+const putNames = () => map.getLayer('towns') && showNames(map, names, lightMap);
+const dress = (m: maplibregl.Map) => {
+  // A new ground puts the towns back as they were and needs the names again,
+  // in its colours.
+  if (m === map) m.once('style.load', putNames);
+  setStudyBase(m, { basemap: abs(cfg.basemap), glyphs: abs(cfg.glyphs), limit: cfg.limit }, baseNow());
+};
 function showBase() {
-  lightButton.setAttribute('aria-pressed', String(lightMap));
+  view.mark();
   for (const m of [map, mm]) if (m?.getLayer('earth')) fadeTo(m!);
   drawBaseList();
 }
@@ -503,7 +518,32 @@ function fadeTo(m: maplibregl.Map) {
   });
   m.triggerRepaint();
 }
-lightButton.addEventListener('click', () => ((lightMap = !lightMap), showBase()));
+const view = wireViewPanel({
+  button: tools.querySelector<HTMLElement>('#view-btn')!,
+  panel: tools.querySelector<HTMLElement>('#view-menu')!,
+  wrap: '#view-wrap',
+  ground: () => (satellite ? 'satellite' : lightMap ? 'light' : 'dark'),
+  pick: (want) => {
+    setSatellite(want === 'satellite');
+    // The satellite keeps whichever of the two grounds is under it.
+    if (want !== 'satellite' && lightMap !== (want === 'light')) {
+      lightMap = want === 'light';
+      showBase();
+    }
+  },
+  names,
+  showNames: putNames,
+});
+/** The satellite on or off, and the light over the ground to suit it. */
+function setSatellite(on: boolean) {
+  if (on === satellite || !ready) return;
+  satellite = on;
+  putSatellite(map, on);
+  if (!map.getLayer('light')) return;
+  const paint = on ? satelliteShade() : { ...LIGHT, 'hillshade-exaggeration': LIGHT_EXAGGERATION * lit, 'hillshade-illumination-altitude': 45 };
+  for (const [k, v] of Object.entries(paint)) map.setPaintProperty('light', k as 'hillshade-exaggeration', v as number);
+  map.setLayoutProperty('light', 'visibility', on || lit > 0 ? 'visible' : 'none');
+}
 map.on('load', () => baseNow() !== 'ecoscapes-dark' && dress(map));
 mm?.on('load', () => baseNow() !== 'ecoscapes-dark' && dress(mm));
 // M: the grounds to choose from, dark and light; a pick shows it at once.
@@ -523,6 +563,7 @@ baseList.addEventListener('click', (e) => {
   if ((e.target as Element).closest('.x')) return openBaseList(false);
   const id = (e.target as Element).closest<HTMLElement>('[data-base]')?.dataset.base as Basemap | undefined;
   if (!id) return;
+  setSatellite(false);
   lightMap = BASEMAPS.find((b) => b.id === id)!.light;
   bases[lightMap ? 'light' : 'dark'] = id;
   showBase();
@@ -578,18 +619,20 @@ function crossfade(from: Drawn | null, to: Drawn | null) {
   // A picture from space has its own shadows: no light over it. Nor over
   // outlines alone, which leave the bare land showing.
   const fromLit = lit, toLit = to?.some((g) => cfg.layers[g.id] && !cfg.layers[g.id].imagery && !cfg.layers[g.id].outline && !(cfg.layers[g.id].stream && !isPicture(cfg.layers[g.id].stream!))) ? 1 : 0;
-  // The same layers at another year: the old let go only as fast as the
-  // new comes in over it, so the two together stay as solid as one (two
-  // half-faded pictures let the ground through, and the map dims half way):
-  // under the new at o*e, the old at o(1-e)/(1-oe); a solid map held whole.
+  // The same layers at another year: one dissolves into the next. The old
+  // is let go a little behind the new coming in (1 - e²), so where both have
+  // colour the map barely dims, and where only the old does (a town since
+  // gone, ground since cleared) it fades away all the way through. Never held
+  // solid to the end: at full strength that popped it out on the last frame.
+  // A little slower, as it's watched.
   const sameLayers = !!from && !!to && from.length === to.length && from.every((g, k) => g.id === to[k].id);
   const start = performance.now();
   const frame = (now: number) => {
-    const t = FADE ? Math.min(1, (now - start) / FADE) : 1;
+    const t = FADE ? Math.min(1, (now - start) / (sameLayers ? FADE * 1.6 : FADE)) : 1;
     const e = t * t * (3 - 2 * t);
     from?.forEach((g, k) => {
       const o = fromOpacity[k], lid = g.lid;
-      const keep = !sameLayers ? o * (1 - e) : o * e >= 1 ? 0 : (o * (1 - e)) / (1 - o * e);
+      const keep = o * (sameLayers ? 1 - e * e : 1 - e);
       if (map.getLayer(lid)) map.setPaintProperty(lid, opacityOf(lid), keep);
       fillTo(g, g.opacity ? keep / g.opacity : 0);
     });
@@ -598,7 +641,8 @@ function crossfade(from: Drawn | null, to: Drawn | null) {
       fillTo(g, e);
     });
     lit = fromLit + (toLit - fromLit) * e;
-    if (map.getLayer('light')) {
+    // Over the satellite the light is its own, whatever the card shows.
+    if (map.getLayer('light') && !satellite) {
       map.setLayoutProperty('light', 'visibility', lit > 0 ? 'visible' : 'none');
       map.setPaintProperty('light', 'hillshade-exaggeration', LIGHT_EXAGGERATION * lit);
     }
@@ -638,6 +682,7 @@ map.on('load', () => {
   map.setTerrain({ source: 'mesh', exaggeration: EXAGGERATION });
   holdOut();
   ready = true;
+  putNames();
   putOn(wanted);
   // A closer look opened before the map was in (the director's preview
   // starting at one): its flight, kept till now. Else the card's.
@@ -1264,6 +1309,16 @@ document.addEventListener('click', (e) => {
   if (c) c.scrollBy({ top: c.clientHeight * 0.7, behavior: reduce ? 'auto' : 'smooth' });
 });
 
+// The welcome's overview, longer than its box: the same nudge as a card's.
+const parts = document.querySelector<HTMLElement>('.welcome-overview ol');
+if (parts) {
+  const box = parts.parentElement!;
+  const mark = () => box.classList.toggle('has-more', parts.scrollTop + parts.clientHeight < parts.scrollHeight - 2);
+  parts.addEventListener('scroll', mark, { passive: true });
+  new ResizeObserver(mark).observe(parts);
+  box.querySelector('.wo-more button')!.addEventListener('click', () => parts.scrollBy({ top: parts.clientHeight * 0.7, behavior: reduce ? 'auto' : 'smooth' }));
+}
+
 /** The card a step's chart sits under: its own, or a closer look's card. */
 const cardOf = (i: number) => (cfg.steps[i]?.kind === 'stop' ? cfg.steps.findLastIndex((x, j) => j < i && (x.kind === 'section' || x.kind === 'chapter')) : i);
 /** What's on screen, as a shape: the map's edges on the ground. */
@@ -1440,7 +1495,7 @@ function enter(i: number) {
   if (toolNext) toolNext.disabled = next.disabled;
   markDebug();
   // The first card, or a part's opening (come to straight, from Home's big
-  // ideas or a link): a note pointing to Using EcoScapes, the tour, the
+  // ideas or a link): a note pointing to How It Works, the tour, the
   // first time.
   if (cfg.steps[i]?.kind === 'act' && !previewing && !rendering) setTimeout(() => current === i && openTourIfNeeded && tourPrompt(i), 600);
   const s = cfg.steps[i];
@@ -1868,9 +1923,19 @@ const markAddress = (el: HTMLElement | null) => {
 // jump lands on card after card as the page above it settles, and each one
 // would fly its map and fetch its layers. The cards it passes meanwhile
 // are let be.
+/** A story's own welcome screen, ahead of its title card (HomePage.astro). */
+const welcome = document.getElementById('welcome');
 const jumpTo = (() => {
   const el = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
-  return el?.classList.contains('beat') && el.dataset.i ? el : null;
+  if (!el?.classList.contains('beat') || !el.dataset.i) return null;
+  // A link to the title card is a link to the story: in at the welcome.
+  if (welcome && el.dataset.i === '0') {
+    history.scrollRestoration = 'manual';
+    history.replaceState(history.state, '', `${location.pathname}${location.search}`);
+    scrollTo({ top: 0, behavior: 'instant' });
+    return null;
+  }
+  return el;
 })();
 let jumping = !!jumpTo;
 /** The map's first flight, to the card the address names: no flight. */
@@ -1912,6 +1977,8 @@ stepEls.forEach((el) => io.observe(el));
  *  not a card, scrolls as it always has. */
 function glideTo(el: HTMLElement | null) {
   if (!el) return;
+  // The title card the welcome stands in for: to the welcome.
+  if (welcome?.hasAttribute('data-replaces') && el.dataset.i === '0') return toWelcome();
   const i = el.classList.contains('beat') && el.dataset.i ? Number(el.dataset.i) : NaN;
   if (Number.isNaN(i) || Math.abs(i - current) <= 1 || jumping) return void el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
   jumping = true;
@@ -1939,6 +2006,17 @@ function glideTo(el: HTMLElement | null) {
   };
   requestAnimationFrame(watch);
 }
+function toWelcome() {
+  if (detour) endDetour();
+  closePop(false);
+  // Under the home story's hero, the welcome isn't the top of the page.
+  scrollTo({ top: welcome ? welcome.getBoundingClientRect().top + scrollY : 0, behavior: 'instant' });
+}
+document.addEventListener('click', (e) => {
+  if (!welcome || !(e.target as Element | null)?.closest?.('a[href="#welcome"]')) return;
+  e.preventDefault();
+  toWelcome();
+});
 // The story's own links to its cards (the parts' Start here, the menu's
 // parts, the rail's stations, Back to the Start): the same glide, rather
 // than the browser's, which enters every card it passes.
@@ -1953,14 +2031,21 @@ document.addEventListener('click', (e) => {
 });
 // Back up to the hero or the graph: the story's own address again.
 const atTop = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && markAddress(null), { rootMargin: '-48% 0px -48% 0px' });
-for (const id of ['hero', 'connect']) atTop.observe(document.getElementById(id)!);
+for (const id of ['home-hero', 'welcome', 'hero', 'connect']) {
+  const el = document.getElementById(id);
+  if (el) atTop.observe(el);
+}
+// The welcome's film only while it shows.
+const film = welcome?.querySelector('video');
+if (film && !reduce) new IntersectionObserver((es) => (es[es.length - 1].isIntersecting ? film.play().catch(() => {}) : film.pause())).observe(welcome!);
+const homeHero = document.getElementById('home-hero');
 // Words that come into view fade up a little ahead of being "the" step.
 const reveal = new IntersectionObserver((entries) => entries.forEach((e) => e.isIntersecting && e.target.classList.add('seen')), { rootMargin: '0px 0px -20% 0px' });
 stepEls.forEach((el) => reveal.observe(el));
 new IntersectionObserver((es) => (document.body.classList.toggle('in-story', es[es.length - 1].isIntersecting), seenChanged()), { rootMargin: '-50% 0px -50% 0px' }).observe(story);
 
 // The hero's video only while it shows.
-const video = document.querySelector<HTMLVideoElement>('.hero video');
+const video = document.querySelector<HTMLVideoElement>('#hero video');
 // The newest entry: a busy moment can bring in and out together.
 new IntersectionObserver((es) => (es[es.length - 1].isIntersecting ? video?.play().catch(() => {}) : video?.pause())).observe(document.getElementById('hero')!);
 // The window's size settled (a drag sends dozens of these; Present mode and
@@ -1986,8 +2071,8 @@ addEventListener('resize', () => {
 // after a step the rest of that flick is let go: until it has been quiet a
 // moment, or a new flick starts -- scrolls that speed up again, and stay up,
 // once the glide has well slowed (as on the wheel page, portal/HomePage.astro).
-const allStops = [document.getElementById('hero')!, document.getElementById('connect')!, ...stepEls];
-const stopsNow = () => allStops.filter((el) => el.offsetParent || el.id === 'hero');
+const allStops = [...(homeHero ? [homeHero] : []), ...(welcome ? [welcome] : []), document.getElementById('hero')!, document.getElementById('connect')!, ...stepEls];
+const stopsNow = () => allStops.filter((el) => el.offsetParent || (el.id === 'hero' && !welcome));
 const topOf = (el: HTMLElement) => el.getBoundingClientRect().top + scrollY;
 /** The stop on screen: the last whose top is above the middle. */
 const here = () => stopsNow().reduce((k, el, i) => (topOf(el) <= scrollY + innerHeight / 2 ? i : k), 0);
@@ -2090,7 +2175,7 @@ addEventListener('wheel', (e: WheelEvent) => {
   // In a card long enough to scroll (its documentation opened, or the key
   // on a short screen), the wheel scrolls the card until its end, then,
   // after a pause, walks the story again.
-  const card = (e.target as Element).closest<HTMLElement>('.look-list, .card, .arc-pop, .look-panel, .map-key');
+  const card = (e.target as Element).closest<HTMLElement>('.look-list, .card, .arc-pop, .look-panel, .map-key, .welcome-overview ol');
   if (card && card.scrollHeight > card.clientHeight + 1) {
     const more = e.deltaY > 0 ? card.scrollTop + card.clientHeight < card.scrollHeight - 1 : card.scrollTop > 0;
     if (more) {
@@ -2686,7 +2771,7 @@ addEventListener('keydown', (e: KeyboardEvent) => {
 // marker dropped on its map to fill What's here; from the Introduction or a
 // part's opening, over the card after, the reader carrying on from there.
 // Nothing loaded, there or back; a card without a key or chart just has
-// fewer stops. From the story bar's Help?, Using EcoScapes on the
+// fewer stops. From the story bar's or a part's How It Works, on the
 // Introduction and each part (pointed to by a note the first time someone
 // comes to one), and ?. A computer's only. Its last stop has a quiet way to
 // the Story Overview (below).
@@ -2697,10 +2782,9 @@ let openTourIfNeeded = true;
  *  it (the card, its key and all showing; never another part's opening),
  *  else this one. */
 let tourCard = -1;
-/** Where the reader was, if the tour had to pass another part's opening to
- *  find its Section: taken back there after, with no Start here (that card
- *  isn't the one they were on). */
-let tourBack = -1;
+/** Where the reader was when they asked for the tour, to be taken back to
+ *  after it; -1, the welcome. */
+let tourBack = 0;
 const tourCardFor = (i: number) => {
   if (cfg.steps[i]?.kind !== 'act') return i;
   const j = cfg.steps.findIndex((x, k) => k > i && x.kind === 'section');
@@ -2716,7 +2800,9 @@ async function tourSetup() {
     goStep(tourCard);
     await new Promise((r) => setTimeout(r, 400));
   }
-  for (let i = 0, still = 0; i < 120 && still < 3; i++) {
+  // A couple of seconds at most for the map: it goes on loading under the
+  // tour, which mustn't seem never to come.
+  for (let i = 0, still = 0; i < 20 && still < 3; i++) {
     await new Promise((r) => setTimeout(r, 100));
     still = map.isMoving() || !map.loaded() ? 0 : still + 1;
   }
@@ -2726,22 +2812,22 @@ async function tourSetup() {
   const at = map.unproject([el.clientWidth * 0.62, el.clientHeight * 0.5]);
   await Promise.race([probe([at.lng, at.lat]).catch(() => {}), new Promise((r) => setTimeout(r, 1000))]);
 }
-function startTour(at = current) {
+function startTour(at = current, back = at) {
   if (helpOpen()) return;
   tourCard = tourCardFor(at);
-  tourBack = cfg.steps.some((x, k) => k > at && k < tourCard && x.kind === 'act') ? at : -1;
-  startHelp('story', undefined, tourSetup, startHere);
+  tourBack = back;
+  startHelp('story', undefined, tourSetup, backToPlace);
 }
-if (resumeHelp('story', tourSetup, startHere)) openTourIfNeeded = false;
+if (resumeHelp('story', tourSetup, backToPlace)) openTourIfNeeded = false;
 
 /** A hand-written note, its curved arrow drawn to a spot on the screen (its
  *  tip there), `wait` ms on and only if the reader's still on the same card;
- *  gone as soon as they do anything, or after `life` ms (twenty seconds). */
-function handNote(words: string, spot: () => { x: number; y: number } | null, wait: number, opts: { burst?: boolean; gone?: () => void; life?: number } = {}) {
+ *  gone as soon as they do anything, or after twenty seconds. */
+function handNote(words: string, spot: () => { x: number; y: number } | null, wait: number) {
   const at = current;
   setTimeout(() => {
     const p = spot();
-    if (!p || helpOpen() || guideOpen() || current !== at) return void opts.gone?.();
+    if (!p || helpOpen() || guideOpen() || current !== at) return;
     const tip = document.createElement('div');
     tip.className = 'start-here';
     tip.setAttribute('aria-hidden', 'true');
@@ -2752,64 +2838,35 @@ function handNote(words: string, spot: () => { x: number; y: number } | null, wa
     // The arrow's tip, (13, 32) of its 120 × 60, at the spot.
     tip.style.left = `${p.x - 10}px`;
     tip.style.top = `${p.y - 26}px`;
-    // A little burst of sparks off the arrow's tip, as it's drawn in.
-    if (opts.burst && !reduce)
-      for (let k = 0; k < 14; k++) {
-        const a = (k / 14) * Math.PI * 2 + Math.random() * 0.4, d = 26 + Math.random() * 30;
-        const spark = document.createElement('i');
-        spark.className = 'sh-spark';
-        spark.style.cssText = `--dx:${(Math.cos(a) * d).toFixed(1)}px;--dy:${(Math.sin(a) * d).toFixed(1)}px;animation-delay:${(1.3 + Math.random() * 0.15).toFixed(2)}s`;
-        tip.append(spark);
-      }
     document.body.append(tip);
     const gone = () => {
-      opts.gone?.();
       clearTimeout(t);
       ['pointerdown', 'keydown', 'wheel', 'story:at'].forEach((e) => removeEventListener(e, gone, true));
       tip.classList.add('going');
       setTimeout(() => tip.remove(), 1000);
     };
-    const t = setTimeout(gone, opts.life ?? 20000);
+    const t = setTimeout(gone, 20000);
     ['pointerdown', 'keydown', 'wheel', 'story:at'].forEach((e) => addEventListener(e, gone, true));
   }, wait);
 }
-/** Once the tour's done: the page kept dimmed, the card lit in the tour's
- *  yellow box, and Start here drawn beside it with a burst of sparks; a
- *  little after it's drawn the dim, the box and Start here fade away together. (Not when the tour's left for the Story
- *  overview.) */
-let toOverview = false;
-function startHere() {
-  // Taken past another part for the tour: back where the reader was.
-  const back = tourBack;
-  tourBack = -1;
-  if (back >= 0) goStep(back);
-  if (toOverview) return void (toOverview = false);
-  if (back >= 0) return;
-  const card = document.querySelector<HTMLElement>('.beat.now .card');
-  const r = card?.getBoundingClientRect();
-  if (!r?.width) return;
-  const dim = document.createElement('div');
-  dim.className = 'after-tour';
-  dim.setAttribute('aria-hidden', 'true');
-  Object.assign(dim.style, { left: `${r.left - 8}px`, top: `${r.top - 8}px`, width: `${r.width + 16}px`, height: `${r.height + 16}px` });
-  document.body.append(dim);
-  // Drawn by 1.4 s and held two and a half; then the dim, the box and
-  // Start here all fade away together (or sooner, as the reader does anything).
-  const gone = () => {
-    dim.classList.add('lit', 'going');
-    setTimeout(() => dim.remove(), 1600);
-  };
-  handNote('Start here', () => ({ x: r.right + 18, y: r.top + 56 }), 400, { burst: true, gone, life: 1400 + 2500 });
+/** Once the tour's done (or skipped): back to the reader's own card, not
+ *  left on the one the tour stood on. */
+function backToPlace() {
+  if (stayPut) return void (stayPut = false);
+  if (tourBack < 0) toWelcome();
+  else goStep(tourBack);
 }
+/** The tour put away for Present mode: the card under the slides stays. */
+let stayPut = false;
 /** The first opening card a reader comes to (the Introduction, or a part
  *  come to straight from a link), if they've not had the tour: a note at its
- *  Using EcoScapes. Once only. */
+ *  How It Works. Once only. */
 const PROMPTED = 'ecoscapes-tour-prompted';
 function tourPrompt(i: number) {
   try {
     if (toured() || localStorage.getItem(PROMPTED) === '1') return;
   } catch { return; }
-  handNote('Learn how to use EcoScapes', () => {
+  handNote('See how it works', () => {
     const b = [...document.querySelectorAll<HTMLElement>(`.beat[data-i="${i}"] .howto`)].find((x) => x.offsetParent);
     const r = b?.getBoundingClientRect();
     if (!r?.width) return null;
@@ -2817,10 +2874,11 @@ function tourPrompt(i: number) {
     return { x: r.right + 8, y: r.top + r.height / 2 };
   }, 900);
 }
-// Using EcoScapes: from its own opening card.
+// How It Works: from a part's own opening card, or from the welcome.
 document.querySelectorAll<HTMLElement>('.howto').forEach((b) => b.addEventListener('click', () => {
   const i = Number(b.closest<HTMLElement>('.beat')?.dataset.i);
-  startTour(Number.isFinite(i) ? i : current);
+  if (welcome?.contains(b)) startTour(0, -1);
+  else startTour(Number.isFinite(i) ? i : current);
 }));
 
 
@@ -2853,8 +2911,7 @@ guideEl?.addEventListener('click', (e) => {
 // in its place.
 addEventListener('click', (e) => {
   if (!(e.target as Element).closest?.('.help-tour [data-overview]')) return;
-  toOverview = true;
-  document.querySelector<HTMLElement>('.help-tour .help-skip')?.click();
+    document.querySelector<HTMLElement>('.help-tour .help-skip')?.click();
   setTimeout(openGuide, 250);
 });
 
@@ -3261,7 +3318,7 @@ railLab({
     const el = beatOf(i), parts = cfg.steps.filter((x) => x.kind === 'act' && x.node !== 'ROOT');
     const pts = el?.querySelector('.explore-arc') ? arcPts(s.node) : [];
     const named = (kind: Pt['kind']) => pts.filter((p) => p.kind === kind).map((p) => storyName(p.id));
-    return [{ i, kind: s.kind, id: s.id, name: cfg.names[i], colour: el?.style.getPropertyValue('--c').trim() || '#fff', no: parts.indexOf(s) + 1, arc: pts.length >= 3 ? { press: named('press'), help: named('help') } : null }];
+    return [{ i, kind: s.kind, id: s.id, name: i === 0 && welcome?.hasAttribute('data-replaces') ? 'Welcome' : cfg.names[i], colour: el?.style.getPropertyValue('--c').trim() || '#fff', no: parts.indexOf(s) + 1, arc: pts.length >= 3 ? { press: named('press'), help: named('help') } : null }];
   }),
   current: () => current,
   arc: () => detour && { from: detour.from, k: detour.k, name: storyName(detour.root, true), pts: detour.pts.map((p) => ({ kind: p.kind, name: p.kind === 'back' ? storyName(detour!.root, true) : storyName(p.id) })) },
@@ -3415,11 +3472,9 @@ if (!inDirector)
       if (!on) return;
       openTourIfNeeded = false;
       closeGuide();
-      // Skipped quietly: no Start here drawn over the slides after it.
+      // Skipped quietly: no card changed under the slides.
       const skip = document.querySelector<HTMLElement>('.help-tour .help-skip');
-      // Nor taken back to another card from under the slides.
-      tourBack = -1;
-      if (skip) (toOverview = true), skip.click();
+      if (skip) (stayPut = true), skip.click();
     },
     busy: () => directing || !overlay.hidden,
   });
@@ -3442,7 +3497,7 @@ if (backdrop) {
     else film.pause();
   });
   // With the portal's own film it's behind the hero too.
-  for (const id of backdrop.classList.contains('with-hero') ? ['hero', 'connect'] : ['connect']) { const el = document.getElementById(id); if (el) io.observe(el); }
+  for (const id of backdrop.classList.contains('with-hero') ? ['home-hero', 'welcome', 'hero', 'connect'] : ['connect']) { const el = document.getElementById(id); if (el) io.observe(el); }
 }
 
 // ---- Rendered (?render) --------------------------------------------------------------

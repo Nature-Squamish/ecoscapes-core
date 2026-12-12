@@ -1,7 +1,8 @@
 // In short: Makes the WordPress header's Landscapes, Biodiversity and Connectivity menus the
 // story's three acts, each opening onto its chapters (from an older header without
 // Landscapes, its Biodiversity and Connectivity swapped for them, Learning folded into
-// Resources), drops Share, hides the search, points the map portal's link at the Map, and adds the Map to the phone menu.
+// Resources), drops Share, hides the search, points the logo at this site and the map portal's
+// link at the Map, and adds the Map to the phone menu.
 
 /** One menu: an act and its chapters, each with where it links to. */
 export type Section = { name: string; href: string; topics: { name: string; href: string }[] };
@@ -110,11 +111,16 @@ function phoneMap(html: string, map: string) {
   return `${html.slice(0, end)}<li class="menu-item"><a href="${map}" class="menu-link">Map</a></li>\n${html.slice(end)}`;
 }
 
+/** The header's logo, sent to this site's own front page (`home`), so it stays
+ *  here in dev as on the live site. */
+const toHome = (html: string, home: string) =>
+  html.replace(/<a\b[^>]*\bcustom-logo-link\b[^>]*>/g, (a) => a.replace(/href="[^"]*"/, () => `href="${home}"`));
+
 /** The header with the acts' menus made from the story (in place of an
  *  older header's Biodiversity and Connectivity, Learning inside Resources), no Share, the search hidden, and the map portal's
  *  link going to the Map (its address, `map`), in both its desktop and its
  *  mobile copy; and the Map in the mobile one's menu. */
-export function sectionNav(html: string, sections: Section[], map: string) {
+export function sectionNav(html: string, sections: Section[], map: string, home: string) {
   const make = (menu: string, i: number) => (sections[i] ? remake(menu, sections[i], SHORT[i] ?? sections[i].name) : '');
   /** One menu made over. Where WordPress has the acts' menus (linking into
    *  the story here), each made from the story, so its chapters and links are
@@ -129,7 +135,7 @@ export function sectionNav(html: string, sections: Section[], map: string) {
     out = eachTop(out, 'Biodiversity', (m) => `${make(m, 0)}\n${make(m, 1)}`);
     return eachTop(out, 'Connectivity', (m) => make(m, 2));
   };
-  let out = phoneMap(toMap(html, map), map);
+  let out = phoneMap(toMap(toHome(html, home), map), map);
   for (const r of menus(out).reverse()) out = out.slice(0, r.start) + oneMenu(out.slice(r.start, r.end)) + out.slice(r.end);
   return out.replace(POPUP, '<li aria-hidden="true" style="visibility:hidden"');
 }

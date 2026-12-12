@@ -90,6 +90,11 @@
       "need": "home",
       "what": "Home's story, with its backdrop, film, photos and phone clips beside it in home/. Without it there's no Home, and the portal's first page is its tour called home (ecotour/home/home.md), or the map"
     },
+    "home/landing.md": {
+      "need": "optional",
+      "what": "A landing screen ahead of the home tour's welcome, with the organisation's own header: title:, text: and cards: (title, text, link, icon), over home/film.mp4 or home/backdrop.mp4, and menus: (the stories behind the header's three menus). Left out, the home tour opens on the standard welcome",
+      "default": ""
+    },
     "home-concepts.md": {
       "need": "home",
       "what": "Home's big ideas, in place of the network of concepts on its second screen: a # title and a line or two, then a ## heading per idea with its words (go: the story card it opens, colour: as a part's). Left out, the network shows",

@@ -4,7 +4,7 @@
 // director around it -- where the reader is, what's wrong with the story,
 // and the director asking it to go somewhere.
 import { areaOf, mapProblems, storyConfig, viewOf, type ShownView } from './views';
-import { esc, interpretBox, paras, parseStory, slug, type Problem, type Step } from './parse';
+import { esc, interpretBox, paras, parseStory, slug, type Problem, type Step, storyDraft } from './parse';
 import { renderBeats, renderRail, storyModel } from './render';
 import { showKept } from './local-media';
 
@@ -84,6 +84,9 @@ function tellProblems(steps: Step[], problems: Problem[], conf: ReturnType<typeo
 type MediaCfg = { media?: string; mediaByName?: Record<string, string>; mediaRoot?: string };
 const mediaOf = (cfg: MediaCfg, name: string) => cfg.mediaByName?.[name] ?? (cfg.mediaRoot ? `${cfg.mediaRoot}${slug(name) || 'story'}/` : cfg.media);
 
+/** The draft stamp, shown as the story in hand says. */
+const markDraft = (text: string) => document.getElementById('draft-mark')?.toggleAttribute('hidden', !storyDraft(text));
+
 /** The words each card shows, as last put there (by applyDraft or
  *  wordsInPlace), by the card's box. */
 const shownWords = new WeakMap<Element, string>();
@@ -92,6 +95,7 @@ const wordsBox = (i: number, s: Step) => document.querySelector(`.beat[data-i="$
 export function wordsInPlace(cfg: { steps: object[]; looks: unknown; told: Record<string, { html: string }>; story: unknown; layers: Record<string, { sample?: unknown }> } & MediaCfg, schemes: string[]) {
   const draft = readDraft();
   if (!draft) return;
+  markDraft(draft.text);
   const { steps, problems } = parseStory(draft.text, undefined, { media: mediaOf(cfg, draft.name) });
   const conf = storyConfig(storyModel(steps), draft.name, draft.text);
   // Each card's camera as it's written now (the same cards, in the same order).
@@ -139,6 +143,7 @@ export function wordsInPlace(cfg: { steps: object[]; looks: unknown; told: Recor
 export function applyDraft(story: HTMLElement, schemes: string[]) {
   const draft = readDraft();
   if (!draft) return;
+  markDraft(draft.text);
   const cfg = JSON.parse(story.dataset.config!);
   const { steps, problems } = parseStory(draft.text, undefined, { media: mediaOf(cfg, draft.name) });
   const m = storyModel(steps);

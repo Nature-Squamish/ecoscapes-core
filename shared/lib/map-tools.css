@@ -138,3 +138,18 @@
 @media (max-width: 47.99rem), (max-height: 30rem), (hover: none) {
   .tool-save-wrap { display: none; }
 }
+
+/* The Map view panel (shared/lib/map-view.ts), on the Map and the stories. */
+.tool-view-wrap { position: relative; }
+.tool-view-wrap > .step[aria-expanded='true'] { border-color: var(--accent); color: var(--accent); }
+.view-menu { position: absolute; z-index: 5; right: calc(100% + 0.6rem); bottom: 0; width: 15rem; padding: 0.6rem 0.65rem; border-radius: 14px; border: 1px solid var(--line); background: rgba(var(--glass), 0.94); text-align: left; }
+.view-menu[hidden] { display: none; }
+.view-title { margin: 0.2rem 0.3rem; font-size: 0.64rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); }
+.view-note { margin: 0 0.3rem 0.5rem; font-size: 0.7rem; line-height: 1.4; color: var(--ink-dim); }
+.view-grounds { display: flex; gap: 0.3rem; margin-bottom: 0.4rem; }
+.view-grounds button { flex: 1; appearance: none; padding: 0.45rem 0.3rem; border-radius: 9px; border: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 0.76rem; cursor: pointer; }
+.view-grounds button:hover { background: var(--bg-lift); }
+.view-grounds button[aria-pressed='true'] { color: var(--brand-on-accent); background: var(--accent); border-color: var(--accent); font-weight: 600; }
+.view-name { display: flex; align-items: center; gap: 0.55rem; padding: 0.35rem 0.3rem; border-radius: 9px; font-size: 0.8rem; color: var(--ink); cursor: pointer; }
+.view-name:hover { background: var(--bg-lift); }
+.view-name input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }

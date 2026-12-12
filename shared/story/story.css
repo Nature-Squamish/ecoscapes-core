@@ -617,12 +617,12 @@ p.caption { margin-top: -4px; }
 }
 .stack.has-more > .card-more { opacity: 1; visibility: visible; }
 .beat:not(.seen) .card-more { opacity: 0 !important; }
-.card-more button {
+.card-more button, .wo-more button {
   display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px 4px 12px; border-radius: 30px; pointer-events: auto; cursor: pointer;
   border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(6, 15, 24, 0.85); color: var(--ink); font: 600 12px/1.2 var(--brand-font);
 }
-.card-more button:hover { border-color: #fff; }
-.card-more svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.card-more button:hover, .wo-more button:hover { border-color: #fff; }
+.card-more svg, .wo-more svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 @media (prefers-reduced-motion: reduce) { .card-more { transition: none; } }
 :is(.card, .look-panel, .arc-pop)::-webkit-scrollbar { display: none; }
 .card .doc { margin: 4px 0 14px; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 10px; }
@@ -818,7 +818,7 @@ body div.animal { z-index: 80; }
 .map-tools .step { width: 44px; height: 44px; }
 .map-tools .step svg { width: 20px; height: 20px; }
 .map-tools .step:disabled { opacity: 0.35; cursor: default; border-color: rgba(255, 255, 255, 0.2); }
-.map-tools #light-btn[aria-pressed="true"], .map-tools #tool-3d[aria-pressed="true"] { color: #0b100e; background: var(--gold); border-color: var(--gold); }
+.map-tools #tool-3d[aria-pressed="true"] { color: #0b100e; background: var(--gold); border-color: var(--gold); }
 body.overlay-open .map-tools { visibility: hidden; }
 /* Previous and Next along the bottom, in the middle. */
 .map .maplibregl-ctrl-bottom-right { bottom: 14px !important; right: auto; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 8px; }
@@ -836,7 +836,7 @@ body.overlay-open .map-tools { visibility: hidden; }
 /* The years, down the right at the top of the map's buttons, stood on end:
    the glass of those buttons, 44px across, play at the top. */
 .years {
-  box-sizing: border-box; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(var(--glass), 0.5);
+  box-sizing: border-box; border: 2px solid var(--gold); background: rgba(var(--glass), 0.5);
   -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: none;
 }
 .years.in-col { position: static; transform: none; flex-direction: column; align-items: stretch; width: 44px; padding: 3px; gap: 2px; border-radius: 22px; margin-bottom: 0.4rem; }
@@ -1302,6 +1302,98 @@ body.overlay-open .map .maplibregl-ctrl-bottom-right { visibility: hidden; }
 /* ---- In the director's preview, and a story's own page -------------------------- */
 /* Straight into the story: no nav, welcome, graph or guide. */
 body:is(.story-preview, .story-page) :is(.wp-nav, .hero, .connect) { display: none; }
+/* The home story keeps the hero, ahead of its welcome. */
+body.story-page .hero.home-hero { display: flex; z-index: 2; background: linear-gradient(to top, rgba(7, 15, 22, 0.6), rgba(7, 15, 22, 0) 55%); }
+/* One film behind the hero and the welcome (.home-backdrop), the words sliding
+   over it; the welcome darkens it so they read. */
+body.home-story .welcome { background: rgba(7, 15, 22, 0.78); }
+/* The site's header on the home story, and the way back under it. */
+body.story-page.site-nav .wp-nav { display: block; }
+.story-welcome.on-nav { position: fixed; z-index: 39; top: 96px; right: 56px; }
+.home-hero .hero-text { text-align: center; padding-bottom: 56px; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55); }
+.home-hero .hero-text h3 { margin: 12px auto 0; }
+.home-hero .hero-down { margin-top: 8px; color: #fff; }
+/* The ways in: dark cards under the words, as the welcome's overview; the
+   first edged in gold. */
+.home-ways { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 16px; width: min(100%, 980px); margin: 32px auto 0; padding: 0; list-style: none; text-shadow: none; }
+.home-ways li { display: flex; }
+.home-ways a { flex: 1; display: grid; grid-template-columns: 34px 1fr; column-gap: 14px; align-content: start; padding: 18px 18px 18px 16px; border: 1px solid var(--line); border-radius: 18px; background: rgba(var(--glass), 0.86); color: #fff; text-align: left; text-decoration: none; transition: border-color 0.18s, transform 0.18s; }
+.home-ways a.main { border-color: var(--gold); }
+.home-ways a:hover, .home-ways a:focus-visible { border-color: #fff; background: rgb(var(--glass)); transform: translateY(-3px); }
+.home-ways svg { grid-row: 1 / span 2; width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.home-ways strong { font-size: 17px; font-weight: 800; line-height: 1.3; }
+.home-ways span { margin-top: 4px; font-size: 13px; line-height: 1.45; color: #dde7ec; }
+@media (max-height: 700px) { .home-hero .hero-text h1 { font-size: 44px; } .home-hero .hero-text h3 { font-size: 18px; } .home-ways { margin-top: 20px; } .home-ways a { padding-block: 12px; } }
+.home-hero .hero-down svg { width: 46px; height: 46px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 760px) { body.story-page .hero.home-hero { display: none; } }
+/* A story's own page opens on its welcome (portal/HomePage.astro), over the
+   portal's film where it has one; how to use it is asked for there, so not
+   again on the title card. */
+.welcome { position: relative; z-index: 2; box-sizing: border-box; min-height: 100dvh; display: grid; place-items: center; padding: 96px 20px 48px; scroll-snap-align: start; overflow: hidden; background: var(--brand-bg); color: #fff; text-align: center; }
+.welcome video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.35; }
+.welcome-in { position: relative; width: min(100%, 720px); }
+.welcome h1 { margin: 0 0 16px; font-size: clamp(30px, 3.6vw, 50px); font-weight: 800; line-height: 1.1; color: #fff; }
+.welcome-lead { margin: 0 auto; max-width: 560px; font-size: clamp(15px, 1.4vw, 18px); line-height: 1.6; color: #dde7ec; }
+.welcome-kicker { margin: 34px 0 4px; font-size: 12px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim); }
+.welcome h1 + .welcome-kicker { margin-top: 6px; }
+.welcome-story { margin: 0; font-size: clamp(20px, 2.2vw, 28px); font-weight: 700; line-height: 1.3; color: var(--gold); }
+.welcome-opening { margin: 10px auto 0; max-width: 560px; font-size: clamp(14px, 1.15vw, 16px); line-height: 1.6; color: #dde7ec; }
+.welcome-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; margin-top: 30px; }
+.welcome-actions .button { margin: 0; }
+/* The story's overview: its parts in order down a line, each saying what's in
+   it, and each a way straight there. */
+.welcome-overview { position: relative; display: flex; flex-direction: column; box-sizing: border-box; width: min(100%, 34rem, calc(100dvh - 170px)); min-width: min(100%, 17rem); aspect-ratio: 1; margin: 40px auto 0; padding: 20px 14px 10px; border-radius: 18px; border: 1px solid var(--line); background: rgba(var(--glass), 0.86); text-align: left; }
+.welcome-overview h3 { margin: 0 10px; font-size: 18px; font-weight: 800; color: #fff; }
+.welcome-overview > p { margin: 2px 10px 10px; font-size: 13px; color: var(--ink-dim); }
+.welcome-overview ol { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; margin: 0; padding: 0; list-style: none; }
+/* More parts below: the story cards' fade and Scroll pill, over its foot. */
+.wo-more { position: absolute; left: 0; right: 0; bottom: 0; height: 72px; display: flex; justify-content: center; align-items: flex-end; box-sizing: border-box; padding-bottom: 12px; pointer-events: none; border-radius: 0 0 17px 17px; background: linear-gradient(to bottom, transparent, rgba(6, 15, 24, 0.95) 70%); opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0.25s; }
+.welcome-overview.has-more .wo-more { opacity: 1; visibility: visible; }
+.welcome-overview li { position: relative; }
+.welcome-overview li:not(:last-child)::before { content: ''; position: absolute; left: 23px; top: 38px; bottom: -8px; width: 2px; background: var(--line); }
+.welcome-overview a { display: grid; grid-template-columns: 28px 1fr 18px; column-gap: 14px; align-content: start; padding: 8px 10px; border-radius: 12px; color: #fff; text-decoration: none; }
+.welcome-overview a:hover, .welcome-overview a:focus-visible { background: var(--bg-lift); }
+.welcome-overview b { grid-row: 1 / span 2; width: 28px; height: 28px; box-sizing: border-box; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--c); font-size: 12px; }
+.wo-name { grid-column: 2; font-size: 15px; font-weight: 700; line-height: 1.35; align-self: center; min-height: 28px; display: flex; align-items: center; }
+.wo-inside { grid-column: 2; font-size: 12.5px; line-height: 1.45; color: var(--ink-dim); }
+.welcome-overview i { grid-column: 3; grid-row: 1 / span 2; align-self: center; font-style: normal; color: var(--c); opacity: 0.45; transition: transform 0.2s, opacity 0.2s; }
+.welcome-overview a:hover i { opacity: 1; transform: translateX(3px); }
+/* Wide enough: the welcome on the left, the overview beside it. */
+@media (min-width: 1000px) {
+  .welcome-in.has-overview { width: min(100%, 1200px); display: grid; grid-template-columns: 1.15fr 1fr; gap: 56px; align-items: start; }
+  .has-overview .welcome-words { text-align: left; }
+  .has-overview .welcome-lead, .has-overview .welcome-opening { margin-left: 0; }
+  /* The headline's capitals level with the top of the overview. */
+  .has-overview h1 { margin-top: -0.16em; }
+  .has-overview .welcome-actions { justify-content: flex-start; gap: 10px; }
+  .has-overview .welcome-actions .button { padding-inline: 18px; font-size: 13px; }
+  .has-overview .welcome-overview { margin-top: 0; justify-self: end; }
+}
+/* A short window: smaller words, so the buttons stay on screen. */
+@media (max-height: 760px) and (min-width: 761px) {
+  .welcome { padding: 82px 20px 20px; }
+  .welcome h1 { margin-bottom: 10px; font-size: 34px; }
+  .welcome-lead, .welcome-opening { font-size: 13px; line-height: 1.45; }
+  .welcome-opening { margin-top: 6px; }
+  .welcome-kicker { margin: 16px 0 2px; font-size: 11px; }
+  .welcome-story { font-size: 20px; }
+  .welcome-actions { margin-top: 16px; }
+}
+body.story-page:has(#welcome) .beat[data-i='0'] .howto { display: none; }
+body.story-page:has(#welcome[data-replaces]) .beat[data-i='0'] { display: none; }
+/* Back to the welcome, beside the story's name, once in the story. */
+.story-welcome { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 10px; border-radius: 30px; border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(var(--glass), 0.6); font: 600 12px/1.2 var(--brand-font); color: var(--ink); text-decoration: none; }
+.story-welcome:hover { border-color: #fff; }
+.story-welcome svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+body:not(.in-story) .story-welcome { display: none; }
+@media (max-width: 760px) { .story-welcome { display: none; } }
+/* The other stories, at the end of one. */
+.outro-more { margin: 22px auto 0; width: min(100%, 460px); text-align: left; }
+.outro-more h3 { margin: 0 0 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim); }
+.outro-more ul { margin: 0; padding: 0; list-style: none; }
+.outro-more a { display: flex; justify-content: space-between; gap: 16px; padding: 10px 14px; margin-top: 6px; border-radius: 12px; border: 1px solid var(--line); background: rgba(var(--glass), 0.82); color: #fff; font-size: 14px; font-weight: 600; line-height: 1.35; text-decoration: none; }
+.outro-more a:hover { background: var(--bg-lift); }
+.outro-more i { font-style: normal; color: var(--gold); }
 /* A story's own page: the logo and the story's name, over the map. */
 .story-top {
   position: fixed; z-index: 40; top: 0; left: 0; right: 0; height: 72px; box-sizing: border-box;
@@ -1461,24 +1553,12 @@ body.present-idle, body.present-idle * { cursor: none !important; }
   .phone-note .pn-small { font-size: 13px; color: var(--ink-dim); }
 }
 
-/* After the help tour: Start here beside the card, as if written there by
-   hand at a slight tilt: the words written out, then a curved arrow drawn
-   towards the card, then a gentle nudge (story-page.ts); gone as soon as
+/* A note beside a button, as if written there by hand at a slight tilt: the
+   words written out, then a curved arrow drawn towards it, then a gentle
+   nudge (story-page.ts); gone as soon as
    the reader does anything. A hand-written face from the computer's own. */
 .start-here { position: fixed; z-index: 30; display: flex; align-items: center; gap: 2px; color: var(--accent, #f6c445); font: 700 34px/1 'Bradley Hand', 'Segoe Print', 'Chalkboard SE', 'Comic Sans MS', cursive; pointer-events: none; transform: rotate(-6deg); transform-origin: left center; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7)) drop-shadow(0 3px 8px rgba(0, 0, 0, 0.55)); animation: start-here-nudge 1.4s ease-in-out 1.6s infinite; transition: opacity 1s; }
 .start-here.going { opacity: 0; }
-/* Sparks off the arrow's tip, (10, 26) in the note, as it's drawn. */
-/* forwards, not both: a spark waiting its turn stays unseen, rather than
-   sitting as a dot at the tip before the arrow's drawn. */
-.sh-spark { position: absolute; left: 8px; top: 24px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0; animation: sh-spark 0.7s ease-out forwards; }
-@keyframes sh-spark { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.3); } }
-/* Just after the help tour: the page still dimmed as the tour had it, the
-   card lit in its yellow box, while Start here is drawn; then the dim, the
-   box and Start here fade away together (.lit, .going). It never stops a
-   click. */
-.after-tour { position: fixed; z-index: 29; border-radius: 14px; outline: 2px solid var(--accent, #f6c445); box-shadow: 0 0 0 200vmax rgba(5, 10, 14, 0.6); pointer-events: none; transition: box-shadow 1.5s ease, outline-color 1s; }
-.after-tour.lit { box-shadow: 0 0 0 200vmax rgba(5, 10, 14, 0); }
-.after-tour.going { outline-color: transparent; }
 .start-here span { clip-path: inset(0 100% 0 0); animation: start-here-write 0.6s ease-out forwards; }
 .start-here svg { flex: none; overflow: visible; }
 /* Hidden till each is drawn: a round cap at an empty dash still shows as a dot. */
@@ -1493,3 +1573,8 @@ body.present-idle, body.present-idle * { cursor: none !important; }
   .start-here span { clip-path: none; }
   .start-here .sh-shaft, .start-here .sh-head { stroke-dashoffset: 0; opacity: 1; }
 }
+
+/* A story marked draft: yes, stamped above the storyline along the bottom,
+   only once the story is on screen (never on the welcome or Home's hero). */
+.draft-mark { position: fixed; z-index: 60; left: calc(50% + 48px); bottom: 104px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); margin: 0; color: rgba(255, 255, 255, 0.78); font: 800 15px/1.35 var(--brand-font); letter-spacing: 0.16em; text-align: center; text-transform: uppercase; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.7); pointer-events: none; }
+.draft-mark[hidden], body:not(.in-story) .draft-mark { display: none; }

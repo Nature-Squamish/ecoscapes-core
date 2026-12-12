@@ -78,7 +78,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `portal/StoriesPage.astro` | The list of stories, a card each: /ecotour/. |
 | `portal/lib/docs.ts` | Reads the EcoScapes documentation (the markdown file in the project root) into the levels the home page shows: sections, their topics, each topic's parts, and the data layers under each part. |
 | `portal/lib/graph.ts` | The ontology as a living constellation: every concept a dot, laid out as a radial tree (the root in the middle, the three acts round it, their parts further out), drifting gently. |
-| `portal/lib/nav.ts` | Makes the WordPress header's Landscapes, Biodiversity and Connectivity menus the story's three acts, each opening onto its chapters (from an older header without Landscapes, its Biodiversity and Connectivity swapped for them, Learning folded into Resources), drops Share, hides the search, points the map portal's link at the Map, and adds the Map to the phone menu. |
+| `portal/lib/nav.ts` | Makes the WordPress header's Landscapes, Biodiversity and Connectivity menus the story's three acts, each opening onto its chapters (from an older header without Landscapes, its Biodiversity and Connectivity swapped for them, Learning folded into Resources), drops Share, hides the search, points the logo at this site and the map portal's link at the Map, and adds the Map to the phone menu. |
 | `portal/lib/story.ts` | Reads the story (&lt;portal>/home/home.md) and the portal's ontology (&lt;portal>/ontology/ontology.json) into the steps the home page scrolls through: acts, chapters, sections and stops, each tied to a concept in the ontology and given the documentation's words. |
 | `portal/presenter-time.ts` | The presenter notes' clock (portal/PresenterPage.astro): the talk's length shared between its cards, counting down for the talk and for the card showing (past zero, how far over), whether you're ahead or behind, and its plan (▾): the talk's length, and a row a card, its time to change and its name to go to. |
 | `portal/presenter.ts` | The presenter notes window's script (portal/PresenterPage.astro): hears what the story page in Present mode is showing and shows its words and what's next; sends back and on; and runs the clock (portal/presenter-time.ts). |
@@ -184,6 +184,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/lib/map-sheet.ts` | Saving a map as a picture: the view as it is, or a finished map with its keys. |
 | `shared/lib/map-tools-markup.ts` | The markup of the map's basic buttons (map-tools.ts), for a page's server side as well as its script. |
 | `shared/lib/map-tools.ts` | The map's basic buttons, the same on every map page: zoom, move, 3D, light map, save. |
+| `shared/lib/map-view.ts` | The Map view panel's parts, shared by the Map and the stories: the satellite picture, its shading, the names' ticks and the panel's buttons. |
 | `shared/lib/mercator.ts` | Where a longitude and latitude fall on the web map's grid, and back again. |
 | `shared/lib/model.ts` | The Sandbox's scoring rules, in one place. |
 | `shared/lib/paint-worker.ts` | Colours the map's data tiles in the background. |
@@ -290,6 +291,7 @@ In a portal's own repo, `<portal>/`. From `shared/portal-files.json`.
 | `ontology/ontology.json` | connections | The ontology the roles and Home's graph come from, written by `portal/tools/extract-ontology.py` |
 | `ontology/` | connections | The ontology workbook (SCM-EcoScapes-Ontology_*.xlsx) and the documentation (EcoScapes-documentation-v*.md) it is read from |
 | `home/home.md` | home | Home's story, with its backdrop, film, photos and phone clips beside it in home/. Without it there's no Home, and the portal's first page is its tour called home (ecotour/home/home.md), or the map |
+| `home/landing.md` | optional | A landing screen ahead of the home tour's welcome, with the organisation's own header: title:, text: and cards: (title, text, link, icon), over home/film.mp4 or home/backdrop.mp4, and menus: (the stories behind the header's three menus). Left out, the home tour opens on the standard welcome |
 | `home-concepts.md` | home | Home's big ideas, in place of the network of concepts on its second screen: a # title and a line or two, then a ## heading per idea with its words (go: the story card it opens, colour: as a part's). Left out, the network shows |
 | `header/wp-nav.html` | home | The WordPress site's header, written by `portal/tools/extract-wp-nav.py` (Nature Squamish only) |
 | `header/wp-nav.css` | home | The styles the WordPress header needs |

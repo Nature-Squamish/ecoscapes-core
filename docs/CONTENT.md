@@ -126,6 +126,31 @@ notes, for the writer to add.
   `ecotour/home/` is also the portal's first page, at `/`, in a portal
   without its own Home (the director's download is named after the story's
   title: rename the folder and its file).
+  A tour's page opens on a welcome screen, ahead of its first card: what
+  EcoScapes is, the story's name and the words of its first card, Start the
+  Story, How It Works (the help tour) and More Stories, beside the story's
+  overview (which scrolls when it's long): its parts in order, each
+  with its chapters' names (with none, its first sentence) and a way straight
+  there. It stands in for a title card (an opening with `{#ROOT}`), so the
+  story starts at the card after. A Back to welcome page button by the story's name goes
+  back to it from anywhere, and the story ends on the other stories and the
+  list of them all. It's made from the story itself, so there's nothing to write; its film is the portal's
+  `home/film.mp4` or `home/backdrop.mp4`, where it has one. A link to the
+  first card opens on it, a link to any later card goes straight there, and
+  Home, the director's preview and phones don't show it.
+  A portal can give the story in `ecotour/home/` a landing screen ahead of
+  its welcome, in `home/landing.md`: `title:`, `text:` and up to a few
+  `cards:` (each `title:`, `text:`, `link:`, and `icon:` of book, map,
+  library or compass), between `---` lines. It shows over the portal's
+  `home/film.mp4` or `home/backdrop.mp4` (without one it's skipped), under the
+  organisation's own header (`header/`). The first card is the main one.
+  Without the file, `/` opens on the standard welcome. Its `menus:` names up
+  to three stories, behind the header's Landscapes, Biodiversity and
+  Connectivity menus: each story's chapters are its menu's items, and the
+  story wears that header too.
+  A `draft: yes` line above the first heading stamps the story "DRAFT STORY -
+  THIS IS NOT FINAL CONTENT" along the bottom (the Director's Draft story
+  switch writes it).
   Every story has a card on the list at `/ecotour/`, unless a `listed: no`
   line sits above its first heading (its page stays up, for those sent it).
   For a pin on the Map, with a card that floats open over it, add above the
