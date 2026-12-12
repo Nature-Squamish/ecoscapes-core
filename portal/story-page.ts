@@ -1095,7 +1095,8 @@ async function streamProbe(l: Layer, at: LngLat) {
   // Pictures: only the service knows what's in them.
   if (!parts) return '';
   if (!parts.length) return `<li class="none"><i></i><span><b>Nothing mapped here</b><small>${esc(l.name)}</small></span></li>`;
-  return parts.map((p) => `<li><i style="--k:${p.colour}"></i><span><b>${esc(p.label)}</b><small>${esc(l.name)}</small></span></li>`).join('');
+  // A shape with a name of its own says it, and its kind where there are several.
+  return parts.map((p) => `<li><i style="--k:${p.colour}"></i><span><b>${esc(p.name ?? p.label)}</b><small>${esc(p.name && l.stream!.parts.length > 1 ? `${p.label} · ${l.name}` : l.name)}</small></span></li>`).join('');
 }
 async function probeLine(x: { id: string; look?: string; year?: number }, at: LngLat) {
   const l = cfg.layers[x.id];

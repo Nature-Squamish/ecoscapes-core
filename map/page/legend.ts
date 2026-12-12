@@ -351,6 +351,7 @@ const paras = (a: string[]) => a.map((t) => `<p>${esc(t)}</p>`).join('');
 function hostingOf(id: string) {
   const l = config.layers.find((x) => x.id === id);
   if (!l) return '';
+  if (l.stream?.format === 'pmtiles') return 'Hosted by this site, drawn as shapes';
   if (l.stream) return `Streamed from its makers (${l.stream.format === 'wms' || l.stream.format === 'xyz' ? 'map tiles' : l.stream.format === 'mvt' ? 'vector tiles' : 'vector shapes'})`;
   return `Hosted by the site (${l.kind === 'imagery' ? 'raster picture' : 'raster'} tiles)`;
 }

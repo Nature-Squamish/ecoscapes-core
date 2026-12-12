@@ -44,7 +44,8 @@ for (const l of layers) {
   if (!l.built && !l.stream) say(FILE, `"${l.id}" is not built`);
   // Imagery (the satellite pictures) is coloured by its palette: no key.
   if (l.map && l.kind !== 'imagery' && !l.legend?.length) say(FILE, `"${l.id}" is on the map with no legend`);
-  if (l.map && !l.colours && !l.built?.index && !l.stream) say(FILE, `"${l.id}" is on the map with no colours of its own`);
+  if (l.vector && l.sandbox) say(FILE, `"${l.id}" is a vector layer, which the Sandbox can't weigh (it has no values)`);
+  if (l.map && !l.colours && !l.built?.index && !l.stream && !l.vector) say(FILE, `"${l.id}" is on the map with no colours of its own`);
   if (l.kind === 'imagery' && l.sandbox) say(FILE, `"${l.id}" is imagery, which the Sandbox can't weigh`);
   // A layer of codes: each key entry is one of its codes, by name (the two
   // lists needn't be in the same order; a code may be left out of the key).
@@ -113,7 +114,7 @@ const manifest = hostedFiles();
 const onHost = (key) => key in manifest || say(FILE, `/tiles/${key} is not in the bucket: run npm run layer -- sync`);
 for (const l of layers) {
   if (!l.built) continue;
-  onHost(`${tiles.folder}values/${l.id}.pmtiles`);
+  onHost(`${tiles.folder}values/${l.id}${l.vector ? '.vector' : ''}.pmtiles`);
   // Its area sample: the Sandbox counts from it, and the map's charts and reports.
   if (l.sandbox || l.built.sample) onHost(`${tiles.folder}values/${l.id}.sample.webp`);
   // Its counting copy: a report counts from it, so missing, every report fails.

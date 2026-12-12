@@ -785,8 +785,14 @@ def imagery_values(tif, palette, tmp):
     return stem + ".vrt"
 
 
+def vector_file(e):
+    return f"values/{e['id']}.vector.pmtiles"
+
+
 def layer_files(e):
     """A built layer's files, as paths under public/tiles."""
+    if e.get("vector"):
+        return [vector_file(e)]
     out = [f"values/{e['id']}.pmtiles", f"values/{e['id']}.sample.webp"]
     out += [f"values/{e['id']}/{y}.pmtiles" for y in (e.get("series") or {}).get("built") or []]
     if (e.get("built") or {}).get("count"):
@@ -1465,13 +1471,15 @@ def main():
     for i in a.ids:
         if i not in by_id:
             sys.exit(f"no layer {i} in {rel(INDEX)}")
+        if by_id[i].get("vector") or "rasterised" in (by_id[i].get("build") or {}):
+            sys.exit(f"{i} is made from a GeoPackage: it has no GeoTIFF to check against")
         if by_id[i].get("stream"):
             sys.exit(f"{i} is streamed from its makers' service: it has no map files of ours to {a.cmd}")
     if a.cmd == "preview":
         for i in a.ids:
             cmd_preview(by_id[i], show=not a.no_open)
         return
-    sys.exit(1 if sum(cmd_accuracy(e, a.tiles) for e in ([by_id[i] for i in a.ids] or [e for e in layers if not e.get("stream")])) else 0)
+    sys.exit(1 if sum(cmd_accuracy(e, a.tiles) for e in ([by_id[i] for i in a.ids] or [e for e in layers if not e.get("stream") and not e.get("vector") and "rasterised" not in (e.get("build") or {})])) else 0)
 
 
 if __name__ == "__main__":

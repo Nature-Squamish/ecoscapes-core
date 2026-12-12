@@ -1,5 +1,5 @@
 # In short: `npm run layer -- sync`. Reads a portal's data folder (a GeoTIFF,
-# or a .stream.json, and a .qlr for each layer, in part/theme/sub-theme folders:
+# a GeoPackage or a .stream.json, and a .qlr for each layer, in part/theme/sub-theme folders:
 # docs/LAYER-SPEC.md), builds and uploads what's new or changed, and writes
 # <portal>/layers.index.json: every layer as the pages read it, and the map's
 # headings. The index is written here only, never by hand.
@@ -16,6 +16,8 @@ What sync does with each layer:
   unchanged                    nothing
   no counting copy yet         its counting copy made, its map files left as they are
   gone from the folder         left out of the index (its files stay in the bucket)
+  vector (<id>.gpkg)           built into vector tiles, or a GeoTIFF where its style says
+                               `raster: yes`; a new style builds it again
   streamed (<id>.stream.json)  read into the index; nothing built or uploaded
   not to the spec              listed, and left out until it is
 """
@@ -24,12 +26,14 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import qlr as Q
+import vector as V
 
 FOLDER = re.compile(r"^(\d+(?:\.\d+)*)\.?\s+(.+)$")
 SERIES = re.compile(r"^(.+)_(\d{4})$")
@@ -57,11 +61,12 @@ def scan(data):
         parts = [] if rel == "." else rel.split(os.sep)
         tifs = sorted(f for f in files if f.lower().endswith((".tif", ".tiff")) and not f.startswith("."))
         streams = sorted(f for f in files if f.endswith(STREAM) and not f.startswith("."))
-        if not tifs and not streams:
+        vectors = sorted(f for f in files if f.lower().endswith(".gpkg") and not f.startswith("."))
+        if not tifs and not streams and not vectors:
             continue
         folders = [FOLDER.match(p) for p in parts]
         if len(parts) < 3 or not all(folders):
-            for f in tifs + streams:
+            for f in tifs + streams + vectors:
                 problems.append((os.path.join(rel, f), "not in a numbered part / theme / sub-theme folder (1 Part/1.1 Theme/1.1.1 Sub-theme)"))
             continue
         # Drive for desktop shows two folders of one name as "Name (1)": not part of the name.
@@ -101,8 +106,18 @@ def scan(data):
                 problems.append((path, f"'{lid}' is there both with and without a year"))
                 continue
             L["tifs"][year] = path
+        for f in vectors:
+            lid, path = f[: -len(".gpkg")], os.path.join(rel, f)
+            if not GOOD_ID.match(lid):
+                problems.append((path, f"its name '{lid}' isn't lower case words joined by hyphens"))
+            elif lid in layers:
+                problems.append((path, f"'{lid}' is also in {layers[lid]['dir']}: a name can be used once"))
+            else:
+                style = os.path.join(rel, lid + ".qlr")
+                layers[lid] = {"id": lid, "dir": rel, "folders": nums, "tifs": {}, "vector": path,
+                               "style": style if os.path.exists(os.path.join(data, style)) else None}
     for lid, L in list(layers.items()):
-        if L.get("stream"):
+        if L.get("stream") or L.get("vector"):
             continue
         if None in L["tifs"] and len(L["tifs"]) > 1:
             problems.append((L["dir"], f"'{lid}' is there both with and without years: years only, or one file"))
@@ -227,7 +242,7 @@ def stream_entry(L, style, cfg, ontology=False):
         if re.fullmatch(r"(api[_-]?)?key|apikey|(access[_-]?)?token|(client[_-]?)?secret|auth|password", k, re.I) and v != "{key}":
             p.append(f"its url has a {k} written in: put {{key}} there, and the key's setting in \"key\"")
     style = style or {}
-    if style and fmt in ("geojson", "mvt") and style.get("draw") != "parts":
+    if style and fmt in ("geojson", "mvt") and style.get("renderer") != "categorizedSymbol":
         p.append("its style isn't Categorized on a field (save the vector layer's style as its .qlr)")
     num = lambda v: (str(int(v)) if float(v).is_integer() else f"{v:g}") if isinstance(v, float) else str(v)
     items = [(num(v), c, l) for v, c, l in style.get("items", []) if c]
@@ -281,6 +296,60 @@ def stream_entry(L, style, cfg, ontology=False):
     # Its key: top of the drawing first, as the map's keys list categories.
     e["legend"] = [{"colour": x["colour"], "label": x["label"]} for x in reversed(parts)]
     return e, p
+
+
+def vector_entry(L, style, prev, data, ontology=False):
+    """A vector layer's entry. Drawn as vector tiles (`vector`), or, where its
+    style says `raster: yes`, made a GeoTIFF first and built as one is."""
+    (_, _), (tn, tname), (sn, sname) = L["folders"]
+    name = style["name"] or L["id"].replace("-", " ").capitalize()
+    path = os.path.join(data, L["vector"])
+    was = (prev or {}).get("vector") or (prev or {}).get("build", {}).get("rasterised")
+    same = prev is not None and was and (prev.get("build") or {}).get("style") == style["hash"]
+    geometry = was["geometry"] if same else V.source_info(path)[1]
+    kinds, outline = V.parts(style, geometry, name)
+    e = {"id": L["id"], "name": name, "kind": "categories", "credit": style["credit"]}
+    if style["keywords"].get("concept"):
+        e["concept"] = style["keywords"]["concept"]
+    elif ontology:
+        e["concept"] = sn
+    about = {"geometry": geometry, "parts": kinds, **({"outline": True} if outline else {})}
+    e["build"] = {"source": L["vector"], "style": style["hash"]}
+    if str(style["keywords"].get("raster", "")).lower() in ("yes", "true"):
+        e["build"].update(mode=True, rasterised=about)
+    else:
+        e["vector"] = about
+    e["map"] = {"theme": slug(tn, tname), "subtheme": slug(sn, sname), "about": style["about"], "opacity": style["opacity"]}
+    e["legend"] = [{"colour": x["colour"], "label": x["label"]} for x in kinds]
+    return e
+
+
+def raster_style(e):
+    """A rasterised layer's style, as a GeoTIFF's would say it."""
+    return {"draw": "values", "items": [(float(k + 1), x["colour"], x["label"]) for k, x in enumerate(e["build"]["rasterised"]["parts"])]}
+
+
+def build_vector(L, e, data, style):
+    """A vector layer's files made, and recorded in its entry."""
+    path = str(Path(data) / e["build"]["source"])
+    if "vector" in e:
+        L.heading(f"{e['id']}: building its vector tiles", f"   from {data}")
+        f = L.vector_file(e)
+        V.tiles(path, e["id"], style, L.TILES / f)
+        e["built"] = {"files": {f: L.digest(L.TILES / f)}}
+        L.say(f"  {(L.TILES / f).stat().st_size / 1e6:.1f} MB")
+        return
+    about, rel = e["build"]["rasterised"], e["build"]["source"]
+    with tempfile.TemporaryDirectory() as tmp:
+        tif = os.path.join(tmp, e["id"] + ".tif")
+        with L.working(f"Making {e['id']} a GeoTIFF"):
+            V.raster(path, e["id"], style, about["parts"], about.get("outline"), L.COUNT_GRID, tif)
+        e["build"]["source"] = tif
+        try:
+            L.build_layer(e)
+        finally:
+            e["build"]["source"] = rel
+    look(e, raster_style(e))
 
 
 def look(e, style):
@@ -431,6 +500,30 @@ def run(L, a):
                 problems.append((F["style"], f"can't be read: {err}"))
                 continue
             style["hash"] = L.hashlib.sha256(raw.encode()).hexdigest()[:16]
+        if F.get("vector"):
+            if not (style and style.get("vector")):
+                problems.append((F["dir"] + "/" + lid, "no vector style (" + lid + ".qlr beside it, saved from the vector layer)"))
+                continue
+            prev = before.get(lid)
+            try:
+                e = vector_entry(F, style, prev, data, ontology)
+            except (subprocess.CalledProcessError, ValueError) as err:
+                problems.append((F["vector"], f"can't be read: {err}"))
+                continue
+            src = {e["build"]["source"]: L.fingerprint(Path(data) / F["vector"])}
+            kind = lambda x: "vector" if "vector" in x else "raster"
+            if prev is None:
+                state = "new"
+            elif lid in (a.rebuild or []) or (prev.get("built") or {}).get("sources") != src or (prev.get("build") or {}).get("style") != style["hash"] or kind(prev) != kind(e):
+                state = "GeoTIFF changed" if kind(e) == "raster" else "to build again"
+            elif not a.no_upload and not ready(L, prev, hosted):
+                state = "to build again"
+            else:
+                state = "same"
+            missing = [p for p in style["problems"] if p.startswith("no ")]
+            rows.append([lid, F["folders"][2][0] + " " + F["folders"][2][1], "", "vector" if kind(e) == "vector" else "rasterised", state, "; ".join(missing)])
+            out.append((e, style, prev, state))
+            continue
         if style and style.get("vector"):
             problems.append((F["style"], "it styles a vector layer, not a GeoTIFF (a streamed layer has its .stream.json beside it)"))
             continue
@@ -503,7 +596,7 @@ def run(L, a):
                     pass
 
     # No counting grid yet: the one most of the GeoTIFFs share.
-    hosted_kinds = [e for e, *_ in out if e["kind"] != "imagery" and not e.get("stream")]
+    hosted_kinds = [e for e, *_ in out if e["kind"] != "imagery" and not e.get("stream") and not e.get("vector") and "rasterised" not in e.get("build", {})]
     if L.COUNT_GRID is None and hosted_kinds:
         with L.working("Choosing the counting grid"):
             L.COUNT_GRID = L.choose_count_grid([str(Path(data) / e["build"]["source"]) for e in hosted_kinds])
@@ -512,6 +605,20 @@ def run(L, a):
     for e, style, prev, state in out:
         if e.get("stream"):
             done.append(e)  # nothing to build: drawn from the service
+            continue
+        if e.get("vector") or "rasterised" in e["build"]:
+            if state in TO_BUILD:
+                with L.working(f"Fetching {e['id']}'s GeoPackage"):
+                    fetched(e)
+                build_vector(L, e, data, style)
+                e["built"]["sources"] = {r: L.fingerprint(Path(data) / r) for _, r in L.layer_sources(e)}
+                done.append(e)
+                write(done + [p for p in before.values() if p["id"] not in {x["id"] for x in done} and p["id"] in found])
+            else:
+                e["built"] = prev["built"]
+                if "rasterised" in e["build"]:
+                    look(e, raster_style(e))
+                done.append(e)
             continue
         if state in TO_BUILD:
             with L.working(f"Fetching {e['id']}'s GeoTIFF{'s' if e.get('series') else ''}"):

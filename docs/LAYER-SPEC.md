@@ -176,6 +176,32 @@ Charts and reports of a streamed layer aren't counted: a card's chart says
 it's on its way, and a report says "data coming". It can't be in the Data
 Sandbox, the lens doesn't show it, and it has no years.
 
+## A vector layer
+
+Shapes of your own (outlines, areas, lines, sightings) stay shapes. Put two
+files in the sub-theme folder, `<id>.gpkg` (a GeoPackage, its first layer is
+read) and `<id>.qlr`, saved from that layer in QGIS. Sync makes vector
+PMTiles of it, `values/<id>.vector.pmtiles`, and uploads that.
+
+| Style in QGIS | On the map |
+|---|---|
+| Single symbol, polygons | Outlines only, in the outline's colour (the fill's, where the outline is too dark to see) |
+| Single symbol, lines or points | That colour |
+| Categorized on a column | One colour a category; "all other values" is Other |
+| Graduated on a number column | One colour a range |
+
+The tiles keep only each shape's kind and a name (the first of `name`,
+`commonName`, `scientificName`, `FIRE_YEAR`, `watershedID`, or the column a
+`name: <column>` keyword names). No other column reaches the site. An empty
+name or "NA" passes to the next.
+
+The keyword `raster: yes` makes the layer a GeoTIFF on the counting grid
+instead, built as any GeoTIFF is (charts and reports can then count it). It
+suits areas; scattered points mostly vanish as a raster zooms out.
+
+A vector layer has no years, isn't counted by charts or reports, and can't be
+in the Data Sandbox. Crowded point layers drop points when zoomed out.
+
 ## Checking
 
 `npm run layer -- sync --dry-run` lists every layer it finds, and anything not

@@ -155,9 +155,10 @@ def _prop(sym, name):
 
 
 def vector(lay, out):
-    """A vector layer's style: a streamed layer's (docs/LAYER-SPEC.md,
-    "A streamed layer"). Categorized on one field, one colour a category:
-    draw "parts", field the field, items [(value, colour, label)]."""
+    """A vector layer's style: draw "parts", field the field it's coloured by,
+    items [(value, colour, label)]; renderer the kind of renderer (a single
+    symbol, categories, or graduated ranges), ranges [(lo, hi)] for graduated,
+    and each item's fill (whether it shows) and outline colour."""
     p = out["problems"]
     out["vector"] = True
     try:
@@ -166,17 +167,33 @@ def vector(lay, out):
         pass
     r = lay.find("renderer-v2")
     kind = r.get("type") if r is not None else None
-    if kind != "categorizedSymbol":
-        p.append(f"its style is '{kind or 'none'}', which a streamed layer can't use (Categorized, on the field that names each part)")
+    if kind not in ("singleSymbol", "categorizedSymbol", "graduatedSymbol"):
+        p.append(f"its style is '{kind or 'none'}', which the map can't draw (Single symbol, Categorized or Graduated)")
         return
-    out["draw"], out["field"] = "parts", r.get("attr") or ""
+    out["draw"], out["field"], out["renderer"] = "parts", r.get("attr") or "", kind
     symbols = {s.get("name"): s for s in r.findall("./symbols/symbol")}
-    for c in r.findall("./categories/category"):
-        if c.get("render") == "false":
-            continue
-        s = symbols.get(c.get("symbol"))
-        colour = qcolour(_prop(s, "color")) if s is not None else None
-        out["items"].append((c.get("value") or "", colour, (c.get("label") or "").strip()))
+    out["fills"], out["lines"], out["ranges"] = [], [], []
+
+    def add(value, symbol, label):
+        s = symbols.get(symbol)
+        raw = (_prop(s, "color") or "") if s is not None else ""
+        n = raw.split(",")
+        line = (_prop(s, "outline_color") or _prop(s, "line_color")) if s is not None else None
+        out["items"].append((value, qcolour(raw) if raw else None, label.strip()))
+        out["fills"].append(len(n) < 4 or n[3].strip() != "0")
+        out["lines"].append(qcolour(line) if line else None)
+
+    if kind == "singleSymbol":
+        add("", next(iter(symbols), None), "")
+    elif kind == "categorizedSymbol":
+        for c in r.findall("./categories/category"):
+            if c.get("render") != "false":
+                add(c.get("value") or "", c.get("symbol"), c.get("label") or "")
+    else:
+        for c in r.findall("./ranges/range"):
+            if c.get("render") != "false":
+                add(c.get("lower") or "", c.get("symbol"), c.get("label") or "")
+                out["ranges"].append((float(c.get("lower")), float(c.get("upper"))))
     if not out["items"]:
         p.append("its style has no categories in it")
     elif any(c is None for _, c, _ in out["items"]):

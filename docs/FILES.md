@@ -257,6 +257,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/tools/sw-version.mjs` | Gives the offline cache a new version name when the photos or videos change, so visitors get the new ones and not stale copies. |
 | `shared/tools/thin-boundaries.mjs` | Thins &lt;portal>/boundaries.geojson as the story pages import it, so each page's script carries the outlines it draws, not the whole file. shared/story/boundaries.ts imports the file as '?raw&thin' and thins it to what a screen shows. |
 | `shared/tools/tiles-worker.mjs` | The site's worker: its own map files, with no domain of its own, the photos people add at its posts (shared/tools/photos-handler.mjs), and its streamed layers, with their keys (shared/tools/streams-handler.mjs). |
+| `shared/tools/vector.py` | A vector layer's build (docs/LAYER-SPEC.md, "A vector layer"): a GeoPackage and its QGIS style into vector PMTiles, or, asked to, a GeoTIFF. |
 
 ## Served as it is (`public/`)
 

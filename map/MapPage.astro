@@ -82,7 +82,7 @@ const layers = allLayers.map((l) => ({
   here: data.here[l.id],
   on: false,
   // A streamed layer's shapes come from the site itself, never the tile host.
-  src: l.stream ? l.src : tile(l.src),
+  src: l.stream && l.stream.format !== 'pmtiles' ? l.src : tile(l.src),
 }));
 // The preset views on the search page (MAP_THEMES.md), each layer one the map has.
 const mapThemes = parseMapThemes(

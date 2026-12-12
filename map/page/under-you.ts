@@ -206,7 +206,7 @@ export async function updateHere() {
         if (l.stream && here.length) {
           const shown = shownKey(l.id, l.legend);
           // Named by the part alone (a Nation), not the layer's name over each.
-          for (const p of here) now.push({ layer: { ...l, legend: shown }, value: p.label, colour: p.colour, bare: true });
+          for (const p of here) now.push({ layer: { ...l, legend: shown }, value: p.name ?? p.label, colour: p.colour, bare: !p.name || l.stream.parts.length > 1 });
           partRows += here.length;
           return;
         }

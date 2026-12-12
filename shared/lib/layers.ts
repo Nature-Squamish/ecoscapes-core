@@ -39,6 +39,10 @@ export type LayerEntry = {
   /** Where its values come from, for the layer build: its GeoTIFF, a path in
    *  the data folder, and how to read it (shared/tools/layer.py). */
   build?: { source: string; lo?: number; hi?: number; mode?: boolean; scale?: number };
+  /** A vector layer's (docs/LAYER-SPEC.md, "A vector layer"): vector tiles of
+   *  our own, built by sync from its GeoPackage. Its parts are its kinds;
+   *  `outline`: polygons drawn as their edges alone. */
+  vector?: { geometry: 'polygon' | 'line' | 'point'; parts: StreamPart[]; outline?: boolean };
   /** A streamed layer's: drawn from its makers' service each time
    *  (docs/LAYER-SPEC.md, "A streamed layer"), never built or stored. Its
    *  format, the service's address ({key} where its key goes: only the
@@ -142,6 +146,7 @@ export const countFile = (id: string) => `/tiles/values/${id}.count.pmtiles`;
 /** The portal's counting grid (layers.index.json `count`), or null before
  *  any layer has a counting copy. */
 export const COUNT_GRID = readCountGrid() as CountGrid | null;
+export const vectorFile = (id: string) => `/tiles/values/${id}.vector.pmtiles`;
 export const yearsFile = (id: string) => `/tiles/values/${id}/{year}.pmtiles`;
 /** A streamed layer's shapes, or its tiles, from the site itself (shared/streams.mjs). */
 export const streamFile = (id: string) => asset(`/streams/${id}`);
@@ -163,6 +168,16 @@ const streamInfo = (e: LayerEntry): StreamInfo => {
     ...(s.note ? { note: s.note } : {}),
   };
 };
+
+/** A vector layer is drawn the way a streamed one is, from our own tiles. */
+const vectorInfo = (e: LayerEntry): StreamInfo => ({
+  format: 'pmtiles',
+  layer: e.id,
+  field: 'part',
+  geometry: e.vector!.geometry,
+  ...(e.vector!.outline ? { outline: true } : {}),
+  parts: e.vector!.parts,
+});
 
 /** A layer's entry, which must have been built. */
 export function built(e: LayerEntry) {
@@ -217,12 +232,12 @@ export const sandboxLayers = () =>
  *  copy): each page draws it as its shapes (shared/lib/streams.ts). */
 export const mapLayers = () =>
   LAYERS.filter((e) => e.map).map((e) => {
-    const b = e.stream ? { lo: 0, hi: 1 } as NonNullable<LayerEntry['built']> : built(e);
-    const stream: StreamInfo | undefined = e.stream ? streamInfo(e) : undefined;
+    const b = e.stream || e.vector ? { lo: 0, hi: 1 } as NonNullable<LayerEntry['built']> : built(e);
+    const stream: StreamInfo | undefined = e.stream ? streamInfo(e) : e.vector ? vectorInfo(e) : undefined;
     return {
       id: e.id,
       name: e.name,
-      src: stream ? streamFile(e.id) : valuesFile(e.id),
+      src: e.vector ? vectorFile(e.id) : stream ? streamFile(e.id) : valuesFile(e.id),
       source: e.credit ?? '',
       opacity: e.map!.opacity,
       resampling: 'nearest' as const,
