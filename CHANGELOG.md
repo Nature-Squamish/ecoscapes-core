@@ -2,6 +2,15 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.14.0 (2026-12-12)
+
+- **Vector layers.** A layer can now be a GeoPackage (`<id>.gpkg`) with its QGIS style (`<id>.qlr`). It is drawn as shapes, coloured as QGIS has it, and clicking a shape or dot says what it is. Only the category and a name from each feature go on the site. Add the keyword `raster: yes` to turn one into a picture instead. See docs/LAYER-SPEC.md.
+- **A landing page for the home story.** A portal with `home/landing.md` opens on it, with up to a few cards, under the organisation's own header. Without the file, the site opens as before. See docs/CONTENT.md.
+- **Story welcomes** are headed EcoScapes, and the header logo leads to the site's own front page.
+- **Draft stories.** A `draft: yes` line stamps a story as not final. The Director has a Draft story switch.
+- **Map view panel.** The base map choice, place names (peaks, valleys, rivers, lakes, glaciers) and a shaded satellite picture are now in one panel. For peaks, valleys and glaciers, run `python3 shared/tools/extract-names.py` and commit the portal's `map-names.json`.
+- **Years** dissolve into each other in stories, and the years pill is outlined.
+
 ## v2.13.2 (2026-12-04)
 
 - **A Methods tab, with the References, on story cards and in the Map's (i).** A story card has a new Methods tab before Metadata, with each layer's methods and then its References. The Map's (i) now shows References under Methods instead of Metadata, which keeps the table and the License. docs/CONTENT.md.
