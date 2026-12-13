@@ -135,6 +135,10 @@ const connections = { ...(connectionsJson as Partial<WebNet>), roles: webRoles(L
   if (unknown.length) throw new Error(`connections.json: no such layer ${unknown.join(', ')}`);
 }
 
+// The web is only offered where there is something to draw: an ontology and
+// links between maps. Without them its buttons are hidden (body.no-web).
+const HAS_WEB = existsSync(join(__PORTAL_DIR__, 'ontology/ontology.json')) && Object.keys(connections.links ?? {}).length > 0;
+
 // The layers that have years (a layer's `series`): every year from the first
 // to the last, each its own file.
 const series = onMap
@@ -220,7 +224,7 @@ const config = {
   },
 };
 ---
-<Shell title="EcoScapes Map" description={data.intro} noindex={!SEARCHABLE} bodyClass="map-site">
+<Shell title="EcoScapes Map" description={data.intro} noindex={!SEARCHABLE} bodyClass={HAS_WEB ? 'map-site' : 'map-site no-web'}>
   <!-- Poppins, for the cards over the posts' and stories' pins: as a story's cards are set. -->
   <main class="map-page">
     <div class="map" id="map" data-config={JSON.stringify(config)}></div>
@@ -593,6 +597,7 @@ const config = {
   /* As the rest of the site looks (shared/story/story.css, ecosite/story-theme.css):
      deep navy, Poppins, the yellow for what is picked and the one thing to do
      next. Every panel and button here reads these, so this is the whole theme. */
+  body.no-web #web-btn, body.no-web .ex-mode[data-mode='web'] { display: none !important; }
   body.map-site {
     --navy: var(--brand-panel);
     --blue: var(--brand-button);

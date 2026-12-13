@@ -21,7 +21,7 @@ below (`layers.json`, `home/home.md`) is in that folder.
 | The area report | `<portal>/reports/biodiversity-profile.md` | `/ecoprofile/` (Area, then Make the report, on the Map) | By hand (the guide is at its foot) |
 | Other stories | `<portal>/ecotour/<name>/<name>.md`, its photos beside it | Each its own page, `/ecotour/<name>/` | In the Story Director, then a pull request |
 | The flagship story (optional) | `<portal>/ecotour/home/home.md` | `/`, in a portal without its own `home/home.md` (else the Map is there), and `/ecotour/home/` | As any other story |
-| Map connections | `<portal>/connections.json` | Map (the web, and short names in the search) | Its links: `npm run ontology`, from the workbook's Connections sheet, where it has one; its names and starts, by hand |
+| Map connections | `<portal>/connections.json` | Map (the web, and short names in the search) | Its links: `npm run ontology`, from the workbook's Connections sheet, where it has one; its names and starts, by hand. The Map offers the web only with links here and an ontology |
 | Home's big ideas (optional) | `<portal>/home-concepts.md` | Home's second screen, in place of the network of concepts | By hand |
 | The stories page (optional) | `<portal>/ecotour.md` | `/ecotour/`: its themes, a row of stories each | By hand |
 | The posts page (optional) | `<portal>/ecosite.md` | `/ecosite/`: its themes, a row of posts each | By hand |
