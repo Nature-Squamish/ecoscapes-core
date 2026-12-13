@@ -78,7 +78,7 @@ ecoscapes-portal-<id>/
   layers.json          changes to those layers a style can't hold      (optional)
   themes.json          descriptions for the menu's headings            (optional)
   places.json          towns and landmarks, for search            (optional)
-  map-names.json       peaks, valleys, glaciers for the Map view  (optional)
+  map-names.json       peaks, valleys, glaciers, lakes for the Map view (optional)
   MAP_THEMES.md        preset map views, cards on the map's search (optional)
   ecotour/             a folder a tour: <name>/<name>.md + photos  (optional: EcoTours)
   ecosite/             a folder a site, named for its tour         (optional: EcoSites)

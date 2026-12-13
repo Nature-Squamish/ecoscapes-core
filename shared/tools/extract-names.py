@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# In short: Writes the portal's map-names.json: the peaks, glaciers, valleys and
-# passes the map can name.
+# In short: Writes the portal's map-names.json: the peaks, glaciers, valleys,
+# passes, lakes and local spots the map can name.
 """
 The names the map's Map view can put on the ground, written to
 <portal>/map-names.json.
@@ -8,6 +8,12 @@ The names the map's Map view can put on the ground, written to
 Peaks (with their heights) and glaciers are read out of the basemap file
 itself, so they come from OpenStreetMap like the rest of the map; the basemap
 only carries them close in, and the map wants them from further out.
+Small lakes, meadows, waterfalls and huts, the local names the basemap leaves
+out, are asked of OpenStreetMap itself (its Overpass service, ODbL). One the
+basemap already writes isn't added again. It's a shared service and often
+busy, so each square's answer is kept for a day (in the temp folder): run
+again after a failure and only the rest are asked for.
+
 Valleys, canyons and passes OpenStreetMap seldom names, so they come from the
 Canadian Geographical Names Data Base (Open Government Licence - Canada).
 A portal adds any the two don't have in places.json:
@@ -21,12 +27,23 @@ Only names inside portal.md's `limit` are kept.
 
 Needs the basemap in public/tiles (shared/tools/extract-basemap.py).
 """
-import bisect, gzip, json, math, mmap, struct, sys, urllib.parse, urllib.request
+import bisect, gzip, hashlib, json, math, mmap, struct, sys, tempfile, time, urllib.parse, urllib.request
+from pathlib import Path
 
 from portal import PORTAL, ROOT, settings
 
 ZOOM = 15  # the only one with every peak: volcanoes start at 16
 CGNDB = "https://geogratis.gc.ca/services/geoname/en/geonames.json"
+OVERPASS = "https://overpass-api.de/api/interpreter"
+# What's asked of it, each with a name.
+LOCAL = (
+    'nwr["natural"="water"]["water"!~"river|stream|canal"]',
+    'nwr["natural"~"^(meadow|grassland|fell)$"]',
+    'nwr["landuse"="meadow"]',
+    'node["place"="locality"]',
+    'nwr["waterway"="waterfall"]',
+    'nwr["tourism"~"^(alpine_hut|wilderness_hut)$"]',
+)
 # CGNDB's codes under its "valley" heading that are passes; the rest are
 # valleys, canyons and the like.
 PASS = "2913"
@@ -177,16 +194,65 @@ def from_basemap(path, box):
     (x0, y0), (x1, y1) = tile_of(w, n), tile_of(e, s)
     basemap = Basemap(path)
     print(f"reading {(x1 - x0 + 1) * (y1 - y0 + 1)} tiles of {path.name}...")
-    found = []
+    found, written = [], {}
     for x in range(x0, x1 + 1):
         for y in range(y0, y1 + 1):
-            for props, px, py in points(basemap.tile(ZOOM, x, y), "pois"):
+            tile = basemap.tile(ZOOM, x, y)
+            # The lakes and places the basemap writes itself.
+            for layer in ("water", "places"):
+                try:
+                    for props, px, py in points(tile, layer):
+                        if props.get("name"):
+                            written.setdefault(props["name"], []).append(lonlat(x + px, y + py))
+                except StopIteration:  # no such layer in this tile
+                    pass
+            for props, px, py in points(tile, "pois"):
                 kind = {"peak": "peak", "volcano": "peak", "glacier": "glacier"}.get(props.get("kind"))
                 if kind and props.get("name"):
                     lon, lat = lonlat(x + px, y + py)
                     height = props.get("elevation") if kind == "peak" else None
                     found.append([props["name"], kind, round(lon, 4), round(lat, 4), int(height) if height else None])
-    return found
+    return found, written
+
+
+def overpass(query):
+    kept = Path(tempfile.gettempdir()) / f"ecoscapes-overpass-{hashlib.sha256(query.encode()).hexdigest()[:16]}.json"
+    if kept.exists() and time.time() - kept.stat().st_mtime < 86400:
+        return json.loads(kept.read_text(encoding="utf-8"))
+    req = urllib.request.Request(OVERPASS, data=urllib.parse.urlencode({"data": query}).encode(),
+                                 headers={"User-Agent": "ecoscapes-pipeline/1.0"})
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(req, timeout=180) as r:
+                answer = json.load(r)
+            if "remark" in answer:  # ran out of time part way: not the whole square
+                raise ValueError(answer["remark"])
+            kept.write_text(json.dumps(answer["elements"]), encoding="utf-8")
+            return answer["elements"]
+        except (OSError, ValueError) as e:  # busy, or cut off: a shared service
+            if attempt == 4:
+                sys.exit(f"OpenStreetMap's Overpass service didn't answer ({e}). Nothing written: try again later.")
+            time.sleep(15 * (attempt + 1))
+
+
+def local_names(box, written):
+    """The small lakes and local spots, asked for a degree square at a time."""
+    w, s, e, n = box
+    found = {}
+    squares = [(x, y) for x in range(math.floor(w), math.ceil(e)) for y in range(math.floor(s), math.ceil(n))]
+    print(f"asking OpenStreetMap for local names, {len(squares)} squares...")
+    for i, (x, y) in enumerate(squares, 1):
+        print(f"  square {i} of {len(squares)}", flush=True)
+        area = f"({max(y, s)},{max(x, w)},{min(y + 1, n)},{min(x + 1, e)})"
+        query = "[out:json][timeout:150];(" + "".join(f'{q}["name"]{area};' for q in LOCAL) + ");out center tags;"
+        for item in overpass(query):
+            at = item.get("center") or item
+            name, lon, lat = item["tags"]["name"], at["lon"], at["lat"]
+            if any(abs(lon - a) < 0.05 and abs(lat - b) < 0.05 for a, b in written.get(name, [])):
+                continue
+            kind = "lake" if item["tags"].get("natural") == "water" else "spot"
+            found[(name, round(lon, 2), round(lat, 2))] = [name, kind, round(lon, 4), round(lat, 4), None]
+    return list(found.values())
 
 
 def valleys(box):
@@ -208,7 +274,8 @@ def main():
     if not basemap.exists():
         sys.exit(f"{basemap} isn't here: cut it with shared/tools/extract-basemap.py")
 
-    names = from_basemap(basemap, box) + valleys(box)
+    peaks, written = from_basemap(basemap, box)
+    names = peaks + valleys(box) + local_names(box, written)
     try:
         places = json.loads((PORTAL / "places.json").read_text(encoding="utf-8"))
     except OSError:
@@ -222,7 +289,7 @@ def main():
     out = PORTAL / "map-names.json"
     rows = ",\n".join("    " + json.dumps(r, ensure_ascii=False) for r in names)
     out.write_text(f'{{\n  "names": [\n{rows}\n  ]\n}}\n', encoding="utf-8")
-    count = {k: sum(r[1] == k for r in names) for k in ("peak", "valley", "pass", "glacier")}
+    count = {k: sum(r[1] == k for r in names) for k in ("peak", "valley", "pass", "glacier", "lake", "spot")}
     print(f"{out}: " + ", ".join(f"{v} {k}" for k, v in count.items()))
 
 

@@ -9,6 +9,7 @@ import { firstRoad, state, styled } from './layers';
 import * as maplibregl from 'maplibre-gl';
 import { type Basemap, setStudyBase } from '../../shared/lib/study-style';
 import { keptNames, showNames } from '../../shared/lib/map-names';
+import { contours } from '../../shared/lib/contours';
 import { putSatellite, satelliteShade, wireViewPanel } from '../../shared/lib/map-view';
 import { tilting, reliefColours } from '../../shared/lib/terrain';
 import { uiMenu } from '../../shared/lib/ui-menu';
@@ -559,6 +560,7 @@ function putBase() {
 // Plain version: The panel that opens beside its button: the ground (dark,
 // light or satellite) and which names are written on it.
 wireViewPanel({
+  contours: contours(map, abs(config.terrain), () => base === 'ecoscapes-light'),
   button: document.getElementById('view-btn')!,
   panel: document.getElementById('view-menu')!,
   wrap: '#view-wrap',

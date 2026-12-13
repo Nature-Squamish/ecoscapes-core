@@ -153,3 +153,17 @@
 .view-name { display: flex; align-items: center; gap: 0.55rem; padding: 0.35rem 0.3rem; border-radius: 9px; font-size: 0.8rem; color: var(--ink); cursor: pointer; }
 .view-name:hover { background: var(--bg-lift); }
 .view-name input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
+
+/* Locate (shared/lib/goto.ts): in a card like Map view's. */
+.goto-here { appearance: none; display: flex; align-items: center; justify-content: center; gap: 0.4rem; width: calc(100% - 0.6rem); margin: 0.35rem 0.3rem 0.6rem; padding: 0.5rem; border-radius: 9px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.06); color: var(--ink); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+.goto-here:hover:not(:disabled) { border-color: var(--accent); }
+.goto-here:disabled { opacity: 0.6; cursor: progress; }
+.goto-here svg { width: 15px; height: 15px; flex: none; }
+.goto-form { display: flex; gap: 0.3rem; margin: 0.35rem 0.3rem; }
+.goto-form input { flex: 1; min-width: 0; padding: 0.45rem 0.55rem; border-radius: 9px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.25); color: var(--ink); font: inherit; font-size: 0.8rem; }
+.goto-form button { appearance: none; padding: 0.45rem 0.7rem; border-radius: 9px; border: 0; background: var(--accent); color: var(--brand-on-accent); font: inherit; font-size: 0.76rem; font-weight: 600; cursor: pointer; }
+
+/* A tool's name, out to the left of it (shared/lib/slide-tips.ts). */
+.slide-tip { position: fixed; z-index: 1900; transform: translate(10px, -50%); opacity: 0; visibility: hidden; pointer-events: none; white-space: nowrap; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line, rgba(255, 255, 255, 0.16)); background: rgba(var(--glass, 20, 28, 38), 0.96); color: var(--ink, #fff); font: 600 0.76rem/1.2 var(--brand-font, inherit); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
+.slide-tip.on { transform: translate(0, -50%); opacity: 1; visibility: visible; transition: transform 0.18s ease-out, opacity 0.18s ease-out; }
+@media (prefers-reduced-motion: reduce) { .slide-tip, .slide-tip.on { transform: translate(0, -50%); transition: none; } }

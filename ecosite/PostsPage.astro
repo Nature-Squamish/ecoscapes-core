@@ -10,6 +10,8 @@ import ScreenNudge from '../shared/components/ScreenNudge.astro';
 import { asset } from '../shared/lib/paths';
 import { firstPage, LOGO, moduleHref, on } from '../shared/lib/portal';
 import './story-theme.css';
+import SiteHeader from '../portal/SiteHeader.astro';
+import { orgHeader } from '../portal/lib/org-header';
 import Catalogue from '../shared/components/Catalogue.astro';
 import { readCatalogue, type CatalogueItem } from '../shared/lib/catalogue';
 
@@ -34,14 +36,17 @@ const items: CatalogueItem[] = locations.map((loc, i) => ({
   colour: EDGES[i % EDGES.length],
 }));
 const cat = readCatalogue('ecosite.md', items, {
-  title: 'Posts',
+  title: 'EcoSites',
   lede: 'Every post carries a QR code. Scan it and you get the view from where you are standing, the same ground seen from orbit since 1984, and a way to add your own photograph to the record.',
-  row: 'Every post',
+  row: 'Every EcoSite',
 }, items, unpublished);
+/** The organisation's header, as the other list pages wear it. */
+const header = orgHeader();
 ---
-<Shell title="Posts · EcoScapes" bodyClass="like-story">
+<Shell title="EcoSites · EcoScapes" bodyClass={`like-story${header.bodyClass ? ` ${header.bodyClass}` : ''}`}>
+  {header.html && <SiteHeader html={header.html} />}
   <main class="posts">
-    <Catalogue cat={cat} go="Open the post" />
+    <Catalogue cat={cat} go="Open the EcoSite" />
 
     <p class="install" id="install" hidden>
       Add this to your home screen and it opens full-screen, and keeps working
@@ -51,12 +56,12 @@ const cat = readCatalogue('ecosite.md', items, {
     <nav class="more" aria-label="The rest of EcoScapes">
       <a class="pill gold" href={asset('/map/')}>Open the Map</a>
       {firstPage() !== 'map' && <a class="pill blue" href={asset('/')}>Home</a>}
-      {on('ecotour') && <a class="pill blue" href={moduleHref('ecotour')}>Stories</a>}
+      {on('ecotour') && <a class="pill blue" href={moduleHref('ecotour')}>EcoTours</a>}
     </nav>
   </main>
   <SiteFooter />
-  {on('ecotour') && <ScreenNudge for="desktop" href="/ecotour/" label="Go to the stories" optional key="posts-desktop"
-    text="Posts are made for phones, out on the trail. On a large screen, our stories show the landscape at its best." />}
+  {on('ecotour') && <ScreenNudge for="desktop" href="/ecotour/" label="Go to EcoTours" optional key="posts-desktop"
+    text="EcoSites are made for phones, out on the trail. On a large screen, our EcoTours show the landscape at its best." />}
 </Shell>
 
 <style>
@@ -70,6 +75,9 @@ const cat = readCatalogue('ecosite.md', items, {
   :global(body) { height: auto; overflow: visible; }
   :global(body) { font-size: 16px; line-height: 1.65; }
   .posts { padding-bottom: calc(var(--safe-b) + 56px); }
+  /* Under the organisation's header: room for it, and its logo does for ours. */
+  :global(body.site-nav) .posts { padding-top: var(--nav-h, 0px); }
+  :global(body.site-nav .posts .cat-logo) { display: none; }
   .posts > :not(.cat) { max-width: 72rem; margin-left: auto; margin-right: auto; padding-left: 24px; padding-right: 24px; box-sizing: border-box; }
   .logo img { display: block; width: 170px; height: auto; }
   header .eyebrow { margin-top: 44px; }

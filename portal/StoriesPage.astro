@@ -10,6 +10,8 @@ import { listStories } from '../shared/story/files';
 import { parseStory, plainText } from '../shared/story/parse';
 import Catalogue from '../shared/components/Catalogue.astro';
 import { previewOf, readCatalogue, type CatalogueItem } from '../shared/lib/catalogue';
+import { orgHeader } from './lib/org-header';
+import SiteHeader from './SiteHeader.astro';
 
 /** Every story, a card each, in the themes <portal>/ecotour.md gives them
  *  (shared/lib/catalogue.ts); without it, every listed story in one row. A
@@ -33,24 +35,28 @@ const items: CatalogueItem[] = listStories().map((s, i) => {
 // The file may name an unlisted story too (`listed: no` keeps it off the
 // list without the file).
 const cat = readCatalogue('ecotour.md', items, {
-  title: 'Stories',
+  title: 'EcoTours',
   lede: 'Each story walks you through part of the landscape, told over the map as you scroll. Pick one to begin.',
-  row: 'Every story',
+  row: 'Every EcoTour',
 }, items.filter((x) => x.listed).sort((a, b) => a.name.localeCompare(b.name)));
+
+/** The organisation's header, as the landing page wears it. */
+const header = orgHeader();
 ---
-<Shell title="Stories · EcoScapes" description="The stories told over the EcoScapes map: pick one and scroll." noindex={!SEARCHABLE}>
+<Shell title="EcoTours · EcoScapes" description="The stories told over the EcoScapes map: pick one and scroll." noindex={!SEARCHABLE} bodyClass={header.bodyClass}>
+  {header.html && <SiteHeader html={header.html} />}
   <main class="stories">
     <Catalogue cat={cat} go="Read the story" />
 
     <nav class="more" aria-label="The rest of EcoScapes">
       <a class="pill gold" href={asset('/map/')}>Open the Map</a>
       {firstPage() !== 'map' && <a class="pill blue" href={asset('/')}>Home</a>}
-      {on('ecosite') && <a class="pill blue" href={moduleHref('ecosite')}>Posts</a>}
+      {on('ecosite') && <a class="pill blue" href={moduleHref('ecosite')}>EcoSites</a>}
     </nav>
   </main>
   <SiteFooter />
-  {on('ecosite') && <ScreenNudge for="phone" href="/ecosite/" key="/posts/" label="Go to the posts"
-    text="Stories are best viewed on a large screen. In the meantime, visit our mobile-first posts." />}
+  {on('ecosite') && <ScreenNudge for="phone" href="/ecosite/" key="/posts/" label="Go to EcoSites"
+    text="Stories are best viewed on a large screen. In the meantime, visit our mobile-first EcoSites." />}
 </Shell>
 
 <style>
@@ -64,6 +70,9 @@ const cat = readCatalogue('ecotour.md', items, {
   :global(body) { height: auto; overflow: visible; }
   :global(body) { margin: 0; background: var(--brand-bg); color: var(--brand-ink); font: 400 16px/1.65 var(--brand-font); }
   .stories { padding-bottom: calc(var(--safe-b) + 56px); }
+  /* Under the organisation's header: room for it, and its logo does for ours. */
+  :global(body.site-nav) .stories { padding-top: var(--nav-h, 0px); }
+  :global(body.site-nav .stories .cat-logo) { display: none; }
   .more { max-width: 72rem; margin: 40px auto 0 !important; padding: 0 24px; }
   .logo img { display: block; width: 170px; height: auto; }
   h1 { margin: 44px 0 10px; font-size: clamp(40px, 7vw, 60px); font-weight: 800; line-height: 1; color: #fff; }

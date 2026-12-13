@@ -128,7 +128,7 @@ notes, for the writer to add.
   title: rename the folder and its file).
   A tour's page opens on a welcome screen, ahead of its first card: what
   EcoScapes is, the story's name and the words of its first card, Start the
-  Story, How It Works (the help tour) and More Stories, beside the story's
+  Story, Quick Start Guide (the help tour) and More Stories, beside the story's
   overview (which scrolls when it's long): its parts in order, each
   with its chapters' names (with none, its first sentence) and a way straight
   there. It stands in for a title card (an opening with `{#ROOT}`), so the
@@ -147,7 +147,13 @@ notes, for the writer to add.
   Without the file, `/` opens on the standard welcome. Its `menus:` names up
   to three stories, behind the header's Landscapes, Biodiversity and
   Connectivity menus: each story's chapters are its menu's items, and the
-  story wears that header too.
+  story wears that header too. The header also gets a Stories menu (EcoTours, the
+  list of them all; EcoSites; and EcoSite Galleries where the portal takes
+  photos). That list, the galleries and the Map wear the header as well.
+  A story's card on the stories list shows the `cover.jpg` (or `cover.webp`)
+  in its folder, about 16 by 10; without one, its first photo.
+  `footer.md`, in the portal's own folder, gives the pages that scroll (the
+  stories list, the posts list) the organisation's foot.
   A `draft: yes` line above the first heading stamps the story "DRAFT STORY -
   THIS IS NOT FINAL CONTENT" along the bottom (the Director's Draft story
   switch writes it).
@@ -245,6 +251,7 @@ Every key but `id` is optional. The types, with notes, are in
     "id": "ecosystem-services",
     "words": ["forest", "carbon"],            // extra search words
     "groups": [{ "label": "Forest", "colour": "#22aa66", "of": ["..."] }],   // fewer colours
+    "scale": ["Poor", "Fair", "Good"],        // the legend's words, lowest first (or { "unit": "m" })
     "role": "life",                           // "life" | "pressures" | "protection", where it isn't its concept's
     "order": 0,                               // its place in the list (0 first)
     "hide": true,                             // leave it off the pages
@@ -261,6 +268,13 @@ Every key but `id` is optional. The types, with notes, are in
   }
 ]
 ```
+
+A legend of number ranges is shown in words, "Very low" to "Very high",
+everywhere it appears: the story cards, the map's legend, what's here, charts
+and saved pictures. `scale` changes that for one layer. Give your own words,
+one for each class, lowest first, or `{ "unit": "species" }` to keep the
+numbers, rounded, where they're a real measurement. Which colour goes with
+which word follows the layer's colours, reversed or not.
 
 `layers.index.json` is written by sync: never edit it.
 

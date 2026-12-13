@@ -1,0 +1,76 @@
+// In short: The WordPress header's behaviour, in place of Astra's script: which header shows,
+// the menu button, the submenus, and the header's height for the page to leave room for.
+// Desktop above 921px, the mobile header below.
+const body = document.body;
+const head = document.getElementById('masthead');
+const burger = head?.querySelector('.menu-toggle');
+const wide = matchMedia('(min-width: 922px)');
+/** The phone's menu shut: its button and the page told, the bar's height fitted. */
+const closeMenu = () => {
+  body.classList.remove('ast-main-header-nav-open');
+  burger?.classList.remove('toggled');
+  burger?.setAttribute('aria-expanded', 'false');
+};
+const fit = () => {
+  body.classList.toggle('ast-desktop', wide.matches);
+  body.classList.toggle('ast-header-break-point', !wide.matches);
+  if (wide.matches) closeMenu();
+  // A story's own page has its slim header with the logo in place of the nav.
+  const h = head
+    ? (head.querySelector<HTMLElement>(wide.matches ? '#ast-desktop-header' : '#ast-mobile-header .ast-main-header-wrap')?.offsetHeight ?? 0)
+    : (document.getElementById('story-top')?.offsetHeight ?? 0);
+  document.documentElement.style.setProperty('--nav-h', `${Math.ceil(h)}px`);
+};
+fit();
+wide.addEventListener('change', fit);
+addEventListener('resize', fit);
+addEventListener('load', fit);
+
+burger?.addEventListener('click', () => {
+  const open = burger.classList.toggle('toggled');
+  burger.setAttribute('aria-expanded', String(open));
+  body.classList.toggle('ast-main-header-nav-open', open);
+  fit();
+});
+// A menu link into the story closes the mobile menu on its way there.
+head?.addEventListener('click', (e) => {
+  if (!(e.target as Element).closest('a[href^="#"]')) return;
+  closeMenu();
+  fit();
+});
+// Escape: the phone's menu shut, and a desktop dropdown opened from the
+// keyboard let go (focus off the menu, so it doesn't open it again).
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !head) return;
+  if (body.classList.contains('ast-main-header-nav-open')) (closeMenu(), fit(), (burger as HTMLElement | null)?.focus());
+  const open = head.querySelectorAll('#ast-desktop-header .menu-item.focus');
+  if (!open.length) return;
+  open.forEach((item) => item.classList.remove('focus'));
+  if (head.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+});
+// Mobile: each parent's arrow opens its submenu.
+head?.querySelectorAll('#ast-mobile-header .menu-item-has-children > .menu-link').forEach((link) => {
+  const item = link.parentElement!;
+  // The arrow beside the link is the one a phone shows; the one in it is hidden there.
+  const toggle = item.querySelector(':scope > .ast-menu-toggle');
+  const sub = item.querySelector<HTMLElement>(':scope > .sub-menu');
+  toggle?.addEventListener('click', () => {
+    const open = !sub?.classList.contains('toggled-on');
+    sub?.classList.toggle('toggled-on', open);
+    // Shown as Astra's script does: its styles alone leave it closed.
+    if (sub) sub.style.display = open ? 'block' : '';
+    item.classList.toggle('ast-submenu-expanded', open);
+    toggle.setAttribute('aria-expanded', String(open));
+  });
+});
+// Desktop: keyboard focus opens a submenu as hovering does.
+head?.querySelectorAll<HTMLElement>('#ast-desktop-header .menu-item-has-children').forEach((item) => {
+  // From the item's foot to the bar's, for its dropdown to start there.
+  const bar = item.closest<HTMLElement>('.ast-primary-header-bar');
+  const gap = () => bar && item.style.setProperty('--sub-gap', `${Math.max(0, bar.getBoundingClientRect().bottom - item.getBoundingClientRect().bottom)}px`);
+  item.addEventListener('mouseenter', gap);
+  item.addEventListener('focusin', gap);
+  item.addEventListener('focusin', () => item.classList.add('focus'));
+  item.addEventListener('focusout', () => item.classList.remove('focus'));
+});
+export {};

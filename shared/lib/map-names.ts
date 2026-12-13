@@ -13,6 +13,7 @@ export const NAME_KINDS = [
   { id: 'rivers', label: 'Rivers and creeks', on: false, file: false },
   { id: 'lakes', label: 'Lakes and inlets', on: false, file: false },
   { id: 'glaciers', label: 'Glaciers', on: false, file: true },
+  { id: 'spots', label: 'Meadows, falls and huts', on: false, file: true },
 ] as const;
 export type NameKind = (typeof NAME_KINDS)[number]['id'];
 export type NamesOn = Record<NameKind, boolean>;
@@ -35,7 +36,7 @@ export function keepNames(on: NamesOn) {
 }
 
 /** A row of map-names.json: name, kind, longitude, latitude, height (m). */
-type Row = [string, 'peak' | 'valley' | 'pass' | 'glacier', number, number, number | null];
+type Row = [string, 'peak' | 'valley' | 'pass' | 'glacier' | 'lake' | 'spot', number, number, number | null];
 let rows: Promise<Row[]> | null = null;
 const readRows = () =>
   (rows ??= import('@portal/map-names.json').then((m) => m.default.names as Row[]).catch((e) => {
@@ -72,6 +73,23 @@ function layersFor(light: boolean): { kind: NameKind; layer: LayerSpecification 
         filter: ['all', ['==', ['geometry-type'], 'Point'], kindIs('lake', 'water', 'bay', 'strait', 'fjord', 'sea', 'ocean')] as unknown as FilterSpecification,
         layout: { 'text-field': NAME, 'text-font': FONT, 'text-size': ['interpolate', ['linear'], ['zoom'], 8, 10.5, 14, 13], 'text-letter-spacing': 0.06, 'text-max-width': 7 },
         paint: water,
+      },
+    },
+    {
+      // The small ones the basemap doesn't name.
+      kind: 'lakes',
+      layer: {
+        id: 'name-small-lakes', type: 'symbol', source: 'map-names', minzoom: 11, filter: kindIs('lake'),
+        layout: { 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 11, 'text-max-width': 7 },
+        paint: water,
+      },
+    },
+    {
+      kind: 'spots',
+      layer: {
+        id: 'name-spots', type: 'symbol', source: 'map-names', minzoom: 11, filter: kindIs('spot'),
+        layout: { 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 11, 'text-max-width': 7 },
+        paint: paint('#c4d6b4', '#455c33'),
       },
     },
     {
@@ -161,7 +179,8 @@ function peakMark(light: boolean) {
 export function showNames(map: MlMap, on: NamesOn, light: boolean) {
   if (!map.getLayer('towns')) return;
   map.setLayoutProperty('towns', 'visibility', on.towns ? 'visible' : 'none');
-  const fromFile = NAME_KINDS.some((k) => k.file && on[k.id]);
+  // Lakes too: the basemap has the big ones, the file the small.
+  const fromFile = NAME_KINDS.some((k) => (k.file || k.id === 'lakes') && on[k.id]);
   if (fromFile && !map.getSource('map-names')) {
     map.addSource('map-names', {
       type: 'geojson',

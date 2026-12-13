@@ -18,7 +18,7 @@ import { tagKey, wireTags, type TagLayer } from '../../shared/story/tags';
 import { closeSheet, openSheet, setOpacity, sheet, sheetClosed, sheetFor, years } from './legend';
 import { setFollowing } from './follow';
 import { closeWeb, lensBtn, openWeb, roleColour, whereOf } from './start';
-import { ruler } from './tools';
+import { gpx, ruler } from './tools';
 
 // ---- Preset views (MAP_THEMES.md) -----------------------------------------
 // A card on the search page sets the map up: what is on put away, the view's
@@ -215,4 +215,5 @@ document.getElementById('clear-btn')!.addEventListener('click', () => {
   if (!sheet.hidden) closeSheet();
   for (const l of config.layers) if (state.get(l.id)!.on) setLayer(l.id, false);
   ruler.clear();
+  gpx.clear();
 });

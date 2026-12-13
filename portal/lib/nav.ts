@@ -2,10 +2,29 @@
 // story's three acts, each opening onto its chapters (from an older header without
 // Landscapes, its Biodiversity and Connectivity swapped for them, Learning folded into
 // Resources), drops Share, hides the search, points the logo at this site and the map portal's
-// link at the Map, and adds the Map to the phone menu.
+// link at the Map, adds Stories (the list of them) after the three, and the Map to the phone
+// menu.
+
+import { moduleHref } from '../../shared/lib/portal';
+import { parseStory } from '../../shared/story/parse';
+import type { StoryFile } from '../../shared/story/files';
 
 /** One menu: an act and its chapters, each with where it links to. */
 export type Section = { name: string; href: string; topics: { name: string; href: string }[] };
+
+/** Each story a menu, its chapters the items. `here`: the story the page is,
+ *  whose own links stay on it (`first`, its first card). */
+export function menuSections(stories: StoryFile[], here?: { slug: string; first: string }): Section[] {
+  return stories.map((s) => {
+    const page = s.slug === here?.slug ? '' : moduleHref('ecotour', `${s.slug}/`);
+    const chapters = parseStory(s.text, () => true).steps.filter((c) => c.kind === 'chapter');
+    return {
+      name: s.name,
+      href: page || `#${here!.first}`,
+      topics: chapters.map((c) => ({ name: c.name.split(':')[0], href: `${page}#${c.id}` })),
+    };
+  });
+}
 
 /** The acts' short names, in the story's order: the header's menus. */
 export const SHORT = ['Landscapes', 'Biodiversity', 'Connectivity'];
@@ -111,6 +130,22 @@ function phoneMap(html: string, map: string) {
   return `${html.slice(0, end)}<li class="menu-item"><a href="${map}" class="menu-link">Map</a></li>\n${html.slice(end)}`;
 }
 
+/** Stories, a menu of its own after the acts' (after Connectivity's <li>,
+ *  made as it is): itself the list of stories, and under it EcoTours, the
+ *  same list, then EcoSites and their galleries where the portal has them. Not where
+ *  WordPress has a Stories item of its own. */
+const addStories = (menu: string, stories: string, galleries?: string, sites?: string) => {
+  if (hasTop(menu, 'Stories')) return menu;
+  const topics = [{ name: 'EcoTours', href: stories }, ...(sites ? [{ name: 'EcoSites', href: sites }] : []), ...(galleries ? [{ name: 'EcoSite Galleries', href: galleries }] : [])];
+  return eachTop(menu, SHORT[2], (m) => {
+    // Without a chapter to copy a line from, a plain link.
+    const made = /<ul class="sub-menu">[\s\S]*class="menu-link"/.test(m)
+      ? remake(m, { name: 'Stories', href: stories, topics }, 'Stories')
+      : `<li class="menu-item"><a href="${escHtml(stories)}" class="menu-link">Stories</a></li>`;
+    return `${m}\n${made}`;
+  });
+};
+
 /** The header's logo, sent to this site's own front page (`home`), so it stays
  *  here in dev as on the live site. */
 const toHome = (html: string, home: string) =>
@@ -119,8 +154,9 @@ const toHome = (html: string, home: string) =>
 /** The header with the acts' menus made from the story (in place of an
  *  older header's Biodiversity and Connectivity, Learning inside Resources), no Share, the search hidden, and the map portal's
  *  link going to the Map (its address, `map`), in both its desktop and its
- *  mobile copy; and the Map in the mobile one's menu. */
-export function sectionNav(html: string, sections: Section[], map: string, home: string) {
+ *  mobile copy; Stories (`stories`, the list of them) after the acts' menus; and
+ *  the Map in the mobile one's menu. */
+export function sectionNav(html: string, sections: Section[], map: string, home: string, stories?: string, galleries?: string, sites?: string) {
   const make = (menu: string, i: number) => (sections[i] ? remake(menu, sections[i], SHORT[i] ?? sections[i].name) : '');
   /** One menu made over. Where WordPress has the acts' menus (linking into
    *  the story here), each made from the story, so its chapters and links are
@@ -130,10 +166,11 @@ export function sectionNav(html: string, sections: Section[], map: string, home:
     let out = eachTop(foldLearning(menu), 'Share', () => '');
     if (hasTop(out, SHORT[0])) {
       SHORT.forEach((name, i) => (out = eachTop(out, name, (m) => make(m, i))));
-      return out;
+    } else {
+      out = eachTop(out, 'Biodiversity', (m) => `${make(m, 0)}\n${make(m, 1)}`);
+      out = eachTop(out, 'Connectivity', (m) => make(m, 2));
     }
-    out = eachTop(out, 'Biodiversity', (m) => `${make(m, 0)}\n${make(m, 1)}`);
-    return eachTop(out, 'Connectivity', (m) => make(m, 2));
+    return stories ? addStories(out, stories, galleries, sites) : out;
   };
   let out = phoneMap(toMap(toHome(html, home), map), map);
   for (const r of menus(out).reverse()) out = out.slice(0, r.start) + oneMenu(out.slice(r.start, r.end)) + out.slice(r.end);

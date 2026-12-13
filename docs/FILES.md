@@ -23,6 +23,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `src/pages/[ecosite]/review.astro` | /ecosite/review/: the photos people have added at the posts, waiting for a yes, and those already up (ecosite/ReviewPage.astro). |
 | `src/pages/[ecotour]/[slug].astro` | /ecotour/&lt;name>/: a tour on its own page (portal/HomePage.astro). |
 | `src/pages/[ecotour]/index.astro` | /ecotour/: the list of tours (portal/StoriesPage.astro). |
+| `src/pages/[galleries]/index.astro` | /ecosite-galleries/: the photos people have shared at each EcoSite (ecosite/GalleriesPage.astro). |
 | `src/pages/index.astro` | /: Home where the portal has home/home.md, else its tour called home (ecotour/home/home.md), else the Map. |
 | `src/pages/manifest.webmanifest.ts` | The install-as-app manifest, made at build from the portal: its names (portal.md's app:) and the colour behind the splash screen and in the phone's bar (the brand's bg). |
 | `src/pages/map-docs.json.ts` | The documentation's words for the Map's layers (/map-docs.json), read by the legend's (i) when it is first opened. |
@@ -37,6 +38,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `map/lib/area-file.ts` | Reads an area from a file someone uploads -- GeoJSON, KML or KMZ, or a zipped shapefile -- into the shape the area reports count inside, in longitude and latitude whatever projection it came in, thinned if it has more corners than a link can carry. |
 | `map/lib/area.ts` | Drawing an area on the map -- a site, a watershed, anywhere -- for a report on what EcoScapes knows about it; or uploading one from a file, or picking a boundary EcoScapes has (the whole study area, the biosphere region, the Squamish Estuary, the District of Squamish). |
 | `map/lib/explore.ts` | The map's front door: one question and a forgiving search box, plus the two other ways in. |
+| `map/lib/gpx.ts` | A GPX file (a track, route or waypoints from a GPS app) drawn on the Map. |
 | `map/lib/lens.ts` | The old lens: a circle dragged over the map that shows another layer through it. |
 | `map/lib/map-themes.ts` | Reads a portal's MAP_THEMES.md: the preset map views shown as cards on the map's search page. |
 | `map/lib/measure.ts` | Measuring a distance on the map: click points along a route, and the length of the line through them is shown at its end. |
@@ -75,11 +77,14 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `portal/HomePage.astro` | The Home page: the organisation's own site header, the hero, then a living graph of the portal's ontology to step into the story, then the story itself told as you scroll -- one map behind it all, changing and flying about as each part comes up. |
 | `portal/HomeTour.astro` | / in a portal whose first page is a tour: &lt;portal>/ecotour/home/home.md, as its own page shows it. |
 | `portal/PresenterPage.astro` | The presenter's notes for a story in Present mode: the words of what's on the projector, what's next, back and on, and a timer. |
+| `portal/SiteHeader.astro` | The organisation's own header (&lt;portal>/header/), as the landing page, its stories and the Stories page wear it. |
 | `portal/StoriesPage.astro` | The list of stories, a card each: /ecotour/. |
 | `portal/lib/docs.ts` | Reads the EcoScapes documentation (the markdown file in the project root) into the levels the home page shows: sections, their topics, each topic's parts, and the data layers under each part. |
 | `portal/lib/graph.ts` | The ontology as a living constellation: every concept a dot, laid out as a radial tree (the root in the middle, the three acts round it, their parts further out), drifting gently. |
-| `portal/lib/nav.ts` | Makes the WordPress header's Landscapes, Biodiversity and Connectivity menus the story's three acts, each opening onto its chapters (from an older header without Landscapes, its Biodiversity and Connectivity swapped for them, Learning folded into Resources), drops Share, hides the search, points the logo at this site and the map portal's link at the Map, and adds the Map to the phone menu. |
+| `portal/lib/nav.ts` | Makes the WordPress header's Landscapes, Biodiversity and Connectivity menus the story's three acts, each opening onto its chapters (from an older header without Landscapes, its Biodiversity and Connectivity swapped for them, Learning folded into Resources), drops Share, hides the search, points the logo at this site and the map portal's link at the Map, adds Stories (the list of them) after the three, and the Map to the phone menu. |
+| `portal/lib/org-header.ts` | The organisation's header for a list page (Stories, EcoSite galleries), its menus made as the landing page makes them. |
 | `portal/lib/story.ts` | Reads the story (&lt;portal>/home/home.md) and the portal's ontology (&lt;portal>/ontology/ontology.json) into the steps the home page scrolls through: acts, chapters, sections and stops, each tied to a concept in the ontology and given the documentation's words. |
+| `portal/lib/wp-header.ts` | The WordPress header's behaviour, in place of Astra's script: which header shows, the menu button, the submenus, and the header's height for the page to leave room for. |
 | `portal/presenter-time.ts` | The presenter notes' clock (portal/PresenterPage.astro): the talk's length shared between its cards, counting down for the talk and for the card showing (past zero, how far over), whether you're ahead or behind, and its plan (▾): the talk's length, and a row a card, its time to change and its name to go to. |
 | `portal/presenter.ts` | The presenter notes window's script (portal/PresenterPage.astro): hears what the story page in Present mode is showing and shows its words and what's next; sends back and on; and runs the clock (portal/presenter-time.ts). |
 | `portal/story-page.ts` | Everything a story page does in the browser: its map, the cards and the bar, the overview, charts, closer looks, arcs and the tour. |
@@ -112,6 +117,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 
 | File | What it does |
 | --- | --- |
+| `ecosite/GalleriesPage.astro` | The photos people have shared at each EcoSite, one gallery a site: /ecosite-galleries/. |
 | `ecosite/PostPage.astro` | One field post. |
 | `ecosite/PostsPage.astro` | The list of field posts, a card each: /ecosite/, laid out and dressed as the list of stories is (portal/StoriesPage.astro). |
 | `ecosite/ReviewPage.astro` | Where the photos people add at the posts are checked: each one waiting, with Approve and Remove, and every one already up, with Remove. |
@@ -173,6 +179,10 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/lib/brand-colour.ts` | A brand colour as the page has it (--brand-&lt;name>, set on &lt;html> by Shell from &lt;portal>/portal.md), for what CSS can't reach: a canvas, a map layer's paint. |
 | `shared/lib/catalogue.ts` | The catalogue of stories or posts (/ecotour/, /ecosite/): themes, each a row of cards, from a file in the portal. |
 | `shared/lib/compass.ts` | Reads the phone's compass. iPhone and Android do it differently, so this smooths that over. |
+| `shared/lib/contour-lines.ts` | Turns a grid of heights into contour lines. |
+| `shared/lib/contours.ts` | Contour lines on the map, switched on in the Map view panel. |
+| `shared/lib/coords.ts` | Reads a typed or pasted latitude and longitude. |
+| `shared/lib/goto.ts` | The Locate button's card, on the Map and the stories: locate me, or coordinates. |
 | `shared/lib/grey.ts` | Reads a map file's picture back as the values it holds, a byte a pixel, and checks they're the values that were built. |
 | `shared/lib/held-clock.js` | A clock that can be stopped, for filming a page a frame at a time. |
 | `shared/lib/help-stops.mjs` | The help tours' stops, for stories and /map: what each part of the screen is, and where. |
@@ -197,6 +207,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/lib/save.ts` | What the map and the Sandbox share for saving a picture of the map. |
 | `shared/lib/score-layer.ts` | Draws the Sandbox's coloured score map, using the graphics card to score every pixel at once. |
 | `shared/lib/share.ts` | Squeezes a Sandbox setup into a short link, and reads it back out again. |
+| `shared/lib/slide-tips.ts` | The names of a tool column's buttons, sliding out to their left on hover, in place of the browser's own tooltips. |
 | `shared/lib/smooth.ts` | A value tile, or a part of one, drawn finer, its square pixels smoothed away. |
 | `shared/lib/streams.ts` | A streamed layer in the browser (docs/LAYER-SPEC.md, "A streamed layer"): its source and map layer for each format -- GeoJSON shapes, WMS or picture tiles, vector tiles -- its strength and parts shown, and which of its parts a point is in. |
 | `shared/lib/study-area.ts` | The study area's outline and the grid the layers' samples share, for the pages that count ground inside an area (the story charts, the map's area reports). |
@@ -238,7 +249,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/tools/dev-tiles.mjs` | `npm run dev` reads the map files from the portal's bucket, so a fresh clone of the core shows the whole map with nothing to download first. |
 | `shared/tools/docs.py` | The documentation's own checks (npm run check:docs): links, commands, the list of files, and nothing personal committed. |
 | `shared/tools/extract-basemap.py` | Cuts our study area out of the huge Protomaps world map to make the basemap file. |
-| `shared/tools/extract-names.py` | Writes the portal's map-names.json: the peaks, glaciers, valleys and passes the map can name. |
+| `shared/tools/extract-names.py` | Writes the portal's map-names.json: the peaks, glaciers, valleys, passes, lakes and local spots the map can name. |
 | `shared/tools/extract-terrain.py` | Cuts our study area's heights out of the world elevation data. |
 | `shared/tools/layer.py` | The layer tool. |
 | `shared/tools/layer_sync.py` | `npm run layer -- sync`. |
@@ -280,12 +291,12 @@ In a portal's own repo, `<portal>/`. From `shared/portal-files.json`.
 | `portal.md` | every portal | The portal's settings and the map's words: the area it opens on and is cut to, the basemap, the intro, the Bear, what you're told standing in a layer |
 | `boundaries.geojson` | every portal | The study area (the first feature): its edge is drawn on the maps and every count is made inside it |
 | `layers.index.json` | map | Every data layer and the map's headings, written by `npm run layer -- sync` from the portal's data folder (docs/LAYER-SPEC.md). Never edited by hand |
-| `layers.json` | map | Changes to layers.index.json's layers by id (sandbox, words, groups, role, hide, order) |
+| `layers.json` | map | Changes to layers.index.json's layers by id (sandbox, words, groups, scale, role, hide, order) |
 | `themes.json` | map | Each of the map's headings' description (or another name), by id |
 | `MAP_THEMES.md` | map | Preset map views, shown as cards on the map's search page: each a title, a line about it, its layers (opacity, colours), where to go, and how to read it |
 | `outlines.json` | map | Areas drawn as their edges, and the vector files they're cut from |
 | `places.json` | map | Towns and landmarks, for the map's search and for naming places |
-| `map-names.json` | optional | Peaks and their heights, glaciers, valleys and passes the map's Map view can name, written by `shared/tools/extract-names.py` |
+| `map-names.json` | optional | Peaks and their heights, glaciers, valleys, passes, small lakes and local spots the map's Map view can name, written by `shared/tools/extract-names.py` |
 | `report-areas.geojson` | ecoprofile | More areas a report can be made for, beyond the study area |
 | `brand/ecoscapes-logo.svg` | map | The logo on the map |
 | `connections.json` | connections | Where the map's web of connections starts, the links between layers, and short names for them. Each layer's role (Fellow Life, Pressured By, Protected By) is worked out from the ontology, or its own `role` in layers.json (shared/layer-roles.mjs) |
@@ -294,6 +305,7 @@ In a portal's own repo, `<portal>/`. From `shared/portal-files.json`.
 | `home/home.md` | home | Home's story, with its backdrop, film, photos and phone clips beside it in home/. Without it there's no Home, and the portal's first page is its tour called home (ecotour/home/home.md), or the map |
 | `home/landing.md` | optional | A landing screen ahead of the home tour's welcome, with the organisation's own header: title:, text: and cards: (title, text, link, icon), over home/film.mp4 or home/backdrop.mp4, and menus: (the stories behind the header's three menus). Left out, the home tour opens on the standard welcome |
 | `home-concepts.md` | home | Home's big ideas, in place of the network of concepts on its second screen: a # title and a line or two, then a ## heading per idea with its words (go: the story card it opens, colour: as a part's). Left out, the network shows |
+| `footer.md` | optional | The organisation's own foot for the pages that scroll (Stories, the posts list, Bugs): colour:, button:, touch: (title, text, buttons), logo:, statement:, columns: (title, links), about: and copyright:, between --- lines. Left out, the plain EcoScapes foot |
 | `header/wp-nav.html` | home | The WordPress site's header, written by `portal/tools/extract-wp-nav.py` (Nature Squamish only) |
 | `header/wp-nav.css` | home | The styles the WordPress header needs |
 | `header/wp-body-class.txt` | home | The &lt;body> classes the WordPress styles expect |

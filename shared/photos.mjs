@@ -25,29 +25,23 @@ export function portalPhotos() {
   return { review: p === true || p.review !== false, radius: Number(p.radius) || 300 };
 }
 
-/** A file name made into a post's id the way Astro's glob loader makes it
- *  (src/content.config.ts): lower case, punctuation dropped, spaces as
- *  dashes. The same as github-slugger, for the names a post file has. */
-const slugOf = (name) => name.toLowerCase().trim().replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, '').replace(/\s/g, '-');
-
 /** Every post's id, the only places a photo can be added to: the same ids as
- *  the post pages (/ecosite/<id>/), so a slug: in the file, or a capital in
- *  its name, can't send photos somewhere else. A post with published: false
- *  has no page, so takes none, except in `npm run dev` (`all`), which shows it. */
+ *  the post pages (/ecosite/<id>/), which are the names of the folders holding
+ *  a site.md (src/content.config.ts). A post with published: false has no
+ *  page, so takes none, except in `npm run dev` (`all`), which shows it. */
 export function postNames({ all = false } = {}) {
   const dir = portalPath('ecosite');
   if (!existsSync(dir)) return [];
-  return readdirSync(dir).filter((f) => f.endsWith('.md') && !/^readme\.md$/i.test(f)).flatMap((f) => {
+  return readdirSync(dir, { withFileTypes: true }).filter((f) => f.isDirectory() && existsSync(`${dir}/${f.name}/site.md`)).flatMap((f) => {
     let data = {};
     try {
-      const m = readFileSync(`${dir}/${f}`, 'utf8').match(/^---\r?\n([\s\S]*?)\r?\n---/);
+      const m = readFileSync(`${dir}/${f.name}/site.md`, 'utf8').match(/^---\r?\n([\s\S]*?)\r?\n---/);
       data = (m && parse(m[1])) || {};
     } catch {
       return []; // a file the build will stop on anyway
     }
     if (data.published === false && !all) return [];
-    const id = data.slug ? String(data.slug) : slugOf(f.slice(0, -3));
     // Only ids an address can carry (the handler takes [\w-]+).
-    return /^[\w-]+$/.test(id) ? [id] : [];
+    return /^[\w-]+$/.test(f.name) ? [f.name] : [];
   });
 }

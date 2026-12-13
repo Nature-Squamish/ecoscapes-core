@@ -57,10 +57,13 @@ export function readCatalogue(file: string, items: CatalogueItem[], fallback: { 
   return { title, lede: lede ? inline(lede) : '', rows: rows.filter((r) => r.items.length) };
 }
 
-/** A story's preview: its own first photo, else a poster of its phone clips
+/** A story's preview: the cover.jpg (or .webp) in its folder, else its own
+ *  first photo, else a poster of its phone clips
  *  (npm run render:story) -- its first section's -- with that clip to play
  *  when pointed at. */
 export function previewOf(slug: string, text: string, media: string): { image?: string; video?: string } {
+  const cover = ['cover.jpg', 'cover.webp'].find((f) => portalHas(`ecotour/${slug}/${f}`));
+  if (cover) return { image: `${media}${cover}` };
   const photo = text.match(/!\[[^\]]*\]\(([^)\s]+\.(?:jpe?g|png|webp|avif))\)/i)?.[1];
   if (photo) return { image: /^(https?:)?\//.test(photo) ? photo : `${media}${photo}` };
   // Its EcoSite's phone clips, if it has one (<portal>/ecosite/<name>/phone/).

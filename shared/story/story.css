@@ -617,6 +617,10 @@ p.caption { margin-top: -4px; }
 }
 .stack.has-more > .card-more { opacity: 1; visibility: visible; }
 .beat:not(.seen) .card-more { opacity: 0 !important; }
+/* A card that scrolls keeps room at its foot for the pill, which at the end
+   reads Next, over no fade. */
+.stack.has-more > .card { padding-bottom: 52px; }
+.stack.at-end > .card-more { background: none; }
 .card-more button, .wo-more button {
   display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px 4px 12px; border-radius: 30px; pointer-events: auto; cursor: pointer;
   border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(6, 15, 24, 0.85); color: var(--ink); font: 600 12px/1.2 var(--brand-font);
@@ -782,6 +786,11 @@ body div.animal { z-index: 80; }
 .probe-open { display: inline-block; margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--accent); }
 /* The marker where the map was clicked: a small ring in the part's colour. */
 .probe-dot { width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 3px solid var(--c, #fff); background: rgba(6, 15, 24, 0.6); box-shadow: 0 0 0 1.5px rgba(6, 15, 24, 0.8), 0 2px 6px rgba(0, 0, 0, 0.5); pointer-events: none; }
+/* The reader's own place (Locate me): the Map's blue dot. */
+.me-pin { width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; border: 3px solid #fff; background: #4fa3ff; box-shadow: 0 0 0 1px rgba(6, 15, 24, 0.5), 0 2px 8px rgba(0, 0, 0, 0.5); pointer-events: none; }
+.me-pin::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid #4fa3ff; animation: me-pin 2s ease-out infinite; }
+@keyframes me-pin { to { transform: scale(2.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .me-pin::after { animation: none; opacity: 0; } }
 /* The key: its own card, scrolling its entries if they run long. */
 .dock > .map-key { transition: border-color 0.4s; height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 14px 16px; font-size: 13px; }
 .dock > .map-key[hidden] { display: block; visibility: hidden; }

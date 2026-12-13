@@ -82,7 +82,9 @@ export const viewPanelHtml = (hasNames: boolean) =>
   (['dark', 'light', 'satellite'] as const)
     .map((g) => `<button type="button" data-ground="${g}" data-track="map_tool" data-track-tool="${g === 'satellite' ? 'satellite' : 'light'}">${g[0].toUpperCase()}${g.slice(1)}</button>`)
     .join('') +
-  '</div><p class="view-title">Names</p>' +
+  '</div><p class="view-title">Terrain</p>' +
+  '<label class="view-name"><input type="checkbox" data-contours />Contour lines</label>' +
+  '<p class="view-title">Names</p>' +
   NAME_KINDS.filter((k) => hasNames || !k.file)
     .map((k) => `<label class="view-name"><input type="checkbox" data-names="${k.id}" />${k.label}</label>`)
     .join('');
@@ -101,10 +103,15 @@ export function wireViewPanel(o: {
   shown?: () => boolean;
   ticked?: () => void;
   showNames: () => void;
+  /** The contour lines (contours.ts). */
+  contours: { on: boolean; set: (on: boolean) => void };
 }) {
   const grounds = [...o.panel.querySelectorAll<HTMLButtonElement>('[data-ground]')];
   const ticks = [...o.panel.querySelectorAll<HTMLInputElement>('input[data-names]')];
+  const lines = o.panel.querySelector<HTMLInputElement>('input[data-contours]')!;
+  lines.addEventListener('change', () => o.contours.set(lines.checked));
   const mark = () => {
+    lines.checked = o.contours.on;
     for (const b of grounds) b.setAttribute('aria-pressed', String(b.dataset.ground === o.ground()));
     for (const t of ticks) t.checked = (o.shown?.() ?? true) && o.names[t.dataset.names as NameKind];
   };

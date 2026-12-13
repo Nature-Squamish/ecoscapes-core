@@ -31,6 +31,50 @@ function changed(e, o) {
   return out;
 }
 
+// ---- Legends in words -------------------------------------------------------------
+// A legend of raw ranges ("0.162 - 0.342") says nothing to a reader, so it is
+// given words, lowest first. layers.json can change them for a layer:
+// "scale": ["Poor", "Fair", "Good"] (its own words, one for each class), or
+// "scale": { "unit": "species" } where the numbers are a real measurement.
+
+const WORDS = {
+  2: ['Low', 'High'],
+  3: ['Low', 'Moderate', 'High'],
+  4: ['Very low', 'Low', 'High', 'Very high'],
+  5: ['Very low', 'Low', 'Moderate', 'High', 'Very high'],
+  6: ['Very low', 'Low', 'Moderately low', 'Moderately high', 'High', 'Very high'],
+};
+/** A number, or a range of them; its lower end first. */
+const RANGE = /^(-?\d[\d.]*(?:e-?\d+)?)(?:\s*[-–]\s*-?\d[\d.]*(?:e-?\d+)?)?$/i;
+const rounded = (n) => String(Math.abs(n) >= 100 ? Math.round(n) : Number(n.toPrecision(2)));
+
+export function plainLegend(legend, scale, id = '') {
+  if (!legend?.length) return legend;
+  if (Array.isArray(scale) && scale.length !== legend.length)
+    throw new Error(`layers.json: "${id}" has ${scale.length} words in its scale, and ${legend.length} classes in its legend`);
+  const lows = legend.map((k) => RANGE.exec(k.label.trim())?.[1]);
+  const numbers = lows.every((x) => x !== undefined);
+  if (scale?.unit !== undefined)
+    return numbers ? legend.map((k) => ({ ...k, label: `${k.label.replace(/-?\d[\d.]*(?:e-?\d+)?/gi, (n) => rounded(Number(n)))} ${scale.unit}` })) : legend;
+  const words = Array.isArray(scale) ? scale : numbers ? WORDS[legend.length] : null;
+  if (!words) return legend;
+  // By value, so a legend listed highest first gets its words the right way round.
+  const order = legend.map((_, i) => i).sort((a, b) => (numbers ? Number(lows[a]) - Number(lows[b]) : a - b));
+  const out = legend.map((k) => ({ ...k }));
+  order.forEach((i, rank) => (out[i].label = words[rank]));
+  return out;
+}
+
+/** A measured layer's legend in words, its years' legend too. Categories
+ *  and coded layers already have names. */
+function worded(e) {
+  if (e.labels || (e.kind !== 'continuous' && e.kind !== 'classes')) return e;
+  const out = { ...e };
+  if (e.legend) out.legend = plainLegend(e.legend, e.scale, e.id);
+  if (e.series?.legend) out.series = { ...e.series, legend: plainLegend(e.series.legend, e.series.legend.length === e.legend?.length ? e.scale : e.scale?.unit !== undefined ? e.scale : undefined, e.id) };
+  return out;
+}
+
 /** The layers of the portal in a folder (this one's when not given). */
 export function readLayers(dir = PORTAL_ABS) {
   const index = readIndex(dir);
@@ -42,7 +86,7 @@ export function readLayers(dir = PORTAL_ABS) {
     .map((e, i) => ({ e, o: by.get(e.id), i }))
     .filter(({ o }) => !o?.hide)
     .sort((a, b) => (a.o?.order ?? a.i) - (b.o?.order ?? b.i))
-    .map(({ e, o }) => (o ? changed(e, o) : e));
+    .map(({ e, o }) => worded(o ? changed(e, o) : e));
 }
 
 /** The portal's counting grid, which the reports count on (shared/tools/layer.py

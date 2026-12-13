@@ -1,10 +1,14 @@
 /* The help tour (help-tour.ts): over the live page, dimmed but for the
    light on the part being shown, which glides to the next; the words in a
-   card beside it. The page under it takes no clicks while it's up. */
+   card in the middle. The page under it takes no clicks while it's up, but
+   for what a stop lets be tried. */
 .help-tour {
   position: fixed;
   inset: 0;
   z-index: 2000;
+  /* The page under it is held by help-tour.ts, not by this cover, so a
+     stop's own controls can be tried. */
+  pointer-events: none;
   animation: help-in 0.25s ease-out;
 }
 .help-tour.going { opacity: 0; transition: opacity 0.2s; }
@@ -25,6 +29,7 @@
 /* The words: in the middle of the screen, always one size, so they don't
    jump about as the light moves; a stop's words that run longer scroll. */
 .help-box {
+  pointer-events: auto;
   position: absolute;
   left: 50%;
   top: 50%;
@@ -35,7 +40,7 @@
   width: min(28rem, calc(100vw - 24px));
   /* Tall enough for the longest stop's words (a story's Minimap), so
      none needs to scroll. */
-  height: 21rem;
+  height: 23rem;
   padding: 1rem 1.1rem 0.9rem;
   border-radius: 16px;
   border: 1px solid var(--line, rgba(255, 255, 255, 0.16));
@@ -57,6 +62,7 @@
   font-size: 0.8em;
   text-align: center;
 }
+.help-try { margin: 0.5rem 0 0; font-size: 0.8rem; font-weight: 600; color: var(--brand-accent, #f6c445); }
 .help-actions { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.6rem; }
 .help-grow { flex: 1; }
 .help-skip { appearance: none; border: 0; background: none; padding: 0.3rem 0; color: var(--ink-dim, #9aa); font: inherit; font-size: 0.82rem; cursor: pointer; }
@@ -67,6 +73,7 @@
 /* While the page is set up under it: the words alone, saying so. */
 .help-tour.setting .help-n,
 .help-tour.setting .help-words,
+.help-tour.setting .help-try,
 .help-tour.setting .help-actions { display: none; }
 .help-tour.setting .help-box { justify-content: center; }
 .help-tour.setting .help-box h3 { margin: 0; text-align: center; }

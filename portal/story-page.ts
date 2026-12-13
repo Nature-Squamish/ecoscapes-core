@@ -17,6 +17,9 @@ import { uiMenu } from '../shared/lib/ui-menu';
 import { ICONS, MOVE_HTML, wireMove } from '../shared/lib/map-tools';
 import { helpSeen, resumeHelp, startHelp } from '../shared/lib/help-tour';
 import { keptNames, showNames } from '../shared/lib/map-names';
+import { GOTO_ICON, gotoPanelHtml, wireGoto } from '../shared/lib/goto';
+import { slideTips } from '../shared/lib/slide-tips';
+import { contours } from '../shared/lib/contours';
 import { putSatellite, satelliteShade, viewPanelHtml, wireViewPanel } from '../shared/lib/map-view';
 import { drawSheet, screengrab, sheetAspect, shoot, type SheetInfo, type Shot as MapShot } from '../shared/lib/map-sheet';
 import { entryOf, ownTable, themeColour, themeTable, toHex, valueProtocol, viewTiles } from '../shared/lib/value-tiles';
@@ -343,7 +346,7 @@ if (mm) {
     lockEl.setAttribute('aria-pressed', String(northLocked));
     stopSpin();
     if (directing) return;
-    if (!exploring && document.body.classList.contains('in-story') && current >= 0 && !shownKey) fly(current);
+    if (!exploring && document.body.classList.contains('in-story') && cfg.steps[current] && !shownKey) fly(current);
     else if (northLocked) map.easeTo({ bearing: 0, duration: reduce ? 0 : 600 });
   });
   setOn(mmCamera);
@@ -372,6 +375,10 @@ tools.innerHTML =
   `<div class="view-menu" id="view-menu" role="group" aria-label="Map view" hidden>${viewPanelHtml(cfg.hasNames)}</div>` +
   `<button type="button" class="step" id="view-btn" aria-expanded="false" aria-controls="view-menu" aria-label="Map view" title="Map view: the base map and the names on it (M for more base maps)">${ICONS.layers}</button>` +
   '</div>' +
+  '<div class="tool-view-wrap" id="goto-wrap">' +
+  `<div class="view-menu" id="goto-menu" role="group" aria-label="Locate" hidden>${gotoPanelHtml}</div>` +
+  `<button type="button" class="step" id="goto-btn" aria-expanded="false" aria-controls="goto-menu" aria-label="Locate" title="Locate: your position, or coordinates">${GOTO_ICON}</button>` +
+  '</div>' +
   '<div class="tool-save-wrap">' +
   '<div class="tool-menu" id="tool-save-menu" hidden>' +
   '<button type="button" data-save="full">Map: Full<small>The whole area, with its key</small></button>' +
@@ -384,9 +391,50 @@ tools.innerHTML =
   MOVE_HTML;
 map.getContainer().append(tools);
 wireMove(map, tools);
+slideTips(tools);
 tools.addEventListener('click', (e) => {
   const w = (e.target as Element).closest<HTMLButtonElement>('[data-walk]');
   if (w && !w.disabled) step(Number(w.dataset.walk) as 1 | -1);
+});
+
+// Locate. Locate me: the reader's own dot, left on the map as the
+// story goes on, so they can see where they are on every card. Asked once,
+// in their browser, and sent nowhere. Coordinates: there, pinned, with
+// what's there read.
+let meMarker: maplibregl.Marker | null = null;
+wireGoto({
+  button: tools.querySelector<HTMLElement>('#goto-btn')!,
+  panel: tools.querySelector<HTMLElement>('#goto-menu')!,
+  wrap: tools.querySelector<HTMLElement>('#goto-wrap')!,
+  limit: cfg.limit,
+  go: (at) => {
+    stopSpin();
+    map.flyTo({ center: at, zoom: Math.max(map.getZoom(), 12), duration: reduce ? 0 : 1600 });
+    probe(at);
+  },
+  locate: () =>
+    new Promise<string | void>((done) => {
+      if (!('geolocation' in navigator)) return done('This browser cannot say where you are.');
+      navigator.geolocation.getCurrentPosition(
+        ({ coords }) => {
+          const at: [number, number] = [coords.longitude, coords.latitude];
+          const [[w, s], [e, n]] = cfg.limit as unknown as [number[], number[]];
+          if (at[0] < w || at[0] > e || at[1] < s || at[1] > n) return done('You are outside the area this map covers.');
+          if (!meMarker) {
+            const dot = document.createElement('div');
+            dot.className = 'me-pin';
+            dot.title = 'You are here';
+            meMarker = new maplibregl.Marker({ element: dot });
+          }
+          meMarker.setLngLat(at).addTo(map);
+          stopSpin();
+          map.flyTo({ center: at, zoom: Math.max(map.getZoom(), 13), duration: reduce ? 0 : 1600 });
+          done();
+        },
+        (err) => done(err.code === err.PERMISSION_DENIED ? 'Location is off for this site. Turn it on in your settings.' : 'Could not find where you are just now.'),
+        { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 },
+      );
+    }),
 });
 
 // 3D: the cards' views as they're written, tilted over the raised ground;
@@ -519,6 +567,7 @@ function fadeTo(m: maplibregl.Map) {
   m.triggerRepaint();
 }
 const view = wireViewPanel({
+  contours: contours(map, abs(cfg.terrain), () => lightMap),
   button: tools.querySelector<HTMLElement>('#view-btn')!,
   panel: tools.querySelector<HTMLElement>('#view-menu')!,
   wrap: '#view-wrap',
@@ -586,6 +635,9 @@ let currentLayer: Drawn | null = null, pending: Drawn | null = null, made = 0;
 /** Once the map asked for next is on screen (the years wait for it). */
 let afterShown: (() => void) | null = null;
 const FADE = reduce ? 0 : 700;
+/** One year into the next: shorter than a year's turn (YEAR_HOLD), so a
+ *  fade is never cut off by the one after. */
+const YEAR_DISSOLVE = 1000;
 /** The paint property a drawn layer fades by: a line's, or a picture's. */
 const opacityOf = (lid: string) => opacityKey(map.getLayer(lid)?.type);
 /** An outline's fill (a layer of its own, under its line), faded with it:
@@ -619,20 +671,21 @@ function crossfade(from: Drawn | null, to: Drawn | null) {
   // A picture from space has its own shadows: no light over it. Nor over
   // outlines alone, which leave the bare land showing.
   const fromLit = lit, toLit = to?.some((g) => cfg.layers[g.id] && !cfg.layers[g.id].imagery && !cfg.layers[g.id].outline && !(cfg.layers[g.id].stream && !isPicture(cfg.layers[g.id].stream!))) ? 1 : 0;
-  // The same layers at another year: one dissolves into the next. The old
-  // is let go a little behind the new coming in (1 - e²), so where both have
-  // colour the map barely dims, and where only the old does (a town since
-  // gone, ground since cleared) it fades away all the way through. Never held
-  // solid to the end: at full strength that popped it out on the last frame.
-  // A little slower, as it's watched.
+  // The same layers at another year: one dissolves into the next, at an even
+  // rate. The old is set to what, under the new, keeps the map at the same
+  // strength all the way through (new a over old b covers a + b(1 - a)), so
+  // it neither dims half way nor pulses. A layer at or near full strength
+  // would hold the old solid to the last frame and pop it out there, so it
+  // is reckoned as 0.9 at most.
   const sameLayers = !!from && !!to && from.length === to.length && from.every((g, k) => g.id === to[k].id);
   const start = performance.now();
   const frame = (now: number) => {
-    const t = FADE ? Math.min(1, (now - start) / (sameLayers ? FADE * 1.6 : FADE)) : 1;
-    const e = t * t * (3 - 2 * t);
+    const t = FADE ? Math.min(1, (now - start) / (sameLayers ? YEAR_DISSOLVE : FADE)) : 1;
+    // Another year: even all the way. Another map: eased in and out.
+    const e = sameLayers ? t : t * t * (3 - 2 * t);
     from?.forEach((g, k) => {
       const o = fromOpacity[k], lid = g.lid;
-      const keep = o * (sameLayers ? 1 - e * e : 1 - e);
+      const keep = sameLayers ? (o * (1 - e)) / (1 - Math.min(o, 0.9) * e) : o * (1 - e);
       if (map.getLayer(lid)) map.setPaintProperty(lid, opacityOf(lid), keep);
       fillTo(g, g.opacity ? keep / g.opacity : 0);
     });
@@ -689,7 +742,8 @@ map.on('load', () => {
   const later = flyLater;
   flyLater = null;
   if (later && shownKey) later();
-  else if (current >= 0) fly(current);
+  // (The end card has no step of its own, so nothing to fly to.)
+  else if (cfg.steps[current]) fly(current);
   if (directSoon) direct(true);
 });
 /** Zoomed out by hand no further than the whole study area on screen,
@@ -1112,9 +1166,8 @@ async function probeLine(x: { id: string; look?: string; year?: number }, at: Ln
   const colour = `rgb(${t[b * 4]}, ${t[b * 4 + 1]}, ${t[b * 4 + 2]})`;
   const k = entryOf(specOf(l), b), key = l.legend[k];
   const v = l.enc.lo + ((b - 1) / 254) * (l.enc.hi - l.enc.lo);
-  // A class or category by its name; a continuous layer by its value, and
-  // the key's nearest words for it.
-  const what = l.kind === 'continuous' ? `${roundNum(v)}${key ? ` · ${key.label}` : ''}` : key?.label ?? roundNum(v);
+  // In the key's words; a measurement by its value and unit.
+  const what = l.unit !== undefined ? `${roundNum(v)} ${l.unit}` : key?.label || roundNum(v);
   return `<li><i style="--k:${colour}"></i><span><b>${esc(what)}</b><small>${name}</small></span></li>`;
 }
 async function probe(at: LngLat) {
@@ -1256,9 +1309,10 @@ document.addEventListener('click', (e) => {
 });
 // ---- More below ---------------------------------------------------------------------
 /** A card whose words run past its foot (most often one squeezed by its
- *  chart): a fade over its foot and a "Scroll" pill, gone once the reader
- *  has scrolled to the end. The pill scrolls it on. It sits beside the card
- *  in its stack, not in it, so it stays put while the words move. */
+ *  chart): a fade over its foot and a "Scroll" pill that scrolls it on. At
+ *  the end it reads "Next", so the reader knows they've seen it all, and
+ *  steps the story on. It sits beside the card in its stack, not in it, so
+ *  it stays put while the words move. */
 const moreCards = [...document.querySelectorAll<HTMLElement>('.stack > .card')];
 /** What each card's pill was last set to, so a scroll frame that changes
  *  nothing writes nothing: the two sizes are inherited by everything in
@@ -1267,12 +1321,16 @@ const moreWas = new WeakMap<HTMLElement, string>();
 const moreOf = (c: HTMLElement) => {
   // Everything read first, then written: a read after a write makes the
   // page lay itself out again in between.
-  const on = c.scrollHeight - c.clientHeight - c.scrollTop > 6, stack = c.parentElement!;
+  const on = c.scrollHeight - c.clientHeight > 6, stack = c.parentElement!;
+  const end = on && c.scrollHeight - c.clientHeight - c.scrollTop <= 6;
   const foot = on ? `${c.offsetTop + c.offsetHeight}px` : '', w = on ? `${c.offsetWidth}px` : '';
-  const now = `${on}|${foot}|${w}`;
+  const now = `${on}|${end}|${foot}|${w}`;
   if (moreWas.get(c) === now) return;
   moreWas.set(c, now);
   stack.classList.toggle('has-more', on);
+  stack.classList.toggle('at-end', end);
+  const word = stack.querySelector(':scope > .card-more span');
+  if (word) word.textContent = end ? 'Next' : 'Scroll';
   if (!on) return;
   stack.style.setProperty('--more-foot', foot);
   stack.style.setProperty('--more-w', w);
@@ -1295,7 +1353,7 @@ const moreRo = new ResizeObserver((es) => es.forEach((e) => {
 for (const c of moreCards) {
   const pill = document.createElement('div');
   pill.className = 'card-more';
-  pill.innerHTML = '<button type="button" tabindex="-1">Scroll <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>';
+  pill.innerHTML = '<button type="button" tabindex="-1"><span>Scroll</span> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>';
   c.after(pill);
   c.addEventListener('scroll', () => moreLater(c), { passive: true });
   moreRo.observe(c);
@@ -1307,7 +1365,9 @@ if (dCard) new MutationObserver(() => moreOf(dCard)).observe(dCard, { childList:
 document.addEventListener('click', (e) => {
   if (!(e.target as Element).closest('.card-more button')) return;
   const c = (e.target as Element).closest('.stack')?.querySelector<HTMLElement>(':scope > .card');
-  if (c) c.scrollBy({ top: c.clientHeight * 0.7, behavior: reduce ? 'auto' : 'smooth' });
+  if (!c) return;
+  if (c.parentElement!.classList.contains('at-end')) step(1);
+  else c.scrollBy({ top: c.clientHeight * 0.7, behavior: reduce ? 'auto' : 'smooth' });
 });
 
 // The welcome's overview, longer than its box: the same nudge as a card's.
@@ -1496,7 +1556,7 @@ function enter(i: number) {
   if (toolNext) toolNext.disabled = next.disabled;
   markDebug();
   // The first card, or a part's opening (come to straight, from Home's big
-  // ideas or a link): a note pointing to How It Works, the tour, the
+  // ideas or a link): a note pointing to Quick Start Guide, the tour, the
   // first time.
   if (cfg.steps[i]?.kind === 'act' && !previewing && !rendering) setTimeout(() => current === i && openTourIfNeeded && tourPrompt(i), 600);
   const s = cfg.steps[i];
@@ -1574,7 +1634,7 @@ if (fine && mm) {
   yearsEl.classList.add('in-col');
   tools.prepend(yearsEl);
 }
-const YEAR_HOLD = reduce ? 3500 : 900, FIRST_HOLD = reduce ? 3500 : 1800;
+const YEAR_HOLD = reduce ? 3500 : 1100, FIRST_HOLD = reduce ? 3500 : 1800;
 let yearNow: number | null = null, yearTimer = 0, yearList: number[] = [], yearStep = -1, yearsPlaying = false;
 const yearsHas = (id: string) => cfg.layers[id]?.years ?? [];
 /** The map the years play (the card's, or a closer look's: yearKey its
@@ -2146,10 +2206,10 @@ prev.addEventListener('click', () => step(-1));
 next.addEventListener('click', () => step(1));
 
 let acc = 0, busyTill = 0, stepAt = 0, lastAt = 0, peak = 0;
-/** After a card's own words were scrolled: the wheel on past their end (or
- *  start), the same way, held for 1.2 seconds, so a hard scroll to read on
- *  doesn't run straight into the next card. */
-const CARD_HOLD = 1200;
+/** A scroll that reads a card's own words stops at their end (or start):
+ *  the rest of it, momentum and all, is held, and only a new scroll, after
+ *  this long without one, walks the story on. */
+const CARD_QUIET = 350;
 let holdTill = 0, holdDir = 0;
 let speeds: number[] = [];
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
@@ -2181,16 +2241,16 @@ addEventListener('wheel', (e: WheelEvent) => {
     const more = e.deltaY > 0 ? card.scrollTop + card.clientHeight < card.scrollHeight - 1 : card.scrollTop > 0;
     if (more) {
       busyTill = e.timeStamp + 250;
-      holdTill = e.timeStamp + CARD_HOLD;
+      holdTill = e.timeStamp + CARD_QUIET;
       holdDir = Math.sign(e.deltaY);
       return;
     }
   }
   e.preventDefault();
   if (e.timeStamp < holdTill && Math.sign(e.deltaY) === holdDir) {
-    // Counted as the one scroll still going, so its momentum running on past
-    // the hold (a trackpad's glide lasts seconds) doesn't then take a step:
-    // only a fresh flick, told apart below, moves on.
+    // The same scroll still going (a trackpad's glide lasts seconds): held
+    // for as long as it runs.
+    holdTill = e.timeStamp + CARD_QUIET;
     acc = 0;
     busyTill = Math.max(busyTill, e.timeStamp + 160);
     lastAt = e.timeStamp;
@@ -2767,12 +2827,12 @@ addEventListener('keydown', (e: KeyboardEvent) => {
   if (overlay.hidden && e.key === 'Escape' && lookPicked) closePop();
 });
 
-// ---- How it works ----------------------------------------------------------------
+// ---- Quick Start Guide ----------------------------------------------------------------
 // The help tour (shared/lib/help-tour.ts), over the reader's own card, and a
 // marker dropped on its map to fill What's here; from the Introduction or a
 // part's opening, over the card after, the reader carrying on from there.
 // Nothing loaded, there or back; a card without a key or chart just has
-// fewer stops. From the story bar's or a part's How It Works, on the
+// fewer stops. From the story bar's or a part's Quick Start Guide, on the
 // Introduction and each part (pointed to by a note the first time someone
 // comes to one), and ?. A computer's only. Its last stop has a quiet way to
 // the Story Overview (below).
@@ -2812,6 +2872,7 @@ async function tourSetup() {
   const el = map.getContainer();
   const at = map.unproject([el.clientWidth * 0.62, el.clientHeight * 0.5]);
   await Promise.race([probe([at.lng, at.lat]).catch(() => {}), new Promise((r) => setTimeout(r, 1000))]);
+  return map;
 }
 function startTour(at = current, back = at) {
   if (helpOpen()) return;
@@ -2861,13 +2922,13 @@ function backToPlace() {
 let stayPut = false;
 /** The first opening card a reader comes to (the Introduction, or a part
  *  come to straight from a link), if they've not had the tour: a note at its
- *  How It Works. Once only. */
+ *  Quick Start Guide. Once only. */
 const PROMPTED = 'ecoscapes-tour-prompted';
 function tourPrompt(i: number) {
   try {
     if (toured() || localStorage.getItem(PROMPTED) === '1') return;
   } catch { return; }
-  handNote('See how it works', () => {
+  handNote('Try the Quick Start Guide', () => {
     const b = [...document.querySelectorAll<HTMLElement>(`.beat[data-i="${i}"] .howto`)].find((x) => x.offsetParent);
     const r = b?.getBoundingClientRect();
     if (!r?.width) return null;
@@ -2875,7 +2936,7 @@ function tourPrompt(i: number) {
     return { x: r.right + 8, y: r.top + r.height / 2 };
   }, 900);
 }
-// How It Works: from a part's own opening card, or from the welcome.
+// Quick Start Guide: from a part's own opening card, or from the welcome.
 document.querySelectorAll<HTMLElement>('.howto').forEach((b) => b.addEventListener('click', () => {
   const i = Number(b.closest<HTMLElement>('.beat')?.dataset.i);
   if (welcome?.contains(b)) startTour(0, -1);

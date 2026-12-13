@@ -124,23 +124,21 @@ wmBtn.addEventListener('click', () => {
   if (wmOn) wmToggle(false);
   openWeb('map');
 });
-// The ways in: pointed at (or reached by a key), one opens out with its
-// name; the pointer gone from them, search again.
+// The ways in: pointed at (or reached by a key), a tool's name slides out;
+// the pointer gone from it, away again.
 const waysEl = document.querySelector<HTMLElement>('.map-side')!;
 const widen = (b: Element | null) => {
   // 3D on, its tilt slides out beside it: left as a circle then.
-  if (b?.id === 'three-d' && b.getAttribute('aria-pressed') === 'true') b = document.getElementById('search-btn');
+  if (b?.id === 'three-d' && b.getAttribute('aria-pressed') === 'true') b = null;
   waysEl.querySelectorAll('.way').forEach((w) => w.classList.toggle('wide', w === b));
 };
-// Over something in the column that isn't a way (the fold chevron, the
-// tilt), search stays open.
 waysEl.addEventListener(
   'pointerover',
-  (e) => (e as PointerEvent).pointerType === 'mouse' && widen((e.target as Element).closest('.way') ?? document.getElementById('search-btn')),
+  (e) => (e as PointerEvent).pointerType === 'mouse' && widen((e.target as Element).closest('.way')),
 );
-waysEl.addEventListener('pointerleave', () => widen(document.getElementById('search-btn')));
+waysEl.addEventListener('pointerleave', () => widen(null));
 waysEl.addEventListener('focusin', (e) => (e.target as Element).matches(':focus-visible') && widen(e.target as Element));
-waysEl.addEventListener('focusout', () => widen(document.getElementById('search-btn')));
+waysEl.addEventListener('focusout', () => widen(null));
 wmBar.addEventListener('click', (e) => {
   const t = e.target as Element;
   if (t.closest('.wm-hide')) wmCollapse();

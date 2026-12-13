@@ -1,0 +1,23 @@
+---
+// In short: The organisation's own header (<portal>/header/), as the landing page, its
+// stories and the Stories page wear it.
+import '@portal/header/wp-nav.css';
+
+/** The header's markup, its menus already made (lib/nav.ts). */
+const { html } = Astro.props as { html: string };
+---
+<div class="wp-nav" set:html={html} />
+
+<style is:global>
+  .wp-nav #masthead { position: fixed; top: 0; left: 0; right: 0; z-index: 40; }
+  .wp-nav { position: relative; z-index: 40; }
+  /* A dropdown starts where the bar ends, not a pixel or two inside it: its
+     see-through dark over the bar's made a darker line. The gap (--sub-gap,
+     set as it opens) is clear padding, so the pointer still crosses it
+     (padding, not a border, which would round it to a whole pixel). */
+  .wp-nav #ast-desktop-header .main-header-menu > .menu-item > .sub-menu { padding-top: var(--sub-gap, 0px); background-clip: content-box; }
+</style>
+
+<script>
+  import './lib/wp-header';
+</script>

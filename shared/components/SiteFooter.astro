@@ -3,10 +3,27 @@
 // whose portal it is, how to reach them, the licence line, and EcoScapes's
 // own line, which is the same in every portal. From portal.md's org: and
 // licence:; a portal that names no org gets just EcoScapes's line. The pages that fill the screen (the
-// Map, a tour, the Sandbox, the Director) have none.
+// Map, a tour, the Sandbox, the Director) have none. A portal with footer.md has its
+// organisation's own foot in their place.
+import { parse as parseYaml } from 'yaml';
 import { portalOrg } from '../brand/brand.mjs';
+import { asset } from '../lib/paths';
+import { portalHas, portalText } from '../lib/portal';
 
 const org = portalOrg();
+/** <portal>/footer.md: the organisation's foot, between --- lines. */
+type Link = { label: string; link: string };
+type Foot = {
+  colour?: string; button?: string;
+  touch?: { title?: string; text?: string; buttons?: Link[] };
+  logo?: string; logo_name?: string; statement?: string;
+  columns?: { title?: string; links?: Link[] }[];
+  about?: { text?: string; label?: string; link?: string };
+  copyright?: string;
+};
+const foot: Foot | null = portalHas('footer.md') ? parseYaml(portalText('footer.md').match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? '') : null;
+/** A link within this site keeps to it wherever it's served from. */
+const to = (l: string) => (l.startsWith('/') ? asset(l) : l);
 /** EcoScapes's own: whose project it is. The same in every portal. */
 const CORE = { org: 'Nature Squamish', url: 'https://naturesquamish.ca' };
 // Nature Squamish's own portal says it once, in EcoScapes's line.
@@ -14,6 +31,34 @@ const own = org.name && org.name !== CORE.org;
 // An email address, or a page with a form on it.
 const contact = org.contact && (org.contact.includes('@') && !org.contact.includes('/') ? `mailto:${org.contact}` : org.contact);
 ---
+{foot ? (
+<footer class="org-foot" style={`--foot:${foot.colour ?? 'var(--brand-panel)'};--foot-button:${foot.button ?? 'var(--brand-accent)'}`}>
+  {foot.touch && (
+    <div class="wide touch">
+      <div>
+        <h2>{foot.touch.title}</h2>
+        <p>{foot.touch.text}</p>
+      </div>
+      <div class="buttons">{foot.touch.buttons?.map((b) => <a href={to(b.link)}>{b.label}</a>)}</div>
+    </div>
+  )}
+  <div class="wide middle">
+    {foot.logo && <img src={to(foot.logo)} alt={foot.logo_name ?? ''} width="160" height="160" loading="lazy" />}
+    {foot.statement && <p class="statement">{foot.statement}</p>}
+    {foot.columns?.map((c) => (
+      <nav aria-label={c.title}>
+        <h3>{c.title}</h3>
+        {c.links?.map((l) => <a href={to(l.link)}>{l.label}</a>)}
+      </nav>
+    ))}
+  </div>
+  <div class="wide end">
+    {foot.about && <p>{foot.about.text} {foot.about.link && <a href={foot.about.link}>{foot.about.label}</a>}.</p>}
+    {foot.copyright && <p>{foot.copyright}</p>}
+    <p>Powered by EcoScapes</p>
+  </div>
+</footer>
+) : (
 <footer class="site-foot">
   <div class="in">
     {(own || contact) && (
@@ -27,6 +72,7 @@ const contact = org.contact && (org.contact.includes('@') && !org.contact.includ
     {org.licence && <p class="licence">{org.licence}</p>}
   </div>
 </footer>
+)}
 
 <style>
   /* Quiet: a rule across, small dim words, the brand's own colours. */
@@ -37,4 +83,25 @@ const contact = org.contact && (org.contact.includes('@') && !org.contact.includ
   a { color: var(--brand-ink); text-decoration: underline; text-decoration-color: var(--brand-line); text-underline-offset: 3px; }
   a:hover { text-decoration-color: var(--brand-accent); }
   a:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; border-radius: 2px; }
+
+  .org-foot { background: var(--foot); color: #fff; font: 400 15px/1.7 var(--brand-font); padding-bottom: var(--safe-b, 0px); }
+  .wide { max-width: 72rem; margin: 0 auto; padding: 40px 24px; }
+  .touch { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; align-items: center; }
+  .org-foot h2 { margin: 0 0 14px; font-size: 26px; font-weight: 800; color: #fff; }
+  .org-foot h3 { margin: 0 0 12px; font-size: 18px; font-weight: 800; color: #fff; }
+  .buttons { display: flex; flex-direction: column; gap: 14px; }
+  .buttons a { border-radius: 30px; padding: 9px 22px; background: var(--foot-button); color: #000; font-weight: 700; text-align: center; text-transform: uppercase; text-decoration: none; }
+  .middle { display: flex; flex-wrap: wrap; gap: 32px 48px; align-items: flex-start; }
+  .middle img { width: 160px; height: auto; }
+  .statement { flex: 1 1 15rem; max-width: 22rem; text-align: center; }
+  .middle nav { display: flex; flex-direction: column; min-width: 10rem; }
+  .org-foot a { color: #fff; }
+  .org-foot .buttons a { color: #000; }
+  .middle nav a { text-decoration: none; }
+  .middle nav a:hover { text-decoration: underline; }
+  .end { text-align: center; padding-top: 8px; font-size: 14px; }
+  @media (max-width: 640px) {
+    .touch { grid-template-columns: 1fr; }
+    .middle { justify-content: center; text-align: center; }
+  }
 </style>

@@ -39,7 +39,9 @@ const YEAR_REST = 160;
 export const YEAR_FADE = 350;
 /** Playing: the least time a year stays up, in ms. A year whose tiles are
  *  slow to come stays up longer -- the next one is only faded in once drawn. */
-const YEAR_STEP = 900;
+const YEAR_STEP = 1100;
+/** Playing: the fade from one year to the next, most of its turn. */
+const PLAY_FADE = 1000;
 
 /** A layer seen through time: switched on from its legend entry, its one map
  *  swapped for a year of its series, and a bar along the foot of the map to
@@ -87,26 +89,29 @@ export function timeSeries(
 
   const idOf = (s: Series, year: number) => `${s.layer}@${year}`;
   const year = () => active!.years[index];
-  /** One year into the next with the picture as solid all the way as either
-   *  alone. Faded one over the other, two see-through layers add up: the
+  /** One year into the next at an even rate, with the picture as solid all
+   *  the way as either alone. Faded one over the other, two see-through layers add up: the
    *  base map dims mid-way, and brightens with a jump as the old one goes.
    *  So each frame the old is set to what, under the new, still makes the
    *  layer's own opacity o: over b the new at a covers a + b(1 - a) = o,
-   *  so b = (o - a) / (1 - a). A later fade of either layer stops this one. */
+   *  so b = (o - a) / (1 - a). At or near full strength that would hold the
+   *  old solid to the last frame and pop it out, so o is reckoned as 0.9 at
+   *  most there. A later fade of either layer stops this one. */
   const fadeRun = new Map<string, number>();
   let fadeTurn = 0;
   const crossfade = (inId: string, outId: string | null, target: () => number, done?: () => void) => {
     const turn = ++fadeTurn;
     for (const id of [inId, outId]) if (id && map.getLayer(id)) (map.setPaintProperty(id, 'raster-opacity-transition', { duration: 0, delay: 0 }), fadeRun.set(id, turn));
     const t0 = performance.now();
+    // Playing, each year flows into the next; a hand on the slider is answered quickly.
+    const long = playing ? PLAY_FADE : YEAR_FADE;
     const step = (now: number) => {
       if (fadeRun.get(inId) !== turn) return;
-      const t = Math.min(1, (now - t0) / YEAR_FADE);
-      const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+      const t = Math.min(1, (now - t0) / long);
       // Read each frame: a slider moved mid-fade is followed, not undone.
       const o = target();
-      const a = o * e;
-      const b = a >= o || a >= 1 ? 0 : (o - a) / (1 - a);
+      const a = o * t;
+      const b = (o * (1 - t)) / (1 - Math.min(o, 0.9) * t);
       if (map.getLayer(inId)) map.setPaintProperty(inId, 'raster-opacity', a);
       if (outId && fadeRun.get(outId) === turn && map.getLayer(outId)) map.setPaintProperty(outId, 'raster-opacity', b);
       if (t < 1) requestAnimationFrame(step);

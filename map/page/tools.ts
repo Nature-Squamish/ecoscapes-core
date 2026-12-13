@@ -10,9 +10,12 @@ import { quietly } from '../../shared/lib/track';
 import * as maplibregl from 'maplibre-gl';
 import { esc } from '../../shared/lib/save';
 import { measureTool } from '../lib/measure';
+import { gpxTool } from '../lib/gpx';
 import { config, el, type LngLat } from './setup';
 import { areaClose, measureParam, saveAddress, setMeasureParam, setSmooth, smoothOn } from './colours';
 import { wireMove } from '../../shared/lib/map-tools';
+import { wireGoto } from '../../shared/lib/goto';
+import { slideTips } from '../../shared/lib/slide-tips';
 import { helpFits, helpSeen, resumeHelp, startHelp } from '../../shared/lib/help-tour';
 import { map } from './address';
 import { setFollowing } from './follow';
@@ -79,6 +82,26 @@ export const inspect = (on: boolean) => {
   }
 };
 inspectBtn.addEventListener('click', () => inspect(!inspecting));
+// Locate. Locate me: the map's own "you are here" dot, as the
+// Advanced tool's. Coordinates: the inspector's pin, put there.
+wireGoto({
+  button: document.getElementById('goto-btn')!,
+  panel: document.getElementById('goto-menu')!,
+  wrap: document.getElementById('goto-wrap')!,
+  limit: config.limit,
+  go: (at) => {
+    inspect(true);
+    toast.hidden = true;
+    setProbe(at);
+    map.flyTo({ center: at, zoom: Math.max(map.getZoom(), 12) });
+  },
+  // Said by the map's own messages (here.ts), so the card is put away.
+  locate: async () => locate(),
+});
+
+// A GPX file, drawn over the map.
+export const gpx = gpxTool(map, document.getElementById('gpx-btn')!, say);
+
 // ---- The ruler -------------------------------------------------------------
 // Plain version: Measure: click points on the map for the distance along
 // them (lib/measure.ts). It and the inspector, and drawing an area, each
@@ -109,6 +132,7 @@ addEventListener('keydown', (e) => {
 // Advanced button, which shows the rest of the tools up the column above it
 // and then says Basic, to put them away. Remembered in this browser.
 wireMove(map, document.getElementById('map-side')!);
+slideTips(document.getElementById('map-side')!);
 const advBtn = document.getElementById('adv-btn')!;
 const advRow = document.getElementById('side-advanced')!;
 const ADVANCED_KEY = 'ecoscapes-advanced';
@@ -119,7 +143,7 @@ const setAdvanced = (on: boolean, keep = true) => {
   // Out, the button puts them away again: back to the basic tools.
   advLabel.textContent = on ? 'Basic' : 'Advanced';
   advBtn.setAttribute('aria-label', on ? 'Basic tools: put the advanced ones away' : 'Advanced tools');
-  advBtn.title = on ? 'Back to the basic tools' : 'Advanced tools: inspect, measure, locate, area report, clear';
+  advBtn.title = on ? 'Back to the basic tools' : 'Advanced tools: inspect, measure, GPX file, follow me, area report, clear';
   // Kept for next time, unless it's the tour's.
   if (keep)
     try {
@@ -164,11 +188,18 @@ const tourSetup = async () => {
   for (let i = 0; i < 40 && !document.querySelector('.here-tag'); i++) await new Promise((r) => setTimeout(r, 100));
   openTag(true);
   await new Promise((r) => setTimeout(r, 400));
+  return map;
 };
-/** The tour over: its pin, its tag and the inspector put away. */
+/** The tour over: its pin, its tag and the inspector put away, and Advanced
+ *  back as the person had it (closed, unless they opened it themselves). */
 const tourDone = () => {
   openTag(false);
   inspect(false);
+  let kept = false;
+  try {
+    kept = localStorage.getItem(ADVANCED_KEY) === '1';
+  } catch {}
+  setAdvanced(kept, false);
 };
 /** The tour on this map as it is, never the demo's address loaded afresh (a
  *  reload, and a jump to its view): the search put away and the demo's
@@ -192,7 +223,7 @@ const startTour = (keep = false) => {
 document.getElementById('tour-btn')!.addEventListener('click', () => startTour());
 // On the landing's search, beside its way straight in: the tour instead.
 if (helpFits())
-  document.querySelector('#explore .ex-skip')?.insertAdjacentHTML('afterend', '<button class="ex-skip ex-tour" type="button">How It Works</button>');
+  document.querySelector('#explore .ex-skip')?.insertAdjacentHTML('afterend', '<button class="ex-skip ex-tour" type="button">Quick Start Guide</button>');
 document.querySelector('#explore .ex-tour')?.addEventListener('click', () => startTour(true));
 // A first visit's tour: once the person is on the map itself -- the
 // landing's search put away, and the browser's question about their

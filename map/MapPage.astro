@@ -9,6 +9,8 @@ import { listStories } from '../shared/story/files';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import Shell from '../shared/layouts/Shell.astro';
 import SiteMenu from '../shared/components/SiteMenu.astro';
+import SiteHeader from '../portal/SiteHeader.astro';
+import { orgHeader } from '../portal/lib/org-header';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import AnimalButton from '../shared/components/AnimalButton.astro';
@@ -21,6 +23,7 @@ import { LAYERS, mapLayers, yearsFile } from '../shared/lib/layers';
 import { docsFor } from '../portal/lib/docs';
 import { webRoles } from '../shared/layer-roles.mjs';
 import { viewPanelHtml } from '../shared/lib/map-view';
+import { GOTO_ICON, gotoPanelHtml } from '../shared/lib/goto';
 import { sampleGrid, studyArea } from '../shared/lib/study-area';
 import { simplify, type Shape as AreaShape } from '../shared/lib/area-count';
 import boundariesJson from '@portal/boundaries.geojson?raw';
@@ -223,9 +226,12 @@ const config = {
     image: data.bear.image && existsSync(mediaFile(data.bear.image)) ? asset(data.bear.image) : undefined,
   },
 };
+/** The organisation's header across the top, as the site's other pages have it. */
+const header = orgHeader();
 ---
-<Shell title="EcoScapes Map" description={data.intro} noindex={!SEARCHABLE} bodyClass={HAS_WEB ? 'map-site' : 'map-site no-web'}>
+<Shell title="EcoScapes Map" description={data.intro} noindex={!SEARCHABLE} bodyClass={`map-site${HAS_WEB ? '' : ' no-web'}${header.bodyClass ? ` ${header.bodyClass}` : ''}`}>
   <!-- Poppins, for the cards over the posts' and stories' pins: as a story's cards are set. -->
+  {header.html && <SiteHeader html={header.html} />}
   <main class="map-page">
     <div class="map" id="map" data-config={JSON.stringify(config)}></div>
 
@@ -339,7 +345,7 @@ const config = {
     <!-- Under the Bear's pill: the tour and the keys (with a mouse and a
          keyboard only), then the credits. -->
     <div class="foot-left">
-      <button class="step" id="tour-btn" type="button" aria-label="How it works" title="How it works">
+      <button class="step" id="tour-btn" type="button" aria-label="Quick Start Guide" title="Quick Start Guide">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.4 9.4a2.7 2.7 0 1 1 3.8 2.5c-.8.4-1.2 1-1.2 1.9v.4M12 17.2h.01" /></svg>
       </button>
       <button class="step" id="keys-btn" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">
@@ -432,7 +438,7 @@ const config = {
       <div class="ways" id="ways">
       <!-- The search: "What do you want to explore?" over the dimmed map
            (explore.ts), as the map opens fresh. -->
-      <button class="step way wide" id="search-btn" data-track="map_tool" data-track-tool="search" type="button" aria-label="Search the maps">
+      <button class="step way" id="search-btn" data-track="map_tool" data-track-tool="search" type="button" aria-label="Search the maps">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
         <span class="way-label" aria-hidden="true">Search</span>
       </button>
@@ -474,6 +480,14 @@ const config = {
           </svg>
           <span class="way-label" aria-hidden="true">Measure</span>
         </button>
+        <!-- A track or waypoints from a GPS app, drawn on the map (lib/gpx.ts). -->
+        <button class="step way" id="gpx-btn" data-track="map_tool" data-track-tool="gpx" type="button" aria-pressed="false" aria-label="Load a GPX file" title="Load a GPX file">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <!-- Lucide "route" (ISC licence: README.md, Licence) -->
+            <circle cx="6" cy="19" r="3" /><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" /><circle cx="18" cy="5" r="3" />
+          </svg>
+          <span class="way-label" aria-hidden="true">GPX</span>
+        </button>
         <!-- Where you are, in three: off, following you, following you with the
              compass. Each tap steps on; after a drag it takes hold again first. -->
         <button class="step way" id="locate" data-track="map_tool" data-track-tool="follow" type="button" aria-label="Follow me" data-mode="off">
@@ -486,7 +500,7 @@ const config = {
           <svg class="loc-compass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 3l5.5 16L12 15.5 6.5 19z" fill="currentColor" />
           </svg>
-          <span class="way-label" aria-hidden="true">Locate</span>
+          <span class="way-label" aria-hidden="true">Follow</span>
         </button>
         <!-- An area for a report: drawn on the map, its size and share of the
              study area shown here, then the report on it (lib/area.ts). -->
@@ -507,7 +521,7 @@ const config = {
           <span class="way-label" aria-hidden="true">Clear</span>
         </button>
       </div>
-      <button class="step way" id="adv-btn" type="button" aria-expanded="false" aria-controls="side-advanced" aria-label="Advanced tools" title="Advanced tools: inspect, measure, locate, area report, clear">
+      <button class="step way" id="adv-btn" type="button" aria-expanded="false" aria-controls="side-advanced" aria-label="Advanced tools" title="Advanced tools: inspect, measure, GPX file, follow me, area report, clear">
         <Fragment set:html={ICONS.advanced} />
         <span class="way-label" aria-hidden="true">Advanced</span>
       </button>
@@ -533,6 +547,16 @@ const config = {
             <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" />
           </svg>
           <span class="way-label" aria-hidden="true">Map view</span>
+        </button>
+      </div>
+      <!-- A latitude and longitude, typed or pasted: a pin dropped there. -->
+      <div class="pop-wrap tool-view-wrap" id="goto-wrap">
+        <div class="view-menu" id="goto-menu" role="group" aria-label="Locate" hidden>
+          <Fragment set:html={gotoPanelHtml} />
+        </div>
+        <button class="step way" id="goto-btn" type="button" aria-expanded="false" aria-controls="goto-menu" aria-label="Locate" title="Locate: your position, or coordinates">
+          <Fragment set:html={GOTO_ICON} />
+          <span class="way-label" aria-hidden="true">Locate</span>
         </button>
       </div>
       <!-- Saving the map as a picture, as the Data Sandbox does: the whole
@@ -599,6 +623,8 @@ const config = {
      next. Every panel and button here reads these, so this is the whole theme. */
   body.no-web #web-btn, body.no-web .ex-mode[data-mode='web'] { display: none !important; }
   body.map-site {
+    /* The map's height: the screen's, less the header where there is one. */
+    --map-h: calc(100dvh - var(--nav-h, 0px));
     --navy: var(--brand-panel);
     --blue: var(--brand-button);
     --gold: var(--brand-accent);
@@ -617,6 +643,13 @@ const config = {
 
 <style>
   .map-page { position: relative; height: 100dvh; overflow: hidden; }
+  /* The organisation's header, see-through over the top of the map as it is
+     over the stories: the map runs under it, and everything laid on the map
+     starts below it (the top's safe area, taken to be that much deeper). Its
+     logo and menu do for the emblem and the map's own menu. */
+  :global(body.site-nav) .map-page { --safe-t: calc(env(safe-area-inset-top, 0px) + var(--nav-h, 0px)); }
+  :global(body.site-nav) .brand { display: none; }
+  :global(body.site-nav .map-page .map-menu) { display: none; }
   .map { position: absolute; inset: 0; background: var(--bg); }
 
   /* The lens: its map as big as the page's, cut to the circle; the rim a
@@ -1048,7 +1081,7 @@ const config = {
     50% { box-shadow: 0 0 0 7px rgba(var(--accent-rgb), 0); }
   }
   @media (prefers-reduced-motion: reduce) { .learn-map { animation: none; } }
-  /* Jump straight in, and How It Works (the tour): the
+  /* Jump straight in, and Quick Start Guide (the tour): the
      landing's quiet ways out, small pills side by side under the row. Only
      on the landing itself, before anything is on. */
   .explore :global(.ex-ways) { justify-self: center; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: -0.2rem; }
@@ -1144,7 +1177,7 @@ const config = {
   /* Clear of the × either side. */
   .web-view :global(.web-card > h2) { margin: 0; padding-inline: 2.4rem; font-size: clamp(1.4rem, 3.6vw, 1.9rem); font-weight: 600; letter-spacing: -0.01em; }
   .web-view :global(.web-card .web) { justify-self: stretch; }
-  .web-view :global(.web svg) { width: min(100%, calc(100dvh - 12rem)); margin: 0 auto; }
+  .web-view :global(.web svg) { width: min(100%, calc(var(--map-h) - 12rem)); margin: 0 auto; }
 
   /* Ring or Graph: the two ways to look, while the graph is built. */
   :global(.web-switch) {
@@ -1846,7 +1879,7 @@ const config = {
   /* Credits and the keys: a card in the middle, the map faded behind it. */
   .info {
     width: min(32rem, calc(100vw - 2rem));
-    max-height: min(40rem, calc(100dvh - 2rem));
+    max-height: min(40rem, calc(var(--map-h) - 2rem));
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 0;
@@ -1858,7 +1891,7 @@ const config = {
   }
   .info-body { padding: 1.6rem 1.7rem 1.4rem; }
   /* A layer's (i): wider, with tabs as a story card's. */
-  .info.info-docs { width: min(46rem, calc(100vw - 2rem)); height: min(38rem, calc(100dvh - 2rem)); overflow: hidden; }
+  .info.info-docs { width: min(46rem, calc(100vw - 2rem)); height: min(38rem, calc(var(--map-h) - 2rem)); overflow: hidden; }
   .info.info-docs[open] { display: flex; flex-direction: column; }
   .info.info-docs .info-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .info.info-docs :global(.doc-panel) { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.3rem; }
@@ -1882,7 +1915,7 @@ const config = {
      phone, the panel is the screen. */
   :global(body) { --analysis: max(380px, 33.333vw); }
   .map-page.analysing { width: calc(100vw - var(--analysis)); }
-  .analysis { position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; width: var(--analysis); border-left: 1px solid var(--line); background: var(--bg); box-shadow: -8px 0 32px rgba(0, 0, 0, 0.35); }
+  .analysis { position: fixed; z-index: 30; top: var(--nav-h, 0px); right: 0; bottom: 0; width: var(--analysis); border-left: 1px solid var(--line); background: var(--bg); box-shadow: -8px 0 32px rgba(0, 0, 0, 0.35); }
   .analysis iframe { display: block; width: 100%; height: 100%; border: 0; }
   @media (max-width: 760px) {
     :global(body) { --analysis: 100vw; }
@@ -1935,11 +1968,10 @@ const config = {
       column-gap: 0.6rem;
     }
     .ways { display: contents; }
-    .map-side .way.wide .way-label { max-height: 0; opacity: 0; }
+    .map-side .way-label { display: none; }
     /* One column still: a little smaller and closer. */
     .map-side { row-gap: 0.4rem; }
     .map-side .step { width: 44px; height: 44px; }
-    .map-side .way { min-height: 44px; padding: 11px 0; }
   }
   .side-fold svg { transition: transform 0.25s ease; }
   .side-fold[aria-expanded='false'] svg { transform: rotate(180deg); }
@@ -2496,42 +2528,40 @@ const config = {
   :global(.here-tag.at-pin) { border-color: var(--accent); }
   .place-me[aria-pressed='true'] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
   .placing :global(.maplibregl-canvas) { cursor: crosshair; }
-  /* The search: a word under the glass, so it reads as the way in. */
-  /* The ways in (search, web), as the landing's row
-     turned on end: one opened out into a pill with its name up it, the rest
-     circles; pointed at, another opens and the one before draws in. */
+  /* The ways in (search, web): a column of circles. Pointed at, a tool's
+     name slides out to its left (web.ts). */
   .ways { display: flex; flex-direction: column; gap: 0.6rem; }
-  /* One movement only: the icon held at the top, where it sits in the circle
-     too (12px down), and the name under it let out -- its room, its own
-     top gap included, opening at the same pace as it shows -- so the pill,
-     the icon and the words go together. */
-  .way { height: auto; min-height: 46px; padding: 12px 0; gap: 0; border-radius: 23px; align-content: start; }
-  /* Up the pill, bottom to top, as the Bear's reads. */
+  .way { position: relative; }
   .way-label {
-    box-sizing: border-box;
-    writing-mode: vertical-rl;
-    transform: rotate(180deg);
-    max-height: 0;
-    overflow: hidden;
-    opacity: 0;
+    position: absolute;
+    right: calc(100% + 10px);
+    top: 50%;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.96);
+    color: var(--ink);
     white-space: nowrap;
-    font-size: 0.74rem;
+    font-size: 0.76rem;
     font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    transition: max-height 0.34s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.34s cubic-bezier(0.4, 0, 0.2, 1);
+    line-height: 1.2;
+    pointer-events: none;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(10px, -50%);
+    transition: transform 0.18s ease-out, opacity 0.18s ease-out, visibility 0.18s;
   }
-  .way.wide .way-label { max-height: 9rem; opacity: 1; }
+  .way.wide .way-label { opacity: 1; visibility: visible; transform: translate(0, -50%); }
+  /* Not over its own open panel. */
+  .way[aria-expanded='true']:not(#adv-btn) .way-label { opacity: 0; visibility: hidden; }
+  @media (prefers-reduced-motion: reduce) { .way-label { transition: none; } }
   /* The 3D button's word in the box an icon has, so it sits in the middle
      as they do. */
   .way .step-text { height: 20px; display: grid; place-items: center; }
   /* Its tilt slider (terrain.ts opens it while tilted) only while pointed at
      -- the button or the slider -- or reached with the keyboard. */
   .tilt-wrap:not(:hover):not(:has(:focus-visible)) :global(.tilt.open) { width: 0; padding: 0; opacity: 0; pointer-events: none; }
-  /* The gap between the icon and the name: part of the name's own run, at
-     its end -- the top, it reading upwards -- so it is let out with it. */
-  .way-label::after { content: ''; display: inline-block; inline-size: 0.5rem; }
-
   /* Beside your dot, when the ground under you is in a layer that asks: a
      small tag naming it, which opens the card. */
   /* Over the compare bar's second map (z-index 2), as your dot is: seen
@@ -2647,7 +2677,7 @@ const config = {
       top: calc(var(--safe-t) + 1rem);
       bottom: auto;
       width: max(20rem, 25vw);
-      max-height: calc(100dvh - 2rem);
+      max-height: calc(var(--map-h) - 2rem);
       border-radius: 18px;
       border: 1px solid var(--line);
       padding-bottom: 1.4rem;

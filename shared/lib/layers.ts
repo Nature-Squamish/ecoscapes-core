@@ -71,6 +71,9 @@ export type LayerEntry = {
   };
   /** What its values mean, where they are codes. */
   labels?: { value: number; label: string }[];
+  /** How its legend reads, from layers.json: its own words, or its numbers
+   *  with a unit (shared/layers-file.mjs, plainLegend). */
+  scale?: string[] | { unit: string };
   /** Its makers' colours: [value, colour] stops, drawn in a straight line
    *  between them (two stops at one colour make a flat band). */
   colours?: [number, string][];
@@ -255,6 +258,8 @@ export const mapLayers = () =>
       enc: { lo: b.lo ?? 0, hi: b.hi ?? 1, ...(b.index ? { index: true } : {}) },
       ...(e.colours ? { colours: e.colours } : {}),
       ...(e.labels ? { labels: e.labels } : {}),
+      // A measurement's unit (layers.json scale), said with its value.
+      ...(e.scale && !Array.isArray(e.scale) ? { unit: e.scale.unit } : {}),
       ...(b.values ? { values: b.values as Record<number, number> } : {}),
       // Its area sample, which the story's charts count from.
       ...(b.sample ? { sample: { src: sampleFile(e.id), ...b.sample, ...(b.bytes ? { check: sampleCheck(b.bytes) } : {}) } } : {}),

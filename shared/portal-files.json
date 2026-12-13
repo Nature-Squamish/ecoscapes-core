@@ -16,7 +16,7 @@
     },
     "layers.json": {
       "need": "map",
-      "what": "Changes to layers.index.json's layers by id (sandbox, words, groups, role, hide, order)",
+      "what": "Changes to layers.index.json's layers by id (sandbox, words, groups, scale, role, hide, order)",
       "default": []
     },
     "themes.json": {
@@ -47,7 +47,7 @@
     },
     "map-names.json": {
       "need": "optional",
-      "what": "Peaks and their heights, glaciers, valleys and passes the map's Map view can name, written by `shared/tools/extract-names.py`",
+      "what": "Peaks and their heights, glaciers, valleys, passes, small lakes and local spots the map's Map view can name, written by `shared/tools/extract-names.py`",
       "default": {"names": []}
     },
     "report-areas.geojson": {
@@ -98,6 +98,11 @@
     "home-concepts.md": {
       "need": "home",
       "what": "Home's big ideas, in place of the network of concepts on its second screen: a # title and a line or two, then a ## heading per idea with its words (go: the story card it opens, colour: as a part's). Left out, the network shows",
+      "default": ""
+    },
+    "footer.md": {
+      "need": "optional",
+      "what": "The organisation's own foot for the pages that scroll (Stories, the posts list, Bugs): colour:, button:, touch: (title, text, buttons), logo:, statement:, columns: (title, links), about: and copyright:, between --- lines. Left out, the plain EcoScapes foot",
       "default": ""
     },
     "header/wp-nav.html": {

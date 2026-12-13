@@ -12,6 +12,7 @@
  *
  *  Taken on a person's first visit to that kind of page, and from its Tour
  *  button. A computer's only: a phone's screen is laid out differently. */
+import type { Map as MlMap } from 'maplibre-gl';
 import { HELP, type HelpStop } from './help-stops.mjs';
 import './help-tour.css';
 
@@ -30,10 +31,57 @@ export function helpSeen(kind: Kind) {
   }
 }
 const open = () => !!document.querySelector('.help-tour');
+/** The page's own setup for its tour; it hands back its map, so a view moved
+ *  while trying the controls can be put back. */
+type Setup = () => Promise<MlMap | void>;
+
+/** Never pressed from the tour, whatever a stop lets be tried: these save,
+ *  leave the page or take a map off. */
+const NEVER = 'a[href], [data-save], .lg-off, .lg-about, #clear-btn';
+
+/** The page's switches and its view as they are now; the answer puts them
+ *  back, by pressing what has changed. */
+function keep(map: MlMap | void) {
+  const all = <T extends Element>(sel: string) => [...document.querySelectorAll<T>(sel)];
+  const view = map && { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
+  const pressed = all<HTMLElement>('#three-d, #tool-3d, [data-ground]').map((b) => [b, b.getAttribute('aria-pressed')] as const);
+  const ticks = all<HTMLInputElement>('.view-menu input[type="checkbox"]').map((t) => [t, t.checked] as const);
+  const sliders = all<HTMLInputElement>('.legend input[data-fade]').map((s) => [s.dataset.fade!, s.value] as const);
+  const tab = document.querySelector<HTMLElement>('.beat.now .card-tabs [aria-selected="true"]');
+  const narrowed = !!document.querySelector('.legend [data-only-all]');
+  const colours = all<HTMLSelectElement>('.legend select[data-look]').map((s) => [s.dataset.look!, s.value] as const);
+  const fewer = all<HTMLElement>('.legend [data-fewer]').map((b) => [b.dataset.fewer!, b.getAttribute('aria-pressed')] as const);
+  // The legend itself, folded or open.
+  const fold = document.querySelector<HTMLElement>('.legend > button[aria-expanded]');
+  const unfolded = fold?.getAttribute('aria-expanded');
+  return () => {
+    for (const [b, was] of pressed)
+      // A base map is one of three: only the one that was on is pressed.
+      if (b.getAttribute('aria-pressed') !== was && (!b.dataset.ground || was === 'true')) b.click();
+    for (const [t, was] of ticks) if (t.checked !== was) t.click();
+    for (const [id, was] of sliders) {
+      const s = document.querySelector<HTMLInputElement>(`.legend input[data-fade="${CSS.escape(id)}"]`);
+      if (s && s.value !== was) (s.value = was), s.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    if (!narrowed) document.querySelector<HTMLElement>('.legend [data-only-all]')?.click();
+    // By layer, found afresh each time: the legend is drawn again as it changes.
+    for (const [id, was] of colours) {
+      const s = document.querySelector<HTMLSelectElement>(`.legend select[data-look="${CSS.escape(id)}"]`);
+      if (s && s.value !== was) (s.value = was), s.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    for (const [id, was] of fewer) {
+      const b = document.querySelector<HTMLElement>(`.legend [data-fewer="${CSS.escape(id)}"]`);
+      if (b && b.getAttribute('aria-pressed') !== was) b.click();
+    }
+    if (fold && fold.getAttribute('aria-expanded') !== unfolded) fold.click();
+    if (tab && tab.getAttribute('aria-selected') !== 'true') tab.click();
+    if (view) map.easeTo({ ...view, duration: 500 });
+  };
+}
 
 /** The tour for `kind`: to its demo first (`demo`, an address), unless the
  *  page is there already; then `setup`, and the tour. */
-export function startHelp(kind: Kind, demo: string | undefined, setup: () => Promise<void>, done?: () => void) {
+export function startHelp(kind: Kind, demo: string | undefined, setup: Setup, done?: () => void) {
   if (!helpFits() || open()) return;
   const back = location.href;
   if (demo) {
@@ -56,7 +104,7 @@ export function startHelp(kind: Kind, demo: string | undefined, setup: () => Pro
 
 /** As a page loads: the tour asked for on the way here, if it was. True if
  *  so (the page then opens no other tour). */
-export function resumeHelp(kind: Kind, setup: () => Promise<void>, done?: () => void) {
+export function resumeHelp(kind: Kind, setup: Setup, done?: () => void) {
   let ask: { kind: Kind; back: string } | null = null;
   try {
     ask = JSON.parse(sessionStorage.getItem(RUN) ?? 'null');
@@ -82,7 +130,7 @@ function boxOf(s: HelpStop) {
   return { left, top, right, bottom };
 }
 
-async function run(kind: Kind, setup: () => Promise<void>, back: string | null, done?: () => void) {
+async function run(kind: Kind, setup: Setup, back: string | null, done?: () => void) {
   if (open()) return;
   const el = document.createElement('div');
   el.className = 'help-tour';
@@ -92,6 +140,7 @@ async function run(kind: Kind, setup: () => Promise<void>, back: string | null, 
   el.innerHTML =
     `<div class="help-light"></div>` +
     `<div class="help-box"><span class="help-n"></span><h3 id="help-title"></h3><div class="help-words"></div>` +
+    `<p class="help-try" hidden>Have a go now. Next puts things back.</p>` +
     `<div class="help-actions"><button type="button" class="help-skip">Skip</button><span class="help-grow"></span>` +
     `<button type="button" class="button blue small" data-help="-1">Back</button><button type="button" class="button gold small" data-help="1">Next</button></div></div>`;
   // Up at once, saying so, while the page is set up under it.
@@ -101,15 +150,47 @@ async function run(kind: Kind, setup: () => Promise<void>, back: string | null, 
   const box = el.querySelector<HTMLElement>('.help-box')!;
   box.querySelector('h3')!.textContent = 'Setting up the tour…';
   const from = document.activeElement as HTMLElement | null;
+  let stops: HelpStop[] = [];
+  let at = 0;
+  /** Puts the page back, once something on this stop has been tried. */
+  let undo: (() => void) | null = null;
+  let tried = false;
+  let map: MlMap | void;
+  const putBack = () => {
+    if (tried) undo?.();
+    tried = false;
+    undo = null;
+  };
+  // The page under the tour takes nothing from the person but what the stop
+  // lets them try; the tour's own clicks (to set the page up) pass.
+  const guard = (e: Event) => {
+    if (!e.isTrusted || !el.isConnected) return;
+    const t = e.target;
+    if (t instanceof Element) {
+      if (box.contains(t)) return;
+      // Not the wheel: on a story it would walk on to another card.
+      const scroll = e.type === 'wheel' || e.type === 'touchmove';
+      if (!scroll && !t.closest(NEVER) && stops[at]?.try?.some((sel) => t.closest(sel))) {
+        tried = true;
+        // What was pressed may have changed size: the light fitted again.
+        if (e.type === 'click') setTimeout(place, 80);
+        return;
+      }
+    }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  // Not the releases: a button held on (an arrow of the pan pad) must hear it's been let go.
+  const GUARDED = ['pointerdown', 'mousedown', 'click', 'dblclick', 'contextmenu', 'touchstart', 'wheel', 'touchmove'];
+  for (const ev of GUARDED) addEventListener(ev, guard, { capture: true, passive: false });
   // Set up, or given ten seconds: a set-up that stalls mustn't leave the
   // cover up with no way out.
   try {
-    await Promise.race([setup(), new Promise((r) => setTimeout(r, 10000))]);
+    map = await Promise.race([setup(), new Promise<void>((r) => setTimeout(r, 10000))]);
   } catch {}
   el.classList.remove('setting');
   // The stops whose parts show now; the words-only ones as well.
-  const stops = (HELP[kind] as HelpStop[]).filter((s) => !s.at || boxOf(s));
-  let at = 0;
+  stops = (HELP[kind] as HelpStop[]).filter((s) => !s.at || boxOf(s));
 
   /** The light on the stop's part. The words stay put in the middle of the
    *  screen, one size, so only the light moves. */
@@ -129,17 +210,23 @@ async function run(kind: Kind, setup: () => Promise<void>, back: string | null, 
     if (btn && btn.getAttribute('aria-expanded') !== 'true') btn.click();
   };
   const show = (k: number) => {
+    putBack();
     at = Math.max(0, Math.min(stops.length - 1, k));
     const s = stops[at];
     panel(s.shows);
     box.querySelector('.help-n')!.textContent = `${at + 1} of ${stops.length}`;
     box.querySelector('h3')!.textContent = s.title;
     box.querySelector('.help-words')!.innerHTML = s.words;
+    box.querySelector<HTMLElement>('.help-try')!.hidden = !s.try;
+    // As it is now, its panel open, to go back to.
+    if (s.try) undo = keep(map);
     box.querySelector<HTMLButtonElement>('[data-help="-1"]')!.disabled = at === 0;
     box.querySelector('[data-help="1"]')!.textContent = at === stops.length - 1 ? 'Done' : 'Next';
     place();
   };
   const end = () => {
+    putBack();
+    for (const ev of GUARDED) removeEventListener(ev, guard, { capture: true });
     panel();
     el.classList.add('going');
     setTimeout(() => el.remove(), 200);
@@ -179,8 +266,6 @@ async function run(kind: Kind, setup: () => Promise<void>, back: string | null, 
     const k = at + Number(b.dataset.help);
     k >= stops.length ? end() : show(k);
   });
-  // The page stays put under it.
-  for (const ev of ['wheel', 'touchmove'] as const) el.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
   addEventListener('resize', place);
   addEventListener('keydown', keys, true);
   show(0);
