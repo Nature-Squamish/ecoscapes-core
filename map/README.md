@@ -23,3 +23,20 @@
 
 `npm run check:data` checks every layer id in these files against the list, and
 that every layer's files are in the bucket. The deploy runs it.
+
+## Framing it in another site
+
+`/map/?embed#layers=a,b&view=lng,lat,zoom` is the map alone, for an article or
+a course page: a key to the layers, zoom, the credits and **Open full map**.
+No landing search or tour, and the wheel or one finger scrolls the page it is
+in (Ctrl/⌘ with the wheel, or two fingers, moves the map).
+
+```html
+<iframe src="https://<site>/map/?embed#layers=<id>&view=<lng>,<lat>,<zoom>"
+  style="width:100%;aspect-ratio:16/10;border:0;border-radius:12px"
+  loading="lazy" allow="fullscreen" title="<what the map shows>"></iframe>
+```
+
+To get the address: set the map up on the site, copy the address bar, and put
+`?embed` before the `#`.
+

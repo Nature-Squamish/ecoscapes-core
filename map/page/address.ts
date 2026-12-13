@@ -10,7 +10,7 @@ import * as maplibregl from 'maplibre-gl';
 import { studyStyle } from '../../shared/lib/study-style';
 import { abs } from '../../shared/lib/save';
 import { PALETTES, splitLook } from '../../shared/lib/palettes';
-import { config, el, type LngLat } from './setup';
+import { config, el, embed, type LngLat } from './setup';
 
 // ---- The address ---------------------------------------------------------
 // Plain version: The web address remembers what you've got on screen (layers,
@@ -79,6 +79,8 @@ export const map = new maplibregl.Map({
   attributionControl: false,
   dragRotate: false,
   boxZoom: false,
+  // Framed in an article, the wheel and one finger still scroll the article.
+  cooperativeGestures: embed,
   // Drawn at twice the screen's pixels at most: a 3x phone would otherwise
   // draw nine times the map, every frame, for a sharpness nobody sees on a
   // map of 30 m pixels. Saving a picture raises it for the shot (save.ts).

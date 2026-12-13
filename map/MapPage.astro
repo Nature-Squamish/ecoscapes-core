@@ -232,6 +232,28 @@ const header = orgHeader();
 <Shell title="EcoScapes Map" description={data.intro} noindex={!SEARCHABLE} bodyClass={`map-site${HAS_WEB ? '' : ' no-web'}${header.bodyClass ? ` ${header.bodyClass}` : ''}`}>
   <!-- Poppins, for the cards over the posts' and stories' pins: as a story's cards are set. -->
   {header.html && <SiteHeader html={header.html} />}
+  <!-- Framed in another site (?embed): the styles at the foot leave just the map, and this goes to
+       the same view on the whole site. -->
+  <a class="embed-open" id="embed-open" target="_blank" rel="noopener">Open full map</a>
+  <script is:inline>
+    (() => {
+      const q = new URLSearchParams(location.search);
+      if (!q.has('embed')) return;
+      document.body.classList.add('embed');
+      document.body.classList.remove('site-nav');
+      q.delete('embed');
+      const link = document.getElementById('embed-open');
+      // The view as it is now, read as the link is used.
+      const set = () => (link.href = location.pathname + (q.size ? `?${q}` : '') + location.hash);
+      set();
+      for (const e of ['pointerdown', 'focus', 'contextmenu']) link.addEventListener(e, set);
+      // Nothing else is followed inside the frame: a story or a page opens in its own tab.
+      addEventListener('click', (e) => {
+        const a = e.target instanceof Element && e.target.closest('a[href]');
+        if (a && !a.getAttribute('href').startsWith('#')) a.target = '_blank';
+      }, true);
+    })();
+  </script>
   <main class="map-page">
     <div class="map" id="map" data-config={JSON.stringify(config)}></div>
 
@@ -622,6 +644,21 @@ const header = orgHeader();
      deep navy, Poppins, the yellow for what is picked and the one thing to do
      next. Every panel and button here reads these, so this is the whole theme. */
   body.no-web #web-btn, body.no-web .ex-mode[data-mode='web'] { display: none !important; }
+  /* Framed (?embed): the map, its legend, zoom and credits alone. */
+  .embed-open { display: none; }
+  body.embed .embed-open {
+    display: block; position: fixed; top: 10px; right: 10px; z-index: 30;
+    padding: 7px 14px; border-radius: 99px; background: var(--brand-accent); color: #0b1a2b;
+    font: 600 13px/1.2 var(--brand-font); text-decoration: none; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+  }
+  body.embed { --nav-h: 0px !important; --ver-h: 0px !important; }
+  body.embed :is(.wp-nav, .version-line, .brand, .map-menu, .animal-btn, #tour-btn, #keys-btn, .webmap, .land-dim),
+  body.embed .map-side > :not(.tool-zoom) { display: none !important; }
+  body.embed .map-side { top: 56px; bottom: auto; }
+  /* Its legend is a key alone: each map's name and colours, open where there's room. */
+  body.embed .legend-body :is(p, .lg-look, .lg-fade, .lg-off, .lg-about) { display: none !important; }
+  body.embed .legend .legend-body { width: 220px; }
+
   body.map-site {
     /* The map's height: the screen's, less the header where there is one. */
     --map-h: calc(100dvh - var(--nav-h, 0px));

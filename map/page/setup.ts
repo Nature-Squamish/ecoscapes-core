@@ -13,6 +13,9 @@ import { type Series } from './time';
 import type { StreamInfo } from '../../shared/lib/streams';
 import type { MapTheme } from '../lib/map-themes';
 
+/** Framed in another site's page (/map/?embed): just the map, its legend,
+ *  zoom and credits, and a link to the full one (MapPage.astro). */
+export const embed = new URLSearchParams(location.search).has('embed');
 
 export type Layer = {
   id: string;

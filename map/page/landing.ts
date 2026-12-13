@@ -9,7 +9,7 @@ import { wmCollapse, wmOn, wmShow, wmToggle } from './web';
 import { esc } from '../../shared/lib/save';
 import { explore } from '../lib/explore';
 import { TOWNS, LANDMARKS } from '../../shared/lib/towns';
-import { config, el, type LngLat } from './setup';
+import { config, el, embed, type LngLat } from './setup';
 import { map } from './address';
 import { layersAsked, state, swatch } from './layers';
 import { layerHooks, setLayer } from './lens';
@@ -124,7 +124,7 @@ export const search = explore({
   searchWords: config.searchWords,
   colourOf: (id) => roleColour.get(id) ?? 'var(--ink-dim)',
   whereOf,
-  open: !layersAsked.size && ![...state.values()].some((s) => s.on),
+  open: !embed && !layersAsked.size && ![...state.values()].some((s) => s.on),
   // Put on, the search staying up to add more (its roster).
   onPick: (id) => {
     if (wmOn) wmShow(id);

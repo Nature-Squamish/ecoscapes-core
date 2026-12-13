@@ -10,7 +10,7 @@ import { snapOpacity } from '../lib/lens';
 import { abs, esc } from '../../shared/lib/save';
 import { BASEMAP_CREDIT } from '../../shared/lib/terrain';
 import { splitLook } from '../../shared/lib/palettes';
-import { config, el, type Layer } from './setup';
+import { config, el, type Layer, embed } from './setup';
 import { fewer, groupsOf, looks, only, relook, saveAddress, setFewer, setLook, shownKey, themesFor, toggleOnly } from './colours';
 import { map } from './address';
 import { byStack, cmpSoon, fadeHeld, legendStale, setFadeHeld, setLegendStale, shownOpacity, state, swatch } from './layers';
@@ -262,7 +262,7 @@ legendToggle.addEventListener('click', () => foldLegend(legendToggle.getAttribut
 // Open on a wide screen; folded to its title on a phone.
 // Not placed yet: at this point the sheet is further down the script, and
 // shut in any case.
-foldLegend(matchMedia('(min-width: 48rem) and (min-height: 30.01rem)').matches, false);
+foldLegend(matchMedia(embed ? '(min-width: 36rem) and (min-height: 20rem)' : '(min-width: 48rem) and (min-height: 30.01rem)').matches, false);
 // On a phone the legend's pill stands on the Bear's, however tall that is.
 const bearPill = document.querySelector<HTMLElement>('.animal-btn');
 const measurePill = () => bearPill && legendEl.style.setProperty('--pill-h', `${bearPill.offsetHeight}px`);

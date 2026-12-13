@@ -11,7 +11,7 @@ import * as maplibregl from 'maplibre-gl';
 import { esc } from '../../shared/lib/save';
 import { measureTool } from '../lib/measure';
 import { gpxTool } from '../lib/gpx';
-import { config, el, type LngLat } from './setup';
+import { config, el, type LngLat, embed } from './setup';
 import { areaClose, measureParam, saveAddress, setMeasureParam, setSmooth, smoothOn } from './colours';
 import { wireMove } from '../../shared/lib/map-tools';
 import { wireGoto } from '../../shared/lib/goto';
@@ -231,7 +231,7 @@ document.querySelector('#explore .ex-tour')?.addEventListener('click', () => sta
 // Not for someone sent here with a map already chosen (a link's layers, or a story's Open View in Map):
 // the tour's demo layers would go on top of theirs.
 const sentHere = layersAsked.size > 0 || new URLSearchParams(location.search).has('back');
-if (helpFits() && !resumeHelp('map', tourSetup, tourDone) && !helpSeen('map') && !sentHere && !new URLSearchParams(location.search).has('render')) {
+if (helpFits() && !resumeHelp('map', tourSetup, tourDone) && !helpSeen('map') && !sentHere && !embed && !new URLSearchParams(location.search).has('render')) {
   let since = 0;
   const wait = setInterval(async () => {
     if (document.getElementById('land-dim')?.dataset.level || document.querySelector('.help-tour')) return void (since = 0);
