@@ -2,6 +2,11 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.14.3 (2026-12-12)
+
+- **Smoother header menus.** Moving from one full-width menu to the next, the last panel stays until the new one has faded in, so the page no longer flashes through.
+- **A wider intro in those menus**, a third of the panel. No change needed in a portal.
+
 ## v2.14.2 (2026-12-12)
 
 - **Full-width header menus.** Add a `menu.md` to a portal and each menu it names drops as a panel across the page, with an intro on the left and its links beside it as cards or columns. Nothing changes without the file. See docs/CONTENT.md.
