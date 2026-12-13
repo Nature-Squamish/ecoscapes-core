@@ -2,6 +2,11 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.14.4 (2026-12-12)
+
+- **A photo across the top of the EcoTours, EcoSites and Galleries pages**, with the title over it, in place of the turning map.
+- **Choose your own photos** by putting `ecotour.jpg`, `ecosite.jpg` and `ecosite-galleries.jpg` in your portal's `media/banners/`. Without them the pages open on the title alone. No other change needed in a portal.
+
 ## v2.14.3 (2026-12-12)
 
 - **Smoother header menus.** Moving from one full-width menu to the next, the last panel stays until the new one has faded in, so the page no longer flashes through.
