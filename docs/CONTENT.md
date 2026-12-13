@@ -25,6 +25,7 @@ below (`layers.json`, `home/home.md`) is in that folder.
 | Home's big ideas (optional) | `<portal>/home-concepts.md` | Home's second screen, in place of the network of concepts | By hand |
 | The stories page (optional) | `<portal>/ecotour.md` | `/ecotour/`: its themes, a row of stories each | By hand |
 | The posts page (optional) | `<portal>/ecosite.md` | `/ecosite/`: its themes, a row of posts each | By hand |
+| The list pages' photos (optional) | `<portal>/media/banners/<page>.jpg` | Across the top of `/ecotour/`, `/ecosite/` and `/ecosite-galleries/` | By hand |
 | Sandbox (i) text | `<portal>/layer-descriptions.md` | Data Sandbox | By hand |
 | Study area and "you are here" words | `<portal>/portal.md` | Map, Sandbox, `layer.py` | By hand |
 | Field posts (EcoSites) | `<portal>/ecosite/<tour>/` | Explore | The Story Director's EcoSite switch, then Export to Mobile ([SITES.md](SITES.md)) |
@@ -557,6 +558,14 @@ The big picture.
 A card's picture is the story's first photo, else a poster of its EcoSite's
 phone clips (`ecosite/<story>/phone/`), whose clip plays while the card is pointed at;
 else its colour.
+
+#### The photo across the top
+
+`/ecotour/`, `/ecosite/` and `/ecosite-galleries/` each open with a short photo
+under the title. It is the portal's own, in `<portal>/media/banners/`, named for
+the page: `ecotour.jpg`, `ecosite.jpg`, `ecosite-galleries.jpg`. A wide photo,
+1600 pixels across or more, looks best. Without it the page opens on its title
+alone.
 
 ### `<portal>/home-concepts.md`
 

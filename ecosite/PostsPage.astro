@@ -8,7 +8,7 @@ import Shell from '../shared/layouts/Shell.astro';
 import SiteFooter from '../shared/components/SiteFooter.astro';
 import ScreenNudge from '../shared/components/ScreenNudge.astro';
 import { asset } from '../shared/lib/paths';
-import { firstPage, LOGO, moduleHref, on } from '../shared/lib/portal';
+import { firstPage, moduleHref, on } from '../shared/lib/portal';
 import './story-theme.css';
 import SiteHeader from '../portal/SiteHeader.astro';
 import { orgHeader } from '../portal/lib/org-header';
@@ -46,7 +46,7 @@ const header = orgHeader();
 <Shell title="EcoSites · EcoScapes" bodyClass={`like-story${header.bodyClass ? ` ${header.bodyClass}` : ''}`}>
   {header.html && <SiteHeader html={header.html} />}
   <main class="posts">
-    <Catalogue cat={cat} go="Open the EcoSite" />
+    <Catalogue cat={cat} page="ecosite" go="Open the EcoSite" />
 
     <p class="install" id="install" hidden>
       Add this to your home screen and it opens full-screen, and keeps working
@@ -75,9 +75,6 @@ const header = orgHeader();
   :global(body) { height: auto; overflow: visible; }
   :global(body) { font-size: 16px; line-height: 1.65; }
   .posts { padding-bottom: calc(var(--safe-b) + 56px); }
-  /* Under the organisation's header: room for it, and its logo does for ours. */
-  :global(body.site-nav) .posts { padding-top: var(--nav-h, 0px); }
-  :global(body.site-nav .posts .cat-logo) { display: none; }
   .posts > :not(.cat) { max-width: 72rem; margin-left: auto; margin-right: auto; padding-left: 24px; padding-right: 24px; box-sizing: border-box; }
   .logo img { display: block; width: 170px; height: auto; }
   header .eyebrow { margin-top: 44px; }

@@ -169,6 +169,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/brand/defaults.mjs` | EcoScapes's own look: every colour and the font a portal's brand can set (shared/brand/brand.mjs), and what one that sets none wears. |
 | `shared/components/AnimalButton.astro` | The tall button in the corner that opens an animal's page. |
 | `shared/components/AnimalPills.astro` | The animal pill in a page's near corner, or flat in the middle of its foot: the animal the page is seen through (eagle or raven). |
+| `shared/components/Banner.astro` | The photo across the top of a list page, with its title and a few words. |
 | `shared/components/Catalogue.astro` | A catalogue of stories or posts: its title, then each theme as a row of cards that scrolls sideways. |
 | `shared/components/PhoneGate.astro` | What a phone sees instead of a desktop-only page: what it is, and a way to email yourself the link. |
 | `shared/components/ScreenNudge.astro` | A popup pointing someone to the part of the site made for their screen: /stories on a phone sends them to /posts, /posts on a computer suggests /stories. |

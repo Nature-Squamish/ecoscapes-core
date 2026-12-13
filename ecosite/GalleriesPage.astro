@@ -5,6 +5,7 @@
 // (/photos/<post>.json, shared/tools/photos-handler.mjs), so a new one shows
 // without a rebuild.
 import Shell from '../shared/layouts/Shell.astro';
+import Banner from '../shared/components/Banner.astro';
 import SiteFooter from '../shared/components/SiteFooter.astro';
 import SiteHeader from '../portal/SiteHeader.astro';
 import { orgHeader } from '../portal/lib/org-header';
@@ -17,12 +18,8 @@ const header = orgHeader();
 ---
 <Shell title="EcoSite Galleries · EcoScapes" description="Photos people have shared at each EcoSite." noindex={!SEARCHABLE} bodyClass={header.bodyClass}>
   {header.html && <SiteHeader html={header.html} />}
+  <Banner page="ecosite-galleries" title="EcoSite Galleries" lede="Photos people have shared from each EcoSite, the newest first. Add your own by scanning the code on a post." />
   <main class="galleries">
-    <header>
-      <h1>EcoSite Galleries</h1>
-      <p class="lede">Photos people have shared from each EcoSite, the newest first. Add your own by scanning the code on a post.</p>
-    </header>
-
     {sites.map((s) => (
       <section class="site" data-list={asset(`/photos/${s.id}.json`)} aria-labelledby={`g-${s.id}`}>
         <p class="over">{s.data.place ?? 'Field site'}</p>
@@ -57,10 +54,8 @@ const header = orgHeader();
   :global(body) { height: auto; overflow: visible; }
   :global(body) { margin: 0; background: var(--brand-bg); color: var(--brand-ink); font: 400 16px/1.65 var(--brand-font); }
   .galleries { max-width: 72rem; margin: 0 auto; padding: 0 24px calc(var(--safe-b) + 56px); }
-  :global(body.site-nav) .galleries { padding-top: var(--nav-h, 0px); }
-  h1 { margin: 44px 0 10px; font-size: clamp(36px, 6vw, 56px); font-weight: 800; line-height: 1.05; color: #fff; }
-  .lede { margin: 0 0 32px; max-width: 38rem; color: #c3ced6; }
   .site { margin-top: 36px; padding-top: 24px; border-top: 1px solid rgba(255, 255, 255, 0.14); }
+  .site:first-child { border-top: 0; margin-top: 12px; }
   .over { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--brand-accent); }
   h2 { margin: 6px 0 14px; font-size: 26px; font-weight: 800; line-height: 1.3; }
   h2 a { color: #fff; text-decoration: none; }

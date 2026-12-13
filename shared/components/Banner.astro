@@ -1,0 +1,40 @@
+---
+// In short: The photo across the top of a list page, with its title and a few words.
+/** The head of /ecotour/, /ecosite/ and /ecosite-galleries/: a short photo,
+ *  under the organisation's header if there is one, with the page's title and a
+ *  line or two at its foot. The photo is the portal's own,
+ *  <portal>/media/banners/<page>.jpg; without it the head is plain. */
+import { asset } from '../lib/paths';
+import { LOGO, portalHas } from '../lib/portal';
+
+const { page, title, lede } = Astro.props as { page: string; title: string; lede?: string };
+const file = `media/banners/${page}.jpg`;
+const photo = portalHas(file) ? asset(`/${file}`) : undefined;
+---
+<header class:list={['banner', { photo }]} style={photo && `--banner:url("${photo}")`}>
+  <div class="banner-in">
+    <a class="banner-logo" href={asset('/')} aria-label="EcoScapes Home"><img src={LOGO} alt="EcoScapes" width="800" height="184" /></a>
+    <h1>{title}</h1>
+    {lede && <p set:html={lede} />}
+  </div>
+</header>
+
+<style>
+  .banner { display: flex; align-items: flex-end; box-sizing: border-box; width: 100%; padding: calc(var(--safe-t, 0px) + var(--nav-h, 0px) + 24px) 0 28px; }
+  .photo {
+    min-height: 45vh; min-height: 45dvh;
+    /* Darkened towards the foot, so the words read over any photo. */
+    background: linear-gradient(rgba(3, 10, 18, 0.15), rgba(3, 10, 18, 0.7)), var(--banner) center / cover no-repeat;
+  }
+  .banner-in { width: 100%; max-width: 72rem; margin: 0 auto; padding: 0 24px; box-sizing: border-box; }
+  .banner-logo { display: block; width: 170px; margin-bottom: 20px; }
+  .banner-logo img { display: block; width: 100%; height: auto; }
+  :global(body.site-nav) .banner-logo { display: none; }
+  h1 { margin: 0; font-size: clamp(38px, 6vw, 58px); font-weight: 800; line-height: 1.05; color: #fff; }
+  p { margin: 10px 0 0; max-width: 42rem; font-size: 18px; font-weight: 600; line-height: 1.5; color: #fff; }
+  .photo h1, .photo p { text-shadow: 0 1px 12px rgba(0, 0, 0, 0.45); }
+  @media (max-width: 560px) {
+    .banner-in { padding: 0 20px; }
+    p { font-size: 16px; }
+  }
+</style>

@@ -1,35 +1,18 @@
 ---
 // In short: A catalogue of stories or posts: its title, then each theme as a row of cards that scrolls sideways.
-/** The catalogue (shared/lib/catalogue.ts), in the portal's colours: the
- *  logo, the title and a few words, then each theme -- its name, a line, and
+/** The catalogue (shared/lib/catalogue.ts), in the portal's colours: its
+ *  photo, title and a few words (Banner.astro), then each theme -- its name, a line, and
  *  its cards in a row that scrolls sideways, with arrows on a computer. Each
  *  card a picture (its clip playing while it's pointed at), the kind and
  *  length over its name, a few words, and the way in. */
-import { getEntry } from 'astro:content';
-import { asset, tile } from '../lib/paths';
-import { LOGO } from '../lib/portal';
+import { asset } from '../lib/paths';
+import Banner from './Banner.astro';
 import type { Catalogue } from '../lib/catalogue';
 
-const { cat, go = 'Open' } = Astro.props as { cat: Catalogue; go?: string };
-/** The map behind the header: the portal's ground, raised, turning slowly
- *  round the middle of its study area. */
-const portal = (await getEntry('portal', 'portal'))?.data;
-const [[w, s], [e, n]] = portal!.limit as [[number, number], [number, number]];
-const hero = portal && {
-  basemap: tile(portal.basemap),
-  terrain: tile('/tiles/terrain.pmtiles'),
-  glyphs: asset('/tiles/fonts/{fontstack}/{range}.pbf'),
-  limit: portal.limit,
-  centre: [(w + e) / 2, (s + n) / 2],
-};
+const { cat, page, go = 'Open' } = Astro.props as { cat: Catalogue; page: string; go?: string };
 ---
 <div class="cat">
-  {hero && <div class="cat-hero" data-hero={JSON.stringify(hero)} aria-hidden="true"></div>}
-  <header class="cat-head">
-    <a class="cat-logo" href={asset('/')} aria-label="EcoScapes Home"><img src={LOGO} alt="EcoScapes" width="800" height="184" /></a>
-    <h1>{cat.title}</h1>
-    {cat.lede && <p class="cat-lede" set:html={cat.lede} />}
-  </header>
+  <Banner page={page} title={cat.title} lede={cat.lede} />
 
   {cat.rows.map((r) => (
     <section class="cat-row" aria-label={r.title}>
@@ -67,69 +50,6 @@ const hero = portal && {
 </div>
 
 <script>
-  // The map behind the header: the ground raised and turning slowly, on a
-  // computer's screen, with motion allowed; it stops while out of sight or
-  // the tab is hidden. Loaded after the page, so the cards come first.
-  const heroEl = document.querySelector<HTMLElement>('.cat-hero');
-  if (heroEl && matchMedia('(min-width: 900px)').matches) {
-    void (async () => {
-      const [maplibregl, { default: workerUrl }, { pmtilesAction, pmtilesProtocol }, { studyStyle }, { addRelief, EXAGGERATION }] = await Promise.all([
-        import('maplibre-gl'),
-        import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'),
-        import('../lib/pmtiles'),
-        import('../lib/study-style'),
-        import('../lib/terrain'),
-        import('maplibre-gl/dist/maplibre-gl.css'),
-      ]);
-      const o = JSON.parse(heroEl.dataset.hero!);
-      maplibregl.setWorkerUrl(workerUrl);
-      // The mended reader (shared/lib/pmtiles.ts): a header that failed to
-      // come is asked for again, not failed for the rest of the visit.
-      const protocol = pmtilesProtocol();
-      maplibregl.addProtocol('pmtiles', pmtilesAction(protocol));
-      const abs = (p: string) => (/^https?:/.test(p) ? p : location.origin + p);
-      const map = new maplibregl.Map({
-        container: heroEl,
-        style: studyStyle({ basemap: abs(o.basemap), glyphs: abs(o.glyphs), limit: o.limit }),
-        center: o.centre,
-        zoom: 9.4,
-        pitch: 64,
-        bearing: -20,
-        interactive: false,
-        attributionControl: false,
-        fadeDuration: 0,
-      });
-      map.on('load', () => {
-        addRelief(map, abs(o.terrain));
-        map.addSource('mesh', { type: 'raster-dem', url: `pmtiles://${abs(o.terrain)}`, encoding: 'terrarium', tileSize: 512 });
-        map.setTerrain({ source: 'mesh', exaggeration: EXAGGERATION });
-        heroEl.classList.add('on');
-      });
-      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let seen = true, frame = 0, last = 0;
-      // Turned at 30 frames a second, not 60: at two degrees a second the
-      // eye can't tell, and it's a whole 3D map drawn half as often, only
-      // to look nice behind a list.
-      const turn = (t: number) => {
-        if (!last) last = t;
-        else if (t - last >= 30) {
-          map.setBearing(map.getBearing() + ((t - last) / 1000) * 2.2);
-          last = t;
-        }
-        frame = requestAnimationFrame(turn);
-      };
-      const run = () => {
-        cancelAnimationFrame(frame);
-        last = 0;
-        if (!still && seen && !document.hidden) frame = requestAnimationFrame(turn);
-      };
-      // The newest entry: scrolling fast can bring in and out together.
-      new IntersectionObserver((es) => ((seen = es[es.length - 1].isIntersecting), run())).observe(heroEl);
-      document.addEventListener('visibilitychange', run);
-      map.once('idle', run);
-    })();
-  }
-
   // The arrows move a row a card or so at a time; a card's clip plays while
   // it's pointed at (loaded only then).
   for (const row of document.querySelectorAll<HTMLElement>('.cat-row')) {
@@ -163,27 +83,9 @@ const hero = portal && {
   /* An ordinary page that scrolls, in the portal's own colours and font. */
   :global(html) { height: auto; overflow: auto; }
   :global(body) { height: auto; overflow: visible; margin: 0; background: var(--brand-bg); color: var(--brand-ink); font: 400 16px/1.6 var(--brand-font); }
-  .cat { position: relative; padding: calc(var(--safe-t, 0px) + 28px) 0 calc(var(--safe-b, 0px) + 40px); }
-  .cat-head { position: relative; z-index: 1; max-width: 72rem; margin: 0 auto 8px; padding: 0 24px; }
-  /* The map down the right of the page, the whole height of the screen and
-     staying put as the page scrolls over it: faded in once drawn, and out
-     into the page to its left, so the words and cards read over open ground. */
-  .cat-hero {
-    position: fixed; top: 0; right: 0; z-index: 0; width: min(68vw, 1100px); height: 100dvh; opacity: 0; transition: opacity 1.2s ease;
-    -webkit-mask-image: linear-gradient(to left, #000 40%, transparent 96%); mask-image: linear-gradient(to left, #000 40%, transparent 96%);
-    pointer-events: none;
-  }
-  .cat-hero.on { opacity: 1; }
-  /* A glow of the portal's accent where the map meets the page. */
-  .cat-hero::after { content: ''; position: absolute; inset: 0; background: radial-gradient(60% 70% at 70% 35%, color-mix(in srgb, var(--brand-accent, #fdd205) 10%, transparent), transparent 70%); pointer-events: none; }
-  .cat-hero :global(.maplibregl-canvas) { outline: none; }
-  @media (max-width: 899px) { .cat-hero { display: none; } }
-  .cat-row { position: relative; z-index: 1; }
-  /* Whatever the page has after the catalogue, and its footer, over the map too. */
-  :global(.cat ~ *), :global(body > footer), :global(.site-footer) { position: relative; z-index: 1; }
-  .cat-logo img { display: block; width: 170px; height: auto; }
-  h1 { margin: 40px 0 10px; font-size: clamp(38px, 6vw, 58px); font-weight: 800; line-height: 1.05; color: #fff; }
-  .cat-lede { margin: 0 0 12px; max-width: 42rem; color: var(--brand-ink-dim, #c3ced6); font-size: 17px; }
+  .cat { padding-bottom: calc(var(--safe-b, 0px) + 40px); }
+  /* For a page with nothing in it yet. */
+  .cat-lede { max-width: 72rem; margin: 36px auto 0; padding: 0 24px; color: var(--brand-ink-dim, #c3ced6); }
 
   .cat-row { max-width: 72rem; margin: 36px auto 0; }
   .cat-row-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 0 24px 12px; }
@@ -233,10 +135,8 @@ const hero = portal && {
   @media (hover: none) { .cat-strip { scrollbar-width: none; } .cat-strip::-webkit-scrollbar { display: none; } }
   @media (max-width: 560px) {
     .cat { padding-bottom: calc(var(--safe-b, 0px) + 16px); }
-    .cat-head, .cat-row-head { padding-left: 20px; padding-right: 20px; }
+    .cat-row-head { padding-left: 20px; padding-right: 20px; }
     .cat-strip { padding-left: 20px; padding-right: 20px; scroll-padding: 0 20px; }
-    h1 { margin-top: 28px; }
-    .cat-lede { font-size: 16px; }
     .cat-row { margin-top: 28px; }
   }
 </style>
