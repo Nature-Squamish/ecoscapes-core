@@ -2,6 +2,18 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.14.1 (2026-12-12)
+
+- **Photo uploads work again.** Sending a photo from an EcoSite answered "There is no post by that name". No change needed in a portal.
+- **EcoSite Galleries.** A new page, /ecosite-galleries, shows the photos people have shared at each EcoSite.
+- **The list pages** are headed EcoTours and EcoSites (they were Stories and Posts), and EcoSites wears the organisation's header. Change the `# Stories` line in a portal's `ecotour.md` to `# EcoTours` to match.
+- **The header's Stories item** is a menu: EcoTours, EcoSites and EcoSite Galleries.
+- **The Map wears the organisation's header**, see-through over the map, in a portal that has one. Its own menu button and emblem are hidden there, so link anything you still need from the header.
+- **Map tools.** A Locate card (your position, or coordinates), GPX tracks, contour lines, and button names that slide out beside them. The Advanced tools start closed.
+- **Quick Start Guide.** The tour has a new name, lets you try the safe controls, and Next puts the map back.
+- **Years** fade through one another without flickering.
+- **Fixed:** long story cards no longer run under the logo, and the Search label no longer stays open.
+
 ## v2.14.0 (2026-12-12)
 
 - **Vector layers.** A layer can now be a GeoPackage (`<id>.gpkg`) with its QGIS style (`<id>.qlr`). It is drawn as shapes, coloured as QGIS has it, and clicking a shape or dot says what it is. Only the category and a name from each feature go on the site. Add the keyword `raster: yes` to turn one into a picture instead. See docs/LAYER-SPEC.md.
