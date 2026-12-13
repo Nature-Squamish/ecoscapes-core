@@ -30,22 +30,21 @@ const { html } = Astro.props as { html: string };
     background: var(--bar-shade); background-clip: border-box;
     border-radius: 0;
     border-bottom: 3px solid #f2c14e;
-    visibility: hidden; opacity: 0; transform: none;
-    /* A moment's grace on the way out, for a pointer cutting across to it. */
-    transition: opacity 0s linear 0.2s, visibility 0s linear 0.2s;
+    visibility: hidden; opacity: 0; transform: none; z-index: 1;
+    /* Held a moment on the way out, for a pointer cutting across to it, and
+       for the next menu's panel to fade in over it with no flash of the page. */
+    transition: opacity 0.15s ease 0.15s, visibility 0s linear 0.3s;
   }
-  .wp-nav #ast-desktop-header .menu-item.mega:is(:hover, .focus) > .mega-panel { visibility: visible; opacity: 1; transition: opacity 0.15s, visibility 0s; }
-  /* On to the next menu: the last goes at once, not over it. */
-  .wp-nav #ast-desktop-header:has(.main-header-menu > .menu-item:hover) .menu-item.mega:not(:hover) > .mega-panel { visibility: hidden; opacity: 0; transition: none; }
+  .wp-nav #ast-desktop-header .menu-item.mega:is(:hover, .focus) > .mega-panel { visibility: visible; opacity: 1; z-index: 2; transition: opacity 0.15s ease-out, visibility 0s; }
   /* From the name down to the bar's foot still counts as on it. */
   .wp-nav #ast-desktop-header .menu-item.mega::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: var(--sub-gap, 24px); }
   .wp-nav #ast-desktop-header .mega-panel :is(ul, li) { list-style: none; margin: 0; padding: 0; }
   .wp-nav #ast-desktop-header .mega-panel .mega-inner {
     display: flex; gap: 28px; box-sizing: border-box;
-    max-width: 1200px; margin: 0 auto; padding: 28px 24px 32px;
+    max-width: 1248px; margin: 0 auto; padding: 28px 24px 32px;
     white-space: normal; text-align: left; line-height: 1.5;
   }
-  .wp-nav .mega-panel .mega-intro { flex: 0 0 29%; padding-right: 28px; }
+  .wp-nav .mega-panel .mega-intro { flex: 0 0 calc(33.333% - 12px); box-sizing: border-box; padding-right: 28px; }
   .wp-nav .mega-panel .mega-intro p { margin: 0 0 12px; font-size: 15px; line-height: 1.65; color: rgba(255, 255, 255, 0.82); }
   .wp-nav .mega-panel .mega-intro .mega-title { font-size: 22px; font-weight: 700; line-height: 1.3; color: #fff; }
   .wp-nav #ast-desktop-header .mega-panel .mega-cards,
