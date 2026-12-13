@@ -2,6 +2,10 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.15.0 (2026-12-13)
+
+- **Put a map inside an article or a course page.** Add `?embed` to a map's address, before the `#`, and frame it: the map alone with a small key, zoom, the credits and **Open full map**. Scrolling the page it sits in isn't caught by the map. No change needed in a portal.
+
 ## v2.14.4 (2026-12-12)
 
 - **A photo across the top of the EcoTours, EcoSites and Galleries pages**, with the title over it, in place of the turning map.
