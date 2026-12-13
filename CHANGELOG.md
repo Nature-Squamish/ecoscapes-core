@@ -2,6 +2,12 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.14.2 (2026-12-12)
+
+- **Full-width header menus.** Add a `menu.md` to a portal and each menu it names drops as a panel across the page, with an intro on the left and its links beside it as cards or columns. Nothing changes without the file. See docs/CONTENT.md.
+- **Header search.** A `## Search` section in `menu.md` turns the header's magnifying glass into a search box that sends the words to your WordPress site. See docs/CONTENT.md.
+- **The header bar is darker**, so its words read over bright pictures.
+
 ## v2.14.1 (2026-12-12)
 
 - **Photo uploads work again.** Sending a photo from an EcoSite answered "There is no post by that name". No change needed in a portal.
