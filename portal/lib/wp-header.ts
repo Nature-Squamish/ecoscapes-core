@@ -38,6 +38,19 @@ head?.addEventListener('click', (e) => {
   closeMenu();
   fit();
 });
+// The magnifying glass: the search box (lib/search-box.ts), shut again by its
+// Close, by Escape, or by a click beside it.
+const search = document.querySelector<HTMLDialogElement>('.wp-nav .search-box');
+document.querySelectorAll('.wp-nav .search-open').forEach((button) => {
+  button.addEventListener('click', () => {
+    closeMenu();
+    fit();
+    search?.showModal();
+  });
+});
+search?.addEventListener('click', (e) => {
+  if (e.target === search) search.close();
+});
 // Escape: the phone's menu shut, and a desktop dropdown opened from the
 // keyboard let go (focus off the menu, so it doesn't open it again).
 addEventListener('keydown', (e) => {
@@ -67,7 +80,13 @@ head?.querySelectorAll('#ast-mobile-header .menu-item-has-children > .menu-link'
 head?.querySelectorAll<HTMLElement>('#ast-desktop-header .menu-item-has-children').forEach((item) => {
   // From the item's foot to the bar's, for its dropdown to start there.
   const bar = item.closest<HTMLElement>('.ast-primary-header-bar');
-  const gap = () => bar && item.style.setProperty('--sub-gap', `${Math.max(0, bar.getBoundingClientRect().bottom - item.getBoundingClientRect().bottom)}px`);
+  // And the bar's foot itself, to the half pixel, for a full-width panel to meet.
+  const gap = () => {
+    if (!bar) return;
+    const foot = bar.getBoundingClientRect().bottom;
+    item.style.setProperty('--sub-gap', `${Math.max(0, foot - item.getBoundingClientRect().bottom)}px`);
+    item.style.setProperty('--bar-foot', `${foot}px`);
+  };
   item.addEventListener('mouseenter', gap);
   item.addEventListener('focusin', gap);
   item.addEventListener('focusin', () => item.classList.add('focus'));

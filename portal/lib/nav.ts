@@ -3,14 +3,17 @@
 // Landscapes, its Biodiversity and Connectivity swapped for them, Learning folded into
 // Resources), drops Share, hides the search, points the logo at this site and the map portal's
 // link at the Map, adds Stories (the list of them) after the three, and the Map to the phone
-// menu.
+// menu. A menu the portal's menu.md names drops as a full-width panel, and its
+// `## Search` turns the hidden magnifying glass into a search box.
 
-import { moduleHref } from '../../shared/lib/portal';
+import { moduleHref, portalHas, portalText } from '../../shared/lib/portal';
+import { megaMenu } from './mega-menu';
+import { searchBox } from './search-box';
 import { parseStory } from '../../shared/story/parse';
 import type { StoryFile } from '../../shared/story/files';
 
 /** One menu: an act and its chapters, each with where it links to. */
-export type Section = { name: string; href: string; topics: { name: string; href: string }[] };
+export type Section = { name: string; href: string; topics: { name: string; href: string; about?: string }[] };
 
 /** Each story a menu, its chapters the items. `here`: the story the page is,
  *  whose own links stay on it (`first`, its first card). */
@@ -21,7 +24,7 @@ export function menuSections(stories: StoryFile[], here?: { slug: string; first:
     return {
       name: s.name,
       href: page || `#${here!.first}`,
-      topics: chapters.map((c) => ({ name: c.name.split(':')[0], href: `${page}#${c.id}` })),
+      topics: chapters.map((c) => ({ name: c.name.split(':')[0], href: `${page}#${c.id}`, about: c.name.split(':').slice(1).join(':').trim() })),
     };
   });
 }
@@ -85,12 +88,13 @@ function menus(html: string) {
 /** Text for the menu's HTML. */
 const escHtml = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 function remake(menu: string, s: Section, name: string) {
-  const sub = menu.match(/<li[^>]*><a href="[^"]*" class="menu-link">[\s\S]*?<\/li>/)![0].replace(/ id="menu-item-\d+"/, '');
+  // A menu already made is copied for another (Stories from Connectivity's), so without its chapter's line.
+  const sub = menu.match(/<li[^>]*><a href="[^"]*"[^>]*>[\s\S]*?<\/li>/)![0].replace(/ id="menu-item-\d+"| data-about="[^"]*"/g, '');
   const items = s.topics
     .map((t) =>
       sub
         // Replaced by function, so a $ in a name or address is kept as it is.
-        .replace(/href="[^"]*"/, () => `href="${escHtml(t.href)}"`)
+        .replace(/href="[^"]*"/, () => `href="${escHtml(t.href)}"${t.about ? ` data-about="${escHtml(t.about)}"` : ''}`)
         .replace(/(<\/svg><\/span>)[^<]*(<\/a>)/, (_, a: string, b: string) => `${a}${escHtml(t.name)}${b}`),
     )
     .join('\n');
@@ -174,5 +178,9 @@ export function sectionNav(html: string, sections: Section[], map: string, home:
   };
   let out = phoneMap(toMap(toHome(html, home), map), map);
   for (const r of menus(out).reverse()) out = out.slice(0, r.start) + oneMenu(out.slice(r.start, r.end)) + out.slice(r.end);
+  if (portalHas('menu.md')) {
+    out = megaMenu(out, portalText('menu.md'), topItems(out));
+    out = searchBox(out, portalText('menu.md'));
+  }
   return out.replace(POPUP, '<li aria-hidden="true" style="visibility:hidden"');
 }

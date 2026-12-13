@@ -154,6 +154,11 @@ notes, for the writer to add.
   in its folder, about 16 by 10; without one, its first photo.
   `footer.md`, in the portal's own folder, gives the pages that scroll (the
   stories list, the posts list) the organisation's foot.
+  `menu.md`, beside it, makes the header menus it names full-width panels on a
+  desktop: the menu's intro on the left, its links beside it. A `## Landscapes`
+  heading per menu, then `### A title`, a paragraph or two, and
+  `- Link name: a line about it` for any link wanting one (a story chapter's
+  line comes from after the colon in its name).
   A `draft: yes` line above the first heading stamps the story "DRAFT STORY -
   THIS IS NOT FINAL CONTENT" along the bottom (the Director's Draft story
   switch writes it).
@@ -171,6 +176,10 @@ notes, for the writer to add.
   "Explore the full story" opens the tour. A tour that's only a site's can be
   `listed: no`.
   A mistake in a story file stops the build, naming the line.
+
+  A `## Search` section there makes the header's 🔎 open a search box: its
+  `### Title`, its words, and `- Send to:` with a WordPress site's address,
+  whose query (`?post_type=post`) goes with each search.
 
 Editing `home/home.md` by hand still works: with `npm run dev` the page
 updates on save, and on the page `d` shows the file beside it.

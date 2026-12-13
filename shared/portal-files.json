@@ -105,6 +105,11 @@
       "what": "The organisation's own foot for the pages that scroll (Stories, the posts list, Bugs): colour:, button:, touch: (title, text, buttons), logo:, statement:, columns: (title, links), about: and copyright:, between --- lines. Left out, the plain EcoScapes foot",
       "default": ""
     },
+    "menu.md": {
+      "need": "optional",
+      "what": "Full-width menus in the organisation's header: a ## heading for each menu by its name, then a ### title and a few words for its left side, and `- Link name: a line about it` for links that want one (a story chapter's own comes from after its colon). Left out, plain dropdowns",
+      "default": ""
+    },
     "header/wp-nav.html": {
       "need": "home",
       "what": "The WordPress site's header, written by `portal/tools/extract-wp-nav.py` (Nature Squamish only)",
