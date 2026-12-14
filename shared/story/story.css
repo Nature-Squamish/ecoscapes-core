@@ -1761,6 +1761,8 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
 
   /* No card: the captions have its words. */
   body.reading:not(.presenting) .stack > .card-more { display: none; }
+  .read-cap small { display: block; margin-top: 3px; font-size: 11px; font-weight: 700; color: var(--ink-dim); text-align: right; }
+  .read-cap small:empty { display: none; }
   body.reading:not(.presenting) .beat:is(.chapter, .section) > .stack { width: 100%; height: auto; max-height: none; }
 
   /* One row, always: Back, play, replay, key, More, Next. */

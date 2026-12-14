@@ -109,7 +109,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
   // And, in the card's place, its words a sentence or so at a time, small.
   const cap = document.createElement('div');
   cap.className = 'read-cap';
-  cap.innerHTML = '<b></b><p></p>';
+  cap.innerHTML = '<b></b><p></p><small></small>';
   // What the colour key, photos and chart, and More bring up, over the bar, which stays as it is.
   const panel = document.createElement('div');
   panel.className = 'read-panel';
@@ -313,28 +313,42 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
   });
 
   // ---- Captions ----------------------------------------------------------------------
-  // What the card says. While its narration plays, only the sentence being
-  // said (by the clip's cues, or else by how far through it is, as near as
-  // the sentences' lengths tell); silent, all of them.
-  let lines: string[] = [], cues: number[] = [], lead = 0, said = -1;
-  const [capTitle, capWords] = [cap.querySelector('b')!, cap.querySelector('p')!];
-  const caption = () => {
-    if (!lines.length) return;
-    const playing = listening && !hushed && !!src;
-    let k = -1;
-    if (playing && cues.length) {
-      for (k = 0; k < lines.length - 1 && sound.currentTime >= cues[k + 1]; k++);
-    } else if (playing) {
+  // What the card says, a sentence at a time. While its narration plays, the
+  // one being said (by the clip's cues, or else by how far through it is, as
+  // near as the sentences' lengths tell). With no voice (none made, paused or
+  // not let to play), a tap on the words shows the next.
+  let lines: string[] = [], cues: number[] = [], lead = 0, said = -1, tapped = -1;
+  const [capTitle, capWords, capStep] = [cap.querySelector('b')!, cap.querySelector('p')!, cap.querySelector('small')!];
+  const speaking = () => listening && !hushed && !!src && !sound.paused;
+  /** The sentence the clip is at. */
+  const heard = () => {
+    let k = 0;
+    if (cues.length) for (; k < lines.length - 1 && sound.currentTime >= cues[k + 1]; k++);
+    else {
       const total = lead + lines.reduce((n, l) => n + l.length, 0);
       let at = sound.duration ? (sound.currentTime / sound.duration) * total - lead : 0;
-      for (k = 0; k < lines.length - 1 && at > lines[k].length; k++) at -= lines[k].length;
+      for (; k < lines.length - 1 && at > lines[k].length; k++) at -= lines[k].length;
     }
+    return k;
+  };
+  const caption = () => {
+    if (!lines.length) return;
+    const playing = speaking();
+    if (playing) tapped = -1;
+    const k = playing ? heard() : tapped >= 0 ? tapped : src && sound.currentTime > 0 ? heard() : 0;
+    const more = !playing && lines.length > 1 ? `${k + 1} of ${lines.length} ›` : '';
+    if (capStep.textContent !== more) capStep.textContent = more;
     if (k === said) return;
     said = k;
-    cap.classList.toggle('all', k < 0);
-    capWords.textContent = k < 0 ? lines.join(' ') : lines[k].trim();
+    capWords.textContent = lines[k].trim();
     cap.scrollTop = 0;
   };
+  cap.addEventListener('click', () => {
+    if (speaking() || lines.length < 2) return;
+    // Round to the first again after the last.
+    tapped = (said + 1) % lines.length;
+    caption();
+  });
   const captionCard = () => {
     const beat = place() ? document.querySelector('.beat.now') : null;
     const body = beat?.querySelector('.stack > .card, :scope > .act-words');
@@ -350,14 +364,14 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
     lead = script ? 0 : title.length;
     cues = open ? open.cues ?? [] : ((beat as HTMLElement | null)?.dataset.cues ?? '').split(' ').filter(Boolean).map(Number);
     if (cues.length !== lines.length) cues = [];
-    said = -2;
+    (said = -2), (tapped = -1);
     capTitle.textContent = title;
     cap.hidden = !lines.length;
     caption();
   };
   sound.addEventListener('timeupdate', caption);
   sound.addEventListener('pause', caption);
-  sound.addEventListener('play', caption);
+  sound.addEventListener('playing', caption);
 
   // Greyed, not gone, where there's no key to show, so the row stays put.
   const showChip = () => {
