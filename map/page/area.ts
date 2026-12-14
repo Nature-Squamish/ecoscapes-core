@@ -8,7 +8,7 @@
 import { mapPage, showSave } from './save';
 import { quietly, track } from '../../shared/lib/track';
 import * as maplibregl from 'maplibre-gl';
-import { decodeShape, areaTool } from '../lib/area';
+import { decodeShape, encodeShape, areaTool } from '../lib/area';
 import { config } from './setup';
 import { areaClose, areaName, areaParam, saveAddress, setAreaClose, setAreaName, setAreaParam } from './colours';
 import { map } from './address';
@@ -35,8 +35,11 @@ let reportTargets = '';
 let beforeReport: string[] | null = null;
 let reportShown: string[] = [];
 let reportOpacity = new Map<string, number>();
+/** The Summary (the Summary button): the report's short form, for what's on
+ *  screen, counted again as the map moves. */
+let summary = false;
 const reportSrc = (area: string, name: string) =>
-  `${config.report}#area=${encodeURIComponent(area)}${name ? `&name=${encodeURIComponent(name)}` : ''}${reportTargets ? `&t=${encodeURIComponent(reportTargets)}` : ''}&embed=1`;
+  `${config.report}#area=${encodeURIComponent(area)}${name ? `&name=${encodeURIComponent(name)}` : ''}${reportTargets ? `&t=${encodeURIComponent(reportTargets)}` : ''}&embed=1${summary ? '&brief=1' : ''}`;
 /** The map's frame round the area, in the room the panel leaves. */
 function fitArea(area: string) {
   const pts = decodeShape(area).flatMap((p) => p[0]);
@@ -59,11 +62,40 @@ function openReport(area: string, name: string) {
     mapPage.classList.add('analysing');
     map.resize();
   }
-  fitArea(area);
+  // The Summary is of the view: the map stays where the reader put it.
+  if (!summary) fitArea(area);
   reportFrame.focus();
 }
+/** What's on screen, as an area: the map's bounds (on a tilted map, the
+ *  ground it shows, to the horizon). */
+const viewArea = () => {
+  const b = map.getBounds();
+  const w = b.getWest(), e = b.getEast(), s = b.getSouth(), n = b.getNorth();
+  return encodeShape([[[[w, s], [e, s], [e, n], [w, n], [w, s]]]]);
+};
+let viewRecount = 0;
+function openSummary() {
+  summary = true;
+  document.getElementById('summary-btn')?.setAttribute('aria-pressed', 'true');
+  reportFor = '';
+  openReport(viewArea(), 'This view');
+  track('map_summary');
+}
+map.on('moveend', () => {
+  if (!summary || analysis.hidden) return;
+  clearTimeout(viewRecount);
+  viewRecount = window.setTimeout(() => {
+    const now = viewArea();
+    if (now === reportFor) return;
+    reportFor = now;
+    reportFrame.src = reportSrc(now, 'This view');
+  }, 700);
+});
+document.getElementById('summary-btn')?.addEventListener('click', () => (summary && !analysis.hidden ? closeReport() : openSummary()));
 function closeReport() {
   if (analysis.hidden) return;
+  summary = false;
+  document.getElementById('summary-btn')?.setAttribute('aria-pressed', 'false');
   analysis.hidden = true;
   mapPage.classList.remove('analysing');
   map.resize();
@@ -108,6 +140,8 @@ addEventListener('message', (e) => {
   if (e.origin !== location.origin || e.source !== reportFrame.contentWindow || !e.data?.ecoscapesReport) return;
   const d = e.data;
   if (d.close) closeReport();
+  // Full report, from the Summary: the area stays the view, framed no more.
+  if (d.brief === false) summary = false;
   if (d.show) showForReport(d.show);
   if (typeof d.targets === 'string') reportTargets = d.targets;
 });

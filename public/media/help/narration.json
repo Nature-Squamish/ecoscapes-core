@@ -1,0 +1,54 @@
+{
+  "cards": {
+    "map-1": {
+      "file": "map-1.m4a",
+      "words": "2d6acab389d7",
+      "voice": "say Samantha"
+    },
+    "map-2": {
+      "file": "map-2.m4a",
+      "words": "001e2ae9f6f0",
+      "voice": "say Samantha"
+    },
+    "map-3": {
+      "file": "map-3.m4a",
+      "words": "d3567eefecc3",
+      "voice": "say Samantha"
+    },
+    "map-4": {
+      "file": "map-4.m4a",
+      "words": "aa104d46bbfb",
+      "voice": "say Samantha"
+    },
+    "map-5": {
+      "file": "map-5.m4a",
+      "words": "dc5b085a9bb8",
+      "voice": "say Samantha"
+    },
+    "map-6": {
+      "file": "map-6.m4a",
+      "words": "ddf2fd7a32a4",
+      "voice": "say Samantha"
+    },
+    "map-7": {
+      "file": "map-7.m4a",
+      "words": "1c55006b04c7",
+      "voice": "say Samantha"
+    },
+    "map-8": {
+      "file": "map-8.m4a",
+      "words": "93df0cf51421",
+      "voice": "say Samantha"
+    },
+    "map-9": {
+      "file": "map-9.m4a",
+      "words": "a55cd9d93379",
+      "voice": "say Samantha"
+    },
+    "map-10": {
+      "file": "map-10.m4a",
+      "words": "19b672405642",
+      "voice": "say Samantha"
+    }
+  }
+}

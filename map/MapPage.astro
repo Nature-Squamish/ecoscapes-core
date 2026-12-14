@@ -546,6 +546,15 @@ const header = orgHeader();
           <span class="way-label" aria-hidden="true">Clear</span>
         </button>
       </div>
+      <!-- Summary: the area report's short form, for what's on screen
+           (page/area.ts, and ecoprofile's brief=1). -->
+      {config.report && config.grid && (
+        <button class="step way" id="summary-btn" data-track="map_tool" data-track-tool="summary" type="button" aria-pressed="false" aria-label="Summary of this view" title="Summary: how this view measures up, target by target">
+          <!-- Lucide "gauge" (ISC licence: README.md, Licence) -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4" /><path d="M3.34 19a10 10 0 1 1 17.32 0" /></svg>
+          <span class="way-label" aria-hidden="true">Summary</span>
+        </button>
+      )}
       <button class="step way" id="adv-btn" type="button" aria-expanded="false" aria-controls="side-advanced" aria-label="Advanced tools" title="Advanced tools: inspect, measure, GPX file, follow me, area report, clear">
         <Fragment set:html={ICONS.advanced} />
         <span class="way-label" aria-hidden="true">Advanced</span>

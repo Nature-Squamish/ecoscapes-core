@@ -1,0 +1,24 @@
+---
+// In short: "I am a…" on a story's welcome. Who's reading sets how the story
+// opens: a resident or visitor in Read (the story alone, narrated), a land
+// manager in Explore (every map tool). A planner or a scientist is offered
+// the map and the data first, with the story still there. The choice is
+// remembered and marked next time (story-page.ts). Not on the home story,
+// which is for everyone and always in Read.
+interface Props { start: string; map: string; data?: string }
+const { start, map, data } = Astro.props;
+---
+<div class="welcome-who" role="group" aria-labelledby="who-title">
+  <p class="welcome-who-q" id="who-title">I am a…</p>
+  <div class="who-row">
+    <a class="who" href={`#${start}`} data-who="resident" data-view="read"><strong>Resident or visitor</strong><span>The story, simply told</span></a>
+    <a class="who" href={`#${start}`} data-who="manager" data-view="explore"><strong>Land manager</strong><span>The story with every map tool</span></a>
+    <button type="button" class="who" data-who="planner" aria-expanded="false" aria-controls="who-pro"><strong>GIS user or planner</strong><span>The map and the data</span></button>
+    <button type="button" class="who" data-who="scientist" aria-expanded="false" aria-controls="who-pro"><strong>Scientist</strong><span>The data and how it was made</span></button>
+  </div>
+  <div class="who-pro" id="who-pro" hidden>
+    <a class="button gold" href={map}>Open the map</a>
+    {data && <a class="button blue" href={data} target="_blank" rel="noopener">Download the data</a>}
+    <a class="who-read" href={`#${start}`} data-view="explore">Or read the story with every map tool</a>
+  </div>
+</div>

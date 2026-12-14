@@ -149,6 +149,8 @@ export type Step = View & Walked & {
   present?: string;
   /** Its narration (audio:), a sound file's address, played in the Read view. */
   audio?: string;
+  /** Something to try on the map (action:), offered in Explore on Next. */
+  action?: string;
   /** The documentation heading it tells, when the story names one (doc:). */
   doc?: string;
   /** The documentation's own words for it (not for a stop). */
@@ -415,7 +417,7 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
       continue;
     }
     const s = steps.at(-1);
-    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|label|label-at|label-style|display|pano|present|audio):\s*(.*)$/);
+    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|label|label-at|label-style|display|pano|present|audio|action):\s*(.*)$/);
     if (set && pinned) {
       const [, key, v] = set;
       const pin = v.split(',').map(Number);
@@ -450,6 +452,11 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
         if (s.kind === 'stop') problem('"audio:" goes on a part, chapter or section, not a closer look');
         else if (!/\.(mp3|m4a|aac|ogg|oga|opus|wav)([?#]|$)/i.test(f)) problem('"audio:" wants a sound file: .mp3, .m4a, .ogg, .opus or .wav');
         else s.audio = /^(https?:)?\/\//.test(f) || f.startsWith('/') ? f : `${opts.media ?? ''}${f}`;
+      } else if (key === 'action') {
+        // Asked of the reader in Explore as they press Next (story-page.ts).
+        if (s.kind === 'stop') problem('"action:" goes on a part, chapter or section, not a closer look');
+        else if (!v.trim()) problem('"action:" wants a line asking the reader to try something on the map');
+        else s.action = inline(v.trim());
       } else if (key === 'display') {
         // Shown (true, as when left out); display: false was left out above.
         if (!['true', 'false', 'yes', 'no', 'on', 'off'].includes(v.trim().toLowerCase())) problem('"display:" wants true or false');

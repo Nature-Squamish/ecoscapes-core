@@ -149,12 +149,12 @@ function phoneMap(html: string, map: string) {
 }
 
 /** Stories, a menu of its own after the acts' (after Connectivity's <li>,
- *  made as it is): itself the list of stories, and under it EcoTours, the
+ *  made as it is): itself the list of stories, and under it All stories, the
  *  same list, then EcoSites and their galleries where the portal has them. Not where
  *  WordPress has a Stories item of its own. */
 const addStories = (menu: string, stories: string, galleries?: string, sites?: string) => {
   if (hasTop(menu, 'Stories')) return menu;
-  const topics = [{ name: 'EcoTours', href: stories }, ...(sites ? [{ name: 'EcoSites', href: sites }] : []), ...(galleries ? [{ name: 'EcoSite Galleries', href: galleries }] : [])];
+  const topics = [{ name: 'All stories', href: stories }, ...(sites ? [{ name: 'EcoSites', href: sites }] : []), ...(galleries ? [{ name: 'EcoSite Galleries', href: galleries }] : [])];
   return eachTop(menu, SHORT[2], (m) => {
     // Without a chapter to copy a line from, a plain link.
     const made = /<ul class="sub-menu">[\s\S]*class="menu-link"/.test(m)

@@ -29,7 +29,7 @@ const first = firstPage();
 const parts: { id: Here; name: string; href: string }[] = [
   ...(first !== 'map' ? [{ id: 'home' as const, name: 'Home', href: asset('/') }] : []),
   { id: 'map', name: first === 'map' ? 'Home' : 'Map', href: asset(first === 'map' ? '/' : '/map/') },
-  ...(on('ecotour') ? [{ id: 'ecotour' as const, name: 'EcoTours', href: moduleHref('ecotour') }] : []),
+  ...(on('ecotour') ? [{ id: 'ecotour' as const, name: 'Stories', href: moduleHref('ecotour') }] : []),
   ...(on('ecosite') ? [{ id: 'ecosite' as const, name: 'EcoSites', href: moduleHref('ecosite') }] : []),
   ...(on('ecoplan') ? [{ id: 'ecoplan' as const, name: 'Sandbox', href: moduleHref('ecoplan') }] : []),
 ];

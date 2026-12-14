@@ -12,6 +12,9 @@
 //     its foot makes the PDF from the next way, out of sight;
 //   - `print=1`: the paper report in a hidden frame, telling the panel how
 //     far it's got and when it's ready to print.
+// With `brief=1` too, the panel is the map's Summary: At a glance and a line
+// for each target, nothing else, the reader choosing which lines show; Full
+// report opens the rest.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getEntry } from 'astro:content';
@@ -133,7 +136,10 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
 <Shell title={`${s.title} · EcoScapes`} description="What EcoScapes knows about an area, target by target." noindex>
   <!-- The panel's look from the first paint, not after the report's script. -->
   <script is:inline>
-    if (/(^|[#&])embed=1(&|$)/.test(location.hash) && window.parent !== window) document.documentElement.classList.add('r-panel');
+    if (/(^|[#&])embed=1(&|$)/.test(location.hash) && window.parent !== window) {
+      document.documentElement.classList.add('r-panel');
+      if (/(^|[#&])brief=1(&|$)/.test(location.hash)) document.documentElement.classList.add('r-brief');
+    }
     // The paper report made out of sight for the panel's PDF: laid out as the PDF's pages.
     else if (/(^|[#&])print=1(&|$)/.test(location.hash) && window.parent !== window) document.documentElement.classList.add('r-pdf');
     // The page on its own: dark on screen unless the reader chose light (the
@@ -147,6 +153,7 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
   <div class="r-bar">
     <a class="r-back" id="r-back" href={asset('/map/')}>← Back to the map</a>
     <span class="r-title"><b>Area analysis <span class="r-beta" title="Still being tested: check the numbers before relying on them">Beta</span></b><span class="r-state" id="r-state" role="status">Counting the area…</span></span>
+    <span class="r-brief-tools"><button type="button" id="r-choose" aria-pressed="false">Choose what shows</button><button type="button" id="r-full">Full report</button></span>
     <span class="r-folds" id="r-folds" hidden><button type="button" data-folds="open">Open all</button><button type="button" data-folds="close">Close all</button></span>
     <button class="r-theme" id="r-theme" type="button" title="Switch between a dark and a light page (the PDF is always white)">Light</button>
     <button class="r-print" id="r-print" type="button" disabled>Save as PDF</button>
@@ -467,6 +474,13 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
   .r-panel .r-title b { display: block; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
   /* Beta: the panel's report is still being tested. */
   .r-panel .r-beta { display: inline-block; margin-left: 6px; padding: 1px 7px; border: 1px solid #e7c14d; border-radius: 30px; color: #e7c14d; font-size: 0.6rem; letter-spacing: 0.1em; vertical-align: 1px; }
+  /* The map's Summary (brief=1): the headline and a line a target. */
+  .r-brief-tools { display: none; }
+  .r-brief .r-brief-tools { display: flex; gap: 6px; }
+  .r-brief .r-brief-tools button { padding: 5px 10px; border: 1px solid var(--line); border-radius: 9px; background: none; color: var(--ink); font: inherit; font-size: 11.5px; cursor: pointer; white-space: nowrap; }
+  .r-brief .r-brief-tools button:hover, .r-brief #r-choose[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  .r-brief :is(.r-skip, .r-folds), .r-brief:not(.r-choosing) .r-off, .r-brief .r-pick { display: none !important; }
+  .r-brief.r-choosing .r-pick { display: inline-block !important; margin-right: 8px; accent-color: var(--accent); }
   .r-panel .r-state { color: var(--ink-dim); opacity: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .r-panel .r-folds button, .r-panel .r-close { padding: 5px 10px; border: 1px solid var(--line); border-radius: 9px; background: none; color: var(--ink); font: inherit; font-size: 11.5px; cursor: pointer; }
   .r-panel .r-folds button:hover, .r-panel .r-close:hover { background: var(--bg-lift); border-color: var(--accent); }
@@ -1060,6 +1074,53 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
       );
     }
 
+    /** The Summary (brief=1): At a glance's first words and its chart, then
+     *  each target's line (its folded section, its reading beside it), those
+     *  the reader turned off left out. Opening a line still opens its section. */
+    const OFF = 'ecoscapes:summary-off';
+    let off: string[] = [];
+    try { off = JSON.parse(localStorage.getItem(OFF) ?? '[]'); } catch { /* private mode */ }
+    function brief() {
+      const sum = (el: Element) => el.querySelector('summary h2, :scope > h2')?.textContent?.trim() ?? '';
+      body.querySelectorAll<HTMLElement>(':scope > section.r-section, :scope > details.r-section').forEach((sec) => {
+        const glance = sec.tagName === 'SECTION' && /at a glance/i.test(sum(sec));
+        const line = sec.tagName === 'DETAILS' && !!sec.querySelector(':scope > summary .r-badge');
+        if (!glance && !line) return void sec.classList.add('r-skip');
+        if (glance) {
+          // Its first words and its chart; the rest is the full report's.
+          let after = false;
+          sec.querySelectorAll(':scope > div > *').forEach((el, k) => {
+            if (after || (k > 0 && !el.matches('.r-radar'))) el.classList.add('r-skip');
+            if (el.matches('.r-radar')) after = true;
+          });
+          return;
+        }
+        const name = sum(sec);
+        sec.classList.toggle('r-off', off.includes(name));
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.className = 'r-pick';
+        box.checked = !off.includes(name);
+        box.setAttribute('aria-label', `Show ${name}`);
+        box.addEventListener('click', (e) => e.stopPropagation());
+        box.addEventListener('change', () => {
+          off = box.checked ? off.filter((n) => n !== name) : [...off, name];
+          sec.classList.toggle('r-off', !box.checked);
+          try { localStorage.setItem(OFF, JSON.stringify(off)); } catch { /* private mode */ }
+        });
+        sec.querySelector('summary')!.prepend(box);
+      });
+    }
+    document.getElementById('r-choose')!.addEventListener('click', (e) => {
+      const on = document.documentElement.classList.toggle('r-choosing');
+      (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(on));
+    });
+    document.getElementById('r-full')!.addEventListener('click', () => {
+      document.documentElement.classList.remove('r-brief', 'r-choosing');
+      body.querySelectorAll('.r-skip, .r-off').forEach((el) => el.classList.remove('r-skip', 'r-off'));
+      window.parent.postMessage({ ecoscapesReport: true, brief: false }, location.origin);
+    });
+
     /** The report written (again), with the targets as they are: the folds
      *  opened as they were, the maps put back, the box being typed in kept. */
     async function write() {
@@ -1069,6 +1130,7 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
       const scroll = el.scrollTop;
       body.innerHTML = html;
       asks = maps;
+      if (document.documentElement.classList.contains('r-brief')) brief();
       // Made to be printed (the panel's Save report): every section open from
       // the start. Safari doesn't wait on beforeprint for a frame printed by
       // its parent, so opening them then leaves the PDF all headings.

@@ -470,10 +470,15 @@ What is sent (`shared/lib/track.ts`), most once a visit:
 | `map_layer_first` | `layer` | The first layer a visit puts on |
 | `map_tool` | `tool`: search, web, lens, satellite, inspect, measure, follow, area, 3d, light | The first use of each tool |
 | `map_report_made` | | An area's report opened |
+| `map_summary` | | The Map's Summary opened |
+| `map_tour` | `how`: audio or words | The first visit's tour, taken with sound or skipped to words |
 | `map_share` | `how`: link or picture | The first copy of the link, or save of a picture |
 | `map_device` | `kind`: phone or desktop | Once a visit, on the Map |
 | `story_depth` | `story`, `card` (the furthest reached), `of` | As the reader leaves a story |
 | `story_finished` | `story` | The story's last card reached |
+| `story_who` | `story`, `who`: resident, manager, planner or scientist | I am a… answered on a story's welcome |
+| `story_narration` | `view`: read or explore | The first narration played |
+| `story_action` | `story` | A card's action offered |
 | `story_detour` | `story`, `arc` | The first time each detour is taken |
 | `story_pano` | `story` | A story's first 360° photo |
 | `to_map` | `from` | The first link from a page to the Map |

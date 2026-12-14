@@ -6,7 +6,7 @@
  *  `export`, and names what it uses of the others below. */
 // Runs after this one: keep it the first import (see ./index.ts).
 import { here, locate, place, placing, say, spoof, spoofing, toast } from './here';
-import { quietly } from '../../shared/lib/track';
+import { quietly, track } from '../../shared/lib/track';
 import * as maplibregl from 'maplibre-gl';
 import { esc } from '../../shared/lib/save';
 import { measureTool } from '../lib/measure';
@@ -206,7 +206,7 @@ const tourDone = () => {
  *  layers (portal.md's tour: map:) put on. From the landing they stay on
  *  after, the reader's first map; from the map in use, they come off again,
  *  the reader's own map as they left it. */
-const startTour = (keep = false) => {
+const startTour = (keep = false, narrate = false) => {
   // Not where the tour can't run (a phone, a small window): startHelp would
   // refuse it, but only after the demo's layers were already put on, and
   // with the tour never done they'd come on again every visit.
@@ -218,6 +218,29 @@ const startTour = (keep = false) => {
   startHelp('map', undefined, tourSetup, () => {
     tourDone();
     if (!keep) quietly(() => ids.forEach((id) => state.get(id)!.on && setLayer(id, false)));
+  }, narrate);
+};
+/** A first visit: asked whether they'd like the audio tour, which says what
+ *  EcoScapes is as it shows the page round. Skip still shows the page round,
+ *  in words alone. */
+const offerTour = () => {
+  if (document.querySelector('.help-tour, .tour-offer')) return;
+  const box = document.createElement('div');
+  box.className = 'tour-offer';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-labelledby', 'tour-offer-title');
+  box.innerHTML =
+    '<h2 id="tour-offer-title">New to EcoScapes?</h2>' +
+    '<p>Learn what EcoScapes is with a short audio tour of the map. About a minute, so turn your sound on.</p>' +
+    '<div class="tour-offer-go"><button type="button" class="button gold" data-go="audio">Start the audio tour</button><button type="button" class="button blue" data-go="words">Skip</button></div>';
+  document.body.append(box);
+  box.querySelector<HTMLElement>('[data-go="audio"]')!.focus();
+  box.addEventListener('click', (e) => {
+    const go = (e.target as Element).closest<HTMLElement>('[data-go]')?.dataset.go;
+    if (!go) return;
+    box.remove();
+    track('map_tour', { how: go });
+    startTour(false, go === 'audio');
   });
 };
 document.getElementById('tour-btn')!.addEventListener('click', () => startTour());
@@ -242,7 +265,7 @@ if (helpFits() && !resumeHelp('map', tourSetup, tourDone) && !helpSeen('map') &&
     } catch {}
     if (asking && Date.now() - since < 8000) return;
     clearInterval(wait);
-    if (!helpSeen('map')) setTimeout(() => startTour(), 600);
+    if (!helpSeen('map')) setTimeout(offerTour, 600);
   }, 500);
 }
 

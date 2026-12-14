@@ -11,9 +11,14 @@
  *  the person was.
  *
  *  Taken on a person's first visit to that kind of page, and from its Tour
- *  button. A computer's only: a phone's screen is laid out differently. */
+ *  button. A computer's only: a phone's screen is laid out differently.
+ *
+ *  Narrated (`narrate`), each stop's clip plays as it comes up
+ *  (public/media/help/<kind>-<n>.m4a, n its place in HELP from 1), and the
+ *  tour goes on by itself when one ends. */
 import type { Map as MlMap } from 'maplibre-gl';
 import { HELP, type HelpStop } from './help-stops.mjs';
+import { asset } from './paths';
 import './help-tour.css';
 
 type Kind = keyof typeof HELP;
@@ -81,7 +86,7 @@ function keep(map: MlMap | void) {
 
 /** The tour for `kind`: to its demo first (`demo`, an address), unless the
  *  page is there already; then `setup`, and the tour. */
-export function startHelp(kind: Kind, demo: string | undefined, setup: Setup, done?: () => void) {
+export function startHelp(kind: Kind, demo: string | undefined, setup: Setup, done?: () => void, narrate = false) {
   if (!helpFits() || open()) return;
   const back = location.href;
   if (demo) {
@@ -99,7 +104,7 @@ export function startHelp(kind: Kind, demo: string | undefined, setup: Setup, do
       return;
     }
   }
-  void run(kind, setup, null, done);
+  void run(kind, setup, null, done, narrate);
 }
 
 /** As a page loads: the tour asked for on the way here, if it was. True if
@@ -130,7 +135,7 @@ function boxOf(s: HelpStop) {
   return { left, top, right, bottom };
 }
 
-async function run(kind: Kind, setup: Setup, back: string | null, done?: () => void) {
+async function run(kind: Kind, setup: Setup, back: string | null, done?: () => void, narrate = false) {
   if (open()) return;
   const el = document.createElement('div');
   el.className = 'help-tour';
@@ -141,6 +146,7 @@ async function run(kind: Kind, setup: Setup, back: string | null, done?: () => v
     `<div class="help-light"></div>` +
     `<div class="help-box"><span class="help-n"></span><h3 id="help-title"></h3><div class="help-words"></div>` +
     `<p class="help-try" hidden>Have a go now. Next puts things back.</p>` +
+    `<p class="help-voice" hidden><button type="button" class="help-sound" aria-pressed="true">Sound on</button><span>An AI voice reads each stop.</span></p>` +
     `<div class="help-actions"><button type="button" class="help-skip">Skip</button><span class="help-grow"></span>` +
     `<button type="button" class="button blue small" data-help="-1">Back</button><button type="button" class="button gold small" data-help="1">Next</button></div></div>`;
   // Up at once, saying so, while the page is set up under it.
@@ -209,10 +215,35 @@ async function run(kind: Kind, setup: Setup, back: string | null, done?: () => v
     shown = btn;
     if (btn && btn.getAttribute('aria-expanded') !== 'true') btn.click();
   };
+  // Narrated: the stop's clip, then on to the next a moment after it ends.
+  const sound = narrate ? new Audio() : null;
+  let voiceOn = true, onTimer = 0;
+  if (sound) {
+    box.querySelector<HTMLElement>('.help-voice')!.hidden = false;
+    sound.addEventListener('ended', () => {
+      if (at < stops.length - 1) onTimer = window.setTimeout(() => show(at + 1), 800);
+    });
+    box.querySelector('.help-sound')!.addEventListener('click', (e) => {
+      voiceOn = !voiceOn;
+      const b = e.currentTarget as HTMLElement;
+      b.setAttribute('aria-pressed', String(voiceOn));
+      b.textContent = voiceOn ? 'Sound on' : 'Sound off';
+      if (!voiceOn) sound.pause(), clearTimeout(onTimer);
+      else void sound.play().catch(() => {});
+    });
+  }
+  const speak = (s: HelpStop) => {
+    if (!sound) return;
+    clearTimeout(onTimer);
+    sound.pause();
+    sound.src = asset(`/media/help/${kind}-${(HELP[kind] as HelpStop[]).indexOf(s) + 1}.m4a`);
+    if (voiceOn) void sound.play().catch(() => {});
+  };
   const show = (k: number) => {
     putBack();
     at = Math.max(0, Math.min(stops.length - 1, k));
     const s = stops[at];
+    speak(s);
     panel(s.shows);
     box.querySelector('.help-n')!.textContent = `${at + 1} of ${stops.length}`;
     box.querySelector('h3')!.textContent = s.title;
@@ -225,6 +256,8 @@ async function run(kind: Kind, setup: Setup, back: string | null, done?: () => v
     place();
   };
   const end = () => {
+    sound?.pause();
+    clearTimeout(onTimer);
     putBack();
     for (const ev of GUARDED) removeEventListener(ev, guard, { capture: true });
     panel();

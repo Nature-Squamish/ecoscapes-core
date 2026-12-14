@@ -101,3 +101,13 @@
 }
 .help-tour .help-actions [data-help="1"]:hover { background: rgba(var(--glass, 20, 28, 38), 0.85); }
 .help-tour .help-actions [data-help]:focus-visible { outline: 2px solid var(--brand-accent, #f6c445); outline-offset: 2px; }
+/* Narrated: its voice, and a way to quiet it. */
+.help-voice { display: flex; align-items: center; gap: 10px; margin: 0.6rem 0 0; font-size: 0.78rem; color: var(--ink-dim, #9aa); }
+.help-voice[hidden] { display: none; }
+.help-sound { appearance: none; padding: 3px 10px; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px; background: none; color: var(--ink, #fff); font: inherit; cursor: pointer; }
+.help-sound[aria-pressed="true"] { border-color: var(--gold, #fdd205); }
+/* A first visit to the Map: the audio tour offered (map/page/tools.ts). */
+.tour-offer { position: fixed; z-index: 90; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 32px)); padding: 24px 26px; border-radius: 16px; background: rgba(8, 18, 28, 0.97); border: 1px solid rgba(255, 255, 255, 0.25); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); color: #fff; font-family: var(--brand-font, inherit); text-align: center; }
+.tour-offer h2 { margin: 0 0 8px; font-size: 22px; }
+.tour-offer p { margin: 0 0 18px; color: #dde7ec; line-height: 1.5; }
+.tour-offer-go { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }

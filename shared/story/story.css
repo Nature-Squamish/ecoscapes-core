@@ -1339,9 +1339,17 @@ body.story-page.site-nav .wp-nav { display: block; }
 .home-ways span { margin-top: 4px; font-size: 13px; line-height: 1.45; color: #dde7ec; }
 /* The same cards at the end of the home story. */
 .home-ways.outro-ways { margin-top: 26px; }
+/* The landing's one way in, the others as small links under it. */
+.hero-funnel { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 30px; text-shadow: none; }
+.hero-go { padding: 16px 34px; font-size: 18px; }
+.hero-go-note { margin: 0; font-size: 14px; color: #dde7ec; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+.hero-links { display: flex; gap: 22px; margin: 6px 0 0; font-size: 14px; }
+.hero-links a { color: #fff; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255, 255, 255, 0.5); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+.hero-links a:hover { text-decoration-color: var(--gold); }
+.outro-shared { margin: 10px 0 0; font-size: 13px; color: var(--ink-dim); }
 @media (max-height: 700px) { .home-hero .hero-text h1 { font-size: 44px; } .home-hero .hero-text h3 { font-size: 18px; } .home-ways { margin-top: 20px; } .home-ways a { padding-block: 12px; } }
 .home-hero .hero-down svg { width: 46px; height: 46px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-@media (max-width: 760px) { body.story-page .hero.home-hero { display: none; } }
+@media (max-width: 760px) { .home-hero .hero-text h1 { font-size: 30px; } .home-hero .hero-text h3 { font-size: 16px; } .hero-go { font-size: 16px; padding: 14px 26px; } .hero-links { gap: 16px; } }
 /* A story's own page opens on its welcome (portal/HomePage.astro), over the
    portal's film where it has one; how to use it is asked for there, so not
    again on the title card. */
@@ -1616,10 +1624,10 @@ body.present-idle, body.present-idle * { cursor: none !important; }
 .draft-mark[hidden], body:not(.in-story) .draft-mark { display: none; }
 
 /* ---- Read and Explore (shared/story/read-view.ts) ------------------------------------
-   Read is what a visitor lands on: the map, the card, Back and Next. A small
-   screen has its own story, so none of it shows there. */
-.read-bar, .view-toggle, .card-tabs .card-about { display: none; }
-@media (min-width: 761px) {
+   Read is what a visitor lands on: the map, the card, Back and Next. On a
+   phone the same, laid out for it below ("Read on a phone"). */
+.read-bar, .view-toggle, .ra-float, .card-tabs .card-about { display: none; }
+@media all {
   /* Nothing down the side or under the card: the room the line, the story bar
      and the overview took is the card's. */
   html body.reading.reading:not(.presenting) { --rail-w: 0px; --rail-x: 0px; --lab-foot: 0px; --dock-h: 0px; --read-h: 108px; --card-foot: calc(16px + var(--read-h)); --tour-foot: var(--card-foot); }
@@ -1646,8 +1654,8 @@ body.present-idle, body.present-idle * { cursor: none !important; }
   }
   /* A part's title has no card: the bar on its own. */
   body.on-part .read-bar { border-radius: 12px; border-top: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); }
-  .read-bar button { display: inline-flex; }
-  .read-bar button, .view-toggle {
+  .read-bar button, .ra-float button { display: inline-flex; }
+  .read-bar button, .ra-float button, .view-toggle {
     align-items: center; gap: 6px; border-radius: 999px; cursor: pointer;
     font: 700 14px/1 var(--brand-font); border: 1px solid rgba(255, 255, 255, 0.3); background: transparent; color: inherit;
   }
@@ -1668,17 +1676,25 @@ body.present-idle, body.present-idle * { cursor: none !important; }
   /* A narrated card: its player along the top of the bar, the bar taller. */
   html body.reading.read-narrated:not(.presenting) { --read-h: 150px; }
   .read-audio:not([hidden]) { position: relative; display: flex; flex: 1 0 100%; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
-  .read-bar .ra-play { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; background: var(--gold); border-color: var(--gold); color: var(--brand-on-accent); }
+  .read-audio .ra-play { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; background: var(--gold); border-color: var(--gold); color: var(--brand-on-accent); }
   .ra-play svg { width: 14px; height: 14px; fill: currentColor; stroke: none; }
   .ra-track { flex: 1; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.15); cursor: pointer; overflow: hidden; }
   .ra-track i { display: block; height: 100%; width: 0; background: var(--c, var(--gold)); }
   .ra-track:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   .ra-time { flex: none; min-width: 64px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-dim); }
-  .read-bar :is(.ra-auto, .ra-ai) { padding: 5px 9px; font-size: 11px; font-weight: 700; border-color: rgba(255, 255, 255, 0.2); color: var(--ink-dim); }
-  .read-bar .ra-auto[aria-pressed="true"] { color: var(--ink); border-color: var(--c, var(--gold)); }
-  .read-bar .ra-ai[aria-expanded="true"] { color: var(--ink); border-color: #fff; }
+  .read-audio :is(.ra-auto, .ra-ai) { padding: 5px 9px; font-size: 11px; font-weight: 700; border-color: rgba(255, 255, 255, 0.2); color: var(--ink-dim); }
+  .read-audio .ra-auto[aria-pressed="true"] { color: var(--ink); border-color: var(--c, var(--gold)); }
+  .read-audio .ra-ai[aria-expanded="true"] { color: var(--ink); border-color: #fff; }
   .ra-pop { position: absolute; right: 0; bottom: calc(100% + 10px); width: 260px; padding: 12px 14px; border-radius: 10px; background: rgba(6, 15, 24, 0.97); border: 0.5px solid rgba(255, 255, 255, 0.3); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); font-size: 12.5px; line-height: 1.45; color: #dde7ec; }
   .ra-pop b { display: block; margin-bottom: 4px; font-size: 13px; color: #fff; }
+  /* Explore: the player on its own, above Simple view by the map's buttons,
+     waiting for a press. */
+  body.in-story:not(.reading):not(.presenting) .ra-float:not([hidden]) {
+    display: block; position: fixed; z-index: 30; right: 76px; bottom: calc(70px + var(--lab-foot, 0px)); width: 340px; box-sizing: border-box; padding: 10px 12px;
+    border-radius: 12px; background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 0.5px solid rgba(255, 255, 255, 0.3);
+    font-family: var(--brand-font); color: var(--ink);
+  }
+  .ra-float .read-audio { padding-bottom: 0; border-bottom: 0; }
   .read-bar .view-toggle, .read-home { position: static; display: inline-flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 6px; padding: 10px 14px; background: transparent; }
   .read-home { border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.3); font: 700 14px/1 var(--brand-font); color: var(--ink); text-decoration: none; }
   .read-home:hover { border-color: #fff; color: #fff; }
@@ -1692,3 +1708,64 @@ body.present-idle, body.present-idle * { cursor: none !important; }
   body:not(.reading) .view-toggle { right: 76px; bottom: calc(14px + var(--lab-foot, 0px)); }
 }
 body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .view-toggle) { display: none !important; }
+
+/* ---- I am a… (portal/WhoChooser.astro) -------------------------------------------- */
+.welcome-who { margin: 22px 0 6px; }
+.welcome-who-q { margin: 0 0 10px; font: 700 13px/1 var(--brand-font); letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
+.who-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.who {
+  display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 12px; text-align: left; cursor: pointer;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.22); color: var(--ink); font-family: var(--brand-font); text-decoration: none;
+}
+.who strong { font-size: 15px; }
+.who span { font-size: 12.5px; color: var(--ink-dim); }
+.who:hover, .who:focus-visible, .who[aria-expanded="true"] { border-color: var(--gold); background: rgba(253, 210, 5, 0.08); }
+.who.last { border-color: color-mix(in srgb, var(--gold) 60%, transparent); }
+.who.last strong::after { content: ' · last time'; font-weight: 500; font-size: 12px; color: var(--ink-dim); }
+.who-pro:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 14px; }
+.who-read { color: var(--ink-dim); font-size: 13.5px; }
+.who-read:hover { color: var(--ink); }
+.welcome-time-alone { margin: 6px 0 0; }
+@media (max-width: 520px) { .who-row { grid-template-columns: 1fr; } }
+
+/* ---- Read on a phone --------------------------------------------------------------
+   The map fills the screen; the card is a sheet along the bottom, its words
+   scrolling inside it, and the bar under it, in reach of a thumb. The map
+   centres on what the sheet leaves (story-page.ts, padding). */
+@media (max-width: 760px) {
+  html body.reading.reading:not(.presenting) { --read-h: 108px; --card-foot: calc(var(--read-h) + env(safe-area-inset-bottom, 0px)); }
+  html body.reading.read-narrated:not(.presenting) { --read-h: 152px; }
+  body.reading:not(.presenting) .beat { align-items: flex-end; padding: 0 0 var(--card-foot); }
+  body.reading:not(.presenting) .beat:is(.chapter, .section) > .stack { width: 100%; height: auto; max-height: 46dvh; }
+  body.reading:not(.presenting) .stack > .card { width: 100%; max-height: 46dvh; overflow-y: auto; border-radius: 14px 14px 0 0; border-inline: 0; }
+  body.reading.in-story .read-bar:not([hidden]) {
+    left: 0; right: 0; bottom: 0; width: auto; height: var(--card-foot); gap: 8px 10px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+    border-radius: 0; border-inline: 0; border-bottom: 0;
+  }
+  body.on-part .read-bar { border-radius: 14px 14px 0 0; }
+  .read-bar button { padding: 10px 14px; min-height: 44px; }
+  .read-row { gap: 8px; }
+  .read-bar .view-toggle, .read-home { min-height: 36px; padding: 8px 10px; font-size: 13px; }
+  .read-audio .ra-play { width: 40px; height: 40px; }
+  .ra-time { min-width: 0; }
+  .ra-pop { width: min(260px, calc(100vw - 40px)); }
+  /* Explore's player, on a phone, along the bottom too. */
+  body.in-story:not(.reading):not(.presenting) .ra-float:not([hidden]) { left: 12px; right: 12px; width: auto; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
+  body:not(.reading) .view-toggle { right: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+  .who-row { grid-template-columns: 1fr; }
+}
+
+/* ---- A card's action (action:, portal/story-page.ts) ------------------------------
+   Over the map, off the card: the ask, then Try it near me and Next. */
+.story-action:not([hidden]) {
+  position: fixed; z-index: 40; left: 50%; top: calc(var(--nav-h, 0px) + 24px); transform: translateX(-50%); width: min(420px, calc(100vw - 32px));
+  box-sizing: border-box; padding: 16px 18px; border-radius: 14px; background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  border: 1px solid var(--gold); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45); font-family: var(--brand-font); color: var(--ink);
+}
+.sa-kicker { margin: 0 0 4px; font-size: 11.5px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
+.sa-words { margin: 0; font-size: 16px; line-height: 1.45; }
+.sa-note { margin: 8px 0 0; font-size: 13px; color: var(--ink-dim); }
+.sa-note:empty { display: none; }
+.sa-go { display: flex; gap: 10px; margin-top: 14px; }
+.sa-go [hidden] { display: none; }
+body.presenting .story-action { display: none; }

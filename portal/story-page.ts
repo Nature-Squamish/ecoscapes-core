@@ -403,6 +403,31 @@ tools.addEventListener('click', (e) => {
 // in their browser, and sent nowhere. Coordinates: there, pinned, with
 // what's there read.
 let meMarker: maplibregl.Marker | null = null;
+/** The reader's own place, their dot put there and the map flown to it: or
+ *  why not (a reason to show them). */
+const locateMe = (zoom = 13) =>
+  new Promise<string | void>((done) => {
+    if (!('geolocation' in navigator)) return done('This browser cannot say where you are.');
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const at: [number, number] = [coords.longitude, coords.latitude];
+        const [[w, s], [e, n]] = cfg.limit as unknown as [number[], number[]];
+        if (at[0] < w || at[0] > e || at[1] < s || at[1] > n) return done('You are outside the area this map covers.');
+        if (!meMarker) {
+          const dot = document.createElement('div');
+          dot.className = 'me-pin';
+          dot.title = 'You are here';
+          meMarker = new maplibregl.Marker({ element: dot });
+        }
+        meMarker.setLngLat(at).addTo(map);
+        stopSpin();
+        map.flyTo({ center: at, zoom: Math.max(map.getZoom(), zoom), duration: reduce ? 0 : 1600 });
+        done();
+      },
+      (err) => done(err.code === err.PERMISSION_DENIED ? 'Location is off for this site. Turn it on in your settings.' : 'Could not find where you are just now.'),
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 },
+    );
+  });
 wireGoto({
   button: tools.querySelector<HTMLElement>('#goto-btn')!,
   panel: tools.querySelector<HTMLElement>('#goto-menu')!,
@@ -413,29 +438,7 @@ wireGoto({
     map.flyTo({ center: at, zoom: Math.max(map.getZoom(), 12), duration: reduce ? 0 : 1600 });
     probe(at);
   },
-  locate: () =>
-    new Promise<string | void>((done) => {
-      if (!('geolocation' in navigator)) return done('This browser cannot say where you are.');
-      navigator.geolocation.getCurrentPosition(
-        ({ coords }) => {
-          const at: [number, number] = [coords.longitude, coords.latitude];
-          const [[w, s], [e, n]] = cfg.limit as unknown as [number[], number[]];
-          if (at[0] < w || at[0] > e || at[1] < s || at[1] > n) return done('You are outside the area this map covers.');
-          if (!meMarker) {
-            const dot = document.createElement('div');
-            dot.className = 'me-pin';
-            dot.title = 'You are here';
-            meMarker = new maplibregl.Marker({ element: dot });
-          }
-          meMarker.setLngLat(at).addTo(map);
-          stopSpin();
-          map.flyTo({ center: at, zoom: Math.max(map.getZoom(), 13), duration: reduce ? 0 : 1600 });
-          done();
-        },
-        (err) => done(err.code === err.PERMISSION_DENIED ? 'Location is off for this site. Turn it on in your settings.' : 'Could not find where you are just now.'),
-        { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 },
-      );
-    }),
+  locate: () => locateMe(),
 });
 
 // 3D: the cards' views as they're written, tilted over the raised ground;
@@ -2208,9 +2211,55 @@ function walk(dir: 1 | -1) {
 }
 /** Back or on: along the arc while out on one, else the story. */
 const step = (dir: 1 | -1) => {
+  // A card's action (action:), in Explore: offered once as the reader goes on.
+  if (dir === 1 && !detour && offerAction()) return;
   if (exploring) explore(false);
   detour ? walkDetour(dir) : walk(dir);
 };
+
+// ---- A card's action -------------------------------------------------------------
+// Plain version: a card can ask the reader to try something on the map
+// (action:). In Explore, pressing Next on it brings the ask up first: Try it
+// near me finds them (in their browser, sent nowhere) and frees the map
+// round them; Next goes on. Once a card a visit. Not in Read, which keeps
+// to the story.
+const asked = new Set<number>();
+const actionBox = document.createElement('div');
+actionBox.className = 'story-action';
+actionBox.setAttribute('role', 'dialog');
+actionBox.setAttribute('aria-labelledby', 'sa-words');
+actionBox.hidden = true;
+actionBox.innerHTML =
+  '<p class="sa-kicker">Your turn</p><p class="sa-words" id="sa-words"></p><p class="sa-note" role="status"></p>' +
+  '<div class="sa-go"><button type="button" class="button gold" data-sa="near">Try it near me</button><button type="button" class="button blue" data-sa="on">Next</button></div>';
+document.body.append(actionBox);
+const saNote = actionBox.querySelector<HTMLElement>('.sa-note')!;
+const closeAction = () => (actionBox.hidden = true);
+function offerAction() {
+  if (storyView?.reading() || !actionBox.hidden) return false;
+  const i = cardOf(current);
+  const ask = beatOf(i)?.dataset.action;
+  if (!ask || asked.has(i)) return false;
+  asked.add(i);
+  actionBox.querySelector('.sa-words')!.innerHTML = ask;
+  saNote.textContent = '';
+  actionBox.querySelector<HTMLElement>('[data-sa="near"]')!.hidden = false;
+  actionBox.hidden = false;
+  actionBox.querySelector<HTMLElement>('[data-sa="near"]')!.focus();
+  send('story_action', { story: pageId() });
+  return true;
+}
+actionBox.addEventListener('click', async (e) => {
+  const go = (e.target as Element).closest<HTMLElement>('[data-sa]')?.dataset.sa;
+  if (go === 'on') return void (closeAction(), step(1));
+  if (go !== 'near') return;
+  saNote.textContent = 'Finding where you are…';
+  const why = await locateMe(12.5);
+  explore(true);
+  (e.target as HTMLElement).hidden = true;
+  saNote.textContent = why ? `${why} Have a go from here instead, then press Next.` : 'This is you. Move the map round to look, then press Next.';
+});
+addEventListener('story:at', closeAction);
 prev.addEventListener('click', () => step(-1));
 next.addEventListener('click', () => step(1));
 
@@ -2914,6 +2963,8 @@ const storyView = previewing || new URLSearchParams(location.search).has('render
       colour: beatOf(cards[k])?.style.getPropertyValue('--c').trim() || '#FDD205',
     };
   },
+  // The home story always opens in Read (HomePage.astro's data-force).
+  force: document.querySelector<HTMLElement>('.welcome[data-force]')?.dataset.force === 'read' ? 'read' : undefined,
   changed: (reading) => {
     if (reading) {
       endDetour();
@@ -2930,6 +2981,47 @@ const storyView = previewing || new URLSearchParams(location.search).has('render
   },
 });
 if (resumeHelp('story', tourSetup, backToPlace)) (openTourIfNeeded = false), storyView?.set(false, false);
+
+// The closing's Share this story: the phone's own share sheet, or else the
+// link copied.
+document.querySelector('.outro-share')?.addEventListener('click', async () => {
+  const url = location.href.split('#')[0];
+  const title = document.title;
+  try {
+    if (navigator.share) return void (await navigator.share({ title, url }));
+    await navigator.clipboard.writeText(url);
+    const note = document.querySelector<HTMLElement>('.outro-shared');
+    if (note) (note.hidden = false), setTimeout(() => (note.hidden = true), 2500);
+  } catch { /* closed without sharing */ }
+});
+
+// The welcome's ways in (WhoChooser.astro). Who's reading sets the view and is
+// remembered; a planner or scientist sees the map and the data first. Any
+// press that starts the story wakes the narration, so it can play.
+const WHO = 'ecoscapes:who';
+const whoPro = document.querySelector<HTMLElement>('.who-pro');
+try {
+  const was = localStorage.getItem(WHO);
+  if (was) document.querySelector(`.who[data-who="${was}"]`)?.classList.add('last');
+} catch { /* private mode */ }
+document.addEventListener('click', (e) => {
+  const way = (e.target as Element).closest?.<HTMLElement>('.welcome a[href^="#"], .welcome .who');
+  if (!way || !storyView) return;
+  const who = way.dataset.who;
+  if (who) {
+    try { localStorage.setItem(WHO, who); } catch { /* private mode */ }
+    send('story_who', { story: pageId(), who });
+    document.querySelectorAll('.who').forEach((b) => b.classList.toggle('last', b === way));
+  }
+  if (way instanceof HTMLButtonElement) {
+    // The map and the data, with the story still a press away.
+    if (whoPro) whoPro.hidden = false;
+    document.querySelectorAll('button.who').forEach((b) => b.setAttribute('aria-expanded', String(b === way)));
+    return;
+  }
+  if (way.dataset.view) storyView.set(way.dataset.view === 'read');
+  storyView.listen();
+}, true);
 
 /** A hand-written note, its curved arrow drawn to a spot on the screen (its
  *  tip there), `wait` ms on and only if the reader's still on the same card;

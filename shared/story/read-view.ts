@@ -7,6 +7,11 @@
 // A card with narration (audio:) has a small player at the top of the bar,
 // under the card's words: play, how far through, Auto (on to the next card
 // when it ends, and its narration on), and a note that the voice is an AI's.
+// Read narrates by default: each card's clip plays as it comes up, until the
+// reader pauses. In Explore the player floats by the map's buttons and waits
+// for a press.
+
+import { trackOnce } from '../lib/track';
 
 const STORE = 'ecoscapes:story-view';
 
@@ -21,15 +26,21 @@ type Options = {
   changed: (reading: boolean) => void;
   /** The narration of the card showing (audio:), if it has one. */
   audio?: () => string | null;
+  /** The view this story always opens in, whatever was chosen before (the
+   *  home story's Read). */
+  force?: 'read' | 'explore';
 };
 
 const AUTO = 'ecoscapes:narration-auto';
 /** Lucide "play" and "pause" (ISC licence: README.md, Licence). */
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></svg>';
+/** A moment of silence, played from the reader's press to start the story so
+ *  the browser lets the narration that follows play too (Safari asks this). */
+const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 const time = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00');
 
-export function readView({ place, step, changed, audio }: Options) {
+export function readView({ place, step, changed, audio, force }: Options) {
   const bar = document.createElement('nav');
   bar.className = 'read-bar';
   bar.setAttribute('aria-label', 'Move through the story');
@@ -70,11 +81,17 @@ export function readView({ place, step, changed, audio }: Options) {
   const autoB = box.querySelector<HTMLButtonElement>('.ra-auto')!;
   const ai = box.querySelector<HTMLButtonElement>('.ra-ai')!;
   const pop = box.querySelector<HTMLElement>('.ra-pop')!;
+  // Explore's place for the player: by the map's buttons.
+  const float = document.createElement('div');
+  float.className = 'ra-float';
+  document.body.append(float);
   const sound = new Audio();
   sound.preload = 'none';
   /** The reader chose to listen: each card's narration plays as it comes up,
    *  until they pause. */
   let listening = false, nextTimer = 0;
+  /** The reader paused: Read stops narrating until they press play again. */
+  let hushed = false;
   let auto = true;
   try { auto = localStorage.getItem(AUTO) !== 'off'; } catch { /* private mode */ }
   const showAuto = () => autoB.setAttribute('aria-pressed', String(auto));
@@ -92,7 +109,10 @@ export function readView({ place, step, changed, audio }: Options) {
   };
   sound.addEventListener('timeupdate', showTime);
   sound.addEventListener('loadedmetadata', showTime);
-  sound.addEventListener('play', showPlay);
+  sound.addEventListener('play', () => {
+    showPlay();
+    if (src) trackOnce('story_narration', { view: reading ? 'read' : 'explore' });
+  });
   sound.addEventListener('pause', showPlay);
   sound.addEventListener('ended', () => {
     showPlay();
@@ -101,8 +121,8 @@ export function readView({ place, step, changed, audio }: Options) {
   });
   play.addEventListener('click', () => {
     clearTimeout(nextTimer);
-    if (sound.paused) (listening = true), void sound.play().catch(() => {});
-    else (listening = false), sound.pause();
+    if (sound.paused) (listening = true), (hushed = false), void sound.play().catch(() => {});
+    else (listening = false), (hushed = true), sound.pause();
   });
   autoB.addEventListener('click', () => {
     auto = !auto;
@@ -126,8 +146,10 @@ export function readView({ place, step, changed, audio }: Options) {
   /** The card's narration, put in the player as the card comes up. */
   let src: string | null = null;
   function narrate() {
-    const want = reading ? (audio?.() ?? null) : null;
+    const want = place() ? (audio?.() ?? null) : null;
     box.hidden = !want;
+    float.hidden = reading || !want;
+    (reading ? bar : float).prepend(box);
     document.body.classList.toggle('read-narrated', !!want);
     if (want === src) return;
     clearTimeout(nextTimer);
@@ -138,7 +160,21 @@ export function readView({ place, step, changed, audio }: Options) {
     sound.src = want;
     sound.currentTime = 0;
     showTime();
-    if (listening) void sound.play().catch(() => {});
+    // Not let to play (the page was opened partway through, with no press
+    // yet): the play button waits instead.
+    if (listening) void sound.play().catch(() => { listening = false; showPlay(); });
+  }
+  /** From the reader's press to start the story: wakes the sound so Read's
+   *  narration can play as the first card comes up. */
+  function listen() {
+    hushed = false;
+    if (!reading) return;
+    listening = true;
+    if (!sound.src || sound.paused) {
+      const was = sound.src;
+      sound.src = SILENT;
+      void sound.play().then(() => { if (sound.src === SILENT) (was ? (sound.src = was) : sound.removeAttribute('src')); }).catch(() => {});
+    }
   }
 
   let reading = true;
@@ -167,7 +203,7 @@ export function readView({ place, step, changed, audio }: Options) {
       if (url.searchParams.has('view')) (url.searchParams.delete('view'), history.replaceState(history.state, '', url));
     }
     draw();
-    if (!reading) listening = false;
+    listening = reading && !hushed;
     narrate();
     changed(reading);
   }
@@ -178,8 +214,8 @@ export function readView({ place, step, changed, audio }: Options) {
   addEventListener('story:at', draw);
 
   // ?view=explore (or read) in the address wins over what was chosen before.
-  let asked = new URLSearchParams(location.search).get('view');
+  let asked = new URLSearchParams(location.search).get('view') ?? force ?? null;
   if (!asked) try { asked = localStorage.getItem(STORE); } catch { /* private mode */ }
   set(asked !== 'explore', false);
-  return { set, reading: () => reading };
+  return { set, listen, reading: () => reading };
 }

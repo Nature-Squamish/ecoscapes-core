@@ -84,6 +84,13 @@ port (4322, …) and says which.
 | --- | --- |
 | `npm run release -- minor` | Makes a release of the core (`shared/tools/release.py`), from `main`: checks and builds the example portal, raises `shared/content/version.json` (`patch` for fixes, `minor` for new things, `major` when a portal must change something), writes the notes at the top of `CHANGELOG.md`, asks, then tags `vX.Y.Z` and pushes `main`, the tag and `stable`. GitHub's release Action then rebuilds every portal on `stable`. `--dry-run` does everything but change anything. See `docs/RELEASES.md`. |
 
+## Narration
+
+| Command | What it does |
+| --- | --- |
+| `npm run narrate -- <story.md>` | A clip for each card of a story, from its own words, and each card's `audio:` line (`shared/tools/narrate.py`; [CONTENT.md](CONTENT.md), Narration). Only cards whose words changed are made again; `--check` lists them, `--force` makes all, `--voice` picks a macOS voice, `--cmd` runs another voice. |
+| `npm run narrate -- --tour map` | The Map's audio tour, a clip a stop, into `public/media/help/`. |
+
 ## Map layers and data
 
 How to prepare a layer is [LAYER-SPEC.md](LAYER-SPEC.md).

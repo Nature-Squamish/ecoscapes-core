@@ -143,9 +143,13 @@ notes, for the writer to add.
   Home, the director's preview and phones don't show it.
   Give the opening card a `present:` line and the welcome leads with it
   instead: that one line as the headline (the story's name small above it),
-  the opening card's words under it, a Show me button with about how long the
-  story takes, the parts as a row of links, then Explore the map and More
-  stories. Keep the line to one claim a newcomer should care about, and the
+  the opening card's words under it, about how long the story takes (and
+  "narrated" where its cards have `audio:`), the parts as a row of links,
+  and More stories. The home story has one button in, Start the story, and
+  always opens in Read. Any other story asks **I am a…**: Resident or
+  visitor (Read), Land manager (Explore), GIS user or planner, or Scientist
+  (the map and the data offered first, with the story still a press away).
+  The answer is remembered and marked next time. Keep the line to one claim a newcomer should care about, and the
   words under it to two or three short sentences.
   A portal can give the story in `ecotour/home/` a landing screen ahead of
   its welcome, in `home/landing.md`: `title:`, `text:` and up to a few
@@ -154,7 +158,10 @@ notes, for the writer to add.
   way, puts cards at the end of that story in place of its list of more
   stories. It shows over the portal's
   `home/film.mp4` or `home/backdrop.mp4` (without one it's skipped), under the
-  organisation's own header (`header/`). The first card is the main one.
+  organisation's own header (`header/`). The first card is the one way in, a
+  big button with its text under it; the others are small links below.
+  `data:` is where the data can be downloaded, offered to planners and
+  scientists on a story's welcome.
   Without the file, `/` opens on the standard welcome. Its `menus:` names up
   to three stories, behind the header's Landscapes, Biodiversity and
   Connectivity menus: each story's chapters are its menu's items, and the
@@ -379,15 +386,24 @@ present: The valley is mostly forest.
                                   words, which go to the presenter's notes.
                                   Any card, closer look or pinned card; left
                                   out, the title alone)
-audio: land.mp3                  (narration, read in the Read view: a small
-                                  player along the top of the bar under the
-                                  card, with Auto, on by default, going on
-                                  to the next card when it ends and playing
-                                  its narration too, and an AI voice note.
-                                  A file named alone is in the story's
-                                  folder, as a photo is; .mp3, .m4a, .ogg,
-                                  .opus or .wav. A part, chapter or
-                                  section, not a closer look)
+audio: land.mp3                  (narration: a small player on the card.
+                                  In Read it plays by itself from the press
+                                  that starts the story, card after card
+                                  (Auto, on by default) until the reader
+                                  pauses; in Explore it floats by the map's
+                                  buttons and waits for play. An AI voice
+                                  note beside it. A file named alone is in
+                                  the story's folder, as a photo is; .mp3,
+                                  .m4a, .ogg, .opus or .wav. A part,
+                                  chapter or section, not a closer look.
+                                  npm run narrate makes them, below)
+action: Can you find one near you?
+                                 (something to try on the map, asked in
+                                  Explore as the reader presses Next: Try
+                                  it near me finds them, in their browser,
+                                  and frees the map round them; Next goes
+                                  on. Once a card a visit. Not in Read. A
+                                  part, chapter or section)
 
 Two or three short sentences. **bold**, *italic* and [links](https://…) work
 (web, `mailto:` and `tel:` links, or a path on the site; any other kind shows
@@ -521,6 +537,25 @@ It isn't a part: it's left out of the overview, the story bar and the count.
 Without one, the story ends on its name, a line about the Map, and the other
 stories. The Story Director doesn't show it yet.
 
+#### Narration
+
+`npm run narrate -- ecotour/<story>/<story>.md` makes a clip for each part,
+chapter and section from its title and words (not the welcome, the closing or
+closer looks), puts it in the story's folder as `narration-<card>.m4a`, and
+adds the card's `audio:` line. `narration.json` beside it keeps a fingerprint
+of the words each clip was made from: run it again after editing and only the
+changed cards are made afresh; `--check` lists them without making any. The
+voice is macOS's own (`--voice Samantha`) until another is given: `--cmd`
+runs any command, `{text}`, `{text_file}` and `{out}` standing for the
+words, a file of them and the clip to write (`--ext wav` for its kind).
+Write for the ear: numbers as they're said, no lists, the reason to go on
+at the end.
+
+`npm run narrate -- --tour map` does the same for the Map's audio tour, from
+its stops (`shared/lib/help-stops.mjs`, each stop's `say:` or its words),
+into `public/media/help/`. A first visit to the Map asks whether to take it;
+Skip shows the same tour in words alone.
+
 #### Read and Explore
 
 On a computer a story has two views. **Read** is the one a visitor lands on:
@@ -533,8 +568,10 @@ the story bar, the overview and What's here, the map's tools, story arcs,
 Connections, and the Methods and Metadata tabs. **Simple view**, bottom right,
 swaps back.
 The choice is remembered in the browser; `?view=explore` or `?view=read` in an
-address picks one. The Quick Start Guide (**?**) walks round Explore, then puts
-a reader back in Read. Present mode, phones and the director's preview are the
+address picks one (the home story always opens in Read). On a phone the
+story runs in full, in Read: the map above, the card as a sheet along the
+bottom, Back and Next under it. The Quick Start Guide (**?**) walks round Explore, then puts
+a reader back in Read. Present mode and the director's preview are the
 same whichever is chosen. There's nothing to write for it: stories are the
 same files.
 

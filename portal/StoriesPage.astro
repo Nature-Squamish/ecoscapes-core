@@ -35,15 +35,15 @@ const items: CatalogueItem[] = listStories().map((s, i) => {
 // The file may name an unlisted story too (`listed: no` keeps it off the
 // list without the file).
 const cat = readCatalogue('ecotour.md', items, {
-  title: 'EcoTours',
+  title: 'Stories',
   lede: 'Each story walks you through part of the landscape, told over the map as you scroll. Pick one to begin.',
-  row: 'Every EcoTour',
+  row: 'Every story',
 }, items.filter((x) => x.listed).sort((a, b) => a.name.localeCompare(b.name)));
 
 /** The organisation's header, as the landing page wears it. */
 const header = orgHeader();
 ---
-<Shell title="EcoTours · EcoScapes" description="The stories told over the EcoScapes map: pick one and scroll." noindex={!SEARCHABLE} bodyClass={header.bodyClass}>
+<Shell title="Stories · EcoScapes" description="The stories told over the EcoScapes map: pick one and scroll." noindex={!SEARCHABLE} bodyClass={header.bodyClass}>
   {header.html && <SiteHeader html={header.html} />}
   <main class="stories">
     <Catalogue cat={cat} page="ecotour" go="Read the story" />

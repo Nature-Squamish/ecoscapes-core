@@ -79,6 +79,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `portal/PresenterPage.astro` | The presenter's notes for a story in Present mode: the words of what's on the projector, what's next, back and on, and a timer. |
 | `portal/SiteHeader.astro` | The organisation's own header (&lt;portal>/header/), as the landing page, its stories and the Stories page wear it. |
 | `portal/StoriesPage.astro` | The list of stories, a card each: /ecotour/. |
+| `portal/WhoChooser.astro` | "I am a…" on a story's welcome. |
 | `portal/lib/docs.ts` | Reads the EcoScapes documentation (the markdown file in the project root) into the levels the home page shows: sections, their topics, each topic's parts, and the data layers under each part. |
 | `portal/lib/graph.ts` | The ontology as a living constellation: every concept a dot, laid out as a radial tree (the root in the middle, the three acts round it, their parts further out), drifting gently. |
 | `portal/lib/mega-menu.ts` | The header's full-width menus: each menu a portal's menu.md names drops as a panel, its intro on the left and the menu's own links beside it (cards, or columns under headings where the menu has sub-menus). |
@@ -258,6 +259,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/tools/layer.py` | The layer tool. |
 | `shared/tools/layer_sync.py` | `npm run layer -- sync`. |
 | `shared/tools/layers-app/server.py` | The layers app. |
+| `shared/tools/narrate.py` | The narration tool. |
 | `shared/tools/ontology.py` | `npm run ontology`. |
 | `shared/tools/photos-handler.mjs` | The photos people add at a post: taken in, listed, served, and (with a review) approved or removed. |
 | `shared/tools/portal-files.mjs` | How code imports a portal's files ('@portal/&lt;file>'). |

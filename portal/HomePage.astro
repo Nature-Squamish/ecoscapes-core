@@ -4,6 +4,7 @@
 // told as you scroll -- one map behind it all, changing and flying about as each
 // part comes up. The words and maps come from <portal>/home/home.md, the graph from
 // <portal>/ontology/ontology.json (portal/tools/extract-ontology.py).
+import WhoChooser from './WhoChooser.astro';
 import { readFileSync } from 'node:fs';
 import { parse as parseYaml } from 'yaml';
 import { join, resolve } from 'node:path';
@@ -131,7 +132,7 @@ const welcome = !!given && !preview;
  *  tour's welcome and over the portal's film, with the organisation's header in
  *  place of a story's slim one. Without the file the welcome comes first. */
 type Way = { title: string; text?: string; link: string; icon?: string };
-type Landing = { title?: string; text?: string; cards?: Way[]; end_cards?: Way[]; menus?: string[] };
+type Landing = { title?: string; text?: string; cards?: Way[]; end_cards?: Way[]; menus?: string[]; data?: string };
 const landed: Landing | null = !preview && portalHas('home/landing.md')
   ? parseYaml(portalText('home/landing.md').match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? '') ?? {}
   : null;
@@ -174,7 +175,15 @@ const closing = own ? readClosing(own.text) : null;
 /** A closing card's icon, from where it goes. */
 const wayIcon = (link: string) => (/\/map\b/.test(link) ? 'map' : /\/ecotour\b/.test(link) ? 'compass' : /^https?:/.test(link) ? 'library' : 'book');
 /** About how long the story takes, read along its main line (not its closer looks). */
-const minutes = Math.max(1, Math.round(steps.filter((s) => s.kind !== 'stop').flatMap((s) => s.text).map(plainText).join(' ').split(/\s+/).length / 200));
+/** Narrated (audio: on its cards): read aloud, a little slower than reading. */
+const narrated = steps.some((s) => s.audio);
+const minutes = Math.max(1, Math.round(steps.filter((s) => s.kind !== 'stop').flatMap((s) => s.text).map(plainText).join(' ').split(/\s+/).length / (narrated ? 150 : 200)));
+/** The home story is for everyone: always in Read, one way in. Any other asks
+ *  who's reading, which sets its view (story-page.ts). */
+const isHome = welcome && given!.slug === 'home';
+/** Where the data can be downloaded (home/landing.md's data:), for the
+ *  scientists and planners. */
+const dataLink = landed?.data;
 /** Its overview there: each part with a line on what's in it, its chapters'
  *  names, or with no chapters its own first sentence. */
 const overview = welcome
@@ -368,7 +377,11 @@ const extras: Extras = own ? {} : {
 };
 /** Home on a phone: its story's cards as filmed for phones (npm run
  *  render:story -- home), one to a screen, in place of everything else. */
-const phoneCards = !own && !preview ? storyCards('home').cards : null;
+/** Phones get the story itself, in Read (story.css, "Read on a phone"): the
+ *  older phone deck and the "best on a bigger screen" note are kept, off,
+ *  while that's tried. */
+const PHONE_STORY = true;
+const phoneCards = !PHONE_STORY && !own && !preview ? storyCards('home').cards : null;
 /** Home's big ideas (<portal>/home-concepts.md), in place of the network of
  *  concepts: a title and a line or two, then a card for each idea under its
  *  own ## heading, its words and, on a go: line, the card of the story it
@@ -573,7 +586,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
       ))}
     </main>
   )}
-  {!preview && !phoneCards && (
+  {!PHONE_STORY && !preview && !phoneCards && (
     <section class="phone-note" id="phone-note" data-name={own?.name ?? 'EcoScapes'} aria-labelledby="phone-note-title">
       <p class="pn-kicker">Best on a bigger screen</p>
       <h1 id="phone-note-title">{own?.name ?? 'The EcoScapes story'}</h1>
@@ -593,17 +606,18 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
       <div class="hero-text">
         <h1>{landing!.title ?? 'Welcome to EcoScapes'}</h1>
         {landing!.text && <h3>{landing!.text}</h3>}
-        {/* The ways in: plain cards, easy to copy to another site. */}
+        {/* One way in, the story; the others small, for those who know what
+            they're after (and the menu above). */}
         {!!landing!.cards?.length && (
-          <ul class="home-ways">
-            {landing!.cards.map((c, i) => (
-              <li><a class={i ? undefined : 'main'} href={c.link.startsWith('/') ? asset(c.link) : c.link}>
-                {c.icon && <svg viewBox="0 0 24 24" aria-hidden="true" set:html={WAY_ICONS[c.icon]} />}
-                <strong>{c.title}</strong>
-                {c.text && <span>{c.text}</span>}
-              </a></li>
-            ))}
-          </ul>
+          <div class="hero-funnel">
+            <a class="button gold hero-go" href={landing!.cards[0].link.startsWith('/') ? asset(landing!.cards[0].link) : landing!.cards[0].link}>{landing!.cards[0].title}</a>
+            {landing!.cards[0].text && <p class="hero-go-note">{landing!.cards[0].text}</p>}
+            {landing!.cards.length > 1 && (
+              <p class="hero-links">
+                {landing!.cards.slice(1).map((c) => <a href={c.link.startsWith('/') ? asset(c.link) : c.link}>{c.title}</a>)}
+              </p>
+            )}
+          </div>
         )}
         <a class="hero-down" href="#welcome" aria-label="Scroll down">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
@@ -613,7 +627,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
   )}
 
   {welcome && (
-    <section class="welcome" id="welcome" aria-labelledby="welcome-title" data-replaces={titled ? '' : undefined}>
+    <section class="welcome" id="welcome" aria-labelledby="welcome-title" data-replaces={titled ? '' : undefined} data-force={isHome ? 'read' : undefined}>
       {(hasFilm || hasBackdrop) && !homeHero && (
         <video muted loop playsinline preload="none" poster={backPoster} aria-hidden="true">
           {backHevc && <source src={asset(`/media/home/${backName}.hevc.mp4`)} type='video/mp4; codecs="hvc1"' />}
@@ -625,19 +639,24 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
           <p class="welcome-kicker">{given.name}</p>
           <h1 id="welcome-title" set:html={claim} />
           {opening.map((t) => <p class="welcome-lead">{t}</p>)}
-          <div class="welcome-actions">
-            <a class="button gold welcome-go" href={`#${start}`}>Show me</a>
-            <span class="welcome-time">About {minutes} {minutes === 1 ? 'minute' : 'minutes'}</span>
-          </div>
+          {isHome && (
+            <div class="welcome-actions">
+              <a class="button gold welcome-go" href={`#${start}`} data-view="read">{narrated ? 'Start the story' : 'Show me'}</a>
+              <span class="welcome-time">About {minutes} {minutes === 1 ? 'minute' : 'minutes'}{narrated && ', narrated'}</span>
+            </div>
+          )}
+          {!isHome && <p class="welcome-time welcome-time-alone">About {minutes} {minutes === 1 ? 'minute' : 'minutes'}{narrated && ', narrated'}</p>}
+          {!isHome && <WhoChooser start={start} map={asset("/map/")} data={dataLink} />}
           {overview.length > 1 && (
             <nav class="welcome-parts" aria-label="The story's parts">
               {overview.map((part) => <a href={`#${part.id}`} style={`--c:${part.colour}`}>{part.name}</a>)}
             </nav>
           )}
-          <p class="welcome-ways">
-            <a href={asset('/map/')}>Explore the map</a>
-            {on('ecotour') && <a href={moduleHref('ecotour')}>More stories</a>}
-          </p>
+          {!isHome && (
+            <p class="welcome-ways">
+              {on('ecotour') && <a href={moduleHref('ecotour')}>More stories</a>}
+            </p>
+          )}
           <p class="welcome-about">An <strong>ecoscape</strong> is a place where people and nature shape each other. EcoScapes tells their stories on maps.</p>
         </div>
       ) : (
@@ -650,8 +669,9 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
           <p class="welcome-kicker">Story</p>
           <h2 class="welcome-story">{given.name}</h2>
           {opening.map((t) => <p class="welcome-opening">{t}</p>)}
+          {!isHome && <WhoChooser start={start} map={asset("/map/")} data={dataLink} />}
           <div class="welcome-actions">
-            <a class="button gold" href={`#${start}`}>Start the Story</a>
+            {isHome && <a class="button gold" href={`#${start}`} data-view="read">Start the Story</a>}
             <button type="button" class="button howto">Quick Start Guide</button>
             {on('ecotour') && <a class="button blue" href={moduleHref('ecotour')}>More Stories</a>}
           </div>
@@ -830,8 +850,10 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
               </ul>
             )}
             <div class="outro-actions">
+              <button type="button" class="button gold outro-share">Share this story</button>
               <a class="button blue" href={welcome ? '#welcome' : `#${steps[0].id}`}>Back to the Start</a>
             </div>
+            <p class="outro-shared" role="status" hidden>Link copied.</p>
           </div>
         ) : own ? (
           <div class="act-words">
@@ -1105,11 +1127,13 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
   // (.phone-note) shows instead, its Email me a link written here.
   const story = document.getElementById('story');
   const phoneSize = matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 500px)');
-  const phone = phoneSize.matches;
+  // Phones get the story itself now (PHONE_STORY above): with no phone note
+  // or deck on the page, the story loads at any size.
+  const phone = phoneSize.matches && !!document.querySelector('#phone-note, #phone-deck');
   // Crossing that line later (a window widened, a phone turned or unfolded):
   // the page made afresh as the other one, rather than the story's markup
   // shown with no story behind it, or the other way round.
-  if (story?.dataset.preview === undefined) phoneSize.addEventListener('change', () => location.reload());
+  if (phone && story?.dataset.preview === undefined) phoneSize.addEventListener('change', () => location.reload());
   // Filmed for phones (?render, shared/tools/render-story.mjs): at a phone's
   // size, but the live story, so the phone's version taken away.
   const filming = new URLSearchParams(location.search).has('render');

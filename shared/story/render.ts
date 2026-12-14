@@ -58,7 +58,7 @@ export type StoryModel = ReturnType<typeof storyModel>;
 
 const attr = (s: string | number) => esc(String(s));
 /** A card's narration (audio:), for the Read view's player to find. */
-const audioAttr = (s: Step) => (s.audio ? ` data-audio="${attr(s.audio)}"` : '');
+const audioAttr = (s: Step) => (s.audio ? ` data-audio="${attr(s.audio)}"` : '') + (s.action ? ` data-action="${attr(s.action)}"` : '');
 
 /** The part titles and cards, one beat each, in order. Closer looks aren't
  *  beats: they're rows in their section's or chapter's card. */
