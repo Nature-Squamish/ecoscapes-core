@@ -1769,3 +1769,18 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
 .sa-go { display: flex; gap: 10px; margin-top: 14px; }
 .sa-go [hidden] { display: none; }
 body.presenting .story-action { display: none; }
+/* The closing's cards one under another on a phone (side by side they're
+   wider than the screen and stretch the whole page); the draft stamp at the
+   top, out of the way of the bar; no version line under it. */
+@media (max-width: 760px) {
+  .home-ways { grid-auto-flow: row; }
+  .outro-closing { padding-inline: 16px; box-sizing: border-box; }
+  .outro-actions { flex-wrap: wrap; justify-content: center; }
+  .draft-mark { left: 50%; top: calc(var(--nav-h, 0px) + 8px); bottom: auto; font-size: 10.5px; }
+  body.in-story.reading .version-line { display: none; }
+  /* The card's header and Scroll pill are sized for a desktop card. */
+  body.reading .stack > .card > .card-head { top: -18px; margin: -18px -18px 14px; padding-inline: 12px; }
+  body.reading .stack > .card-more { width: calc(100% - 1px); }
+  /* The bar's second row on one line each. */
+  .read-bar .view-toggle, .read-home { white-space: nowrap; padding-inline: 6px; font-size: 12.5px; }
+}
