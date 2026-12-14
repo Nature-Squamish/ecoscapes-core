@@ -1754,11 +1754,11 @@ body.read-intro.intro-out .read-cap { opacity: 0; }
 body.intro-in :is(.beat.now > *, .read-cap) { animation: intro-in 0.8s ease both; }
 @keyframes intro-in { from { opacity: 0; } }
 /* On a computer: while a card is narrated (and over the intro), what's being
-   said, small, in the bar's own panel, level with the bar at the foot of the
-   map. */
+   said, small, in the bar's own panel, level with the bar in the middle of
+   the screen's foot, narrowing to keep clear of the bar. */
 @media (min-width: 761px) {
   body.in-story.reading:is(.read-narrated, .read-intro):not(.presenting) .read-cap:not([hidden]) {
-    display: block; position: fixed; z-index: 29; bottom: 16px; left: calc((492px + 100% - 72px) / 2); transform: translateX(-50%); width: max-content; max-width: min(520px, max(260px, calc(100vw - 580px))); box-sizing: border-box; padding: 10px 18px;
+    display: block; position: fixed; z-index: 29; bottom: 16px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(520px, max(320px, calc(100vw - 984px))); box-sizing: border-box; padding: 10px 18px;
     border-radius: 12px; background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent);
     text-align: center; font-family: var(--brand-font); color: var(--ink); cursor: default;
   }
