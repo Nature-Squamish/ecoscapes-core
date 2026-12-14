@@ -171,7 +171,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
     showPlay();
     // A moment's quiet, then on, the next card's narration starting as it comes up.
     // Not from under a reader with the card pulled up.
-    if (auto && listening && panel.hidden) nextTimer = window.setTimeout(() => step(1), 900);
+    if (auto && listening && panel.hidden) nextTimer = window.setTimeout(() => step(1), 2000);
   });
   play.addEventListener('click', () => {
     clearTimeout(nextTimer);
