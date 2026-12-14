@@ -1749,6 +1749,10 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
 .read-legend { display: none; }
 /* The intro before Part 1: its words in place of the card. */
 body.reading.read-intro .beat.now > * { visibility: hidden !important; }
+body.read-intro .read-cap { transition: opacity 0.65s ease; }
+body.read-intro.intro-out .read-cap { opacity: 0; }
+body.intro-in :is(.beat.now > *, .read-cap) { animation: intro-in 0.8s ease both; }
+@keyframes intro-in { from { opacity: 0; } }
 @media (min-width: 761px) {
   body.in-story.reading.read-intro:not(.presenting) .read-cap:not([hidden]) {
     display: block; position: fixed; z-index: 29; left: 50%; transform: translateX(-50%); bottom: 96px; width: min(620px, calc(100vw - 48px)); box-sizing: border-box; padding: 18px 26px;

@@ -188,7 +188,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
   sound.addEventListener('ended', () => {
     showPlay();
     // The intro over, Part 1 starts after a breath.
-    if (intro) return void (nextTimer = window.setTimeout(endIntro, 800));
+    if (intro) return void (nextTimer = window.setTimeout(finishIntro, 400));
     // A moment's quiet, then on, the next card's narration starting as it comes up.
     // Not from under a reader with the card pulled up.
     if (auto && listening && panel.hidden && !moved) nextTimer = window.setTimeout(() => step(1), 2000);
@@ -460,12 +460,37 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
     document.body.classList.add('read-intro');
     if (place()) (narrate(), captionCard());
   }
-  function endIntro() {
+  // Heard out or skipped, the handover is in turn: the words fade away, the
+  // card fades up, and only then does its narration begin.
+  let leaving = 0;
+  function finishIntro() {
+    if (!intro || leaving) return;
+    clearTimeout(nextTimer);
+    sound.pause();
+    document.body.classList.add('intro-out');
+    leaving = window.setTimeout(() => {
+      endIntro(false);
+      document.body.classList.add('intro-in');
+      leaving = window.setTimeout(() => {
+        leaving = 0;
+        document.body.classList.remove('intro-in');
+        narrate();
+      }, 900);
+    }, 700);
+  }
+  /** At once, for a reader who has gone elsewhere (`speak`: the card there
+   *  narrates straight away). */
+  function endIntro(speak = true) {
     if (!intro) return;
     intro = false;
     clearTimeout(nextTimer);
-    document.body.classList.remove('read-intro');
-    narrate();
+    clearTimeout(leaving);
+    leaving = 0;
+    document.body.classList.remove('read-intro', 'intro-out', 'intro-in');
+    settle();
+    if (speak) narrate();
+    // The intro's clip is put down before the card's words are shown.
+    else (sound.pause(), sound.removeAttribute('src'), (src = null));
     captionCard();
   }
   // Gone on by some other way (a scroll, a key, a swipe): the intro's over.
@@ -503,7 +528,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
 
   bar.querySelector('.read-back')!.addEventListener('click', () => (endIntro(), step(-1)));
   // Next, during the intro, is Skip: on to Part 1 itself.
-  bar.querySelector('.read-next')!.addEventListener('click', () => (intro ? endIntro() : step(1)));
+  bar.querySelector('.read-next')!.addEventListener('click', () => (intro ? finishIntro() : step(1)));
   toggle.addEventListener('click', () => set(!reading));
   addEventListener('story:at', () => {
     show('');
