@@ -10,7 +10,7 @@ import { brandVars, brandProblems, fontHref, portalApp, portalBrand } from '../b
 import release from '../content/version.json';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { portalSettings } from '../tools/portal-files.mjs';
+import { portalHas, portalSettings } from '../tools/portal-files.mjs';
 // The line links to its release's notes on GitHub: the core's repo as the
 // portal's core.json names it, and the tag every release gets (vX.Y.Z, its
 // GitHub Release made by .github/workflows/release.yml). No core.json, no link.
@@ -57,7 +57,10 @@ if (!g.__brandWarned) {
     <title>{title}</title>
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex" />}
-    <link rel="icon" href={asset('/favicon.svg')} type="image/svg+xml" />
+    {/* The portal's own tab icon (media/favicon.png), else EcoScapes's mark. */}
+    {portalHas('media/favicon.png')
+      ? <><link rel="icon" href={asset('/media/favicon.png')} type="image/png" /><link rel="apple-touch-icon" href={asset('/media/favicon.png')} /></>
+      : <link rel="icon" href={asset('/favicon.svg')} type="image/svg+xml" />}
     <link rel="manifest" href={asset('/manifest.webmanifest')} />
     <meta name="theme-color" content={brand.colours.bg} />
     <meta name="apple-mobile-web-app-capable" content="yes" />

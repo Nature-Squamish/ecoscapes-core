@@ -26,6 +26,7 @@ below (`layers.json`, `home/home.md`) is in that folder.
 | The stories page (optional) | `<portal>/ecotour.md` | `/ecotour/`: its themes, a row of stories each | By hand |
 | The posts page (optional) | `<portal>/ecosite.md` | `/ecosite/`: its themes, a row of posts each | By hand |
 | The list pages' photos (optional) | `<portal>/media/banners/<page>.jpg` | Across the top of `/ecotour/`, `/ecosite/` and `/ecosite-galleries/` | By hand |
+| The tab icon (optional) | `<portal>/media/favicon.png` | Every page's browser tab, and a saved page on an iPhone; square, 512px. Without it, EcoScapes's mark | By hand |
 | Sandbox (i) text | `<portal>/layer-descriptions.md` | Data Sandbox | By hand |
 | Study area and "you are here" words | `<portal>/portal.md` | Map, Sandbox, `layer.py` | By hand |
 | Field posts (EcoSites) | `<portal>/ecosite/<tour>/` | Explore | The Story Director's EcoSite switch, then Export to Mobile ([SITES.md](SITES.md)) |
