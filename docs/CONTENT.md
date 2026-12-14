@@ -589,6 +589,15 @@ address picks one (the home story always opens in Read). A reader who moves the
 map stays on that card: its narration plays out, auto play doesn't go on, and
 Next pulses.
 
+**Before Part 1.** A portal's `home/intro.md` is a few spoken words on how the
+story works, heard once in each browser, the first time someone presses Start
+the story: its words show over the map and Next skips it. It's written like one
+card (a `# Title`, then `narration:` on one line, with `audio:` and `cues:`),
+and `npm run narrate -- <portal>/home/intro.md` makes its clip and times its
+captions. A clip made elsewhere works too (`audio:` alone plays it, without
+captions until `narration:` holds its words). Without the file there's no
+intro; Explore never plays it.
+
 On a phone the story is heard and watched, in Read, under a slim header: the
 map has the screen, with no card. The words are captions in small type over its
 foot (a sentence at a time: the one being said while its narration plays; with

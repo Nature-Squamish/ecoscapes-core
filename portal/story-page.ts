@@ -3070,6 +3070,8 @@ document.addEventListener('click', (e) => {
   }
   if (way.dataset.view) storyView.set(way.dataset.view === 'read');
   storyView.listen();
+  // Start the story: a first-time visitor hears how it works before Part 1.
+  if (way.dataset.view === 'read') storyView.intro(way.getAttribute('href')!.slice(1));
 }, true);
 
 /** A hand-written note, its curved arrow drawn to a spot on the screen (its

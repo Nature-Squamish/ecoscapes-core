@@ -136,6 +136,16 @@ type Landing = { title?: string; text?: string; cards?: Way[]; end_cards?: Way[]
 const landed: Landing | null = !preview && portalHas('home/landing.md')
   ? parseYaml(portalText('home/landing.md').match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? '') ?? {}
   : null;
+// What a first-time visitor hears before Part 1 in Read (home/intro.md, the
+// portal's; npm run narrate makes its clip): the script, its clip and timings.
+const introText = !preview && portalHas('home/intro.md') ? portalText('home/intro.md') : '';
+const introKey = (k: string) => introText.match(new RegExp(`^${k}:[ \\t]*(.+)$`, 'm'))?.[1].trim();
+const intro = (introKey('narration') || introKey('audio')) && {
+  title: introText.match(/^# (.+)$/m)?.[1].replace(/\s*\{#.*\}\s*$/, '').trim() ?? '',
+  narration: introKey('narration'),
+  audio: introKey('audio') ? asset(`/media/home/${introKey('audio')}`) : undefined,
+  cues: introKey('cues'),
+};
 const landing = welcome && given!.slug === 'home' && (portalHas('home/film.mp4') || portalHas('home/backdrop.mp4')) ? landed : null;
 /** The stories behind the header's three menus (landing.md's menus:), which
  *  wear that header too, so going between them is seamless. */
@@ -450,6 +460,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
       that can be stopped, in place before any module runs (shared/lib/held-clock.js). */}
   {preview && <script is:inline set:html={heldClock} />}
   {/* Always there in the director's preview, which shows it as its own story says. */}
+  {intro && <div id="read-intro" hidden data-title={intro.title} data-narration={intro.narration} data-audio={intro.audio} data-cues={intro.cues}></div>}
   {(draft || preview) && <p class="draft-mark" id="draft-mark" hidden={!draft}>{DRAFT_MARK}</p>}
   {own && !siteNav ? (
     <header class="story-top" id="story-top">

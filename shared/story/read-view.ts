@@ -40,6 +40,7 @@ type Options = {
 };
 
 const AUTO = 'ecoscapes:narration-auto';
+const INTRO = 'ecoscapes:read-intro';
 /** Lucide "play" and "pause" (ISC licence: README.md, Licence). */
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>';
 /** Lucide "rotate-ccw" and "ellipsis" (ISC licence: README.md, Licence). */
@@ -57,6 +58,12 @@ const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAA
 const time = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00');
 
 export function readView({ place, step, changed, audio, look, key, chart, force }: Options) {
+  // ---- Before Part 1, once -------------------------------------------------------
+  // A first-time visitor's Start the story: the portal's own few words on how
+  // it works (#read-intro, HomePage.astro), heard and read over the first
+  // card's map, the card itself waiting. Next skips it.
+  const introEl = document.getElementById('read-intro');
+  let intro = false, introCard = '', arrived = false;
   const bar = document.createElement('nav');
   bar.className = 'read-bar';
   bar.setAttribute('aria-label', 'Move through the story');
@@ -180,6 +187,8 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
   sound.addEventListener('pause', showPlay);
   sound.addEventListener('ended', () => {
     showPlay();
+    // The intro over, Part 1 starts after a breath.
+    if (intro) return void (nextTimer = window.setTimeout(endIntro, 800));
     // A moment's quiet, then on, the next card's narration starting as it comes up.
     // Not from under a reader with the card pulled up.
     if (auto && listening && panel.hidden && !moved) nextTimer = window.setTimeout(() => step(1), 2000);
@@ -218,7 +227,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
   /** The card's narration, put in the player as the card comes up. */
   let src: string | null = null;
   function narrate() {
-    const want = place() ? (audio?.() ?? null) : null;
+    const want = place() ? (intro ? (introEl!.dataset.audio ?? null) : (audio?.() ?? null)) : null;
     box.hidden = !want;
     bar.prepend(box);
     document.body.classList.toggle('read-narrated', !!want);
@@ -377,15 +386,16 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
     const words = open ? Object.assign(document.createElement('div'), { innerHTML: open.html }) : body;
     const title = open?.title ?? body?.querySelector(':scope > h2, :scope > h3 .leaf, :scope > h3')?.textContent?.trim() ?? '';
     // What's said: its narration (narration:), else its own words.
-    const script = open ? open.narration : (beat as HTMLElement | null)?.dataset.narration;
-    lines = (script ? [script] : [...(words?.querySelectorAll(':scope > p:not(.present-line)') ?? [])].map((p) => p.textContent ?? ''))
+    const script = intro && beat ? introEl!.dataset.narration : open ? open.narration : (beat as HTMLElement | null)?.dataset.narration;
+    lines = (script ? [script] : intro ? [] : [...(words?.querySelectorAll(':scope > p:not(.present-line)') ?? [])].map((p) => p.textContent ?? ''))
       .flatMap((p) => p.trim().split(/(?<=[.!?])\s+/)).filter(Boolean);
     // The card's title is read first, unless the script is its own.
     lead = script ? 0 : title.length;
-    cues = open ? open.cues ?? [] : ((beat as HTMLElement | null)?.dataset.cues ?? '').split(' ').filter(Boolean).map(Number);
+    const timed = (s?: string) => (s ?? '').split(' ').filter(Boolean).map(Number);
+    cues = intro && beat ? timed(introEl!.dataset.cues) : open ? open.cues ?? [] : timed((beat as HTMLElement | null)?.dataset.cues);
     if (cues.length !== lines.length) cues = [];
     (said = -2), (tapped = -1);
-    capTitle.textContent = title;
+    capTitle.textContent = intro && beat ? introEl!.dataset.title! : title;
     cap.hidden = !lines.length;
     caption();
   };
@@ -439,6 +449,31 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
     bar.querySelector('.read-where')!.textContent = `${p.at} of ${p.of}`;
     bar.style.setProperty('--c', p.colour);
   };
+  /** Once a browser: the intro, over the card `first` as it's arrived at. */
+  function startIntro(first: string) {
+    if (!reading || !introEl || intro) return;
+    try {
+      if (localStorage.getItem(INTRO)) return;
+      localStorage.setItem(INTRO, '1');
+    } catch { return; }
+    (intro = true), (introCard = first), (arrived = false);
+    document.body.classList.add('read-intro');
+    if (place()) (narrate(), captionCard());
+  }
+  function endIntro() {
+    if (!intro) return;
+    intro = false;
+    clearTimeout(nextTimer);
+    document.body.classList.remove('read-intro');
+    narrate();
+    captionCard();
+  }
+  // Gone on by some other way (a scroll, a key, a swipe): the intro's over.
+  addEventListener('story:at', () => {
+    if (!intro) return;
+    if (document.querySelector('.beat.now')?.id === introCard) arrived = true;
+    else if (arrived) endIntro();
+  });
   addEventListener('story:at', () => narrate());
   addEventListener('story:look', () => (narrate(), captionCard(), showChip()));
   /** `remember` false for a change the reader didn't ask for. */
@@ -447,6 +482,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
     // for, and its choice on a computer is left as it was.
     if (phone.matches) (want = true), (remember = false);
     reading = want;
+    if (!reading) endIntro();
     document.body.classList.toggle('reading', reading);
     toggle.textContent = reading ? 'Read with more detail' : 'Simple view';
     // Under More in Read; a button of its own beside Next in Explore.
@@ -465,8 +501,9 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
     changed(reading);
   }
 
-  bar.querySelector('.read-back')!.addEventListener('click', () => step(-1));
-  bar.querySelector('.read-next')!.addEventListener('click', () => step(1));
+  bar.querySelector('.read-back')!.addEventListener('click', () => (endIntro(), step(-1)));
+  // Next, during the intro, is Skip: on to Part 1 itself.
+  bar.querySelector('.read-next')!.addEventListener('click', () => (intro ? endIntro() : step(1)));
   toggle.addEventListener('click', () => set(!reading));
   addEventListener('story:at', () => {
     show('');
@@ -483,5 +520,5 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
   // A window narrowed to a phone's width, or a tablet turned.
   // A panel open across the change of width would have the other's rows.
   phone.addEventListener('change', () => (show(''), phone.matches && set(true, false)));
-  return { set, listen, reading: () => reading };
+  return { set, listen, intro: startIntro, reading: () => reading };
 }
