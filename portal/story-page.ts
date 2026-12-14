@@ -1433,12 +1433,13 @@ const sourceOf = (l: Layer): Source => {
 const docked = !!mm;
 let chartAsk = 0;
 const studyCounts = new Map<string, ReturnType<typeof countAll>>();
-async function drawChart(i: number) {
+/** `asked`: wanted now (the phone's panel), whether or not charts are shown. */
+async function drawChart(i: number, asked = false) {
   const c = cfg.steps[i]?.chart, l = c && cfg.layers[c.id];
   const fig = document.querySelector<HTMLElement>(`${docked ? '.card-chart > .chart' : '.stack > .chart'}[data-chart="${cardOf(i)}"]`), body = fig?.querySelector<HTMLElement>('.chart-body');
   // A streamed layer has no area sample to count (shared/lib/streams.ts): not yet charted.
   if (c && l?.stream && body) return void (body.innerHTML = '<p class="chart-wait">A chart of this map is on its way.</p>');
-  if (!c || !l?.sample || !fig || !body || (!docked && !chartsOn)) return;
+  if (!c || !l?.sample || !fig || !body || (!docked && !chartsOn && !asked)) return;
   const ask = ++chartAsk;
   try {
     // A chart of the study area counts the same every time: counted once.
@@ -2966,6 +2967,8 @@ const storyView = previewing || new URLSearchParams(location.search).has('render
   },
   // The key to what's on the map, for the phone's panel.
   key: () => (keyEl.hidden ? null : { html: keyBody, href: keyEl.querySelector<HTMLAnchorElement>('.key-open')?.href }),
+  // The card's chart, counted as the phone's panel asks to see it.
+  chart: () => void (current >= 0 && drawChart(current, true)),
   // A closer look's words, for the captions.
   look: () => {
     const open = detour ? null : lookOpen();

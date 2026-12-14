@@ -588,13 +588,15 @@ address picks one (the home story always opens in Read). On a phone the story is
 map has the screen, with no card. The words are captions in small type over its
 foot (the sentence being said while its narration plays, all of them when it's
 quiet), and under them one row that stays as it is: Back, play, replay, the
-colour key, More and Next. The key and More each open a small panel over the
-row: the key to what's on the map, with Open in the Map; and Auto play, Back to
-welcome page and a note that the voice is AI-generated. A swipe goes on or
-back, and a line of parts runs across the top. Closer looks are walked through
-in turn, as on a computer, each with its caption and clip; one with a picture
-or video shows its pop-up too. A card's own pictures and chart aren't shown on
-a phone, and nor is Read with more detail: a phone has this one view.
+colour key, photos and chart, More and Next. The key, photos and chart, and
+More each open a small panel over the row: the key to what's on the map, with
+Open in the Map; and Auto play, Back to welcome page and a note that the voice
+is AI-generated. A swipe goes on or back, and a line of parts runs across the
+top. Closer looks are walked through in turn, as on a computer, each with its
+caption and clip; one with a picture or video shows its pop-up too. The photos
+and chart button lights when the card has a photo, a video or a chart to see; a
+chart's bars pick out the map as ever. A phone has this one view: no Read with
+more detail.
 
 #### Presenting a story
 

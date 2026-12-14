@@ -32,6 +32,8 @@ type Options = {
   look?: () => { title: string; html: string; narration?: string; cues?: number[] } | null;
   /** The key to the map showing, and where it opens in the Map. */
   key?: () => { html: string; href?: string } | null;
+  /** Counts and draws the showing card's chart. */
+  chart?: () => void;
   /** The view this story always opens in, whatever was chosen before (the
    *  home story's Read). */
   force?: 'read' | 'explore';
@@ -44,6 +46,9 @@ const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 2
 const REPLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
 // Lucide (ISC): palette.
 const KEY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/></svg>';
+// Lucide (ISC): image, chart-column.
+const PHOTO_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>';
+const CHART_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>';
 const MORE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></svg>';
 /** A moment of silence, played from the reader's press to start the story so
@@ -51,7 +56,7 @@ const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="14" y="4" wi
 const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 const time = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00');
 
-export function readView({ place, step, changed, audio, look, key, force }: Options) {
+export function readView({ place, step, changed, audio, look, key, chart, force }: Options) {
   const bar = document.createElement('nav');
   bar.className = 'read-bar';
   bar.setAttribute('aria-label', 'Move through the story');
@@ -94,12 +99,18 @@ export function readView({ place, step, changed, audio, look, key, force }: Opti
   chip.innerHTML = KEY_ICON;
   chip.setAttribute('aria-label', 'Colour key');
   chip.title = 'Colour key';
-  bar.querySelector('.ra-more')!.before(chip);
+  const seen = document.createElement('button');
+  seen.type = 'button';
+  seen.className = 'ra-media';
+  seen.innerHTML = PHOTO_ICON;
+  seen.disabled = true;
+  seen.setAttribute('aria-label', 'Photos and chart');
+  bar.querySelector('.ra-more')!.before(chip, seen);
   // And, in the card's place, its words a sentence or so at a time, small.
   const cap = document.createElement('div');
   cap.className = 'read-cap';
   cap.innerHTML = '<b></b><p></p>';
-  // What the colour key and More bring up, over the bar, which stays as it is.
+  // What the colour key, photos and chart, and More bring up, over the bar, which stays as it is.
   const panel = document.createElement('div');
   panel.className = 'read-panel';
   panel.hidden = true;
@@ -229,13 +240,46 @@ export function readView({ place, step, changed, audio, look, key, force }: Opti
   }
 
   // ---- The panels, on a phone --------------------------------------------------------
-  // The card stays off a phone's screen: the colour key and More each have a
-  // small panel over the bar. A swipe across the words goes on or back.
+  // The card stays off a phone's screen: the colour key, its photos and chart,
+  // and More each have a small panel over the bar. A swipe across the words goes on or back.
   const phone = matchMedia('(max-width: 760px)');
   const more = bar.querySelector<HTMLButtonElement>('.ra-more')!;
-  let open: '' | 'key' | 'menu' = '';
+  let open: '' | 'key' | 'media' | 'menu' = '';
+  // The showing card's photos, videos and chart. (A closer look's pictures
+  // show in its own pop-up.)
+  const mediaOf = () => {
+    const beat = place() && !look?.() ? document.querySelector('.beat.now') : null;
+    return {
+      pictures: [...(beat?.querySelectorAll<HTMLElement>('.stack > .card figure.media, .act-words figure.media') ?? [])],
+      figure: beat?.querySelector<HTMLElement>(':scope > .stack > .chart') ?? null,
+    };
+  };
+  // The chart is lent to the panel (so it's counted and picked from as
+  // ever), and put back after.
+  let lent: { figure: HTMLElement; home: HTMLElement } | null = null;
+  const takeBack = () => {
+    if (lent) lent.home.append(lent.figure);
+    lent = null;
+  };
   const row_ = (act: string, label: string, state = '') => `<button type="button" data-act="${act}"><span>${label}</span>${state ? `<b>${state}</b>` : ''}</button>`;
+  const fillMedia = () => {
+    const { pictures, figure } = mediaOf();
+    panel.dataset.kind = 'media';
+    panel.replaceChildren(...pictures.map((f) => f.cloneNode(true)));
+    for (const v of panel.querySelectorAll('video')) {
+      (v.controls = true), (v.muted = true);
+      void v.play().catch(() => {});
+    }
+    if (!figure) return;
+    lent = { figure, home: figure.parentElement! };
+    const stack = document.createElement('div');
+    stack.className = 'stack';
+    stack.append(figure);
+    panel.append(stack);
+    chart?.();
+  };
   const fillPanel = () => {
+    if (open === 'media') return fillMedia();
     const k = open === 'key' ? key?.() ?? null : null;
     if (open === 'key' && !k) return show('');
     panel.dataset.kind = open;
@@ -246,17 +290,20 @@ export function readView({ place, step, changed, audio, look, key, force }: Opti
         (box.hidden ? '' : '<p>The voice is AI-generated, reading the story\'s own words.</p>');
   };
   function show(want: typeof open) {
+    takeBack();
     open = want;
     panel.hidden = !open;
     document.body.classList.toggle('panel-open', !!open);
     more.setAttribute('aria-expanded', String(open === 'menu'));
     chip.setAttribute('aria-expanded', String(open === 'key'));
+    seen.setAttribute('aria-expanded', String(open === 'media'));
     if (!open) return;
     clearTimeout(nextTimer);
     fillPanel();
   }
   more.addEventListener('click', () => show(open === 'menu' ? '' : 'menu'));
   chip.addEventListener('click', () => show(open === 'key' ? '' : 'key'));
+  seen.addEventListener('click', () => show(open === 'media' ? '' : 'media'));
   panel.addEventListener('click', (e) => {
     const act = (e.target as Element).closest<HTMLElement>('[data-act]')?.dataset.act;
     if (act === 'auto') (box.querySelector<HTMLButtonElement>('.ra-auto')!.click(), fillPanel());
@@ -315,6 +362,10 @@ export function readView({ place, step, changed, audio, look, key, force }: Opti
   // Greyed, not gone, where there's no key to show, so the row stays put.
   const showChip = () => {
     chip.disabled = !place() || !key?.();
+    // Lit when the card has something to see.
+    const { pictures, figure } = mediaOf();
+    seen.disabled = !pictures.length && !figure;
+    seen.innerHTML = figure && !pictures.length ? CHART_ICON : PHOTO_ICON;
     if (open === 'key') fillPanel();
   };
   let from: { x: number; y: number } | null = null;
@@ -331,7 +382,7 @@ export function readView({ place, step, changed, audio, look, key, force }: Opti
   }, { passive: true });
   // A tap off a panel puts it away.
   addEventListener('click', (e) => {
-    if (open && !(e.target as Element).closest('.read-panel, .read-bar')) show('');
+    if (open && !(e.target as Element).closest('.read-panel, .read-bar, #lightbox')) show('');
   });
 
   let reading = true;
