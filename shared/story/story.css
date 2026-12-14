@@ -851,6 +851,11 @@ body.overlay-open .map-tools { visibility: hidden; }
 .years.in-col { position: static; transform: none; flex-direction: column; align-items: stretch; width: 44px; padding: 3px; gap: 2px; border-radius: 22px; margin-bottom: 0.4rem; }
 .years.in-col button { padding: 8px 0; font-size: 11.5px; text-align: center; }
 .years.in-col .y-play { width: auto; padding: 9px 0; }
+/* A laptop's height has no room for them above the buttons (they ran under
+   the site's menu), so they stand beside the column instead. */
+@media (max-height: 60rem) {
+  .years.in-col { position: absolute; left: auto; top: auto; right: calc(100% + 0.6rem); bottom: 0; margin: 0; }
+}
 /* A little more room between the story's arrows and the map's own buttons. */
 /* The bar along the bottom keeps only what the director puts there: in the
    middle of the open map, between the cards and the buttons down the right. */

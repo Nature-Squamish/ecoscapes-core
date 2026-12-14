@@ -2122,6 +2122,11 @@ const header = orgHeader();
   /* The area for a report: its panel out to the left of its button, as
      Save's is; its corners, once drawn, handles to drag. */
   .pop-menu.area-menu { width: 17rem; padding: 0.6rem 0.65rem 0.65rem; }
+  /* Its button sits high in the column, so it hangs down from it: standing
+     up, as the others do, its top went under the site's menu. */
+  @media (min-width: 48rem) and (min-height: 30rem) {
+    .pop-menu.area-menu { top: 0; bottom: auto; max-height: 55dvh; overflow-y: auto; }
+  }
   /* Written by the script, so out of this page's scope. */
   .area-menu :global(.pop-title) { margin: 0.2rem 0.3rem 0.35rem; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); }
   /* Beta: the area report is still being tested. */
