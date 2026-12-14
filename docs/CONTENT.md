@@ -391,9 +391,9 @@ audio: land.mp3                  (narration: a small player on the card,
                                   In Read it plays by itself from the press
                                   that starts the story, card after card
                                   (Auto play, on by default) until the reader
-                                  pauses; in Explore it floats by the map's
-                                  buttons and waits for play. An AI voice
-                                  note beside it. A file named alone is in
+                                  pauses; in Explore it waits for
+                                  play. More says the voice is
+                                  AI-generated. A file named alone is in
                                   the story's folder, as a photo is; .mp3,
                                   .m4a, .ogg, .opus or .wav. A part,
                                   chapter, section or closer look.
@@ -582,11 +582,12 @@ replay where the card is narrated, how far along they are, More and Next), and
 the years or the photo slider where a card has them. More holds Auto play, Back
 to welcome page and **Read with more detail**, which swaps to the whole screen:
 the story bar, the overview and What's here, the map's tools, story arcs,
-Connections, and the Methods and Metadata tabs. **Simple view**, bottom right,
-swaps back. The choice is remembered in the browser; `?view=explore` or
-`?view=read` in an address picks one (the home story always opens in Read). A
-reader who moves the map stays on that card: its narration plays out, auto play
-doesn't go on, and Next pulses.
+Connections, and the Methods and Metadata tabs. The same row of controls sits
+at the foot of the open map there, with **Simple view** in it to swap back. The
+choice is remembered in the browser; `?view=explore` or `?view=read` in an
+address picks one (the home story always opens in Read). A reader who moves the
+map stays on that card: its narration plays out, auto play doesn't go on, and
+Next pulses.
 
 On a phone the story is heard and watched, in Read, under a slim header: the
 map has the screen, with no card. The words are captions in small type over its

@@ -126,9 +126,6 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
   const again = box.querySelector<HTMLButtonElement>('.ra-replay')!;
   const pop = box.querySelector<HTMLElement>('.ra-pop')!;
   // Explore's place for the player: by the map's buttons.
-  const float = document.createElement('div');
-  float.className = 'ra-float';
-  document.body.append(float);
   const sound = new Audio();
   sound.preload = 'none';
   /** The reader chose to listen: each card's narration plays as it comes up,
@@ -223,8 +220,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
   function narrate() {
     const want = place() ? (audio?.() ?? null) : null;
     box.hidden = !want;
-    float.hidden = reading || !want;
-    (reading ? bar : float).prepend(box);
+    bar.prepend(box);
     document.body.classList.toggle('read-narrated', !!want);
     if (want === src) return;
     clearTimeout(nextTimer);
@@ -305,7 +301,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
       : (box.hidden ? '' : row_('auto', 'Auto play', auto ? 'On' : 'Off')) +
         (bar.querySelector('.read-home') ? row_('home', 'Back to welcome page') : '') +
         // A computer has the detailed view besides.
-        (phone.matches ? '' : row_('detail', 'Read with more detail')) +
+        (phone.matches || !reading ? '' : row_('detail', 'Read with more detail')) +
         (box.hidden ? '' : '<p>The voice is AI-generated, reading the story\'s own words.</p>');
   };
   function show(want: typeof open) {
@@ -453,8 +449,9 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
     reading = want;
     document.body.classList.toggle('reading', reading);
     toggle.textContent = reading ? 'Read with more detail' : 'Simple view';
-    // With Back and Next in Read; on its own in Explore, which has no bar.
-    (reading ? row : document.body).append(toggle);
+    // Under More in Read; a button of its own beside Next in Explore.
+    if (reading) row.append(toggle);
+    else bar.querySelector('.read-next')!.after(toggle);
     toggle.title = reading ? 'All the map tools and the whole story bar' : 'Just the story and its map';
     if (remember) {
       try { localStorage.setItem(STORE, reading ? 'read' : 'explore'); } catch { /* private mode */ }

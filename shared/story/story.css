@@ -748,6 +748,8 @@ div.animal-pills.story-animals {
   opacity: 0; visibility: hidden; transform: translateY(24px); transition: opacity 0.4s, visibility 0.4s, transform 0.4s ease-out;
 }
 body.in-story div.animal-pills.story-animals { opacity: 1; visibility: visible; transform: none; }
+/* Put away for now. */
+div.animal-pills.story-animals { display: none; }
 body.overlay-open div.animal-pills.story-animals { opacity: 0; visibility: hidden; }
 /* An animal's page, over everything the story has on screen. */
 body div.animal { z-index: 80; }
@@ -1618,15 +1620,17 @@ body.present-idle, body.present-idle * { cursor: none !important; }
   .start-here .sh-shaft, .start-here .sh-head { stroke-dashoffset: 0; opacity: 1; }
 }
 
-/* A story marked draft: yes, stamped above the storyline along the bottom,
-   only once the story is on screen (never on the welcome or Home's hero). */
-.draft-mark { position: fixed; z-index: 60; left: calc(50% + 48px); bottom: 104px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); margin: 0; color: rgba(255, 255, 255, 0.78); font: 800 15px/1.35 var(--brand-font); letter-spacing: 0.16em; text-align: center; text-transform: uppercase; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.7); pointer-events: none; }
+/* A story marked draft: yes, stamped across the top, only once the story is
+   on screen (never on the welcome or Home's hero). On a computer it's centred
+   on the map, clear of the card. */
+.draft-mark { position: fixed; z-index: 60; left: 50%; top: calc(var(--nav-h, 0px) + 12px); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); margin: 0; color: rgba(255, 255, 255, 0.78); font: 800 15px/1.35 var(--brand-font); letter-spacing: 0.16em; text-align: center; text-transform: uppercase; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.7); pointer-events: none; }
+@media (min-width: 761px) { .draft-mark { left: calc(50% + 236px); max-width: calc(100vw - 500px); } }
 .draft-mark[hidden], body:not(.in-story) .draft-mark { display: none; }
 
 /* ---- Read and Explore (shared/story/read-view.ts) ------------------------------------
    Read is what a visitor lands on: the map, the card, Back and Next. On a
    phone the same, laid out for it below ("Read on a phone"). */
-.read-bar, .view-toggle, .ra-float, .card-tabs .card-about { display: none; }
+.read-bar, .view-toggle, .card-tabs .card-about { display: none; }
 @media all {
   /* Nothing down the side or under the card: the room the line, the story bar
      and the overview took is the card's. */
@@ -1651,9 +1655,9 @@ body.present-idle, body.present-idle * { cursor: none !important; }
   body.reading:not(.presenting) .stack > .card { border-radius: 12px 12px 0 0; border-bottom: 0; box-shadow: none; }
   body.reading:not(.presenting) .card-more { border-radius: 0; }
 
-  body.reading.in-story .read-bar:not([hidden]) { display: flex; }
+  body.in-story:not(.presenting) .read-bar:not([hidden]) { display: flex; }
   .read-bar {
-    position: fixed; z-index: 30; left: 16px; bottom: 16px; width: min(460px, calc(100vw - 32px)); height: var(--read-h);
+    position: fixed; z-index: 30; left: 16px; bottom: 16px; width: min(460px, calc(100vw - 32px)); height: var(--read-h, 62px);
     flex-wrap: wrap; align-content: center; align-items: center; gap: 10px 12px; box-sizing: border-box; padding: 0 14px; border-radius: 0 0 12px 12px;
     background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
     border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); border-top: 1px solid rgba(255, 255, 255, 0.12);
@@ -1661,8 +1665,8 @@ body.present-idle, body.present-idle * { cursor: none !important; }
   }
   /* A part's title has no card: the bar on its own. */
   body.on-part .read-bar { border-radius: 12px; border-top: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); }
-  .read-bar button, .ra-float button { display: inline-flex; }
-  .read-bar button, .ra-float button, .view-toggle {
+  .read-bar button { display: inline-flex; }
+  .read-bar button, .view-toggle {
     align-items: center; gap: 6px; border-radius: 999px; cursor: pointer;
     font: 700 14px/1 var(--brand-font); border: 1px solid rgba(255, 255, 255, 0.3); background: transparent; color: inherit;
   }
@@ -1689,7 +1693,7 @@ body.present-idle, body.present-idle * { cursor: none !important; }
   .read-audio .ra-play { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; background: var(--gold); border-color: var(--gold); color: var(--brand-on-accent); }
   .ra-play svg { width: 14px; height: 14px; fill: currentColor; stroke: none; }
   .ra-replay svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-  .read-audio .ra-replay, .ra-float .ra-replay { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 50%; }
+  .read-audio .ra-replay { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 50%; }
   .ra-track { flex: 1; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.15); cursor: pointer; overflow: hidden; }
   .ra-track i { display: block; height: 100%; width: 100%; transform: scaleX(0); transform-origin: left; background: var(--c, var(--gold)); }
   .ra-track:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -1699,23 +1703,16 @@ body.present-idle, body.present-idle * { cursor: none !important; }
   .read-audio .ra-ai[aria-expanded="true"] { color: var(--ink); border-color: #fff; }
   .ra-pop { position: absolute; right: 0; bottom: calc(100% + 10px); width: 260px; padding: 12px 14px; border-radius: 10px; background: rgba(6, 15, 24, 0.97); border: 0.5px solid rgba(255, 255, 255, 0.3); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); font-size: 12.5px; line-height: 1.45; color: #dde7ec; }
   .ra-pop b { display: block; margin-bottom: 4px; font-size: 13px; color: #fff; }
-  /* Explore: the player on its own, above Simple view by the map's buttons,
-     waiting for a press. */
-  body.in-story:not(.reading):not(.presenting) .ra-float:not([hidden]) {
-    display: block; position: fixed; z-index: 30; right: 76px; bottom: calc(70px + var(--lab-foot, 0px)); width: 340px; box-sizing: border-box; padding: 10px 12px;
-    border-radius: 12px; background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 0.5px solid rgba(255, 255, 255, 0.3);
-    font-family: var(--brand-font); color: var(--ink);
-  }
-  .ra-float .read-audio { padding-bottom: 0; border-bottom: 0; }
-  .view-toggle {
-    position: fixed; z-index: 30; right: 16px; bottom: 40px; padding: 12px 20px; color: var(--ink);
-    background: rgba(var(--glass), 0.92); border-color: var(--gold);
-  }
-  .view-toggle:hover { background: var(--gold); color: var(--brand-on-accent); }
-  /* In Explore the map's buttons have the corner: beside them, over the story bar. */
-  body:not(.reading) .view-toggle { right: 76px; bottom: calc(14px + var(--lab-foot, 0px)); }
+  /* Explore has the same bar, in the middle of the open map at the foot, with
+     Simple view in it. */
+  body:not(.reading) .read-bar { left: calc((var(--rail-x) + var(--rail-w) + 16px + 460px + 14px + 100% - 72px) / 2); transform: translateX(-50%); bottom: 14px; width: max-content; border-radius: 12px; border-top: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); }
+  body:not(.reading) .read-bar .read-where { min-width: 76px; }
+  .read-bar button.view-toggle { flex: none; order: 6; height: 40px; padding: 0 14px; border-color: var(--gold); }
+  .read-bar button.view-toggle:hover { background: var(--gold); color: var(--brand-on-accent); }
+  /* What's here sits over the bar, not under it. */
+  body:not(.reading) .probe { bottom: 88px; }
 }
-body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .view-toggle) { display: none !important; }
+body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .view-toggle, .read-panel) { display: none !important; }
 
 /* ---- I am a… (portal/WhoChooser.astro) -------------------------------------------- */
 .welcome-who { margin: 22px 0 6px; }
@@ -1746,6 +1743,9 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
 /* A computer: the same one row as a phone's, under the card. Back, play,
    replay, where you are, More and Next, with the narration's line along its
    top. More holds the rest. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  body:not(.reading) .read-bar { left: auto; right: 72px; transform: none; }
+}
 .read-legend { display: none; }
 @media (min-width: 761px) {
   /* As much room over the card as under the bar. */
@@ -1783,7 +1783,7 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
   .read-bar { overflow: hidden; }
   .read-bar .ra-track:focus-visible { outline-offset: -1px; }
   .read-bar button[aria-expanded="true"] { border-color: #fff; }
-  body.in-story.reading:not(.presenting) .read-panel:not([hidden]) {
+  body.in-story:not(.presenting) .read-panel:not([hidden]) {
     display: block; position: fixed; z-index: 31; left: 16px; bottom: calc(24px + var(--read-h)); width: min(460px, calc(100vw - 32px));
     box-sizing: border-box; padding: 2px 16px; border-radius: 14px; background: rgba(6, 15, 24, 0.94); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
     border: 0.5px solid rgba(255, 255, 255, 0.2); color: var(--ink); font: 400 13px/1.35 var(--brand-font);
@@ -1795,6 +1795,7 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
   .read-panel[data-kind="menu"] button:hover { color: var(--gold); }
   .read-panel[data-kind="menu"] b { color: var(--gold); }
   .read-panel[data-kind="menu"] p { margin: 10px 0; font-size: 12px; color: var(--ink-dim); }
+  body.in-story:not(.reading) .read-panel:not([hidden]) { left: calc((var(--rail-x) + var(--rail-w) + 16px + 460px + 14px + 100% - 72px) / 2); transform: translateX(-50%); bottom: 84px; width: 320px; }
 }
 @media (max-width: 760px) {
   html body.reading.reading:not(.presenting) { --read-h: 50px; --card-foot: calc(var(--read-h) + env(safe-area-inset-bottom, 0px)); }
@@ -1904,8 +1905,6 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
   body.reading:not(.presenting):has(.arc-pop:not([hidden])) .beat.now .stack::after { display: none; }
 
   /* Explore's player, on a phone, along the bottom too. */
-  body.in-story:not(.reading):not(.presenting) .ra-float:not([hidden]) { left: 12px; right: 12px; width: auto; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
-  body:not(.reading) .view-toggle { right: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
   .ra-play svg { width: 16px; height: 16px; }
   .who-row { grid-template-columns: 1fr; }
 }
