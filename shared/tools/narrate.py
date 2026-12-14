@@ -117,6 +117,9 @@ def cue_times(clip: Path, lead: str, said: list[str]) -> list[float] | None:
         return None
     total = int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3])
     pauses = [float(x) for x in re.findall(r'silence_end: ([\d.]+)', log)]
+    # The quiet before the first word isn't a pause between sentences.
+    if re.search(r'silence_start: (0(\.0\d*)?|-[\d.]+)\s', log):
+        pauses = pauses[1:]
     chars = len(lead) + sum(map(len, said))
     cues, at, last = [], len(lead), 0.0
     for n, s in enumerate(said):
