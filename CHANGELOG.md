@@ -2,6 +2,13 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.15.1 (2026-12-13)
+
+- **Other stories have your menus in their menu button.** A story that isn't one of the header's menus lists the header's items there, with Home and the Map. No change needed in a portal.
+- **Steadier full-width menus.** A menu now opens from the upper part of the header bar, so moving at a slant to its links no longer swaps it for the one beside it.
+- **Cards at the end of the home story.** Add `end_cards:` to `home/landing.md`, written like `cards:`, to show them in place of the More stories list. See docs/CONTENT.md. Nothing changes without it.
+- **Taller photos at the top** of the EcoTours, EcoSites and Galleries pages.
+
 ## v2.15.0 (2026-12-13)
 
 - **Put a map inside an article or a course page.** Add `?embed` to a map's address, before the `#`, and frame it: the map alone with a small key, zoom, the credits and **Open full map**. Scrolling the page it sits in isn't caught by the map. No change needed in a portal.
