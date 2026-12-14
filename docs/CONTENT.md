@@ -587,10 +587,10 @@ The choice is remembered in the browser; `?view=explore` or `?view=read` in an
 address picks one (the home story always opens in Read). On a phone the story is heard and watched, in Read, under a slim header: the
 map has the screen, with the card's words in small type over its foot (the
 sentence being said while its narration plays, all of them when it's quiet)
-and under them one row: Back, play, replay, more and Next. More (or a tap on
+and under them one row: Back, play, replay, the colour key, more and Next. More (or a tap on
 the words) brings up the card itself, with Auto, the AI voice note, Back to
 welcome page and Read with more detail. A swipe goes on or back; a line of
-parts runs across the top, and Colour key opens the card's legend. Closer
+parts runs across the top, and the colour key button opens the card's legend. Closer
 looks are walked through in turn, as on a computer, each with its caption and
 clip; their pop-up stays away until the card is brought up, unless it has a
 picture or video.

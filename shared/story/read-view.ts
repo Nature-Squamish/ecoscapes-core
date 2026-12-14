@@ -40,6 +40,8 @@ const AUTO = 'ecoscapes:narration-auto';
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>';
 /** Lucide "rotate-ccw" and "ellipsis" (ISC licence: README.md, Licence). */
 const REPLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
+// Lucide (ISC): palette.
+const KEY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/></svg>';
 const MORE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></svg>';
 /** A moment of silence, played from the reader's press to start the story so
@@ -79,20 +81,23 @@ export function readView({ place, step, changed, audio, look, force }: Options) 
     row.append(link);
   }
   document.body.append(bar);
-  // On a phone: a line across the top, a piece for each part, and a way to
-  // the colour key from the map.
+  // On a phone: a line across the top, a piece for each part, and the colour
+  // key's button in the bar.
   const segs = document.createElement('div');
   segs.className = 'read-segs';
   segs.setAttribute('aria-hidden', 'true');
   const chip = document.createElement('button');
   chip.type = 'button';
   chip.className = 'key-chip';
-  chip.textContent = 'Colour key';
+  chip.innerHTML = KEY_ICON;
+  chip.setAttribute('aria-label', 'Colour key');
+  chip.title = 'Colour key';
+  bar.querySelector('.ra-more')!.before(chip);
   // And, in the card's place, its words a sentence or so at a time, small.
   const cap = document.createElement('div');
   cap.className = 'read-cap';
   cap.innerHTML = '<b></b><p></p>';
-  document.body.append(segs, chip, cap);
+  document.body.append(segs, cap);
   const words = bar.querySelector<HTMLElement>('.read-where span')!;
   const fill = bar.querySelector<HTMLElement>('.read-where b')!;
 
@@ -270,10 +275,16 @@ export function readView({ place, step, changed, audio, look, force }: Options) 
 
   const nowCard = () => document.querySelector<HTMLElement>('.beat.now .stack > .card');
   const keyTab = () => nowCard()?.querySelector<HTMLButtonElement>('.card-tabs [data-tab="legend"]');
-  const showChip = () => (chip.hidden = !place() || !keyTab() || keyTab()!.disabled);
+  // Greyed, not gone, where the card has no key, so the row stays put.
+  const showChip = () => (chip.disabled = !place() || !keyTab() || keyTab()!.disabled || !!look?.());
+  // Pressed again with the key up, it puts the card back on its words and away.
   chip.addEventListener('click', () => {
     const tab = keyTab();
-    if (tab) (sheet(true), tab.click());
+    if (!tab) return;
+    if (document.body.classList.contains('sheet-up') && tab.getAttribute('aria-selected') === 'true') {
+      nowCard()?.querySelector<HTMLButtonElement>('.card-tabs [data-tab="story"]')?.click();
+      sheet(false);
+    } else (sheet(true), tab.click());
   });
   let from: { x: number; y: number; top: number; card: HTMLElement } | null = null;
   addEventListener('touchstart', (e) => {
@@ -320,7 +331,7 @@ export function readView({ place, step, changed, audio, look, force }: Options) 
     bar.style.setProperty('--c', p.colour);
   };
   addEventListener('story:at', () => narrate());
-  addEventListener('story:look', () => (narrate(), captionCard()));
+  addEventListener('story:look', () => (narrate(), captionCard(), showChip()));
   /** `remember` false for a change the reader didn't ask for. */
   function set(want: boolean, remember = true) {
     reading = want;
