@@ -2,6 +2,11 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.15.4 (2026-12-13)
+
+- **The area report's panel stays on screen.** On the map it now opens below its button, so its top no longer goes under the site's menu.
+- **The year picker fits laptop screens.** In a story it stands beside the buttons where there isn't the height to sit above them.
+
 ## v2.15.3 (2026-12-13)
 
 - **Your own tab icon.** Put a square `favicon.png` (512px) in your portal's `media/` and every page wears it, in the browser tab and on a saved page on an iPhone. Without it the pages keep EcoScapes's mark. See docs/CONTENT.md.
