@@ -1640,7 +1640,6 @@ body.present-idle, body.present-idle * { cursor: none !important; }
      top corner. */
   body.reading:not(.presenting) .card-tabs :is([data-tab="story"], [data-tab="legend"]) { display: none; }
   body.reading:not(.presenting) .card-head { position: relative; top: 0; justify-content: flex-end; margin: -14px -16px -14px 0; padding: 0; border: 0; background: none; pointer-events: none; }
-  body.reading:not(.presenting) .card[data-tab] > .card-head { margin-bottom: 2px; }
   body.reading:not(.presenting) .card-tabs { justify-content: flex-end; gap: 8px; }
   body.reading:not(.presenting) .card-tabs button { padding: 7px 12px; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px; background: color-mix(in srgb, var(--deep, #0a1824) 94%, transparent); font-size: 11.5px; letter-spacing: 0; pointer-events: auto; }
   body.reading:not(.presenting) .card-tabs button:hover:not(:disabled) { border-color: #fff; }
