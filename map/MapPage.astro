@@ -241,7 +241,10 @@ const header = orgHeader();
       if (!q.has('embed')) return;
       document.body.classList.add('embed');
       document.body.classList.remove('site-nav');
+      // &hide=legend,zoom,link: parts the article's author wants left out.
+      for (const part of (q.get('hide') ?? '').split(',')) if (['legend', 'zoom', 'link'].includes(part)) document.body.classList.add(`embed-no-${part}`);
       q.delete('embed');
+      q.delete('hide');
       const link = document.getElementById('embed-open');
       // The view as it is now, read as the link is used.
       const set = () => (link.href = location.pathname + (q.size ? `?${q}` : '') + location.hash);
@@ -655,6 +658,8 @@ const header = orgHeader();
   body.embed :is(.wp-nav, .version-line, .brand, .map-menu, .animal-btn, #tour-btn, #keys-btn, .webmap, .land-dim),
   body.embed .map-side > :not(.tool-zoom) { display: none !important; }
   body.embed .map-side { top: 56px; bottom: auto; }
+  body.embed-no-link .map-side { top: 12px; }
+  body.embed-no-legend .legend, body.embed-no-zoom .map-side, body.embed-no-link .embed-open { display: none !important; }
   /* Its legend is a key alone: each map's name and colours, open where there's room. */
   body.embed .legend-body :is(p, .lg-look, .lg-fade, .lg-off, .lg-about) { display: none !important; }
   body.embed .legend .legend-body { width: 220px; }

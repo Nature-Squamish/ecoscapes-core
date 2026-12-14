@@ -14,7 +14,7 @@ import { putSatellite, satelliteShade, wireViewPanel } from '../../shared/lib/ma
 import { tilting, reliefColours } from '../../shared/lib/terrain';
 import { uiMenu } from '../../shared/lib/ui-menu';
 import { esc, abs } from '../../shared/lib/save';
-import { config, el } from './setup';
+import { config, el, embed } from './setup';
 import { map, shared } from './address';
 import { panes } from './compare';
 
@@ -595,3 +595,9 @@ if (shared.view && (shared.view.bearing || shared.view.pitch)) {
 
 // Set from other modules (an import can be read, not written to).
 export const setLightChanged = (v: typeof lightChanged) => (lightChanged = v);
+
+// An embed with &hide=markers starts as T leaves it.
+if (embed && new URLSearchParams(location.search).get('hide')?.split(',').includes('markers')) {
+  namesOn = !el.closest('.map-page')!.classList.toggle('markers-off', true);
+  showTowns();
+}

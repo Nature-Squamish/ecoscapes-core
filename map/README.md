@@ -40,3 +40,8 @@ in (Ctrl/⌘ with the wheel, or two fingers, moves the map).
 To get the address: set the map up on the site, copy the address bar, and put
 `?embed` before the `#`.
 
+To leave parts out, add `&hide=` to `?embed`, naming any of `legend`, `zoom`,
+`link` (**Open full map**) and `markers` (the dots, pins and names), with
+commas between: `/map/?embed&hide=legend,markers#layers=…`. The credits always
+show.
+
