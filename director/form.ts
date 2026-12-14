@@ -27,6 +27,8 @@ export type FormCtx = {
   make(c: Change | string | null, o?: { form?: boolean; done?: string; view?: boolean }): void;
   note(html: string): void;
   problemsOf(c: B.Card): Problem[];
+  /** The card's clip: its line and buttons (./narration). */
+  clip(c: B.Card): string;
   /** The card being framed on the map, by its place; -1 none. */
   framingN(): number;
   frame(c: B.Card | null): void;
@@ -205,7 +207,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     if (textAs === 'narration' && spoken)
       return sec('words', 'Text', HELP.words, seg +
         `<textarea class="words present" data-f="narration" spellcheck="true" rows="7" aria-label="The card's narration script" placeholder="Leave blank to read out the card's own words">${esc(c.set.narration ?? '')}</textarea>` +
-        `<div class="wc"><span>What the voice says, and the captions on a phone. The card keeps its own words.</span><b data-wc>${countWords(c.set.narration ?? '')}</b></div>`);
+        `<div class="wc"><span>What the voice says, and the captions on a phone. The card keeps its own words.</span><b data-wc>${countWords(c.set.narration ?? '')}</b></div>` + x.clip(c));
     if (textAs === 'present')
       return sec('words', 'Text', HELP.words, seg +
         `<textarea class="words present" data-f="present" spellcheck="true" rows="3" aria-label="The card's presentation text" placeholder="Leave blank to show just the title">${esc(c.set.present ?? '')}</textarea>` +

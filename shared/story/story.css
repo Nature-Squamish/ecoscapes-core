@@ -1847,7 +1847,7 @@ body.intro-in :is(.beat.now > *, .read-cap) { animation: intro-in 0.8s ease both
 
   /* One row, always: Back, play, replay, key, More, Next. */
   body.reading.in-story .read-bar:not([hidden]) {
-    left: 0; right: 0; bottom: 0; width: auto; height: var(--card-foot); gap: 8px 10px; padding: 6px 14px calc(6px + env(safe-area-inset-bottom, 0px));
+    left: 0; right: 0; bottom: 0; width: auto; height: var(--card-foot); gap: 8px 5px; padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px));
     justify-content: space-between; border-radius: 0; border-inline: 0; border-bottom: 0;
   }
   body.on-part .read-bar { border-radius: 0; border-top: 1px solid rgba(255, 255, 255, 0.12); }
@@ -1857,7 +1857,8 @@ body.intro-in :is(.beat.now > *, .read-cap) { animation: intro-in 0.8s ease both
   .read-bar button { padding: 6px 12px; min-height: 34px; font-size: 13px; }
   .read-bar svg { width: 14px; height: 14px; }
   .read-bar .read-back { order: 1; }
-  .read-bar .read-next { order: 3; }
+  /* Narrow enough to stay on the row even when it says Resume. */
+  .read-bar .read-next { order: 3; padding-inline: 8px; }
   .read-bar .ra-replay, .read-bar .ra-more, .read-bar .key-chip, .read-bar .ra-media { order: 2; display: inline-flex; justify-content: center; width: 36px; height: 36px; min-height: 36px; padding: 0; }
   .read-bar .ra-play { margin: 0 -2px; }
   .read-bar .ra-replay svg, .read-bar .ra-more svg, .read-bar .key-chip svg, .read-bar .ra-media svg { width: 17px; height: 17px; }

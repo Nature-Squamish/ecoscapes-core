@@ -37,7 +37,7 @@ const rampOf = (look: string) => {
   const hex = PALETTES.find((x) => x.id === id)?.stops.map((c) => toHex(c));
   return hex && inverted ? hex.reverse() : hex;
 };
-import { applyDraft, readResume, tellDirector, wordsInPlace } from '../shared/story/preview';
+import { applyDraft, introDraft, readResume, tellDirector, wordsInPlace } from '../shared/story/preview';
 import { countAll, type Shape, type Source } from '../shared/lib/area-count';
 import { barsOf, chartHtml, classTable, type ChartLayer } from '../shared/story/chart';
 // rail lab: the story bar, key 0; the old line is key 1.
@@ -92,6 +92,9 @@ const previewing = story.dataset.preview !== undefined;
 /** Shown inside the director, beside its editor: straight to each view, no
  *  flights. (Its Preview, in a tab of its own, flies as the page does.) */
 const inDirector = previewing && parent !== window;
+/** Being filmed for phones (?render), or its views being set (?v). */
+const rendering = new URLSearchParams(location.search).has('render');
+let directing = false;
 /** Straight to each view, as inside the director: not while it's filmed for
  *  phones there (Export to Mobile, ?render), which flies as the page does. */
 const instant = inDirector && !new URLSearchParams(location.search).has('render');
@@ -194,6 +197,11 @@ const keyOf = (l: Layer, look?: string) =>
   look ? l.legend.map((k, i) => ({ ...k, colour: toHex(themeColour(l.kind, specOf(l), look, i, l.legend.length)) })) : l.legend;
 const narrow = () => innerWidth <= 760;
 const fine = matchMedia('(pointer: fine)').matches;
+/** Views are saved on a computer's screen: on a phone's narrower one the
+ *  camera backs off (in zoom levels), so it still takes in what the card is
+ *  showing. Not while filming or setting views, which keep what's saved. */
+const PHONE_ROOM = 600;
+const backOff = () => (narrow() && !rendering && !directing ? Math.min(0, Math.log2((innerWidth - 40) / PHONE_ROOM)) : 0);
 /** What the words cover: the map centres on what's left. The same for a
  *  card and its closer looks (their words float over the map, not moving
  *  it), so steps that share a view frame it identically. */
@@ -206,6 +214,7 @@ if (import.meta.env.DEV) queueMicrotask(() => ((window as any).__map = map));
 const map = new maplibregl.Map({
   container: document.getElementById('map')!,
   bounds: cfg.bounds,
+  ...(!fine && { pixelRatio: Math.min(devicePixelRatio, 2) }),
   fitBoundsOptions: { padding: padding() },
   maxPitch: 75,
   attributionControl: false,
@@ -852,12 +861,16 @@ function putOn(spec: string | null) {
 
 /** A map fetched ahead, at the view it will be shown at, so it's there when
  *  the camera arrives rather than loading on the way. */
-function warm(v: { map: string | null; at?: [number, number, number]; pitch?: number; centre?: boolean }, act = false) {
+function warm(v: { map: string | null; at?: [number, number, number]; pitch?: number; centre?: boolean; orbit?: boolean }, act = false) {
   const ls = mapStack(v.map).filter((x) => cfg.layers[x.id] && !cfg.layers[x.id].outline && !cfg.layers[x.id].stream);
   if (!ls.length) return;
   const pitch = v.pitch ?? 0, pad = padding(act || !!v.centre);
-  const c = v.at ? { center: [v.at[0], v.at[1]], zoom: v.at[2] } : cover(pad, pitch);
-  for (const x of ls) valueTiles.warm(viewTiles(valueUrl(cfg.layers[x.id], x.look), { lng: c.center[0], lat: c.center[1], zoom: c.zoom, pitch }, { w: innerWidth + Math.abs(pad.left - pad.right), h: innerHeight }));
+  const c = v.at ? { center: [v.at[0], v.at[1]], zoom: v.at[2] + backOff() } : cover(pad, pitch);
+  const screen = { w: innerWidth + Math.abs(pad.left - pad.right), h: innerHeight };
+  // A phone's card that turns: the tiles all the way round fetched now, so
+  // the turn isn't stopping to wait for them.
+  if (narrow() && v.orbit) screen.w = screen.h = Math.hypot(screen.w, screen.h);
+  for (const x of ls) valueTiles.warm(viewTiles(valueUrl(cfg.layers[x.id], x.look), { lng: c.center[0], lat: c.center[1], zoom: c.zoom, pitch }, screen));
 }
 /** The card you're on first, then the next one along with a different map. */
 let warmLater = 0;
@@ -933,7 +946,7 @@ function cover(pad: { top: number; bottom: number; left: number; right: number }
   const nw = maplibregl.MercatorCoordinate.fromLngLat([w, n]), se = maplibregl.MercatorCoordinate.fromLngLat([e, s]);
   const wide = innerWidth + Math.abs(pad.left - pad.right), high = innerHeight + Math.abs(pad.top - pad.bottom);
   const tilt = 1 / Math.cos((Math.min(pitch, 60) * Math.PI) / 180);
-  const zoom = Math.log2(Math.max(wide / ((se.x - nw.x) * 512), (high * tilt) / ((se.y - nw.y) * 512))) + 0.2;
+  const zoom = Math.log2(Math.max(wide / ((se.x - nw.x) * 512), (high * tilt) / ((se.y - nw.y) * 512))) + 0.2 + backOff();
   return { center: [(w + e) / 2, (s + n) / 2] as [number, number], zoom };
 }
 /** The camera to a step of the main story, turning once there if it orbits. */
@@ -988,7 +1001,7 @@ function flyTo(s: Omit<View, 'map'>, turning: boolean, still: () => boolean, orb
   const there = () => { if (orbits && still()) { spin(s.orbitDir ?? 1); spinning = key; } };
   const pad = padding(turning || !!s.centre);
   // Beside the director's editor, straight there: the view the card has, not the trip.
-  const to = s.at ? { center: [s.at[0], s.at[1]] as [number, number], zoom: s.at[2] } : cover(pad, pitch);
+  const to = s.at ? { center: [s.at[0], s.at[1]] as [number, number], zoom: s.at[2] + backOff() } : cover(pad, pitch);
   // Longer the further it zooms: 2.6s for a step of a level or two, half a
   // second more for each level past that (a dive from the whole region down
   // to a valley, or back out), at most 6.5s.
@@ -2136,7 +2149,13 @@ const homeHero = document.getElementById('home-hero');
 // Words that come into view fade up a little ahead of being "the" step.
 const reveal = new IntersectionObserver((entries) => entries.forEach((e) => e.isIntersecting && e.target.classList.add('seen')), { rootMargin: '0px 0px -20% 0px' });
 stepEls.forEach((el) => reveal.observe(el));
-new IntersectionObserver((es) => (document.body.classList.toggle('in-story', es[es.length - 1].isIntersecting), seenChanged()), { rootMargin: '-50% 0px -50% 0px' }).observe(story);
+new IntersectionObserver((es) => {
+  const on = es[es.length - 1].isIntersecting, was = document.body.classList.contains('in-story');
+  document.body.classList.toggle('in-story', on);
+  seenChanged();
+  // Read's narration stops when the story's left, and starts again on the way back.
+  if (on !== was) dispatchEvent(new Event('story:seen'));
+}, { rootMargin: '-50% 0px -50% 0px' }).observe(story);
 
 // The hero's video only while it shows.
 const video = document.querySelector<HTMLVideoElement>('#hero video');
@@ -2976,7 +2995,12 @@ function startTour(at = current, back = at) {
 }
 // Read and Explore (shared/story/read-view.ts). Not in the director, nor
 // while the story's being filmed for phones.
-const storyView = previewing || new URLSearchParams(location.search).has('render') ? null : readView({
+// (In the director: only when it asks to see Simple view, ?read, and with the
+// words before Part 1 too, ?intro.)
+const asks = new URLSearchParams(location.search);
+const introAsked = previewing && asks.has('intro') && introDraft(cfg);
+const storyView = (previewing && !asks.has('read')) || asks.has('render') ? null : readView({
+  preview: previewing,
   step,
   // The narration (audio:) of what's showing: the closer look open, else the
   // card. Not while on a story arc.
@@ -3029,6 +3053,7 @@ const storyView = previewing || new URLSearchParams(location.search).has('render
     queueMicrotask(() => dispatchEvent(new Event('resize')));
   },
 });
+if (introAsked) storyView?.intro(document.querySelector('.beat')?.id ?? '');
 if (resumeHelp('story', tourSetup, backToPlace)) (openTourIfNeeded = false), storyView?.set(false, false);
 
 // The closing's Share this story: the phone's own share sheet, or else the
@@ -3142,7 +3167,6 @@ document.querySelectorAll<HTMLElement>('.howto').forEach((b) => b.addEventListen
 // How the story is built (its Parts, Chapters and Sections, closer looks and
 // arcs): never by itself, only from Story Overview on the tour's last stop.
 const guideEl = document.getElementById('guide');
-const rendering = new URLSearchParams(location.search).has('render');
 const guideOpen = () => !!guideEl && !guideEl.hidden;
 let guideFrom: HTMLElement | null = null;
 function openGuide() {
@@ -3251,7 +3275,6 @@ debugEl.querySelector('.x')!.addEventListener('click', () => openDebug(false));
 // shows the view as story.md wants it, under that card's heading, to copy
 // and paste in. The framing matches the story's, the card's room left
 // aside, so a view pasted in comes back the same.
-let directing = false;
 const director = document.createElement('div');
 director.className = 'maplibregl-ctrl director';
 director.hidden = true;

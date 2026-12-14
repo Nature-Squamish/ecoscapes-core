@@ -5,11 +5,16 @@
 // behind and swapped in once its map is in, at the same card and camera, so
 // nothing flashes. Its messages (where the reader is, what's wrong, a view
 // framed, a pin placed) are handed on. The reader's overview, What's here
-// and Help are always put away (tidy); Presenter view lays the cards out as
-// Present mode does.
+// and Help are always put away (tidy). It can also be seen as Present mode
+// lays it out, or in Simple view, on a laptop-sized or a phone-sized screen.
 import { parseStory, type Problem } from '../shared/story/parse';
 import { shownOf } from '../shared/story/views';
 import { storyShape, type FromPreview } from '../shared/story/preview';
+
+export type Mode = 'desktop' | 'presentation' | 'simple' | 'phone';
+/** Simple view's screens, in CSS pixels (a laptop; an iPhone, upright): the
+ *  preview's own size there, scaled to fit the space. */
+const SCREENS: Partial<Record<Mode, { w: number; h: number }>> = { simple: { w: 1440, h: 900 }, phone: { w: 390, h: 844 } };
 
 export type Where = { at: number; line: number; cam: string };
 export type Hooks = {
@@ -38,7 +43,20 @@ export function createStage(el: HTMLElement, src: string, h: Hooks) {
   let freshView = false;
   let drawnShape = '';
   let drawnViews: string[] = [];
-  let presenting = false;
+  let mode: Mode = 'desktop';
+  const simple = () => mode === 'simple' || mode === 'phone';
+  /** The next one drawn plays the words before Part 1, from the first card. */
+  let introNext = false;
+  const fit = () => {
+    const s = SCREENS[mode];
+    el.classList.toggle('sized', !!s);
+    el.classList.toggle('phone', mode === 'phone');
+    if (!s) return;
+    el.style.setProperty('--screen-w', `${s.w}px`);
+    el.style.setProperty('--screen-h', `${s.h}px`);
+    el.style.setProperty('--screen-scale', String(Math.min(1, (el.clientHeight - 24) / s.h, (el.clientWidth - 24) / s.w)));
+  };
+  new ResizeObserver(fit).observe(el);
   /** A step asked for while a fresh one was loading. */
   let queued = -1;
   /** The step just asked for, and when: what the page says on its way there isn't where it got to. */
@@ -76,13 +94,15 @@ export function createStage(el: HTMLElement, src: string, h: Hooks) {
     drawnShape = storyShape(text);
     drawnViews = viewsOf(text);
     h.state('drawing');
-    const at = h.wantAt();
+    const intro = introNext;
+    introNext = false;
+    const at = intro ? 0 : h.wantAt();
     const cam = freshView ? '' : where.cam;
     freshView = false;
     const resume = at >= 0 && at !== where.at ? `at=${at}` : `at=${where.at}${cam ? `&cam=${cam}` : ''}`;
     const f = document.createElement('iframe');
     f.title = 'The story, as readers will see it';
-    f.src = `${src}?${resume}&tidy${presenting ? '&presenting' : ''}`;
+    f.src = `${src}?${resume}&tidy${mode === 'presentation' ? '&presenting' : ''}${simple() ? '&read' : ''}${intro ? '&intro' : ''}`;
     if (front) f.className = 'next';
     el.append(f);
     back = f;
@@ -105,7 +125,7 @@ export function createStage(el: HTMLElement, src: string, h: Hooks) {
       queued = -1;
       go(q, true);
     }
-    if (again) return void ((again = false), redraw());
+    if (again) return void ((again = false), redraw(introNext));
     if (!inPlace()) changed();
   }
   function go(at: number, force = false) {
@@ -143,10 +163,23 @@ export function createStage(el: HTMLElement, src: string, h: Hooks) {
     where: () => where,
     /** The view on a card was just changed: the camera goes to it. */
     freshView: () => (freshView = true),
-    /** The cards as Present mode shows them on a projector. */
-    setPresenting(on: boolean) {
-      presenting = on;
-      send({ type: 'presenting', on });
+    mode: () => mode,
+    /** How the story is shown. Simple view is drawn afresh: the page sets it up as it loads. */
+    setMode(next: Mode) {
+      const was = mode;
+      mode = next;
+      fit();
+      if (!front && !back) return;
+      if (simple() || was === 'simple' || was === 'phone') {
+        if (next !== was) redraw(true);
+      } else send({ type: 'presenting', on: mode === 'presentation' });
+    },
+    /** Simple view's few words before Part 1, played over the first card:
+     *  in the next one drawn (queue it), or drawn now. */
+    queueIntro: () => (introNext = true),
+    showIntro() {
+      introNext = true;
+      redraw(true);
     },
   };
 }

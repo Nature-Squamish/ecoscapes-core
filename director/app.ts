@@ -10,13 +10,16 @@ import type { Change } from './lib/build';
 import * as B from './lib/build';
 import { DRAFT_KEY, readDraft, type Draft } from '../shared/story/preview';
 import { parseStory, slug, storyDraft, storyTitle, withDraft, withTitle, type Problem } from '../shared/story/parse';
-import { createStage } from './stage';
+import { createStage, type Mode } from './stage';
+import { RECORDINGS_KEY } from '../shared/story/preview';
 import { canFilm, film, isCancel, type Manifest } from './film';
 import { createPop, type Opt } from './pop';
 import { createForm, stepLine } from './form';
 import { createTree } from './tree';
 import './tip';
 import { keptFor, tidyKept, zipStory } from './media';
+import { createNarration, stale } from './narration';
+import { createPages } from './pages';
 import { createSite, siteFiles, siteFrom, siteMissing, type Site } from './site';
 import { aiPrompt, day, esc, fitVersions, starter, store, time, VERSIONS, type Config } from './state';
 
@@ -58,6 +61,7 @@ function save() {
   const site = siteUi?.get();
   draft = { name: nameEl.value.trim() || 'Untitled story', text: editor.text(), saved: Date.now(), ...(site ? { site } : {}) };
   showDraft();
+  narration.refresh();
   if (store.set(DRAFT_KEY, draft)) ((saveFailed = false), savedSay(draft.saved));
   else if (!saveFailed) ((saveFailed = true), note('Your browser couldn’t save your work, so please <b>Download</b> it now to be safe.'));
   // A copy every five minutes; one that couldn't be kept tried again in a
@@ -248,9 +252,43 @@ function pickAt(head: number, go = false) {
   if (c) pick(c.n, go);
 }
 
+/** Said after a save, across the reload the saved file brings (tools/story-reload.mjs). */
+const SAVED = 'ecoscapes-director-saved';
+
 // ---- The pop-up ----
 const pop = createPop($('pop'));
 addEventListener('blur', () => pop.close());
+
+// ---- Its narration clips (./narration) ----
+const narration = createNarration({
+  url: cfg.devNarrate,
+  text: () => editor.text(),
+  where: place,
+  cards: () => cards,
+  lines: () => editor.lines(),
+  make: (c, o) => make(c, o),
+  note,
+  drawn() {
+    tellRecordings();
+    tree.draw();
+    // Only its own lines: the box above may be being typed in.
+    const at = $('form').querySelector('.nar'), c = picked();
+    if (at && c) at.outerHTML = narration.html(c);
+  },
+});
+$('form').addEventListener('click', (e) => narration.click(e, picked()));
+/** The recordings with captions, for the preview (it can't read their files). */
+function tellRecordings() {
+  const got: Record<string, { clip: string; narration: string; cues: number[] }> = {};
+  for (const c of cards) {
+    const s = narration.status(c);
+    if (s?.state === 'recording') got[c.name] = { clip: s.clip, narration: s.said!, cues: s.cues! };
+  }
+  const next = { story: place().media, cards: got };
+  if (JSON.stringify(store.get(RECORDINGS_KEY, null)) === JSON.stringify(next)) return;
+  store.set(RECORDINGS_KEY, next);
+  if (stage.mode() === 'simple' || stage.mode() === 'phone') stage.redraw(true);
+}
 
 // ---- The card picked ----
 const form = createForm($('form'), {
@@ -262,6 +300,7 @@ const form = createForm($('form'), {
   make,
   note,
   problemsOf,
+  clip: (c) => narration.html(c),
   framingN: () => framingN,
   frame: (c) => frame(c),
   show: (c) => stage.go(stepAt(stepLine(cards, c))),
@@ -295,6 +334,7 @@ const tree = createTree($('tree'), {
   lines: () => editor.lines(),
   shownLine: () => shownLine,
   bad: (c) => problemsOf(c).length > 0,
+  stale: (c) => stale(narration.status(c)),
   moved(m) {
     apply(m.change);
     pickAt(m.head, true);
@@ -412,16 +452,26 @@ document.querySelector('.stage-bar')!.addEventListener('click', (e) => {
   if (c) showAt(at, c);
 });
 drawChip.addEventListener('click', () => stage.redraw(true));
-// View as: Desktop, the story as readers see it; or Presentation, as Present mode lays it out for a projector.
+// View as: how the story in the middle is shown.
 const viewAs = $('view-as');
-function setView(on: boolean) {
-  viewAs.setAttribute('aria-pressed', String(on));
-  viewAs.innerHTML = `View as: <b>${on ? 'Presentation' : 'Desktop'}</b>`;
-  store.set('ecoscapes-director-presenting', on);
-  stage.setPresenting(on);
+const VIEW = 'ecoscapes-director-view';
+const VIEWS: Record<Mode, { name: string; say: string }> = {
+  desktop: { name: 'Desktop', say: 'Every tool, as on a computer with More detail on' },
+  simple: { name: 'Simple view', say: 'The narrated view readers land on, at laptop size' },
+  phone: { name: 'Phone', say: 'Simple view on a phone-sized screen' },
+  presentation: { name: 'Presentation', say: 'Present mode, as on a projector' },
+};
+function setView(mode: Mode) {
+  if (!VIEWS[mode]) mode = 'desktop';
+  viewAs.innerHTML = `View as: <b>${VIEWS[mode].name}</b>`;
+  store.set(VIEW, mode);
+  stage.setMode(mode);
 }
-setView(store.get('ecoscapes-director-presenting', false));
-viewAs.addEventListener('click', () => setView(viewAs.getAttribute('aria-pressed') !== 'true'));
+setView(store.get<Mode>(VIEW, 'desktop'));
+viewAs.addEventListener('click', () => {
+  const opts: Opt[] = (Object.keys(VIEWS) as Mode[]).map((m) => ({ value: m, cur: m === stage.mode(), html: `<span class="nm"><b>${VIEWS[m].name}</b><small>${VIEWS[m].say}</small></span>` }));
+  pop.open(viewAs, [{ opts }], (m) => setView(m as Mode), { width: 320 });
+});
 
 // ---- Framing a view on the map ----
 const frameBar = $('frame-bar');
@@ -434,7 +484,12 @@ function frame(c: B.Card | null) {
   }
   form.stop();
   const line = stepLine(cards, c);
-  if (shownLine === line) stage.send({ type: 'direct', on: true });
+  // Views are framed on the whole screen, not in Simple view's smaller one.
+  if (stage.mode() === 'simple' || stage.mode() === 'phone') {
+    setView('desktop');
+    frameAt = line;
+    stage.go(stepAt(line));
+  } else if (shownLine === line) stage.send({ type: 'direct', on: true });
   else ((frameAt = line), stage.go(stepAt(line)));
   framed(c.n);
 }
@@ -503,6 +558,8 @@ menu.addEventListener('click', (e) => {
   const b = (e.target as Element).closest<HTMLElement>('button');
   if (!b || b.classList.contains('q')) return;
   openMenu(false);
+  if (b.dataset.page === 'front') return pages.front();
+  if (b.dataset.page === 'intro') return pages.intro();
   if (b.dataset.m === 'new') return askNew();
   if (b.dataset.m === 'open') return $<HTMLInputElement>('open').click();
   if (b.dataset.m === 'ai') return writeWithAi();
@@ -560,6 +617,23 @@ function welcome() {
   dlg.showModal();
 }
 
+// ---- The front page and the words before Part 1 (./pages) ----
+const pages = createPages({
+  cfg,
+  dlg,
+  note,
+  saved(said) {
+    try {
+      sessionStorage.setItem(SAVED, said);
+    } catch {}
+  },
+  showIntro() {
+    if (stage.mode() === 'simple' || stage.mode() === 'phone') return stage.showIntro();
+    stage.queueIntro();
+    setView('simple');
+  },
+});
+
 // ---- Draft story ----
 function showDraft() {
   const on = storyDraft(draft.text), b = $('draft-toggle');
@@ -582,7 +656,14 @@ $('viewer-btn').addEventListener('click', () => window.open(cfg.viewer, '_blank'
 /** Home's own story, or one of the site's, and its file's name without .md. */
 function whose() {
   const isHome = !!home && (draft.text === home.text || (draft.name === home.name && storyTitle(draft.text) === null));
-  return { isHome, name: isHome ? 'home' : slug(draft.name) || 'story' };
+  // A portal story keeps its own folder, whatever its title says.
+  const there = cfg.stories.find((s) => s.kind === 'Tour' && s.name === draft.name);
+  return { isHome, name: isHome ? 'home' : there?.file.match(/([^/]+)\.md$/)?.[1] ?? (slug(draft.name) || 'story') };
+}
+/** Where the story's file is in the portal, and where its clips are served. */
+function place() {
+  const { isHome, name } = whose(), dir = isHome ? 'home' : `ecotour/${name}`;
+  return { path: `${dir}/${name}.md`, media: `${cfg.base.replace(/\/$/, '')}/media/${isHome ? 'home' : `stories/${name}`}/` };
 }
 /** The story as it goes into the portal: its file, where it goes, its media
  *  folder, and the photos and videos added here that it names (kept in this browser). */
@@ -616,8 +697,6 @@ $('download-btn').addEventListener('click', async () => {
 });
 
 // ---- Save to portal: npm run dev only (shared/tools/dev-director.mjs) ----
-/** Said after a save, across the reload the saved story file brings (tools/story-reload.mjs). */
-const SAVED = 'ecoscapes-director-saved';
 try {
   const said = sessionStorage.getItem(SAVED);
   if (said) (sessionStorage.removeItem(SAVED), note(said));
@@ -885,7 +964,7 @@ function guide() {
     '<section><h3><i>2</i>Write each card</h3><p>Click a card to open it on the right. Add your <b>Text</b>, pick a <b>Map</b> to sit behind it, and look in <b>More options</b> for the extras. Not sure what something does? The little <b>?</b> next to each heading will tell you.</p></section>' +
     '<section><h3><i>3</i>Set the view</h3><p>Press <b>Frame it</b> under View, then move the map until it looks right. Drag to pan, scroll to zoom, and right-drag (or Ctrl-drag) to tilt and turn. When you’re happy, press <b>Use this view</b>.</p></section>' +
     '<section><h3><i>4</i>Fix any problems</h3><p>Keep an eye on the button in the toolbar. It says <b>Up to date</b> when all’s well, and tells you if there are errors, like a map that doesn’t exist. Cards with a problem get an orange dot, and the details are at the top of the card.</p></section>' +
-    '<section><h3><i>5</i>See how it looks</h3><p>Switch <b>View as</b> to <b>Presentation</b> to see your cards as they’ll look on a projector. <b>Preview</b> opens the whole story in a new tab, just as readers will see it. Press <b>P</b> there to present it with speaker notes.</p></section>' +
+    '<section><h3><i>5</i>See how it looks</h3><p>Use <b>View as</b> to see your story in <b>Simple view</b>, on a computer or a phone, or in <b>Presentation</b> on a projector. A card’s <b>Narration</b> tab plays and makes its clip. <b>Preview</b> opens the whole story in a new tab, just as readers will see it. Press <b>P</b> there to present it with speaker notes.</p></section>' +
     '<section><h3><i>6</i>Save and share it</h3><p>Your work saves in this browser automatically, and you can find older copies under <b>Stories</b> in History. When you’re ready, <b>Download</b> your story and send in the file. It’s only on your computer until you do.</p></section>' +
     '<section class="g-wide"><h3><i>✎</i>Rather type it out?</h3><p>Switch <b>Edit with</b> to <b>Markdown</b> to work on the story file directly. Headings make the cards (<code># Part</code>, <code>## Chapter</code>, <code>### Section</code>, <code>#### Closer look</code>), and settings like <code>map:</code> go just under each heading. If you’d like to plan on paper first, there’s a template under <b>Prefer to work offline?</b>, and <b>Write with AI</b> (in Stories) gives you a prompt for ChatGPT, Claude or another assistant.</p></section>' +
     '<section class="g-wide"><h3><i>⌘</i>Shortcuts</h3><div class="g-keys">' +
@@ -938,6 +1017,7 @@ addEventListener('keydown', (e) => {
 
 // ---- Off we go ----
 if (firstVisit) save();
+narration.refresh(100);
 tree.draw();
 form.draw();
 if (picked()) showAt(stepAt(stepLine(cards, picked()!)), picked()!);

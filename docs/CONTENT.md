@@ -79,7 +79,9 @@ or an area), and More options (a chart, turning, photos, Hide). Frame a
 card's view on the map itself: **Frame it**, move the map, then **Use this
 view** (`X`). Every change is made to the story file, which **Edit with:
 Markdown** (`E`) shows to edit by hand; notes in `<!-- -->` are kept. **View
-as: Presentation** shows the cards as Present mode does. The chip beside
+as** shows the story as on a computer with every tool (**Desktop**), in
+**Simple view** at laptop or **Phone** size, or as Present mode does
+(**Presentation**); framing a view goes back to Desktop. The chip beside
 them says whether the story is up to date, refreshing, or has errors (a map
 layer the site doesn't have is one); a click refreshes it. Work is kept in
 the browser as it's written, with earlier versions under **Stories** (up
@@ -161,7 +163,9 @@ notes, for the writer to add.
   organisation's own header (`header/`). The first card is the one way in, a
   big button with its text under it; the others are small links below.
   `data:` is where the data can be downloaded, offered to planners and
-  scientists on a story's welcome.
+  scientists on a story's welcome. The Story Director edits these words and
+  cards under **Stories**, **Front page**, leaving the file's notes as they
+  are.
   Without the file, `/` opens on the standard welcome. Its `menus:` names up
   to three stories, behind the header's Landscapes, Biodiversity and
   Connectivity menus: each story's chapters are its menu's items, and the
@@ -504,7 +508,8 @@ place for one is a closer look pinned to the spot it shows.
 - Under `npm run dev`, the Director also has **Save to portal**: the story
   and the photos and videos it names are written straight into the portal
   folder, in the same places the zip has them (the story's own folder), for git to see, with no zip to
-  unzip (`shared/tools/dev-director.mjs`). Replacing a story file that's
+  unzip (`shared/tools/dev-director.mjs`). A portal story keeps its own
+  folder, whatever its title. Replacing a story file that's
   there asks first. The route only exists on the dev server, takes only
   those paths and file names, and only from a page of the same server; the
   built site has neither it nor the button.
@@ -576,6 +581,17 @@ for keeping it there.) One sentence an entry is best (longer ones are shared
 out, parts of one joined), the times counted from the start of the finished
 file, the words spelt as they should be read on screen.
 
+**In the Story Director**, **View as** shows the story in **Simple view**, on
+a laptop-sized or a phone-sized screen (nothing plays until play is pressed,
+and your own browser's choices are left alone). Under `npm run dev`, a card's
+Text, **Narration** tab says how its clip stands, plays it, and makes it: the
+dev server runs `narrate.py` on the story as it's written there, puts the clip
+in the story's folder and adds the card's `audio:` and `cues:` lines. A card
+whose words have changed since its clip was made is marked in the card list.
+A recording of your own is never written over, and a computer voice replaces
+it only when you ask. The voice is macOS `say`; for another, put a command
+like `--cmd`'s, writing an mp3, in `~/.config/ecoscapes/voice-command`.
+
 `npm run narrate -- --tour map` does the same for the Map's audio tour, from
 its stops (`shared/lib/help-stops.mjs`, each stop's `say:` or its words),
 into `public/media/help/`. A first visit to the Map asks whether to take it;
@@ -589,14 +605,15 @@ Metadata** pill (the map's methods, references, credits and licence) and, where
 the card has a chart, a **Chart** one, one row of controls (Back, play and
 replay where the card is narrated, how far along they are, More and Next), and
 the years or the photo slider where a card has them. More holds Auto play, Back
-to welcome page and **Read with more detail**, which swaps to the whole screen:
+to welcome page and **More detail**, which swaps to the whole screen:
 the story bar, the overview and What's here, the map's tools, story arcs,
 Connections, and the Methods and Metadata tabs. The same row of controls sits
 at the foot of the open map there, with **Simple view** in it to swap back. The
 choice is remembered in the browser; `?view=explore` or `?view=read` in an
 address picks one (the home story always opens in Read). A reader who moves the
 map stays on that card: its narration plays out, auto play doesn't go on, and
-Next pulses. While a card is narrated, the sentence being said shows at the
+Next pulses, reading **Resume** once a narration has been heard out. Going back
+up to the welcome stops the narration. While a card is narrated, the sentence being said shows at the
 foot of the map.
 
 **Before Part 1.** A portal's `home/intro.md` is a few spoken words on how the
@@ -606,7 +623,9 @@ card (a `# Title`, then `narration:` on one line, with `audio:` and `cues:`),
 and `npm run narrate -- <portal>/home/intro.md` makes its clip and times its
 captions. A clip made elsewhere works too (`audio:` alone plays it, without
 captions until `narration:` holds its words). Without the file there's no
-intro; Explore never plays it.
+intro; Explore never plays it. In the Story Director it's under **Stories**,
+**Before the story starts**: its words, its clip, and **Show it over the
+story** to see it in Simple view.
 
 On a phone the story is heard and watched, in Read, under a slim header: the
 map has the screen, with no card. The words are captions in small type over its
@@ -616,11 +635,12 @@ as it is: Back, play, replay, the colour key, photos and chart, More and Next.
 The key, photos and chart, and More each open a small panel over the row: the
 key to what's on the map, with Open in the Map; and Auto play, Back to welcome
 page and a note that the voice is AI-generated. A swipe goes on or back, and a
-line of parts runs across the top. Closer looks are walked through in turn, as
+line of parts runs across the top. The camera sits further back than a card's
+saved view, so the narrower screen still takes it in. Closer looks are walked through in turn, as
 on a computer, each with its caption and clip; one with a picture or video
 shows its pop-up too. The photos and chart button lights when the card has a
 photo, a video or a chart to see (with a ✨ until it's opened); a chart's bars
-pick out the map as ever. A phone has this one view: no Read with more detail.
+pick out the map as ever. A phone has this one view: no More detail.
 
 #### Presenting a story
 

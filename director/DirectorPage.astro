@@ -79,7 +79,10 @@ const arcs = (() => {
   }
   return { names: Object.fromEntries(ont.nodes.map((n) => [n.id, n.name])), press, help };
 })();
-const config = { hasHome: HAS_HOME, stories, ...(arcs ? { arcs } : {}), preview: asset('/director/preview/'), viewer: asset('/director/viewer/'), template: asset('/downloads/ecoscapes-story-template.docx'), templateDoc: TEMPLATE_DOC, ...(import.meta.env.DEV ? { devSave: asset('/__director/save') } : {}), layers, places, panos, sites, base: asset('/'), schemes, portalDir: __PORTAL_DIR__ };
+/** The front page and the words before Part 1, edited in their own boxes (./pages.ts). */
+const landing = portalHas('home/landing.md') ? portalText('home/landing.md') : undefined;
+const intro = portalHas('home/intro.md') ? portalText('home/intro.md') : undefined;
+const config = { hasHome: HAS_HOME, stories, ...(landing ? { landing } : {}), ...(intro ? { intro } : {}), ...(arcs ? { arcs } : {}), preview: asset('/director/preview/'), viewer: asset('/director/viewer/'), template: asset('/downloads/ecoscapes-story-template.docx'), templateDoc: TEMPLATE_DOC, ...(import.meta.env.DEV ? { devSave: asset('/__director/save'), devNarrate: asset('/__director/narration') } : {}), layers, places, panos, sites, base: asset('/'), schemes, portalDir: __PORTAL_DIR__ };
 
 const ICON = (d: string) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const I = {
@@ -115,7 +118,7 @@ const I = {
         <label class="switch site-switch" title="Also make this tour an EcoSite, the page a phone opens at the site"><input type="checkbox" id="site-on" /> EcoSite</label>
         <button type="button" class="row site-row" id="site-row" hidden aria-selected="false"><span class="nm">Opening page</span><span class="k">360°</span><i class="bad" id="site-bad" hidden></i></button>
       </div>
-      <div class="tree-head"><span>Title</span><span>Status <button type="button" class="q" aria-label="What the marks mean" data-key={'bad|Needs fixing\nhere|On screen now\nlook|A closer look\npin|A pinned spot\noff|Hidden from readers'}>?</button></span></div>
+      <div class="tree-head"><span>Title</span><span>Status <button type="button" class="q" aria-label="What the marks mean" data-key={'bad|Needs fixing\nstale|Clip out of date\nhere|On screen now\nlook|A closer look\npin|A pinned spot\noff|Hidden from readers'}>?</button></span></div>
       <div class="tree" id="tree" role="listbox" aria-label="Cards"></div>
       <div class="cards-foot">
         <button type="button" class="pill add" id="add-btn" aria-haspopup="menu">+ Add a card</button>
@@ -137,7 +140,7 @@ const I = {
         <div class="chips">
           <button type="button" class="chip draw" id="draw-chip" data-state="ok" aria-live="polite"><i class="st" aria-hidden="true"></i><span class="chip-say">Up to date</span></button>
           <button type="button" class="chip mode" id="file-toggle" aria-pressed="false" title="Switch between the card editor and the raw Markdown file (E)">Edit with: <b>Editor</b></button>
-          <button type="button" class="chip mode" id="view-as" aria-pressed="false" title="Switch between how the story looks on screen and on a projector">View as: <b>Desktop</b></button>
+          <button type="button" class="chip mode" id="view-as" aria-haspopup="listbox" aria-expanded="false" title="See the story on a computer, in Simple view, on a phone or on a projector">View as: <b>Desktop</b></button>
           <button type="button" class="chip mode" id="draft-toggle" aria-pressed="false" title="Stamp the story “DRAFT STORY - THIS IS NOT FINAL CONTENT” for its readers">Draft story: <b>Off</b></button>
         </div>
         <span class="sep" aria-hidden="true"></span>
@@ -157,6 +160,8 @@ const I = {
                   <h4>Portal stories <button type="button" class="q" aria-label="What Portal stories are" data-tip={'These are the stories that are live on the site right now.\nDon’t worry about losing your work if you open one. Whatever you had open is saved in History.'}>?</button></h4>
                   <div class="st-list">
                     {stories.map((st, k) => <button type="button" data-site={k}><span class="nm">{st.name}</span><span class="tag">{st.kind}</span></button>)}
+                    {landing && <button type="button" data-page="front"><span class="nm">Front page</span><span class="tag">Page</span></button>}
+                    <button type="button" data-page="intro"><span class="nm">Before the story starts</span><span class="tag">Simple view</span></button>
                   </div>
                 </section>
                 <section>
@@ -374,6 +379,12 @@ const I = {
   .row.look .nm, .row.pinned .nm { color: var(--sd-dim); }
   .row .k { flex: none; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sd-dim); opacity: 0.8; }
   .row .kids { flex: none; font-size: 11px; color: var(--sd-dim); }
+  .row .stale { flex: none; display: flex; color: var(--sd-warn); }
+  .nar { margin-top: 12px; }
+  .nar p { margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; color: var(--sd-dim); }
+  .nar.stale p { color: var(--sd-warn); }
+  .nar .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tip .km.stale::before { content: '\266A'; color: var(--sd-warn); font-style: normal; }
   .row .bad { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sd-warn); }
   .row .here { flex: none; width: 7px; height: 7px; border-radius: 50%; background: transparent; }
   .row.shown .here { background: var(--sd-glacier); }
@@ -422,6 +433,9 @@ const I = {
   .stage { position: relative; flex: 1; min-height: 0; }
   .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #0b100e; }
   .stage iframe.next { visibility: hidden; }
+  .stage.sized { overflow: hidden; }
+  .stage.sized iframe { inset: auto; left: 50%; top: 50%; width: var(--screen-w); height: var(--screen-h); border-radius: 10px; transform: translate(-50%, -50%) scale(var(--screen-scale)); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); }
+  .stage.phone iframe { border-radius: 22px; }
   .sd-app.framing .stage { box-shadow: inset 0 0 0 3px var(--sd-gold); }
   .frame-bar {
     position: absolute; z-index: 5; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(760px, calc(100% - 32px));
@@ -621,6 +635,12 @@ const I = {
   .dlg li { margin: 6px 0; }
   .dlg .d-note { margin: 14px 0 0; padding: 10px 12px; border-radius: 10px; background: rgba(var(--brand-accent-rgb), 0.1); color: var(--sd-ink); font-size: 13.5px; }
   .dlg .d-get { text-decoration: none; }
+  .dlg h3 { margin: 18px 0 0; font-size: 14px; }
+  .dlg fieldset { margin: 14px 0 0; padding: 4px 12px 12px; border: 1px solid var(--sd-line); border-radius: 12px; }
+  .dlg legend { padding: 0 6px; font-size: 12px; color: var(--sd-dim); }
+  .dlg .field textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--sd-line); background: rgba(0, 0, 0, 0.25); font: inherit; font-size: 14px; line-height: 1.5; resize: vertical; }
+  .dlg .field textarea:focus { border-color: var(--sd-gold); outline: none; }
+  .dlg .field textarea[readonly] { color: var(--sd-dim); }
   /* Export to Mobile: the story filmed in a phone-sized frame, shown at half size. */
   .dlg .film-host { width: 270px; height: 480px; margin: 12px auto 0; overflow: hidden; border-radius: 14px; border: 1px solid var(--sd-line); background: #000; }
   .dlg .film-host:empty { display: none; }

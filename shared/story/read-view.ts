@@ -37,6 +37,9 @@ type Options = {
   /** The view this story always opens in, whatever was chosen before (the
    *  home story's Read). */
   force?: 'read' | 'explore';
+  /** In the Story Director: the reader's own choices neither read nor kept,
+   *  and nothing plays until play is pressed. */
+  preview?: boolean;
 };
 
 const AUTO = 'ecoscapes:narration-auto';
@@ -57,7 +60,7 @@ const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="14" y="4" wi
 const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 const time = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00');
 
-export function readView({ place, step, changed, audio, look, key, chart, force }: Options) {
+export function readView({ place, step, changed, audio, look, key, chart, force, preview }: Options) {
   // ---- Before Part 1, once -------------------------------------------------------
   // A first-time visitor's Start the story: the portal's own few words on how
   // it works (#read-intro, HomePage.astro), heard and read over the first
@@ -139,9 +142,9 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
    *  until they pause. */
   let listening = false, nextTimer = 0;
   /** The reader paused: Read stops narrating until they press play again. */
-  let hushed = false;
+  let hushed = !!preview;
   let auto = true;
-  try { auto = localStorage.getItem(AUTO) !== 'off'; } catch { /* private mode */ }
+  try { if (!preview) auto = localStorage.getItem(AUTO) !== 'off'; } catch { /* private mode */ }
   const showAuto = () => autoB.setAttribute('aria-pressed', String(auto));
   showAuto();
   const showPlay = () => {
@@ -156,24 +159,39 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
     const now = d ? `${time(t)} / ${time(d)}` : time(t);
     if (clock.textContent !== now) clock.textContent = now;
   };
-  // timeupdate comes only a few times a second, and the line steps: while a
-  // clip plays it's drawn every frame instead.
-  let frame = 0;
-  const follow = () => {
-    showTime();
-    if (!sound.paused) frame = requestAnimationFrame(follow);
+  // timeupdate comes only a few times a second, and the line steps. Drawn each
+  // frame it still stutters on a phone busy with the map, so while a clip plays
+  // the line is one animation to the end, which the browser runs apart from the
+  // page's own work, set going again if the sound gets out of step with it.
+  let run: Animation | null = null, began = 0;
+  const halt = () => (run?.cancel(), (run = null));
+  const glide = () => {
+    halt();
+    const d = sound.duration;
+    if (sound.paused || !Number.isFinite(d) || !d) return;
+    began = sound.currentTime;
+    run = track.querySelector('i')!.animate([{ transform: `scaleX(${began / d})` }, { transform: 'scaleX(1)' }], { duration: Math.max(0, d - began) * 1000, easing: 'linear', fill: 'forwards' });
   };
-  sound.addEventListener('playing', () => (cancelAnimationFrame(frame), follow()));
-  sound.addEventListener('timeupdate', showTime);
+  for (const e of ['playing', 'seeked', 'durationchange']) sound.addEventListener(e, glide);
+  for (const e of ['pause', 'waiting', 'seeking', 'emptied', 'ended']) sound.addEventListener(e, () => (halt(), showTime()));
+  sound.addEventListener('timeupdate', () => {
+    showTime();
+    if (run && Math.abs(began + Number(run.currentTime) / 1000 - sound.currentTime) > 0.35) glide();
+  });
   sound.addEventListener('loadedmetadata', showTime);
   sound.addEventListener('play', () => {
     showPlay();
     if (src) trackOnce('story_narration', { view: reading ? 'read' : 'explore' });
   });
   // The reader has moved the map on this card: its narration plays out, but
-  // the story stays put, and Next pulses once it's quiet.
+  // the story stays put, and Next pulses once it's quiet. After a narration
+  // heard out that way it says Resume.
   let moved = false;
-  const nudge = () => bar.querySelector('.read-next')!.classList.toggle('nudge', moved && (!src || sound.paused || sound.ended));
+  const next = bar.querySelector<HTMLButtonElement>('.read-next')!;
+  const nudge = () => {
+    next.classList.toggle('nudge', moved && (!src || sound.paused || sound.ended));
+    next.firstChild!.textContent = moved && !!src && sound.ended ? 'Resume' : 'Next';
+  };
   const settle = () => ((moved = false), nudge());
   addEventListener('story:moved', () => {
     moved = true;
@@ -208,7 +226,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
   autoB.addEventListener('click', () => {
     auto = !auto;
     showAuto();
-    try { localStorage.setItem(AUTO, auto ? 'on' : 'off'); } catch { /* private mode */ }
+    try { if (!preview) localStorage.setItem(AUTO, auto ? 'on' : 'off'); } catch { /* private mode */ }
   });
   const seek = (x: number) => {
     const r = track.getBoundingClientRect();
@@ -227,7 +245,8 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
   /** The card's narration, put in the player as the card comes up. */
   let src: string | null = null;
   function narrate() {
-    const want = place() ? (intro ? (introEl!.dataset.audio ?? null) : (audio?.() ?? null)) : null;
+    // Nothing to hear on the welcome, above the story.
+    const want = place() && document.body.classList.contains('in-story') ? (intro ? (introEl!.dataset.audio ?? null) : (audio?.() ?? null)) : null;
     box.hidden = !want;
     bar.prepend(box);
     document.body.classList.toggle('read-narrated', !!want);
@@ -310,7 +329,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
       : (box.hidden ? '' : row_('auto', 'Auto play', auto ? 'On' : 'Off')) +
         (bar.querySelector('.read-home') ? row_('home', 'Back to welcome page') : '') +
         // A computer has the detailed view besides.
-        (phone.matches || !reading ? '' : row_('detail', 'Read with more detail')) +
+        (phone.matches || !reading ? '' : row_('detail', 'More detail')) +
         (box.hidden ? '' : '<p>The voice is AI-generated, reading the story\'s own words.</p>');
   };
   function show(want: typeof open) {
@@ -452,7 +471,8 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
   /** Once a browser: the intro, over the card `first` as it's arrived at. */
   function startIntro(first: string) {
     if (!reading || !introEl || intro) return;
-    try {
+    // Shown every time it's asked for in the Director.
+    if (!preview) try {
       if (localStorage.getItem(INTRO)) return;
       localStorage.setItem(INTRO, '1');
     } catch { return; }
@@ -500,6 +520,14 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
     else if (arrived) endIntro();
   });
   addEventListener('story:at', () => narrate());
+  addEventListener('story:seen', () => {
+    if (document.body.classList.contains('in-story')) return narrate();
+    clearTimeout(nextTimer);
+    endIntro(false);
+    sound.pause();
+    sound.removeAttribute('src');
+    src = null;
+  });
   addEventListener('story:look', () => (narrate(), captionCard(), showChip()));
   /** `remember` false for a change the reader didn't ask for. */
   function set(want: boolean, remember = true) {
@@ -509,12 +537,12 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
     reading = want;
     if (!reading) endIntro();
     document.body.classList.toggle('reading', reading);
-    toggle.textContent = reading ? 'Read with more detail' : 'Simple view';
+    toggle.textContent = reading ? 'More detail' : 'Simple view';
     // Under More in Read; a button of its own beside Next in Explore.
     if (reading) row.append(toggle);
     else bar.querySelector('.read-next')!.after(toggle);
     toggle.title = reading ? 'All the map tools and the whole story bar' : 'Just the story and its map';
-    if (remember) {
+    if (remember && !preview) {
       try { localStorage.setItem(STORE, reading ? 'read' : 'explore'); } catch { /* private mode */ }
       // Their choice, not the address's, on the next load.
       const url = new URL(location.href);
@@ -539,7 +567,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
   });
 
   // ?view=explore (or read) in the address wins over what was chosen before.
-  let asked = new URLSearchParams(location.search).get('view') ?? force ?? null;
+  let asked = preview ? 'read' : new URLSearchParams(location.search).get('view') ?? force ?? null;
   if (!asked) try { asked = localStorage.getItem(STORE); } catch { /* private mode */ }
   set(asked !== 'explore', false);
   // A window narrowed to a phone's width, or a tablet turned.

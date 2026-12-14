@@ -84,6 +84,53 @@ function tellProblems(steps: Step[], problems: Problem[], conf: ReturnType<typeo
 type MediaCfg = { media?: string; mediaByName?: Record<string, string>; mediaRoot?: string };
 const mediaOf = (cfg: MediaCfg, name: string) => cfg.mediaByName?.[name] ?? (cfg.mediaRoot ? `${cfg.mediaRoot}${slug(name) || 'story'}/` : cfg.media);
 
+/** Recordings with captions beside them, as the Director found them (npm run
+ *  dev): the built page reads each .vtt itself, the preview is told. */
+export const RECORDINGS_KEY = 'ecoscapes-director-recordings';
+export type Recordings = Record<string, { clip: string; narration: string; cues: number[] }>;
+function withRecordings(steps: Step[], media = '') {
+  if (keptScope() !== 'draft') return;
+  let had: { story: string; cards: Recordings } | null = null;
+  try {
+    had = JSON.parse(localStorage.getItem(RECORDINGS_KEY) ?? 'null');
+  } catch { /* none */ }
+  if (!had || had.story !== media) return;
+  for (const s of steps) {
+    const r = had.cards[s.name];
+    if (r) Object.assign(s, { audio: `${media}${r.clip}`, narration: r.narration, cues: r.cues });
+  }
+}
+
+/** The few words before Part 1 (home/intro.md) as the Director has them,
+ *  put on the page for the Simple view to play (?intro). */
+export const INTRO_KEY = 'ecoscapes-director-intro';
+export function introDraft(page: object) {
+  const cfg = page as MediaCfg;
+  let text = '';
+  try {
+    text = JSON.parse(localStorage.getItem(INTRO_KEY) ?? 'null')?.text ?? '';
+  } catch { /* none */ }
+  const key = (k: string) => text.match(new RegExp(`^${k}:[ \\t]*(.+)$`, 'm'))?.[1].trim();
+  if (!key('narration') && !key('audio')) return false;
+  const home = cfg.mediaByName?.Home ?? `${cfg.mediaRoot?.replace(/stories\/$/, '')}home/`;
+  let had: { story: string; cards: Recordings } | null = null;
+  try {
+    had = JSON.parse(localStorage.getItem(`${INTRO_KEY}-recording`) ?? 'null');
+  } catch { /* none */ }
+  const rec = had ? Object.values(had.cards)[0] : null;
+  const el = document.createElement('div');
+  el.id = 'read-intro';
+  el.hidden = true;
+  Object.assign(el.dataset, {
+    title: text.match(/^# (.+)$/m)?.[1].replace(/\s*\{#.*\}\s*$/, '').trim() ?? '',
+    narration: rec?.narration ?? key('narration') ?? '',
+    ...(rec || key('audio') ? { audio: `${home}${rec?.clip ?? key('audio')}` } : {}),
+    cues: rec?.cues.join(' ') ?? key('cues') ?? '',
+  });
+  document.body.append(el);
+  return true;
+}
+
 /** The draft stamp, shown as the story in hand says. */
 const markDraft = (text: string) => document.getElementById('draft-mark')?.toggleAttribute('hidden', !storyDraft(text));
 
@@ -97,6 +144,7 @@ export function wordsInPlace(cfg: { steps: object[]; looks: unknown; told: Recor
   if (!draft) return;
   markDraft(draft.text);
   const { steps, problems } = parseStory(draft.text, undefined, { media: mediaOf(cfg, draft.name) });
+  withRecordings(steps, mediaOf(cfg, draft.name));
   const conf = storyConfig(storyModel(steps), draft.name, draft.text);
   // Each card's camera as it's written now (the same cards, in the same order).
   // A side path's view is its node's first card's, as applyDraft makes it.
@@ -146,6 +194,7 @@ export function applyDraft(story: HTMLElement, schemes: string[]) {
   markDraft(draft.text);
   const cfg = JSON.parse(story.dataset.config!);
   const { steps, problems } = parseStory(draft.text, undefined, { media: mediaOf(cfg, draft.name) });
+  withRecordings(steps, mediaOf(cfg, draft.name));
   const m = storyModel(steps);
   const conf = storyConfig(m, draft.name, draft.text);
   tellProblems(steps, problems, conf, cfg.layers, schemes);

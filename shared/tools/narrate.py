@@ -10,6 +10,10 @@
     npm run narrate -- path/to/story.md --cmd "kokoro-tts {text_file} {out}" --ext wav
     npm run narrate -- --tour map                     the Map's audio tour (shared/lib/help-stops.mjs)
 
+The Story Director (npm run dev) uses two more: --json says how each card's
+clip stands, and --card LINE makes one card's clip, leaving the story file
+alone. --folder says where the clips are, when the story given is a copy.
+
 Each part, chapter and section is read: its title, then its paragraphs. The
 welcome card ({#ROOT}), the closing ({#END}) and closer looks (####) aren't.
 Clips go in the story's folder as narration-<card>.<ext>, and each card gets
@@ -218,6 +222,65 @@ def script(card: dict) -> str:
     return f'{title}. {body}'.strip() if body else f'{title}.'
 
 
+def fingerprint(text: str) -> str:
+    return hashlib.sha1(text.encode()).hexdigest()[:12]
+
+
+def clip_line(card: dict, lines: list[str]) -> str:
+    return '' if card['audio'] is None else lines[card['audio']].split(':', 1)[1].strip()
+
+
+def made_here(record: dict, name: str) -> dict | None:
+    """The record of a clip this tool made by that name. A recording put there
+    by hand has none, or one saying so."""
+    return next((r for r in record['cards'].values() if r.get('file') == name and r.get('voice') != 'made by hand'), None)
+
+
+def status(card: dict, lines: list[str], folder: Path, record: dict) -> dict:
+    """How a card's clip stands: none, missing (named but not there), ok,
+    changed (the words have, since), recording (with its captions beside it),
+    own (a clip this tool didn't make) or elsewhere (a full address)."""
+    name = clip_line(card, lines)
+    out = {'line': card['line'], 'title': card['title'], 'clip': name}
+    if '/' in name:
+        return {**out, 'state': 'elsewhere'}
+    found = vtt_beside(card, lines, folder)
+    if found:
+        said, starts = read_vtt(found[1])
+        return {**out, 'clip': found[0], 'state': 'recording', 'captions': found[1].name, 'said': ' '.join(said), 'cues': starts}
+    if not name:
+        return {**out, 'state': 'none'}
+    if not (folder / name).is_file():
+        return {**out, 'state': 'missing'}
+    had = made_here(record, name)
+    if not had:
+        return {**out, 'state': 'own'}
+    return {**out, 'state': 'ok' if had.get('words') == fingerprint(script(card)) else 'changed'}
+
+
+def one_clip(card: dict, lines: list[str], folder: Path, record: dict, args, ext: str) -> dict:
+    """A card's clip made: its audio: and cues: values. Never over a recording,
+    nor over another card's clip: those are left, and the new one numbered."""
+    key = slug(card['title'])
+    taken = {clip_line(c, lines) for c in cards(lines) if c['line'] != card['line']}
+    name, n = f'narration-{key}.{ext}', 1
+    # A name whose captions file is there is a recording's, whatever its type.
+    while name in taken or (folder / name).with_suffix('.vtt').exists() or ((folder / name).exists() and not made_here(record, name)):
+        n += 1
+        name = f'narration-{key}-{n}.{ext}'
+    folder.mkdir(parents=True, exist_ok=True)
+    text = script(card)
+    with tempfile.TemporaryDirectory() as tmp:
+        made = Path(tmp) / f'clip.{ext}'
+        make(text, made, args)
+        times = cue_times(made, *parts(card))
+        shutil.move(str(made), folder / name)
+    record['cards'][key] = {'file': name, 'words': fingerprint(text),
+                            'voice': 'custom' if args.cmd else f'say {args.voice}'.strip()}
+    (folder / 'narration.json').write_text(json.dumps(record, indent=2, ensure_ascii=False) + '\n')
+    return {'audio': name, 'cues': ' '.join(f'{t:g}' for t in times) if times else ''}
+
+
 def make(text: str, out: Path, args) -> None:
     with tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False) as f:
         f.write(text)
@@ -243,6 +306,9 @@ def main() -> int:
     ap.add_argument('--rate', type=int, default=175, help='words a minute for say')
     ap.add_argument('--cmd', default='', help='another voice: a command with {text}, {text_file} and {out}')
     ap.add_argument('--ext', default='', help='the clip type --cmd writes (default m4a for say, wav for --cmd)')
+    ap.add_argument('--folder', type=Path, help="where the clips are, if not beside the story")
+    ap.add_argument('--json', action='store_true', help="say how each card's clip stands, for the Director")
+    ap.add_argument('--card', type=int, help="make one card's clip (its heading's line, from 0), the story left alone")
     args = ap.parse_args()
 
     ext = args.ext or ('wav' if args.cmd else 'm4a')
@@ -251,12 +317,22 @@ def main() -> int:
     if not args.story:
         ap.error('name a story, or --tour')
     story: Path = args.story.resolve()
-    folder = story.parent
+    folder = args.folder.resolve() if args.folder else story.parent
     voice = 'custom' if args.cmd else f'say {args.voice}'.strip()  # never the command: it may hold a home path
     record_path = folder / 'narration.json'
     record = json.loads(record_path.read_text()) if record_path.exists() else {'cards': {}}
 
     lines = story.read_text().split('\n')
+    spoken_cards = [c for c in cards(lines) if c['id'] not in ('ROOT', 'END')]
+    if args.card is not None:
+        card = next((c for c in spoken_cards if c['line'] == args.card), None)
+        if not card:
+            sys.exit('No card to read aloud starts on that line.')
+        print(json.dumps(one_clip(card, lines, folder, record, args, ext)))
+        return 0
+    if args.json:
+        print(json.dumps([status(c, lines, folder, record) for c in spoken_cards], ensure_ascii=False))
+        return 0
     todo, stale = [], []
     # A recording with a subtitle file beside it (the same name, .vtt) has its
     # words and timings from there. From the bottom up, so line numbers hold.
@@ -290,7 +366,7 @@ def main() -> int:
             continue
         text = script(c)
         key = slug(c['title'])
-        fp = hashlib.sha1(text.encode()).hexdigest()[:12]
+        fp = fingerprint(text)
         had = record['cards'].get(key, {})
         clip = had.get('file') or f'narration-{key}.{ext}'
         missing = not (folder / clip).exists()
