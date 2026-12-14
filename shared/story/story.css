@@ -1729,41 +1729,82 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
 @media (max-width: 520px) { .who-row { grid-template-columns: 1fr; } }
 
 /* ---- Read on a phone --------------------------------------------------------------
-   The map fills the screen; the card is a sheet along the bottom, its words
-   scrolling inside it, and the bar under it, in reach of a thumb. The map
-   centres on what the sheet leaves (story-page.ts, padding). */
+   The map fills the screen. The card is a short sheet along the bottom, pulled
+   up (or tapped) for all of it, and under it one row: Back, play, Next. The
+   rest of the controls come up with the sheet. A line of parts runs across the
+   top (read-view.ts). The map centres on what the sheet leaves (story-page.ts,
+   padding). */
+.read-segs, .key-chip { display: none; }
 @media (max-width: 760px) {
-  html body.reading.reading:not(.presenting) { --read-h: 108px; --card-foot: calc(var(--read-h) + env(safe-area-inset-bottom, 0px)); }
-  html body.reading.read-narrated:not(.presenting) { --read-h: 152px; }
+  html body.reading.reading:not(.presenting) { --read-h: 68px; --card-foot: calc(var(--read-h) + env(safe-area-inset-bottom, 0px)); }
+  html body.reading.read-narrated:not(.presenting) { --read-h: 68px; }
+  html body.reading.sheet-up.sheet-up:not(.presenting) { --read-h: 164px; }
   body.reading:not(.presenting) .beat { align-items: flex-end; padding: 0 0 var(--card-foot); }
-  body.reading:not(.presenting) .beat:is(.chapter, .section) > .stack { width: 100%; height: auto; max-height: 46dvh; }
-  body.reading:not(.presenting) .stack > .card { width: 100%; max-height: 46dvh; overflow-y: auto; border-radius: 14px 14px 0 0; border-inline: 0; }
-  body.reading.in-story .read-bar:not([hidden]) {
-    left: 0; right: 0; bottom: 0; width: auto; height: var(--card-foot); gap: 8px 10px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
-    border-radius: 0; border-inline: 0; border-bottom: 0;
-  }
-  /* A part's title: a sheet on the bar, as every card is, not words over the
-     middle of the map. */
+
+  /* The sheet. */
+  body.reading:not(.presenting) .beat:is(.chapter, .section) > .stack { width: 100%; height: auto; max-height: none; }
+  body.reading:not(.presenting) .stack > .card { width: 100%; max-height: 30dvh; overflow: hidden; border-radius: 16px 16px 0 0; border-inline: 0; touch-action: none; }
+  body.reading:not(.presenting) .stack > .card::before { content: ''; display: block; width: 40px; height: 4px; margin: -8px auto 12px; border-radius: 4px; background: rgba(255, 255, 255, 0.35); }
+  body.reading:not(.presenting) .stack > .card > .card-head { display: none; }
+  body.reading:not(.presenting):not(.sheet-up) .stack > .card .place { display: none; }
+  body.reading:not(.presenting):not(.sheet-up) .beat:is(.chapter, .section) > .stack::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 36px; background: linear-gradient(transparent, rgba(6, 15, 24, 0.94)); pointer-events: none; }
+  body.reading:not(.presenting) .stack > .card-more { display: none; }
+  body.reading.sheet-up:not(.presenting) .stack > .card { max-height: calc(100dvh - var(--nav-h, 0px) - var(--card-foot) - 40px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+  body.reading.sheet-up:not(.presenting) .stack > .card > .card-head { display: flex; top: -18px; margin: 0 -18px 14px; padding-inline: 12px; }
+
+  /* A part's title: the same sheet, not words over the middle of the map. */
   body.reading:not(.presenting) .beat.act > .act-words {
-    inset: auto 0 var(--card-foot); margin: 0; width: auto; box-sizing: border-box; max-height: 46dvh; padding: 18px 20px 16px;
-    border-radius: 14px 14px 0 0; border-top: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent);
+    inset: auto 0 var(--card-foot); margin: 0; width: auto; box-sizing: border-box; max-height: 46dvh; padding: 18px 20px 16px; touch-action: pan-y;
+    border-radius: 16px 16px 0 0; border-top: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent);
     background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   }
   body.reading:not(.presenting) .beat.act :is(.act-icon) { display: none; }
-  body.reading:not(.presenting) .beat.act .act-words h2 { margin: 4px auto 10px; font-size: 34px; }
+  body.reading:not(.presenting) .beat.act .act-words h2 { margin: 4px auto 10px; font-size: 32px; }
   body.reading:not(.presenting) .beat.act .act-words p { font-size: 16px; line-height: 1.55; text-shadow: none; }
   body.reading:not(.presenting) .beat.act .act-n { font-size: 14px; }
   body.reading:not(.presenting) .shade.act { background: none; }
+
+  /* One row: Back, play, Next; the rest when the sheet is up. */
+  body.reading.in-story .read-bar:not([hidden]) {
+    left: 0; right: 0; bottom: 0; width: auto; height: var(--card-foot); gap: 8px 10px; padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px));
+    justify-content: space-between; border-radius: 0; border-inline: 0; border-bottom: 0;
+  }
   body.on-part .read-bar { border-radius: 0; border-top: 1px solid rgba(255, 255, 255, 0.12); }
-  .read-bar button { padding: 10px 14px; min-height: 44px; }
-  .read-row { gap: 8px; }
-  .read-bar .view-toggle, .read-home { min-height: 36px; padding: 8px 10px; font-size: 13px; }
-  .read-audio .ra-play { width: 40px; height: 40px; }
-  .ra-time { min-width: 0; }
+  .read-bar button { padding: 10px 16px; min-height: 48px; }
+  .read-bar .read-back { order: 1; }
+  .read-bar .read-next { order: 3; }
+  .read-bar .read-where { display: none; }
+  .read-bar .read-audio:not([hidden]) { display: contents; }
+  .read-bar .read-audio .ra-play { order: 2; width: 52px; height: 52px; min-height: 52px; padding: 0; }
+  .read-bar .ra-play svg { width: 20px; height: 20px; fill: currentColor; stroke: none; }
+  .read-bar .ra-track { position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 0; }
+  .read-bar .ra-time { display: none; }
+  .read-bar .read-audio :is(.ra-auto, .ra-ai) { display: none; }
+  body.sheet-up .read-bar .read-audio :is(.ra-auto, .ra-ai) { order: 4; display: inline-flex; flex: 1 1 40%; justify-content: center; min-height: 40px; font-size: 13px; }
+  .read-row { order: 5; display: none; gap: 8px; }
+  body.sheet-up .read-row { display: flex; }
+  .read-bar .view-toggle, .read-home { min-height: 40px; padding: 8px 6px; font-size: 12.5px; white-space: nowrap; }
   .ra-pop { width: min(260px, calc(100vw - 40px)); }
+
+  /* The line of parts, and the way to the colour key. */
+  body.in-story.reading:not(.presenting) .read-segs:not([hidden]) { display: flex; gap: 4px; position: fixed; z-index: 30; left: 14px; right: 14px; top: calc(var(--nav-h, 0px) + 2px); pointer-events: none; }
+  .read-segs i { flex: 1; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.35); overflow: hidden; }
+  .read-segs b { display: block; height: 100%; background: var(--c, var(--gold)); }
+  body.in-story.reading:not(.presenting):not(.sheet-up) .key-chip:not([hidden]) {
+    display: inline-block; position: fixed; z-index: 29; left: 12px; top: calc(var(--nav-h, 0px) + 36px); padding: 8px 14px; border-radius: 30px;
+    border: 0.5px solid rgba(255, 255, 255, 0.3); background: var(--panel); color: var(--ink); font: 700 13px/1 var(--brand-font); cursor: pointer;
+  }
+  /* A closer look (the popup, on a phone): in the sheet's place, over the
+     bar, the card waiting. */
+  body.reading:not(.presenting) .arc-pop:not([hidden]) { left: 0 !important; right: 0; top: auto !important; bottom: var(--card-foot); width: auto; box-sizing: border-box; max-height: 46dvh; overflow-y: auto; border-radius: 16px 16px 0 0; border-inline: 0; touch-action: pan-y; }
+  body.reading:not(.presenting):has(.arc-pop:not([hidden])) .beat.now .stack > .card { visibility: hidden; }
+  body.reading:not(.presenting):has(.arc-pop:not([hidden])) .beat.now .stack::after { display: none; }
+  body.reading:has(.arc-pop:not([hidden])) .key-chip { display: none !important; }
+
   /* Explore's player, on a phone, along the bottom too. */
   body.in-story:not(.reading):not(.presenting) .ra-float:not([hidden]) { left: 12px; right: 12px; width: auto; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
   body:not(.reading) .view-toggle { right: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+  .ra-play svg { width: 16px; height: 16px; }
   .who-row { grid-template-columns: 1fr; }
 }
 
@@ -1788,11 +1829,6 @@ body.presenting .story-action { display: none; }
   .home-ways { grid-auto-flow: row; }
   .outro-closing { padding-inline: 16px; box-sizing: border-box; }
   .outro-actions { flex-wrap: wrap; justify-content: center; }
-  .draft-mark { left: 50%; top: calc(var(--nav-h, 0px) + 8px); bottom: auto; font-size: 10.5px; }
+  .draft-mark { left: 50%; top: calc(var(--nav-h, 0px) + 12px); bottom: auto; font-size: 10.5px; }
   body.in-story.reading .version-line { display: none; }
-  /* The card's header and Scroll pill are sized for a desktop card. */
-  body.reading .stack > .card > .card-head { top: -18px; margin: -18px -18px 14px; padding-inline: 12px; }
-  body.reading .stack > .card-more { width: calc(100% - 1px); }
-  /* The bar's second row on one line each. */
-  .read-bar .view-toggle, .read-home { white-space: nowrap; padding-inline: 6px; font-size: 12.5px; }
 }

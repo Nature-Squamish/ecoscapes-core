@@ -2960,6 +2960,7 @@ const storyView = previewing || new URLSearchParams(location.search).has('render
       part: act && act.node !== 'ROOT' ? cfg.names[cfg.steps.indexOf(act)] : '',
       at: k + 1,
       of: cards.length,
+      starts: cards.flatMap((i, n) => (cfg.steps[i].kind === 'act' && cfg.steps[i].node !== 'ROOT' ? [n] : [])),
       colour: beatOf(cards[k])?.style.getPropertyValue('--c').trim() || '#FDD205',
     };
   },

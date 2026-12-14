@@ -15,6 +15,15 @@ const { html } = Astro.props as { html: string };
   .wp-nav { --bar-shade: rgba(0, 0, 0, 0.84); }
   .wp-nav #ast-desktop-header .main-header-bar { background-color: var(--bar-shade); }
   .wp-nav { position: relative; z-index: 40; }
+  /* A slim bar on a phone: the logo and the menu button, little round them. */
+  @media (max-width: 760px) {
+    .wp-nav #ast-mobile-header .ast-primary-header-bar { min-height: 0 !important; padding-block: 0 !important; }
+    .wp-nav #ast-mobile-header .ast-builder-grid-row { min-height: 50px !important; }
+    .wp-nav #ast-mobile-header .main-header-bar { line-height: 1 !important; }
+    .wp-nav #ast-mobile-header .ast-site-identity { padding: 0 !important; }
+    .wp-nav #ast-mobile-header .site-logo-img img { width: auto !important; max-width: none !important; height: 36px !important; max-height: 36px !important; }
+    .wp-nav #ast-mobile-header .menu-toggle { min-height: 40px; padding: 6px !important; }
+  }
   /* A dropdown starts where the bar ends, not a pixel or two inside it: its
      see-through dark over the bar's made a darker line. The gap (--sub-gap,
      set as it opens) is clear padding, so the pointer still crosses it

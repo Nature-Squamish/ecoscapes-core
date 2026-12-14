@@ -568,12 +568,13 @@ the story bar, the overview and What's here, the map's tools, story arcs,
 Connections, and the Methods and Metadata tabs. **Simple view**, bottom right,
 swaps back.
 The choice is remembered in the browser; `?view=explore` or `?view=read` in an
-address picks one (the home story always opens in Read). On a phone the
-story runs in full, in Read: the map above, the card as a sheet along the
-bottom, Back and Next under it. The Quick Start Guide (**?**) walks round Explore, then puts
-a reader back in Read. Present mode and the director's preview are the
-same whichever is chosen. There's nothing to write for it: stories are the
-same files.
+address picks one (the home story always opens in Read). On a phone the story runs in full, in Read, under a slim header: the map
+fills the screen, the card is a short sheet along the bottom, and under it is
+one row, Back, play and Next. Pulling the sheet up (or tapping it) shows all
+of the card, Auto, the AI voice note, Back to welcome page and Read with more
+detail. A swipe across it goes on or back; a line of parts runs across the
+top, and Colour key on the map opens the card's legend. A closer look takes
+the sheet's place.
 
 #### Presenting a story
 

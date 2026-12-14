@@ -17,7 +17,9 @@ const STORE = 'ecoscapes:story-view';
 
 /** Where the reader is: the part they're in, the card's number and how many.
  *  Null before the story starts and past its end. */
-export type ReadPlace = { part: string; at: number; of: number; colour: string } | null;
+/** `starts`: the number (from 0) of each part's first card, for the line of
+ *  parts across the top of a phone. */
+export type ReadPlace = { part: string; at: number; of: number; colour: string; starts?: number[] } | null;
 type Options = {
   place: () => ReadPlace;
   step: (dir: 1 | -1) => void;
@@ -70,6 +72,16 @@ export function readView({ place, step, changed, audio, force }: Options) {
     row.append(link);
   }
   document.body.append(bar);
+  // On a phone: a line across the top, a piece for each part, and a way to
+  // the colour key from the map.
+  const segs = document.createElement('div');
+  segs.className = 'read-segs';
+  segs.setAttribute('aria-hidden', 'true');
+  const chip = document.createElement('button');
+  chip.type = 'button';
+  chip.className = 'key-chip';
+  chip.textContent = 'Colour key';
+  document.body.append(segs, chip);
   const words = bar.querySelector<HTMLElement>('.read-where span')!;
   const fill = bar.querySelector<HTMLElement>('.read-where b')!;
 
@@ -117,7 +129,8 @@ export function readView({ place, step, changed, audio, force }: Options) {
   sound.addEventListener('ended', () => {
     showPlay();
     // A moment's quiet, then on, the next card's narration starting as it comes up.
-    if (auto && listening) nextTimer = window.setTimeout(() => step(1), 900);
+    // Not from under a reader with the card pulled up.
+    if (auto && listening && !document.body.classList.contains('sheet-up')) nextTimer = window.setTimeout(() => step(1), 900);
   });
   play.addEventListener('click', () => {
     clearTimeout(nextTimer);
@@ -177,12 +190,60 @@ export function readView({ place, step, changed, audio, force }: Options) {
     }
   }
 
+  // ---- The card as a sheet, on a phone ----------------------------------------------
+  // Short until it's pulled up (or tapped): then all of it, and the rest of the
+  // controls. A swipe across it goes on or back.
+  const phone = matchMedia('(max-width: 760px)');
+  const sheet = (up: boolean) => {
+    document.body.classList.toggle('sheet-up', up);
+    if (up) clearTimeout(nextTimer);
+    else if (phone.matches) nowCard()?.scrollTo({ top: 0 });
+  };
+  const nowCard = () => document.querySelector<HTMLElement>('.beat.now .stack > .card');
+  const keyTab = () => nowCard()?.querySelector<HTMLButtonElement>('.card-tabs [data-tab="legend"]');
+  const showChip = () => (chip.hidden = !place() || !keyTab() || keyTab()!.disabled);
+  chip.addEventListener('click', () => {
+    const tab = keyTab();
+    if (tab) (sheet(true), tab.click());
+  });
+  let from: { x: number; y: number; top: number; card: HTMLElement } | null = null;
+  addEventListener('touchstart', (e) => {
+    const card = (e.target as Element).closest<HTMLElement>('.beat .stack > .card, .beat.act > .act-words, .arc-pop');
+    const t = e.touches[0];
+    from = card && reading && phone.matches && e.touches.length === 1 ? { x: t.clientX, y: t.clientY, top: card.scrollTop, card } : null;
+  }, { passive: true });
+  addEventListener('touchend', (e) => {
+    if (!from) return;
+    const t = e.changedTouches[0], dx = t.clientX - from.x, dy = t.clientY - from.y;
+    const { card, top } = from, up = document.body.classList.contains('sheet-up'), words = !card.matches('.card');
+    from = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > 1.6 * Math.abs(dy)) return step(dx < 0 ? 1 : -1);
+    if (words) return;
+    if (!up && dy < -30) sheet(true);
+    else if (up && dy > 60 && top <= 0) sheet(false);
+  }, { passive: true });
+  addEventListener('click', (e) => {
+    const el = e.target as Element;
+    const card = el.closest<HTMLElement>('.beat.now .stack > .card');
+    if (!card || !reading || !phone.matches || el.closest('a, button, input, summary, [role="button"]')) return;
+    sheet(!document.body.classList.contains('sheet-up'));
+  });
+
   let reading = true;
   const draw = () => {
     const p = place();
     // Neither shows on the welcome or past the end, where there's no map to read.
     bar.hidden = toggle.hidden = !p;
+    segs.hidden = !p;
+    showChip();
     if (!p) return;
+    const starts = p.starts?.length ? p.starts : [0];
+    while (segs.children.length < starts.length) segs.append(Object.assign(document.createElement('i'), { innerHTML: '<b></b>' }));
+    [...segs.children].forEach((s, j) => {
+      const a = starts[j], b = starts[j + 1] ?? p.of;
+      (s.firstElementChild as HTMLElement).style.width = `${Math.max(0, Math.min(1, (p.at - a) / (b - a))) * 100}%`;
+    });
+    segs.style.setProperty('--c', p.colour);
     words.textContent = `${p.part ? `${p.part} · ` : ''}${p.at} of ${p.of}`;
     fill.style.width = `${(p.at / p.of) * 100}%`;
     bar.style.setProperty('--c', p.colour);
@@ -211,7 +272,12 @@ export function readView({ place, step, changed, audio, force }: Options) {
   bar.querySelector('.read-back')!.addEventListener('click', () => step(-1));
   bar.querySelector('.read-next')!.addEventListener('click', () => step(1));
   toggle.addEventListener('click', () => set(!reading));
-  addEventListener('story:at', draw);
+  addEventListener('story:at', () => {
+    sheet(false);
+    draw();
+    // The card's own tabs are set up just after it comes up.
+    setTimeout(showChip, 300);
+  });
 
   // ?view=explore (or read) in the address wins over what was chosen before.
   let asked = new URLSearchParams(location.search).get('view') ?? force ?? null;
