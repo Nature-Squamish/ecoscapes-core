@@ -255,6 +255,8 @@ if (fine) {
   // The map moved by hand: it's the reader's now.
   map.on('movestart', (e) => (e as { originalEvent?: Event }).originalEvent && mayExplore() && explore(true));
 }
+// Told to the Read view, which then waits on the reader to go on.
+map.on('movestart', (e) => (e as { originalEvent?: Event }).originalEvent && dispatchEvent(new Event('story:moved')));
 // The credits folded away behind their (i) until asked for, as on the other maps.
 map.once('load', () => map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
 // ---- The overview ----------------------------------------------------------------

@@ -1670,6 +1670,10 @@ body.present-idle, body.present-idle * { cursor: none !important; }
   .read-bar svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
   .read-bar .read-next { background: var(--gold); border-color: var(--gold); color: var(--brand-on-accent); }
   .read-bar button:hover { border-color: #fff; }
+  /* The map's been moved, so the story waits here: Next says so. */
+  .read-bar .read-next.nudge { animation: read-nudge 0.9s ease-in-out infinite alternate; }
+  @keyframes read-nudge { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--gold) 55%, transparent); } to { box-shadow: 0 0 0 6px color-mix(in srgb, var(--gold) 25%, transparent); transform: scale(1.05); } }
+  @media (prefers-reduced-motion: reduce) { .read-bar .read-next.nudge { animation: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--gold) 40%, transparent); } }
 
   .read-where { flex: 1; min-width: 0; margin: 0; text-align: center; font-size: 12.5px; color: var(--ink-dim); white-space: nowrap; }
 

@@ -166,12 +166,27 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
     showPlay();
     if (src) trackOnce('story_narration', { view: reading ? 'read' : 'explore' });
   });
+  // The reader has moved the map on this card: its narration plays out, but
+  // the story stays put, and Next pulses once it's quiet.
+  let moved = false;
+  const nudge = () => bar.querySelector('.read-next')!.classList.toggle('nudge', moved && (!src || sound.paused || sound.ended));
+  const settle = () => ((moved = false), nudge());
+  addEventListener('story:moved', () => {
+    moved = true;
+    clearTimeout(nextTimer);
+    nudge();
+  });
+  addEventListener('story:at', settle);
+  addEventListener('story:look', settle);
+  sound.addEventListener('play', nudge);
+  sound.addEventListener('pause', nudge);
   sound.addEventListener('pause', showPlay);
   sound.addEventListener('ended', () => {
     showPlay();
     // A moment's quiet, then on, the next card's narration starting as it comes up.
     // Not from under a reader with the card pulled up.
-    if (auto && listening && panel.hidden) nextTimer = window.setTimeout(() => step(1), 2000);
+    if (auto && listening && panel.hidden && !moved) nextTimer = window.setTimeout(() => step(1), 2000);
+    nudge();
   });
   play.addEventListener('click', () => {
     clearTimeout(nextTimer);

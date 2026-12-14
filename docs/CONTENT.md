@@ -584,7 +584,9 @@ to welcome page and **Read with more detail**, which swaps to the whole screen:
 the story bar, the overview and What's here, the map's tools, story arcs,
 Connections, and the Methods and Metadata tabs. **Simple view**, bottom right,
 swaps back. The choice is remembered in the browser; `?view=explore` or
-`?view=read` in an address picks one (the home story always opens in Read).
+`?view=read` in an address picks one (the home story always opens in Read). A
+reader who moves the map stays on that card: its narration plays out, auto play
+doesn't go on, and Next pulses.
 
 On a phone the story is heard and watched, in Read, under a slim header: the
 map has the screen, with no card. The words are captions in small type over its
