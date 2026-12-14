@@ -390,7 +390,7 @@ audio: land.mp3                  (narration: a small player on the card,
                                   with replay.
                                   In Read it plays by itself from the press
                                   that starts the story, card after card
-                                  (Auto, on by default) until the reader
+                                  (Auto play, on by default) until the reader
                                   pauses; in Explore it floats by the map's
                                   buttons and waits for play. An AI voice
                                   note beside it. A file named alone is in
@@ -576,15 +576,17 @@ Skip shows the same tour in words alone.
 
 On a computer a story has two views. **Read** is the one a visitor lands on:
 the map, the card with its Story and Legend tabs, closer looks and an **i**
-(the map's methods, references, credits and licence), a bar with
-Back, Next and how far along they are, and the years or the photo slider where
-a card has them. **Read with more detail**, under Back and Next, swaps to the
-whole screen:
-the story bar, the overview and What's here, the map's tools, story arcs,
-Connections, and the Methods and Metadata tabs. **Simple view**, bottom right,
-swaps back.
-The choice is remembered in the browser; `?view=explore` or `?view=read` in an
-address picks one (the home story always opens in Read). On a phone the story is heard and watched, in Read, under a slim header: the
+(the map's methods, references, credits and licence), one row of controls
+(Back, play and replay where the card is narrated, how far along they are, More
+and Next), and the years or the photo slider where a card has them. More holds
+Auto play, Back to welcome page and **Read with more detail**, which swaps to
+the whole screen: the story bar, the overview and What's here, the map's tools,
+story arcs, Connections, and the Methods and Metadata tabs. **Simple view**,
+bottom right, swaps back. The choice is remembered in the browser;
+`?view=explore` or `?view=read` in an address picks one (the home story always
+opens in Read).
+
+On a phone the story is heard and watched, in Read, under a slim header: the
 map has the screen, with no card. The words are captions in small type over its
 foot (a sentence at a time: the one being said while its narration plays; with
 no voice, a tap on the words shows the next), and under them one row that stays
@@ -595,8 +597,8 @@ page and a note that the voice is AI-generated. A swipe goes on or back, and a
 line of parts runs across the top. Closer looks are walked through in turn, as
 on a computer, each with its caption and clip; one with a picture or video
 shows its pop-up too. The photos and chart button lights when the card has a
-photo, a video or a chart to see (with a ✨ until it's opened); a chart's bars pick out the map as ever. A
-phone has this one view: no Read with more detail.
+photo, a video or a chart to see (with a ✨ until it's opened); a chart's bars
+pick out the map as ever. A phone has this one view: no Read with more detail.
 
 #### Presenting a story
 

@@ -71,7 +71,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
     '<div class="ra-pop" id="ra-pop" role="note" hidden><b>About this voice</b>This narration is an AI-generated voice reading the card\'s own words. Everything it says is on the card.</div>' +
     '</div>' +
     '<button type="button" class="read-back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Back</button>' +
-    '<p class="read-where"><span></span><i aria-hidden="true"><b></b></i></p>' +
+    '<p class="read-where"><span></span></p>' +
     '<button type="button" class="read-next">Next<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>' +
     `<button type="button" class="ra-more" aria-label="More" aria-expanded="false">${MORE}</button>` +
     '<div class="read-row"></div>';
@@ -116,7 +116,6 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
   panel.hidden = true;
   document.body.append(segs, cap, panel);
   const words = bar.querySelector<HTMLElement>('.read-where span')!;
-  const fill = bar.querySelector<HTMLElement>('.read-where b')!;
 
   // ---- Narration ---------------------------------------------------------------------
   const box = bar.querySelector<HTMLElement>('.read-audio')!;
@@ -291,6 +290,8 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
       ? k.html + (k.href ? `<a class="rp-map" href="${k.href}">Open in the Map</a>` : '')
       : (box.hidden ? '' : row_('auto', 'Auto play', auto ? 'On' : 'Off')) +
         (bar.querySelector('.read-home') ? row_('home', 'Back to welcome page') : '') +
+        // A computer has the detailed view besides.
+        (phone.matches ? '' : row_('detail', 'Read with more detail')) +
         (box.hidden ? '' : '<p>The voice is AI-generated, reading the story\'s own words.</p>');
   };
   function show(want: typeof open) {
@@ -316,6 +317,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
     const act = (e.target as Element).closest<HTMLElement>('[data-act]')?.dataset.act;
     if (act === 'auto') (box.querySelector<HTMLButtonElement>('.ra-auto')!.click(), fillPanel());
     else if (act === 'home') (show(''), bar.querySelector<HTMLElement>('.read-home')!.click());
+    else if (act === 'detail') (show(''), toggle.click());
     // The button pressed is gone once the panel is redrawn: not a tap off it.
     if (act) e.stopPropagation();
   });
@@ -425,7 +427,6 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
     });
     segs.style.setProperty('--c', p.colour);
     words.textContent = `${p.part ? `${p.part} · ` : ''}${p.at} of ${p.of}`;
-    fill.style.width = `${(p.at / p.of) * 100}%`;
     bar.style.setProperty('--c', p.colour);
   };
   addEventListener('story:at', () => narrate());
@@ -469,6 +470,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
   if (!asked) try { asked = localStorage.getItem(STORE); } catch { /* private mode */ }
   set(asked !== 'explore', false);
   // A window narrowed to a phone's width, or a tablet turned.
-  phone.addEventListener('change', () => phone.matches && set(true, false));
+  // A panel open across the change of width would have the other's rows.
+  phone.addEventListener('change', () => (show(''), phone.matches && set(true, false)));
   return { set, listen, reading: () => reading };
 }
