@@ -57,6 +57,20 @@ function topItems(html: string) {
   }
   return items;
 }
+/** The header's top-level menus as plain links, for a burger menu where the
+ *  full header isn't worn. A menu with no address of its own takes its first
+ *  item's. */
+export function topLinks(html: string) {
+  const seen = new Set<string>();
+  return topItems(html).flatMap(({ start, end, label }) => {
+    const href = [...html.slice(start, end).matchAll(/<a\b[^>]*\bhref="([^"]*)"/g)].map((m) => m[1]).find((h) => h && h !== '#');
+    // Once each: the desktop and phone copies, and two menus to one place.
+    if (!label || !href || seen.has(label) || seen.has(href)) return [];
+    seen.add(label).add(href);
+    return [{ name: label.replace(/&amp;/g, '&'), href: href.replace(/&#0?38;|&amp;/g, '&') }];
+  });
+}
+
 /** Each top-level menu called `label`, in every copy of the header, made over by `fn`. */
 function eachTop(html: string, label: string, fn: (item: string, k: number) => string) {
   const found = topItems(html).filter((x) => x.label === label);

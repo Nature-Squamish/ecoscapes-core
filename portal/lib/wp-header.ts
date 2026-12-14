@@ -92,4 +92,33 @@ head?.querySelectorAll<HTMLElement>('#ast-desktop-header .menu-item-has-children
   item.addEventListener('focusin', () => item.classList.add('focus'));
   item.addEventListener('focusout', () => item.classList.remove('focus'));
 });
+// Desktop's full-width menus: a name opens its panel only from the top part of
+// the bar, so a slant down to the panel, over a neighbour's foot, doesn't swap
+// it for the neighbour's. Open, it stays until another name is pointed at, or
+// the pointer leaves the header and its panel.
+const desktop = head?.querySelector<HTMLElement>('#ast-desktop-header');
+if (desktop) {
+  /** How far down the bar still counts as pointing at a name. */
+  const ZONE = 0.62;
+  let shut = 0;
+  const open = (item: Element | null) => {
+    clearTimeout(shut);
+    desktop.querySelectorAll('.menu-item.mega.over').forEach((other) => other !== item && other.classList.remove('over'));
+    item?.classList.add('over');
+  };
+  const point = (e: PointerEvent) => {
+    clearTimeout(shut);
+    const target = e.target as Element;
+    if (target.closest('.mega-panel')) return;
+    const bar = desktop.querySelector('.ast-primary-header-bar')?.getBoundingClientRect();
+    if (bar && e.clientY < bar.top + bar.height * ZONE) open(target.closest('.menu-item.mega'));
+  };
+  desktop.addEventListener('pointermove', point);
+  desktop.addEventListener('pointerdown', point);
+  // A moment's grace, for the hair's breadth between the bar and the panel.
+  desktop.addEventListener('pointerleave', (e) => {
+    if (e.pointerType === 'mouse') shut = window.setTimeout(() => open(null), 150);
+  });
+  addEventListener('keydown', (e) => e.key === 'Escape' && open(null));
+}
 export {};

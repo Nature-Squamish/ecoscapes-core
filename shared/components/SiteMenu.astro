@@ -19,18 +19,23 @@ interface Props {
   /** Which edge of the button the list lines up with: 'start' (left, the default) or 'end'. */
   align?: 'start' | 'end';
   class?: string;
+  /** The organisation's own menu, in place of EcoScapes' parts. */
+  links?: { name: string; href: string }[];
 }
-const { here, look = 'round', opens = 'down', align = 'start', class: extra } = Astro.props;
+const { here, look = 'round', opens = 'down', align = 'start', class: extra, links } = Astro.props;
 
 // Home is the portal's first page; when that's the Map, the Map is Home.
 const first = firstPage();
-const items: { id: Here; name: string; href: string }[] = [
+const parts: { id: Here; name: string; href: string }[] = [
   ...(first !== 'map' ? [{ id: 'home' as const, name: 'Home', href: asset('/') }] : []),
   { id: 'map', name: first === 'map' ? 'Home' : 'Map', href: asset(first === 'map' ? '/' : '/map/') },
   ...(on('ecotour') ? [{ id: 'ecotour' as const, name: 'EcoTours', href: moduleHref('ecotour') }] : []),
   ...(on('ecosite') ? [{ id: 'ecosite' as const, name: 'EcoSites', href: moduleHref('ecosite') }] : []),
   ...(on('ecoplan') ? [{ id: 'ecoplan' as const, name: 'Sandbox', href: moduleHref('ecoplan') }] : []),
 ];
+const items: { id?: Here; name: string; href: string }[] = links?.length
+  ? [{ name: 'Home', href: asset('/') }, ...links.filter((l) => l.href !== asset('/map/')), { id: 'map', name: 'Map', href: asset('/map/') }]
+  : parts;
 // A menu of one, or none, is no menu.
 const shown = items.length > 1;
 ---
@@ -50,7 +55,7 @@ const shown = items.length > 1;
     </button>
     <nav class="site-menu-list" aria-label="EcoScapes" hidden>
       {items.map((it) => (
-        <a href={it.href} aria-current={it.id === here ? 'page' : undefined}>{it.name}</a>
+        <a href={it.href} aria-current={it.id && it.id === here ? 'page' : undefined}>{it.name}</a>
       ))}
     </nav>
   </div>

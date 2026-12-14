@@ -142,13 +142,16 @@ notes, for the writer to add.
   A portal can give the story in `ecotour/home/` a landing screen ahead of
   its welcome, in `home/landing.md`: `title:`, `text:` and up to a few
   `cards:` (each `title:`, `text:`, `link:`, and `icon:` of book, map,
-  library or compass), between `---` lines. It shows over the portal's
+  library or compass), between `---` lines. `end_cards:`, written the same
+  way, puts cards at the end of that story in place of its list of more
+  stories. It shows over the portal's
   `home/film.mp4` or `home/backdrop.mp4` (without one it's skipped), under the
   organisation's own header (`header/`). The first card is the main one.
   Without the file, `/` opens on the standard welcome. Its `menus:` names up
   to three stories, behind the header's Landscapes, Biodiversity and
   Connectivity menus: each story's chapters are its menu's items, and the
-  story wears that header too. The header also gets a Stories menu (EcoTours, the
+  story wears that header too. Other stories keep their slim header, with the organisation's
+  menus folded into its menu button. The header also gets a Stories menu (EcoTours, the
   list of them all; EcoSites; and EcoSite Galleries where the portal takes
   photos). That list, the galleries and the Map wear the header as well.
   A story's card on the stories list shows the `cover.jpg` (or `cover.webp`)

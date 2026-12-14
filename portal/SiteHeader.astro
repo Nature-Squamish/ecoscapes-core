@@ -35,7 +35,7 @@ const { html } = Astro.props as { html: string };
        for the next menu's panel to fade in over it with no flash of the page. */
     transition: opacity 0.15s ease 0.15s, visibility 0s linear 0.3s;
   }
-  .wp-nav #ast-desktop-header .menu-item.mega:is(:hover, .focus) > .mega-panel { visibility: visible; opacity: 1; z-index: 2; transition: opacity 0.15s ease-out, visibility 0s; }
+  .wp-nav #ast-desktop-header .menu-item.mega:is(.over, .focus) > .mega-panel { visibility: visible; opacity: 1; z-index: 2; transition: opacity 0.15s ease-out, visibility 0s; }
   /* From the name down to the bar's foot still counts as on it. */
   .wp-nav #ast-desktop-header .menu-item.mega::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: var(--sub-gap, 24px); }
   .wp-nav #ast-desktop-header .mega-panel :is(ul, li) { list-style: none; margin: 0; padding: 0; }

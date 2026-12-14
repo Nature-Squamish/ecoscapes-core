@@ -23,8 +23,8 @@ import { HAS_HOME, SEARCHABLE } from '../shared/lib/portal';
 import { LOGO, moduleHref, on, OWN_LOGO, portalHas, portalText } from '../shared/lib/portal';
 import { inline, paras as mdParas, partColour, slug as slugOf } from '../shared/story/parse';
 import { mapStack } from '../shared/story/map-stack';
-import { menuSections, sectionNav } from './lib/nav';
-import { GALLERIES, SITES } from './lib/org-header';
+import { topLinks, menuSections, sectionNav } from './lib/nav';
+import { GALLERIES, SITES, orgHeader } from './lib/org-header';
 import SiteHeader from './SiteHeader.astro';
 import { AWAY, renderBeats, renderRail, storyModel, type Extras } from '../shared/story/render';
 import { DRAFT_MARK, paras as storyParas, parseStory, plainText, storyDraft } from '../shared/story/parse';
@@ -131,7 +131,7 @@ const welcome = !!given && !preview;
  *  tour's welcome and over the portal's film, with the organisation's header in
  *  place of a story's slim one. Without the file the welcome comes first. */
 type Way = { title: string; text?: string; link: string; icon?: string };
-type Landing = { title?: string; text?: string; cards?: Way[]; menus?: string[] };
+type Landing = { title?: string; text?: string; cards?: Way[]; end_cards?: Way[]; menus?: string[] };
 const landed: Landing | null = !preview && portalHas('home/landing.md')
   ? parseYaml(portalText('home/landing.md').match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? '') ?? {}
   : null;
@@ -150,7 +150,7 @@ const WAY_ICONS: Record<string, string> = {
   library: '<path d="m16 6 4 14M12 6v14M8 8v12M4 4v16"/>',
   compass: '<circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/>',
 };
-for (const c of landing?.cards ?? []) {
+for (const c of [...(landing?.cards ?? []), ...(landing?.end_cards ?? [])]) {
   if (!c.title || !c.link) throw new Error('home/landing.md: every card needs a title: and a link:');
   if (c.icon && !WAY_ICONS[c.icon]) throw new Error(`home/landing.md: no icon called ${c.icon}: one of ${Object.keys(WAY_ICONS).join(', ')}`);
 }
@@ -442,7 +442,8 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
       )}
       {/* The way to EcoScapes' other parts, in the far corner. Not in the
           director's preview, which is a frame inside the Director. */}
-      {!preview && <SiteMenu here="ecotour" align="end" class="story-menu" />}
+      {/* The organisation's menus, folded into it, where it has a header. */}
+      {!preview && <SiteMenu here="ecotour" align="end" class="story-menu" links={topLinks(orgHeader().html)} />}
     </header>
   ) : <SiteHeader html={nav} />}
   {siteNav && welcome && (
@@ -784,7 +785,18 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
           <div class="act-words">
             <h2>{own.name}</h2>
             <p>That's the end of the story. Every map in it, and many more, can be explored in the EcoScapes Map.</p>
-            {others.length > 0 && on('ecotour') && (
+            {/* The landing's own ways on (end_cards:), or else the other stories. */}
+            {!!landing?.end_cards?.length ? (
+              <ul class="home-ways outro-ways">
+                {landing.end_cards.map((c, i) => (
+                  <li><a class={i ? undefined : 'main'} href={c.link.startsWith('/') ? asset(c.link) : c.link}>
+                    {c.icon && <svg viewBox="0 0 24 24" aria-hidden="true" set:html={WAY_ICONS[c.icon]} />}
+                    <strong>{c.title}</strong>
+                    {c.text && <span>{c.text}</span>}
+                  </a></li>
+                ))}
+              </ul>
+            ) : others.length > 0 && on('ecotour') && (
               <div class="outro-more">
                 <h3>More stories</h3>
                 <ul>
@@ -793,7 +805,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
               </div>
             )}
             <div class="outro-actions">
-              {on('ecotour') && <a class="button gold" href={moduleHref('ecotour')}>All Stories</a>}
+              {on('ecotour') && !landing?.end_cards?.length && <a class="button gold" href={moduleHref('ecotour')}>All Stories</a>}
               <a class="button blue" href={asset('/map/')}>Open the Map</a>
               <a class="button blue" href={welcome ? '#welcome' : `#${steps[0].id}`}>Back to the Start</a>
             </div>
