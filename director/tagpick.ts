@@ -5,7 +5,7 @@ type Entry = { colour: string; label: string };
 export type TagSource = () => { name: string; legend: Entry[] }[] | null;
 
 /** Boxes whose words can hold a tag. */
-const BOX = 'textarea[data-f="words"], textarea[data-f="present"], textarea[data-f="interpret"]';
+const BOX = 'textarea[data-f="words"], textarea[data-f="present"], textarea[data-f="narration"], textarea[data-f="interpret"]';
 /** The few characters after a < still being typed: a tag's name so far. */
 const typed = (ta: HTMLTextAreaElement) => {
   const before = ta.value.slice(0, ta.selectionStart);

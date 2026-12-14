@@ -34,6 +34,7 @@ import hashlib
 import json
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -71,13 +72,17 @@ def cards(lines: list[str]) -> list[dict]:
             continue
         m = HEADING.match(line)
         if m:
-            card = {'level': len(m.group(1)), 'title': m.group(2).strip(), 'id': m.group(3), 'line': i, 'words': [], 'audio': None}
+            card = {'level': len(m.group(1)), 'title': m.group(2).strip(), 'id': m.group(3), 'line': i, 'words': [], 'audio': None, 'narration': '', 'cues': None}
             out.append(card)
             continue
         if card is None:
             continue
         if line.startswith('audio:'):
             card['audio'] = i
+        elif line.startswith('narration:'):
+            card['narration'] = line[len('narration:'):].strip()
+        elif line.startswith('cues:'):
+            card['cues'] = i
         elif KEY.match(line):
             continue
         elif line.strip():
@@ -87,7 +92,49 @@ def cards(lines: list[str]) -> list[dict]:
     return out
 
 
+def sentences(text: str) -> list[str]:
+    return [s for s in re.split(r'(?<=[.!?])\s+', text.strip()) if s]
+
+
+def parts(card: dict) -> tuple[str, list[str]]:
+    """What's said first without a caption (the title), and the caption sentences
+    (as the page splits them: shared/story/read-view.ts)."""
+    if card['narration']:
+        return '', sentences(spoken(card['narration']))
+    paras = ' '.join(w if w else '\n' for w in card['words']).split('\n')
+    return spoken(card['title']), [s for p in paras if p.strip() for s in sentences(spoken(p))]
+
+
+def cue_times(clip: Path, lead: str, said: list[str]) -> list[float] | None:
+    """When each caption sentence starts: guessed by length, then moved to the
+    nearest pause in the clip."""
+    if not said or not shutil.which('ffmpeg'):
+        return None
+    log = subprocess.run(['ffmpeg', '-hide_banner', '-i', str(clip), '-af', 'silencedetect=noise=-35dB:d=0.18', '-f', 'null', '-'],
+                         capture_output=True, text=True).stderr
+    m = re.search(r'Duration: (\d+):(\d+):([\d.]+)', log)
+    if not m:
+        return None
+    total = int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3])
+    pauses = [float(x) for x in re.findall(r'silence_end: ([\d.]+)', log)]
+    chars = len(lead) + sum(map(len, said))
+    cues, at, last = [], len(lead), 0.0
+    for n, s in enumerate(said):
+        guess = total * at / chars
+        at += len(s)
+        if n == 0 and not lead:
+            cues.append(0.0)
+            continue
+        near = [p for p in pauses if last < p < total - 0.3 and abs(p - guess) < 2.0]
+        t = min(near, key=lambda p: abs(p - guess)) if near else max(guess, last)
+        cues.append(round(t, 2))
+        last = t
+    return cues
+
+
 def script(card: dict) -> str:
+    if card['narration']:
+        return spoken(card['narration'])
     paras = ' '.join(w if w else '\n' for w in card['words']).split('\n')
     body = ' '.join(spoken(p) for p in paras if p.strip())
     title = spoken(card['title'])
@@ -114,6 +161,7 @@ def main() -> int:
     ap.add_argument('--tour', default='', help="a help tour's stops to narrate instead (map or story)")
     ap.add_argument('--check', action='store_true', help='only list clips that are missing or out of date')
     ap.add_argument('--force', action='store_true', help='make every clip again')
+    ap.add_argument('--cues', action='store_true', help="only time the captions to the clips there (your own too); make none")
     ap.add_argument('--voice', default='', help='macOS voice for say (say -v ?)')
     ap.add_argument('--rate', type=int, default=175, help='words a minute for say')
     ap.add_argument('--cmd', default='', help='another voice: a command with {text}, {text_file} and {out}')
@@ -143,7 +191,7 @@ def main() -> int:
         clip = had.get('file') or f'narration-{key}.{ext}'
         missing = not (folder / clip).exists()
         changed = had.get('words') != fp
-        if missing or changed or args.force:
+        if not args.cues and (missing or changed or args.force):
             stale.append((c['title'], 'no clip yet' if missing else 'words changed' if changed else 'remade'))
             todo.append((c, key, text, fp))
 
@@ -165,9 +213,26 @@ def main() -> int:
             lines[c['audio']] = audio
         else:
             lines.insert(c['line'] + 1, audio)
+    # Every clip timed, the ones put there by hand too: the file is read
+    # again, its lines having moved.
+    for c in sorted(cards(lines), key=lambda c: -c['line']):
+        if c['audio'] is None or c['level'] == 4:
+            continue
+        clip = folder / lines[c['audio']].split(':', 1)[1].strip()
+        times = cue_times(clip, *parts(c)) if clip.exists() else None
+        if not times:
+            continue
+        line = 'cues: ' + ' '.join(f'{t:g}' for t in times)
+        if c['cues'] is not None:
+            lines[c['cues']] = line
+        else:
+            lines.insert(c['audio'] + 1, line)
     story.write_text('\n'.join(lines))
     record_path.write_text(json.dumps(record, indent=2, ensure_ascii=False) + '\n')
-    print(f'{len(todo)} clip(s) made.' if todo else 'Nothing to do: every clip is up to date.')
+    if args.cues:
+        print('Captions timed to the clips.' if shutil.which('ffmpeg') else 'Timing needs ffmpeg (brew install ffmpeg).')
+    else:
+        print(f'{len(todo)} clip(s) made.' if todo else 'Nothing to do: every clip is up to date.')
     return 0
 
 

@@ -193,11 +193,19 @@ export function createForm(el: HTMLElement, x: FormCtx) {
   }
   /** Which text the Text section shows: the card's own, or its line for Present mode (remembered). */
   const TEXT_AS = 'ecoscapes-director-text-as';
-  let textAs = store.get<'main' | 'present'>(TEXT_AS, 'main');
+  let textAs = store.get<'main' | 'present' | 'narration'>(TEXT_AS, 'main');
   function words(c: B.Card) {
+    // Narration is for the cards that are read aloud: not a closer look, nor
+    // the opening and closing cards.
+    const spoken = c.kind !== 'look' && c.kind !== 'pinned' && !/#(ROOT|END)\b/.test(c.num);
     const seg = '<div class="seg" role="group" aria-label="Which text">' +
-      `<button type="button" data-act="text-main" aria-pressed="${textAs === 'main'}">Main text</button>` +
-      `<button type="button" data-act="text-present" aria-pressed="${textAs === 'present'}">Presentation text${c.set.present ? ' <i class="has" title="This card has one"></i>' : ''}</button></div>`;
+      `<button type="button" data-act="text-main" aria-pressed="${textAs === 'main' || (textAs === 'narration' && !spoken)}">Main text</button>` +
+      `<button type="button" data-act="text-present" aria-pressed="${textAs === 'present'}">Presentation text${c.set.present ? ' <i class="has" title="This card has one"></i>' : ''}</button>` +
+      (!spoken ? '' : `<button type="button" data-act="text-narration" aria-pressed="${textAs === 'narration'}">Narration${c.set.narration ? ' <i class="has" title="This card has one"></i>' : ''}</button>`) + '</div>';
+    if (textAs === 'narration' && spoken)
+      return sec('words', 'Text', HELP.words, seg +
+        `<textarea class="words present" data-f="narration" spellcheck="true" rows="7" aria-label="The card's narration script" placeholder="Leave blank to read out the card's own words">${esc(c.set.narration ?? '')}</textarea>` +
+        `<div class="wc"><span>What the voice says, and the captions on a phone. The card keeps its own words.</span><b data-wc>${countWords(c.set.narration ?? '')}</b></div>`);
     if (textAs === 'present')
       return sec('words', 'Text', HELP.words, seg +
         `<textarea class="words present" data-f="present" spellcheck="true" rows="3" aria-label="The card's presentation text" placeholder="Leave blank to show just the title">${esc(c.set.present ?? '')}</textarea>` +
@@ -460,7 +468,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     const ls = layersOf(c);
     if (f === 'name') return x.make(B.rename(c, v));
     if (f === 'words') return x.make(B.setWords(c, v));
-    if (f === 'present' || f === 'interpret' || f === 'label') {
+    if (f === 'present' || f === 'interpret' || f === 'label' || f === 'narration') {
       x.make(B.setSetting(lines, c, f, v.trim() || null));
       if (f === 'label' && areaN === c.n) drawing(areaN, areaHow);
       return;
@@ -533,7 +541,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
   el.addEventListener('input', (e) => {
     const t = e.target as HTMLInputElement;
     // The presentation text is one line: a line break pasted in is a space.
-    if ((t.dataset.f === 'present' || t.dataset.f === 'interpret') && /\n/.test(t.value)) t.value = t.value.replace(/\s*\n\s*/g, ' ');
+    if (['present', 'interpret', 'narration'].includes(t.dataset.f!) && /\n/.test(t.value)) t.value = t.value.replace(/\s*\n\s*/g, ' ');
     if (t.matches('textarea.words')) t.parentElement!.querySelector('[data-wc]')!.textContent = countWords(t.value);
     if (t.dataset.f === 'layer-op') return void (t.parentElement!.querySelector('.op')!.textContent = `${Math.round(Number(t.value) * 100)}%`);
     if (t.type !== 'text' && t.tagName !== 'TEXTAREA') return;
@@ -543,7 +551,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
   // Enter in the presentation text: it's one line, so that's it done.
   el.addEventListener('keydown', (e) => {
     const t = e.target as HTMLElement;
-    if (e.key === 'Enter' && (t.dataset.f === 'present' || t.dataset.f === 'interpret')) (e.preventDefault(), (t as HTMLTextAreaElement).blur());
+    if (e.key === 'Enter' && ['present', 'interpret', 'narration'].includes(t.dataset.f!)) (e.preventDefault(), (t as HTMLTextAreaElement).blur());
   });
   // < in the words: the legend entries on the card's map, to name one.
   tagPick(el, () => {
@@ -683,8 +691,8 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     const lines = x.lines(), k = kOf(b), ls = layersOf(c);
     if (act === 'dup') return x.duplicate(c);
     if (act === 'arc-go') return x.go(Number(b!.dataset.n));
-    if (act === 'text-main' || act === 'text-present') {
-      textAs = act === 'text-main' ? 'main' : 'present';
+    if (act === 'text-main' || act === 'text-present' || act === 'text-narration') {
+      textAs = act.slice(5) as typeof textAs;
       store.set(TEXT_AS, textAs);
       draw();
       return el.querySelector<HTMLTextAreaElement>('textarea.words')?.focus();

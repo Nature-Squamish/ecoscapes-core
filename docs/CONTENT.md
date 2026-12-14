@@ -398,6 +398,15 @@ audio: land.mp3                  (narration: a small player on the card,
                                   .m4a, .ogg, .opus or .wav. A part,
                                   chapter or section, not a closer look.
                                   npm run narrate makes them, below)
+narration: Look for the green.   (what the voice says, where it isn't the
+                                  card's own words: plain text, all on one
+                                  line. The captions on a phone follow it,
+                                  and npm run narrate reads it, without the
+                                  title. Parts, chapters and sections; the
+                                  Director's Narration tab)
+cues: 0.3 4.2                    (when each caption sentence starts in the
+                                  clip, seconds. npm run narrate writes it;
+                                  left out, it's guessed from their lengths)
 action: Can you find one near you?
                                  (something to try on the map, asked in
                                   Explore as the reader presses Next: Try
@@ -541,8 +550,8 @@ stories. The Story Director doesn't show it yet.
 #### Narration
 
 `npm run narrate -- ecotour/<story>/<story>.md` makes a clip for each part,
-chapter and section from its title and words (not the welcome, the closing or
-closer looks), puts it in the story's folder as `narration-<card>.m4a`, and
+chapter and section from its `narration:`, or its title and words (not the
+welcome, the closing or closer looks), puts it in the story's folder as `narration-<card>.m4a`, and
 adds the card's `audio:` line. `narration.json` beside it keeps a fingerprint
 of the words each clip was made from: run it again after editing and only the
 changed cards are made afresh; `--check` lists them without making any. The
@@ -551,6 +560,11 @@ runs any command, `{text}`, `{text_file}` and `{out}` standing for the
 words, a file of them and the clip to write (`--ext wav` for its kind).
 Write for the ear: numbers as they're said, no lists, the reason to go on
 at the end.
+
+It also times the captions: each clip's pauses (found with ffmpeg) give the
+card's `cues:` line. For clips recorded or made by hand, put each card's
+`audio:` line in and run it with `--cues`, which times them and makes none;
+without it, a clip with no record in `narration.json` is made over.
 
 `npm run narrate -- --tour map` does the same for the Map's audio tour, from
 its stops (`shared/lib/help-stops.mjs`, each stop's `say:` or its words),

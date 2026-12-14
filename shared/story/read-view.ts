@@ -220,16 +220,18 @@ export function readView({ place, step, changed, audio, force }: Options) {
   more.addEventListener('click', () => sheet(!document.body.classList.contains('sheet-up')));
 
   // ---- Captions ----------------------------------------------------------------------
-  // The card's words. While its narration plays, only the sentence being
-  // said (placed by how far through the clip is, as near as its length
-  // tells); silent, all of them.
-  let lines: string[] = [], lead = 0, said = -1;
+  // What the card says. While its narration plays, only the sentence being
+  // said (by the clip's cues, or else by how far through it is, as near as
+  // the sentences' lengths tell); silent, all of them.
+  let lines: string[] = [], cues: number[] = [], lead = 0, said = -1;
   const [capTitle, capWords] = [cap.querySelector('b')!, cap.querySelector('p')!];
   const caption = () => {
     if (!lines.length) return;
     const playing = listening && !hushed && !!src;
     let k = -1;
-    if (playing) {
+    if (playing && cues.length) {
+      for (k = 0; k < lines.length - 1 && sound.currentTime >= cues[k + 1]; k++);
+    } else if (playing) {
       const total = lead + lines.reduce((n, l) => n + l.length, 0);
       let at = sound.duration ? (sound.currentTime / sound.duration) * total - lead : 0;
       for (k = 0; k < lines.length - 1 && at > lines[k].length; k++) at -= lines[k].length;
@@ -244,8 +246,14 @@ export function readView({ place, step, changed, audio, force }: Options) {
     const beat = place() ? document.querySelector('.beat.now') : null;
     const body = beat?.querySelector('.stack > .card, :scope > .act-words');
     const title = body?.querySelector(':scope > h2, :scope > h3 .leaf, :scope > h3')?.textContent?.trim() ?? '';
-    lines = [...(body?.querySelectorAll(':scope > p:not(.present-line)') ?? [])].flatMap((p) => (p.textContent ?? '').trim().split(/(?<=[.!?])\s+/)).filter(Boolean);
-    lead = title.length;
+    // What's said: the card's narration (narration:), else its own words.
+    const script = (beat as HTMLElement | null)?.dataset.narration;
+    lines = (script ? [script] : [...(body?.querySelectorAll(':scope > p:not(.present-line)') ?? [])].map((p) => p.textContent ?? ''))
+      .flatMap((p) => p.trim().split(/(?<=[.!?])\s+/)).filter(Boolean);
+    // The card's title is read first, unless the script is its own.
+    lead = script ? 0 : title.length;
+    cues = ((beat as HTMLElement | null)?.dataset.cues ?? '').split(' ').filter(Boolean).map(Number);
+    if (cues.length !== lines.length) cues = [];
     said = -2;
     capTitle.textContent = title;
     cap.hidden = !lines.length;

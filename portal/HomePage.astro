@@ -177,7 +177,7 @@ const wayIcon = (link: string) => (/\/map\b/.test(link) ? 'map' : /\/ecotour\b/.
 /** About how long the story takes, read along its main line (not its closer looks). */
 /** Narrated (audio: on its cards): read aloud, a little slower than reading. */
 const narrated = steps.some((s) => s.audio);
-const minutes = Math.max(1, Math.round(steps.filter((s) => s.kind !== 'stop').flatMap((s) => s.text).map(plainText).join(' ').split(/\s+/).length / (narrated ? 150 : 200)));
+const minutes = Math.max(1, Math.round(steps.filter((s) => s.kind !== 'stop').flatMap((s) => (s.narration ? [s.narration] : s.text.map(plainText))).join(' ').split(/\s+/).length / (narrated ? 150 : 200)));
 /** The home story is for everyone: always in Read, one way in. Any other asks
  *  who's reading, which sets its view (story-page.ts). */
 const isHome = welcome && given!.slug === 'home';

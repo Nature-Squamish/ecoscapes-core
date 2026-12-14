@@ -104,7 +104,7 @@ const setup: Extension[] = [
 const settings = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;
-    m = new MatchDecorator({ regexp: /^(map|chart-desc|chart|interpret|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|label|label-at|label-style|display|pano|present):.*$/g, decoration: Decoration.mark({ class: 'cm-setting' }) });
+    m = new MatchDecorator({ regexp: /^(map|chart-desc|chart|interpret|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|label|label-at|label-style|display|pano|present|action|narration|audio|cues):.*$/g, decoration: Decoration.mark({ class: 'cm-setting' }) });
     constructor(view: EditorView) {
       this.decorations = this.m.createDeco(view);
     }

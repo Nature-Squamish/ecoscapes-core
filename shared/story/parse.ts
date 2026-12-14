@@ -149,6 +149,12 @@ export type Step = View & Walked & {
   present?: string;
   /** Its narration (audio:), a sound file's address, played in the Read view. */
   audio?: string;
+  /** What its narration says (narration:), where that isn't the card's own
+   *  words: plain text, the captions follow it. */
+  narration?: string;
+  /** When each caption sentence starts in the clip, seconds (cues:, written
+   *  by npm run narrate). */
+  cues?: number[];
   /** Something to try on the map (action:), offered in Explore on Next. */
   action?: string;
   /** The documentation heading it tells, when the story names one (doc:). */
@@ -417,7 +423,7 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
       continue;
     }
     const s = steps.at(-1);
-    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|label|label-at|label-style|display|pano|present|audio|action):\s*(.*)$/);
+    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|label|label-at|label-style|display|pano|present|audio|action|narration|cues):\s*(.*)$/);
     if (set && pinned) {
       const [, key, v] = set;
       const pin = v.split(',').map(Number);
@@ -452,6 +458,15 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
         if (s.kind === 'stop') problem('"audio:" goes on a part, chapter or section, not a closer look');
         else if (!/\.(mp3|m4a|aac|ogg|oga|opus|wav)([?#]|$)/i.test(f)) problem('"audio:" wants a sound file: .mp3, .m4a, .ogg, .opus or .wav');
         else s.audio = /^(https?:)?\/\//.test(f) || f.startsWith('/') ? f : `${opts.media ?? ''}${f}`;
+      } else if (key === 'narration' || key === 'cues') {
+        if (s.kind === 'stop') problem(`"${key}:" goes on a part, chapter or section, not a closer look`);
+        else if (!v.trim()) problem(`"${key}:" is empty: leave the line out instead`);
+        else if (key === 'narration') s.narration = v.trim().replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/<([^<>]+)>/g, '$1').replace(/[*_`]/g, '');
+        else {
+          const cues = v.trim().split(/[\s,]+/).map(Number);
+          if (cues.some((c) => !Number.isFinite(c) || c < 0)) problem('"cues:" wants seconds, as npm run narrate writes them');
+          else s.cues = cues;
+        }
       } else if (key === 'action') {
         // Asked of the reader in Explore as they press Next (story-page.ts).
         if (s.kind === 'stop') problem('"action:" goes on a part, chapter or section, not a closer look');

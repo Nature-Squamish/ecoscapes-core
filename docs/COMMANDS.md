@@ -88,7 +88,7 @@ port (4322, …) and says which.
 
 | Command | What it does |
 | --- | --- |
-| `npm run narrate -- <story.md>` | A clip for each card of a story, from its own words, and each card's `audio:` line (`shared/tools/narrate.py`; [CONTENT.md](CONTENT.md), Narration). Only cards whose words changed are made again; `--check` lists them, `--force` makes all, `--voice` picks a macOS voice, `--cmd` runs another voice. |
+| `npm run narrate -- <story.md>` | A clip for each card of a story, from its own words, and each card's `audio:` line (`shared/tools/narrate.py`; [CONTENT.md](CONTENT.md), Narration). Only cards whose words changed are made again; `--check` lists them, `--force` makes all, `--voice` picks a macOS voice, `--cmd` runs another voice. Each card's captions are timed from its clip (`cues:`, needs ffmpeg); `--cues` only does that, for clips made by hand, and makes none. |
 | `npm run narrate -- --tour map` | The Map's audio tour, a clip a stop, into `public/media/help/`. |
 
 ## Map layers and data

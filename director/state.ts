@@ -195,6 +195,7 @@ Don't skip a level. A section always sits inside a chapter, and a chapter inside
 - Each card is a heading, a blank line, then its text.
 - Separate paragraphs with a blank line. You can use **bold**, *italic* and [links](https://example.org).
 - If you like, add a \`present:\` line straight under a heading: one short sentence shown on the projector when the story is presented to a room. (The card's main text becomes the speaker's notes.)
+- If you like, add a \`narration:\` line under a heading too: what a voice says for that card, all on one line, written for the ear (50 to 70 words, naming the colours to look for). Captions follow it; the card keeps its shorter text.
 ${settings}
 
 ## An example
