@@ -585,15 +585,16 @@ Connections, and the Methods and Metadata tabs. **Simple view**, bottom right,
 swaps back.
 The choice is remembered in the browser; `?view=explore` or `?view=read` in an
 address picks one (the home story always opens in Read). On a phone the story is heard and watched, in Read, under a slim header: the
-map has the screen, with the card's words in small type over its foot (the
-sentence being said while its narration plays, all of them when it's quiet)
-and under them one row: Back, play, replay, the colour key, more and Next. More (or a tap on
-the words) brings up the card itself, with Auto, the AI voice note, Back to
-welcome page and Read with more detail. A swipe goes on or back; a line of
-parts runs across the top, and the colour key button opens the card's legend. Closer
-looks are walked through in turn, as on a computer, each with its caption and
-clip; their pop-up stays away until the card is brought up, unless it has a
-picture or video.
+map has the screen, with no card. The words are captions in small type over
+its foot (the sentence being said while its narration plays, all of them when
+it's quiet), and under them one row that stays as it is: Back, play, replay,
+the colour key, More and Next. The key and More each open a small panel over
+the row: the key to what's on the map, with Open in the Map; and Go on by
+itself, Read with more detail, Back to welcome page and a note that the voice
+is AI-generated. A swipe goes on or back, and a line of parts runs across the
+top. Closer looks are walked through in turn, as on a computer, each with its
+caption and clip; one with a picture or video shows its pop-up too. A card's
+own pictures and chart aren't shown here: Read with more detail has them.
 
 #### Presenting a story
 

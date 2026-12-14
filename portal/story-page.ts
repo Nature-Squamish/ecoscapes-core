@@ -2964,6 +2964,8 @@ const storyView = previewing || new URLSearchParams(location.search).has('render
     const open = lookOpen();
     return open ? (open.pin ? null : open.look.audio ?? null) : beatOf(cardOf(current))?.dataset.audio ?? null;
   },
+  // The key to what's on the map, for the phone's panel.
+  key: () => (keyEl.hidden ? null : { html: keyBody, href: keyEl.querySelector<HTMLAnchorElement>('.key-open')?.href }),
   // A closer look's words, for the captions.
   look: () => {
     const open = detour ? null : lookOpen();

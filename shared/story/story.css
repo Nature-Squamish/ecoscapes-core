@@ -1641,7 +1641,6 @@ body.present-idle, body.present-idle * { cursor: none !important; }
   /* The card runs down to the bar and joins it: one panel, the controls its
      foot, in the same place on every card. */
   body.reading:not(.presenting) .beat:is(.chapter, .section) > .stack { height: calc(100dvh - var(--nav-h, 0px) - var(--card-top) - var(--card-foot)); }
-  body.reading:not(.presenting) .stack > .card { border-radius: 12px 12px 0 0; border-bottom: 0; box-shadow: none; }
   body.reading:not(.presenting) .card-more { border-radius: 0; }
 
   body.reading.in-story .read-bar:not([hidden]) { display: flex; }
@@ -1730,25 +1729,23 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
 .welcome-time-alone { margin: 6px 0 0; }
 @media (max-width: 520px) { .who-row { grid-template-columns: 1fr; } }
 
-/* ---- Read on a phone --------------------------------------------------------------
-   The map fills the screen. The card is a short sheet along the bottom, pulled
-   up (or tapped) for all of it, and under it one row: Back, play, Next. The
-   rest of the controls come up with the sheet. A line of parts runs across the
-   top (read-view.ts). The map centres on what the sheet leaves (story-page.ts,
-   padding). */
+/* Read on a phone, a story heard and watched rather than read
+   The map fills the screen. There's no card: its words come as captions over
+   the foot, and one row under them never changes (Back, play, replay, the
+   colour key, More, Next). The key and More each bring up a small panel over
+   it. A line of parts runs across the top (read-view.ts). */
 /* The phone's own: not on a computer (two classes, to beat the bar's buttons). */
-.read-segs, .read-cap, .read-bar .ra-more, .read-bar .key-chip { display: none; }
+.read-segs, .read-cap, .read-panel, .read-bar .ra-more, .read-bar .key-chip { display: none; }
 @media (max-width: 760px) {
   html body.reading.reading:not(.presenting) { --read-h: 50px; --card-foot: calc(var(--read-h) + env(safe-area-inset-bottom, 0px)); }
   html body.reading.read-narrated:not(.presenting) { --read-h: 52px; }
-  html body.reading.sheet-up.sheet-up:not(.presenting) { --read-h: 137px; }
   body.reading:not(.presenting) .beat { align-items: flex-end; padding: 0 0 var(--card-foot); }
 
   /* In the card's place, only its words, small; the map has the screen. The
      card itself comes up from the … (or a tap on the words). */
-  body.reading:not(.presenting):not(.sheet-up) .beat .stack, body.reading:not(.presenting):not(.sheet-up) .beat.act > .act-words { visibility: hidden !important; }
+  body.reading:not(.presenting) .beat .stack, body.reading:not(.presenting) .beat.act > .act-words { visibility: hidden !important; }
   body.reading:not(.presenting) .shade { background: none; }
-  body.in-story.reading:not(.presenting):not(.sheet-up) .read-cap:not([hidden]) {
+  body.in-story.reading:not(.presenting):not(.panel-open) .read-cap:not([hidden]) {
     display: block; position: fixed; z-index: 29; left: 10px; right: 10px; bottom: calc(var(--card-foot) + 8px); max-height: 22dvh; overflow-y: auto; overscroll-behavior: contain;
     box-sizing: border-box; padding: 8px 12px; border-radius: 10px; background: rgba(6, 15, 24, 0.78); text-align: center; font-family: var(--brand-font); color: #eef3f6; cursor: pointer;
   }
@@ -1756,36 +1753,15 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
   .read-cap p { margin: 0; font-size: 13.5px; line-height: 1.45; }
   /* A closer look too is its map and caption: its words come up with the
      card (and straight away where it has a picture). */
-  body.reading:not(.presenting):not(.sheet-up) .arc-pop:not(:has(img, video, iframe)) { display: none; }
+  body.reading:not(.presenting) .arc-pop:not(:has(img, video, iframe)) { display: none; }
   body.reading:has(.arc-pop:not([hidden]) :is(img, video, iframe)) .read-cap,
-  body.reading.sheet-up:has(.arc-pop:not([hidden])) .read-cap { display: none !important; }
   body.reading:not(.presenting) .arc-pop :is(p, li) { font-size: 13.5px; line-height: 1.45; }
   body.reading:not(.presenting) .arc-pop h3 { font-size: 16px; }
 
-  /* The sheet. */
+  /* No card: the captions have its words. */
   body.reading:not(.presenting) .beat:is(.chapter, .section) > .stack { width: 100%; height: auto; max-height: none; }
-  body.reading:not(.presenting) .stack > .card { width: 100%; max-height: 30dvh; overflow: hidden; border-radius: 16px 16px 0 0; border-inline: 0; touch-action: none; }
-  body.reading:not(.presenting) .stack > .card::before { content: ''; display: block; width: 40px; height: 4px; margin: -8px auto 12px; border-radius: 4px; background: rgba(255, 255, 255, 0.35); }
-  body.reading:not(.presenting) .stack > .card > .card-head { display: none; }
-  body.reading:not(.presenting):not(.sheet-up) .stack > .card .place { display: none; }
-  body.reading:not(.presenting):not(.sheet-up) .beat:is(.chapter, .section) > .stack::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 36px; background: linear-gradient(transparent, rgba(6, 15, 24, 0.94)); pointer-events: none; }
-  body.reading:not(.presenting) .stack > .card-more { display: none; }
-  body.reading.sheet-up:not(.presenting) .stack > .card { max-height: calc(100dvh - var(--nav-h, 0px) - var(--card-foot) - 40px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
-  body.reading.sheet-up:not(.presenting) .stack > .card > .card-head { display: flex; top: -18px; margin: 0 -18px 14px; padding-inline: 12px; }
 
-  /* A part's title: the same sheet, not words over the middle of the map. */
-  body.reading:not(.presenting) .beat.act > .act-words {
-    inset: auto 0 var(--card-foot); margin: 0; width: auto; box-sizing: border-box; max-height: 46dvh; padding: 18px 20px 16px; touch-action: pan-y;
-    border-radius: 16px 16px 0 0; border-top: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent);
-    background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
-  }
-  body.reading:not(.presenting) .beat.act :is(.act-icon) { display: none; }
-  body.reading:not(.presenting) .beat.act .act-words h2 { margin: 4px auto 10px; font-size: 32px; }
-  body.reading:not(.presenting) .beat.act .act-words p { font-size: 16px; line-height: 1.55; text-shadow: none; }
-  body.reading:not(.presenting) .beat.act .act-n { font-size: 14px; }
-  body.reading:not(.presenting) .shade.act { background: none; }
-
-  /* One row: Back, play, Next; the rest when the sheet is up. */
+  /* One row, always: Back, play, replay, key, More, Next. */
   body.reading.in-story .read-bar:not([hidden]) {
     left: 0; right: 0; bottom: 0; width: auto; height: var(--card-foot); gap: 8px 10px; padding: 6px 14px calc(6px + env(safe-area-inset-bottom, 0px));
     justify-content: space-between; border-radius: 0; border-inline: 0; border-bottom: 0;
@@ -1812,17 +1788,36 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
   .read-bar .ra-track { position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 0; }
   .read-bar .ra-time { display: none; }
   .read-bar .read-audio :is(.ra-auto, .ra-ai) { display: none; }
-  body.sheet-up .read-bar .read-audio :is(.ra-auto, .ra-ai) { order: 4; display: inline-flex; flex: 1 1 40%; justify-content: center; min-height: 32px; font-size: 12px; }
-  .read-row { order: 5; display: none; gap: 8px; }
-  body.sheet-up .read-row { display: flex; }
-  .read-bar .view-toggle, .read-home { min-height: 32px; padding: 5px 6px; font-size: 12px; white-space: nowrap; }
-  .ra-pop { width: min(260px, calc(100vw - 40px)); }
+  .read-row { display: none; }
+  .read-bar button[aria-expanded="true"] { border-color: #fff; }
+  /* The key's and More's panel: the caption's own look, over the bar. */
+  body.in-story.reading:not(.presenting) .read-panel:not([hidden]) {
+    display: block; position: fixed; z-index: 31; left: 10px; right: 10px; bottom: calc(var(--card-foot) + 8px); max-height: 44dvh; overflow-y: auto; overscroll-behavior: contain;
+    box-sizing: border-box; padding: 10px 14px; border-radius: 14px; background: rgba(6, 15, 24, 0.9); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    color: var(--ink); font: 400 13px/1.35 var(--brand-font);
+  }
+  .read-panel[data-kind="menu"] { padding-block: 2px; }
+  .read-panel button { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 40px; padding: 0; border: 0; background: none; color: inherit; font: 700 13px/1 var(--brand-font); text-align: left; cursor: pointer; }
+  .read-panel button + button { border-top: 1px solid rgba(255, 255, 255, 0.1); }
+  .read-panel button b { color: var(--c, var(--gold)); }
+  .read-panel > p { margin: 0; padding: 8px 0; border-top: 1px solid rgba(255, 255, 255, 0.1); font-size: 11px; color: var(--ink-dim); }
+  .read-panel .key-layer + .key-layer { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+  .read-panel .key-layer strong { display: block; margin-bottom: 6px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c, var(--gold)); }
+  .read-panel ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 5px 12px; margin: 0; padding: 0; list-style: none; }
+  .read-panel li { display: flex; align-items: center; gap: 7px; margin: 0; }
+  .read-panel li i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--k); }
+  .read-panel li i.edge { background: none; border: 2px solid var(--k); box-sizing: border-box; }
+  .read-panel .ramp { height: 8px; border-radius: 8px; }
+  .read-panel .ends { display: flex; justify-content: space-between; margin-top: 3px; font-size: 11px; color: var(--ink-dim); }
+  .read-panel .key-note { margin: 6px 0 0; font-size: 11px; color: var(--ink-dim); }
+  .read-panel a { color: var(--ink); }
+  .read-panel .rp-map { display: inline-block; margin-top: 10px; font-weight: 700; text-decoration: underline; }
 
   /* The line of parts. */
   body.in-story.reading:not(.presenting) .read-segs:not([hidden]) { display: flex; gap: 4px; position: fixed; z-index: 30; left: 14px; right: 14px; top: calc(var(--nav-h, 0px) + 2px); pointer-events: none; }
   .read-segs i { flex: 1; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.35); overflow: hidden; }
   .read-segs b { display: block; height: 100%; background: var(--c, var(--gold)); transition: width 0.5s ease; }
-  /* A closer look (the popup, on a phone): in the sheet's place, over the
+  /* A closer look (the popup, on a phone, shown only for its pictures), over the
      bar, the card waiting. */
   body.reading:not(.presenting) .arc-pop:not([hidden]) { left: 0 !important; right: 0; top: auto !important; bottom: var(--card-foot); width: auto; box-sizing: border-box; max-height: 46dvh; overflow-y: auto; border-radius: 16px 16px 0 0; border-inline: 0; touch-action: pan-y; }
   body.reading:not(.presenting):has(.arc-pop:not([hidden])) .beat.now .stack > .card { visibility: hidden; }
