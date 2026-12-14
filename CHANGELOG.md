@@ -2,6 +2,10 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.15.2 (2026-12-13)
+
+- **Leave parts out of an embedded map.** Add `&hide=` after `?embed`, naming any of `legend`, `zoom`, `link` (**Open full map**) and `markers` (pins, dots and place names), with commas between. The credits always show. No change needed in a portal.
+
 ## v2.15.1 (2026-12-13)
 
 - **Other stories have your menus in their menu button.** A story that isn't one of the header's menus lists the header's items there, with Home and the Map. No change needed in a portal.
