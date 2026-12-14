@@ -1639,7 +1639,7 @@ body.present-idle, body.present-idle * { cursor: none !important; }
   /* No strip of tabs: the story is simply the card, with a pill or two in its
      top corner. */
   body.reading:not(.presenting) .card-tabs :is([data-tab="story"], [data-tab="legend"]) { display: none; }
-  body.reading:not(.presenting) .card-head { top: -16px; justify-content: flex-end; margin: -28px -30px -34px; padding: 14px 14px 12px; border: 0; background: linear-gradient(color-mix(in srgb, var(--deep, #0a1824) 96%, transparent) 62%, transparent); pointer-events: none; }
+  body.reading:not(.presenting) .card-head { position: relative; top: 0; justify-content: flex-end; margin: -14px -16px -14px 0; padding: 0; border: 0; background: none; pointer-events: none; }
   body.reading:not(.presenting) .card[data-tab] > .card-head { margin-bottom: 2px; }
   body.reading:not(.presenting) .card-tabs { justify-content: flex-end; gap: 8px; }
   body.reading:not(.presenting) .card-tabs button { padding: 7px 12px; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px; background: color-mix(in srgb, var(--deep, #0a1824) 94%, transparent); font-size: 11.5px; letter-spacing: 0; pointer-events: auto; }
@@ -1758,10 +1758,10 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
   .read-legend strong { margin-bottom: 8px; font-size: 13px; }
   .read-legend ul { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px 14px; }
   .read-legend li i { width: 11px; height: 11px; }
-  /* A plain link, to leave the card its room; and no "click the map", which
-     Read doesn't answer. */
-  .card-legend.read-legend .key-open { display: inline-block; margin: 9px 0 0; padding: 0; border: 0; background: none; font-size: 12px; font-weight: 700; letter-spacing: 0; text-transform: none; text-align: left; color: var(--c, var(--gold)); }
-  .card-legend.read-legend .key-open:hover { background: none; color: #fff; }
+  /* A small pill in the middle; and no "click the map", which Read doesn't
+     answer. */
+  .card-legend.read-legend .key-open { display: block; width: max-content; margin: 10px auto 0; padding: 6px 14px; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px; background: transparent; box-shadow: none; text-shadow: none; font: 700 12px/1 var(--brand-font); letter-spacing: 0; text-transform: none; text-decoration: none; color: var(--ink); }
+  .card-legend.read-legend .key-open:hover { border-color: #fff; background: transparent; color: #fff; }
   .read-legend .drag { display: none; }
   .read-bar .ra-more, .read-bar .read-back, .read-bar .read-audio .ra-play, .read-bar .read-audio .ra-replay {
     display: inline-flex; flex: none; justify-content: center; width: 40px; height: 40px; padding: 0; border-radius: 50%;
@@ -1776,6 +1776,9 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
   .read-bar .read-back svg, .read-bar .ra-more svg, .read-bar .ra-replay svg { width: 18px; height: 18px; }
   .read-bar .ra-track { position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 0; }
   .read-bar .ra-time, .read-bar .read-audio :is(.ra-auto, .ra-ai) { display: none; }
+  /* The line along the top follows the box's corners, not out past them. */
+  .read-bar { overflow: hidden; }
+  .read-bar .ra-track:focus-visible { outline-offset: -1px; }
   .read-bar button[aria-expanded="true"] { border-color: #fff; }
   body.in-story.reading:not(.presenting) .read-panel:not([hidden]) {
     display: block; position: fixed; z-index: 31; left: 16px; bottom: calc(24px + var(--read-h)); width: min(460px, calc(100vw - 32px));
