@@ -67,10 +67,13 @@ export const TABS = '<div class="card-tabs" role="tablist" aria-label="Story, le
 /** The card's strip along its top: the tabs, and Hide at its end. */
 const head = (tabs: string) => `<div class="card-head">${tabs}${AWAY}</div>`;
 const LEGEND = '<div class="card-legend" role="tabpanel" hidden></div>';
+/** The Read view's way to the last two (shared/story/read-view.ts): an i at the
+ *  end of the tabs, showing both together. Lucide "info" (ISC licence). */
+const ABOUT = '<button type="button" role="tab" class="card-about" data-tab="about" aria-selected="false" aria-label="References and credits" title="References and credits"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>';
 /** A card with a chart (chart:): a third tab, Chart, its words (chart-desc:)
  *  over the chart, which the page counts and draws. On a small screen the
  *  chart sits under the card instead (chartBox). */
-const tabsOf = (s: Step) => head(TABS.replace('</div>', `${s.chart ? '<button type="button" role="tab" data-tab="chart" aria-selected="false">Chart</button>' : ''}<button type="button" role="tab" data-tab="methods" aria-selected="false">Methods</button><button type="button" role="tab" data-tab="meta" aria-selected="false">Metadata</button></div>`));
+const tabsOf = (s: Step) => head(TABS.replace('</div>', `${s.chart ? '<button type="button" role="tab" data-tab="chart" aria-selected="false">Chart</button>' : ''}<button type="button" role="tab" data-tab="methods" aria-selected="false">Methods</button><button type="button" role="tab" data-tab="meta" aria-selected="false">Metadata</button>${ABOUT}</div>`));
 /** The last tab, Metadata: the documentation's table and licence for the map's layers (filled by the page). */
 const META = '<div class="card-meta" role="tabpanel" hidden></div>';
 /** The tab before it, Methods: the documentation's methods for the map's layers, then their references (filled by the page). */

@@ -1594,3 +1594,67 @@ body.present-idle, body.present-idle * { cursor: none !important; }
    only once the story is on screen (never on the welcome or Home's hero). */
 .draft-mark { position: fixed; z-index: 60; left: calc(50% + 48px); bottom: 104px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); margin: 0; color: rgba(255, 255, 255, 0.78); font: 800 15px/1.35 var(--brand-font); letter-spacing: 0.16em; text-align: center; text-transform: uppercase; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.7); pointer-events: none; }
 .draft-mark[hidden], body:not(.in-story) .draft-mark { display: none; }
+
+/* ---- Read and Explore (shared/story/read-view.ts) ------------------------------------
+   Read is what a visitor lands on: the map, the card, Back and Next. A small
+   screen has its own story, so none of it shows there. */
+.read-bar, .view-toggle, .card-tabs .card-about { display: none; }
+@media (min-width: 761px) {
+  /* Nothing down the side or under the card: the room the line, the story bar
+     and the overview took is the card's. */
+  html body.reading.reading:not(.presenting) { --rail-w: 0px; --rail-x: 0px; --lab-foot: 0px; --dock-h: 0px; --read-h: 108px; --card-foot: calc(16px + var(--read-h)); --tour-foot: var(--card-foot); }
+  body.reading:not(.presenting) :is(.rail-lab, .progress, .dock, .side, .story-back, div.animal-pills.story-animals, .map-tools > :not(.years)),
+  body.reading:not(.presenting) :is(.card-away, .card-tabs [data-tab="methods"], .card-tabs [data-tab="meta"], .explore-arc, .open-graph, .howto) { display: none !important; }
+  /* Where the Methods and Metadata tabs were: an i at the far end. */
+  body.reading:not(.presenting) .card-tabs { flex: 1; }
+  body.reading:not(.presenting) .card-tabs .card-about:not([hidden]) { display: grid; }
+  .card-tabs .card-about { place-items: center; margin-left: auto; padding: 4px 4px 5px; }
+  .card-about svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  /* The card runs down to the bar and joins it: one panel, the controls its
+     foot, in the same place on every card. */
+  body.reading:not(.presenting) .beat:is(.chapter, .section) > .stack { height: calc(100dvh - var(--nav-h, 0px) - var(--card-top) - var(--card-foot)); }
+  body.reading:not(.presenting) .stack > .card { border-radius: 12px 12px 0 0; border-bottom: 0; box-shadow: none; }
+  body.reading:not(.presenting) .card-more { border-radius: 0; }
+
+  body.reading.in-story .read-bar:not([hidden]) { display: flex; }
+  .read-bar {
+    position: fixed; z-index: 30; left: 16px; bottom: 16px; width: min(460px, calc(100vw - 32px)); height: var(--read-h);
+    flex-wrap: wrap; align-content: center; align-items: center; gap: 10px 12px; box-sizing: border-box; padding: 0 14px; border-radius: 0 0 12px 12px;
+    background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); border-top: 1px solid rgba(255, 255, 255, 0.12);
+    font-family: var(--brand-font); color: var(--ink);
+  }
+  /* A part's title has no card: the bar on its own. */
+  body.on-part .read-bar { border-radius: 12px; border-top: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); }
+  .read-bar button { display: inline-flex; }
+  .read-bar button, .view-toggle {
+    align-items: center; gap: 6px; border-radius: 999px; cursor: pointer;
+    font: 700 14px/1 var(--brand-font); border: 1px solid rgba(255, 255, 255, 0.3); background: transparent; color: inherit;
+  }
+  .read-bar button { padding: 11px 16px; }
+  .read-bar svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .read-bar .read-next { background: var(--gold); border-color: var(--gold); color: var(--brand-on-accent); }
+  .read-bar button:hover { border-color: #fff; }
+  .read-where { flex: 1; min-width: 0; margin: 0; text-align: center; font-size: 12.5px; color: var(--ink-dim); }
+  .read-where span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .read-where i { display: block; height: 3px; margin-top: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+  .read-where b { display: block; height: 100%; background: var(--c, var(--gold)); transition: width 0.4s; }
+
+  body.in-story .view-toggle:not([hidden]) { display: inline-flex; }
+  /* In Read it's in the bar's second row, beside Back to welcome page (which
+     leaves the corner of the map). */
+  body.reading:not(.presenting) .story-welcome { display: none; }
+  .read-row { display: flex; flex: 1 0 100%; gap: 10px; }
+  .read-bar .view-toggle, .read-home { position: static; display: inline-flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 6px; padding: 10px 14px; background: transparent; }
+  .read-home { border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.3); font: 700 14px/1 var(--brand-font); color: var(--ink); text-decoration: none; }
+  .read-home:hover { border-color: #fff; color: #fff; }
+  .read-bar .view-toggle:hover { background: var(--gold); border-color: var(--gold); }
+  .view-toggle {
+    position: fixed; z-index: 30; right: 16px; bottom: 40px; padding: 12px 20px; color: var(--ink);
+    background: rgba(var(--glass), 0.92); border-color: var(--gold);
+  }
+  .view-toggle:hover { background: var(--gold); color: var(--brand-on-accent); }
+  /* In Explore the map's buttons have the corner: beside them, over the story bar. */
+  body:not(.reading) .view-toggle { right: 76px; bottom: calc(14px + var(--lab-foot, 0px)); }
+}
+body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .view-toggle) { display: none !important; }

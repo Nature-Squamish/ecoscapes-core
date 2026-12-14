@@ -130,7 +130,8 @@ notes, for the writer to add.
   title: rename the folder and its file).
   A tour's page opens on a welcome screen, ahead of its first card: what
   EcoScapes is, the story's name and the words of its first card, Start the
-  Story, Quick Start Guide (the help tour) and More Stories, beside the story's
+  Story, More Stories and (in the Explore view, below) Quick Start Guide, the
+  help tour, beside the story's
   overview (which scrolls when it's long): its parts in order, each
   with its chapters' names (with none, its first sentence) and a way straight
   there. It stands in for a title card (an opening with `{#ROOT}`), so the
@@ -484,6 +485,23 @@ address bar follows the reader, so copying it links to the card they're on;
 back at the top it's the story's own address again. It's replaced as they
 go, not added to, so the browser's Back leaves the story instead of stepping
 back through its cards.
+
+#### Read and Explore
+
+On a computer a story has two views. **Read** is the one a visitor lands on:
+the map, the card with its Story and Legend tabs, closer looks and an **i**
+(the map's methods, references, credits and licence), a bar with
+Back, Next and how far along they are, and the years or the photo slider where
+a card has them. **Read with more detail**, under Back and Next, swaps to the
+whole screen:
+the story bar, the overview and What's here, the map's tools, story arcs,
+Connections, and the Methods and Metadata tabs. **Simple view**, bottom right,
+swaps back.
+The choice is remembered in the browser; `?view=explore` or `?view=read` in an
+address picks one. The Quick Start Guide (**?**) walks round Explore, then puts
+a reader back in Read. Present mode, phones and the director's preview are the
+same whichever is chosen. There's nothing to write for it: stories are the
+same files.
 
 #### Presenting a story
 

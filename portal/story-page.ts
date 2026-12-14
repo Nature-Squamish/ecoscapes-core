@@ -14,6 +14,7 @@ import { areaOverlay, areaSpot, type AreaHow } from '../shared/story/area';
 import type { Area } from '../shared/story/parse';
 import { abs, stamp } from '../shared/lib/save';
 import { uiMenu } from '../shared/lib/ui-menu';
+import { readView } from '../shared/story/read-view';
 import { ICONS, MOVE_HTML, wireMove } from '../shared/lib/map-tools';
 import { helpSeen, resumeHelp, startHelp } from '../shared/lib/help-tour';
 import { keptNames, showNames } from '../shared/lib/map-names';
@@ -1197,13 +1198,15 @@ const probeAgain = () => probeAt && probe(probeAt);
 // words. Chart (chart:): its words (chart-desc:) and the chart, counted
 // when the card comes up. Each card opens on its story; Legend is greyed
 // out while there's no map to key.
-type Tab = 'story' | 'legend' | 'chart' | 'methods' | 'meta';
+type Tab = 'story' | 'legend' | 'chart' | 'methods' | 'meta' | 'about';
 function fillLegends() {
   for (const b of document.querySelectorAll<HTMLButtonElement>('.card-tabs [data-tab="legend"]')) b.disabled = !!keyEl.hidden;
   // Metadata: greyed out where the documentation has nothing for the map showing.
   const anyMeta = Object.keys(cfg.meta ?? {}).length > 0;
   for (const b of document.querySelectorAll<HTMLButtonElement>('.card-tabs [data-tab="meta"]')) (b.hidden = !anyMeta), (b.disabled = !metaBody);
   for (const b of document.querySelectorAll<HTMLButtonElement>('.card-tabs [data-tab="methods"]')) (b.hidden = !anyMeta), (b.disabled = !methodsBody);
+  for (const b of document.querySelectorAll<HTMLButtonElement>('.card-tabs [data-tab="about"]')) (b.hidden = !anyMeta), (b.disabled = !metaBody && !methodsBody);
+  for (const c of document.querySelectorAll<HTMLElement>('.card[data-tab="about"]')) cardTab(c, 'about');
   for (const c of document.querySelectorAll<HTMLElement>('.card[data-tab="methods"]')) {
     if (!methodsBody) cardTab(c, 'story');
     else c.querySelector<HTMLElement>('.card-methods')!.innerHTML = methodsBody;
@@ -1218,7 +1221,7 @@ function fillLegends() {
   }
 }
 function cardTab(card: HTMLElement, want: Tab) {
-  const tab: Tab = want === 'legend' && keyEl.hidden ? 'story' : want === 'chart' && !card.querySelector('.card-chart') ? 'story' : want === 'meta' && !metaBody ? 'story' : want === 'methods' && !methodsBody ? 'story' : want;
+  const tab: Tab = want === 'legend' && keyEl.hidden ? 'story' : want === 'chart' && !card.querySelector('.card-chart') ? 'story' : want === 'meta' && !metaBody ? 'story' : want === 'methods' && !methodsBody ? 'story' : want === 'about' && !metaBody && !methodsBody ? 'story' : want;
   if (tab === 'story') delete card.dataset.tab;
   else card.dataset.tab = tab;
   card.querySelectorAll<HTMLElement>('.card-tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
@@ -1228,19 +1231,22 @@ function cardTab(card: HTMLElement, want: Tab) {
   if (chart) chart.hidden = tab !== 'chart';
   const methods = card.querySelector<HTMLElement>('.card-methods');
   if (methods) {
-    methods.hidden = tab !== 'methods';
-    if (tab === 'methods') methods.innerHTML = methodsBody;
+    methods.hidden = tab !== 'methods' && !(tab === 'about' && methodsBody);
+    if (!methods.hidden) methods.innerHTML = methodsBody;
   }
   const meta = card.querySelector<HTMLElement>('.card-meta:not(.card-methods)');
   if (meta) {
-    meta.hidden = tab !== 'meta';
-    if (tab === 'meta') meta.innerHTML = metaBody;
+    meta.hidden = tab !== 'meta' && !(tab === 'about' && metaBody);
+    if (!meta.hidden) meta.innerHTML = metaBody;
   }
   card.scrollTop = 0;
 }
 document.addEventListener('click', (e) => {
   const b = (e.target as Element).closest<HTMLButtonElement>('.card-tabs [data-tab]');
-  if (b && !b.disabled) cardTab(b.closest<HTMLElement>('.card')!, b.dataset.tab as Tab);
+  if (!b || b.disabled) return;
+  const card = b.closest<HTMLElement>('.card')!;
+  // The i pressed again puts it away.
+  cardTab(card, b.dataset.tab === 'about' && card.dataset.tab === 'about' ? 'story' : (b.dataset.tab as Tab));
 });
 // Left and right between them, as tabs go; up and down still walk the story.
 document.addEventListener('keydown', (e) => {
@@ -1248,7 +1254,7 @@ document.addEventListener('keydown', (e) => {
   if (!b || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
   e.stopPropagation();
   e.preventDefault();
-  const card = b.closest<HTMLElement>('.card')!, tabs = [...card.querySelectorAll<HTMLButtonElement>('.card-tabs [data-tab]')].filter((x) => !x.disabled);
+  const card = b.closest<HTMLElement>('.card')!, tabs = [...card.querySelectorAll<HTMLButtonElement>('.card-tabs [data-tab]')].filter((x) => !x.disabled && x.offsetParent);
   const to = tabs[tabs.indexOf(b) + (e.key === 'ArrowRight' ? 1 : -1)];
   if (!to) return;
   to.focus();
@@ -1321,7 +1327,10 @@ const moreWas = new WeakMap<HTMLElement, string>();
 const moreOf = (c: HTMLElement) => {
   // Everything read first, then written: a read after a write makes the
   // page lay itself out again in between.
-  const on = c.scrollHeight - c.clientHeight > 6, stack = c.parentElement!;
+  // Less the room the pill itself makes (story.css: .has-more's 52px, over the
+  // card's own 26px), or a card that now fits would keep it up.
+  const stack = c.parentElement!;
+  const on = c.scrollHeight - c.clientHeight - (stack.classList.contains('has-more') ? 26 : 0) > 6;
   const end = on && c.scrollHeight - c.clientHeight - c.scrollTop <= 6;
   const foot = on ? `${c.offsetTop + c.offsetHeight}px` : '', w = on ? `${c.offsetWidth}px` : '';
   const now = `${on}|${end}|${foot}|${w}`;
@@ -2874,13 +2883,51 @@ async function tourSetup() {
   await Promise.race([probe([at.lng, at.lat]).catch(() => {}), new Promise((r) => setTimeout(r, 1000))]);
   return map;
 }
+let readAfterTour = false;
 function startTour(at = current, back = at) {
   if (helpOpen()) return;
+  // The tour walks round Explore's screen; Read's back after it.
+  readAfterTour = !!storyView?.reading();
+  storyView?.set(false, false);
   tourCard = tourCardFor(at);
   tourBack = back;
   startHelp('story', undefined, tourSetup, backToPlace);
 }
-if (resumeHelp('story', tourSetup, backToPlace)) openTourIfNeeded = false;
+// Read and Explore (shared/story/read-view.ts). Not in the director, nor
+// while the story's being filmed for phones.
+const storyView = previewing || new URLSearchParams(location.search).has('render') ? null : readView({
+  step,
+  place: () => {
+    const at = detour ? detour.from : current;
+    if (at < 0 || at >= cfg.steps.length) return null;
+    // Counted as the story bar does, so both views say the same number.
+    const cards = cfg.steps.flatMap((s, i) => (s.kind === 'stop' ? [] : [i]));
+    const k = cards.indexOf(cardOf(at));
+    if (k < 0) return null;
+    const act = cfg.steps.findLast((s, i) => i <= cards[k] && s.kind === 'act');
+    return {
+      part: act && act.node !== 'ROOT' ? cfg.names[cfg.steps.indexOf(act)] : '',
+      at: k + 1,
+      of: cards.length,
+      colour: beatOf(cards[k])?.style.getPropertyValue('--c').trim() || '#FDD205',
+    };
+  },
+  changed: (reading) => {
+    if (reading) {
+      endDetour();
+      // No What's here box in Read, so no marker left from it.
+      probeAt = null;
+      probeMarker.remove();
+    }
+    // Off a tab this view doesn't have.
+    document.querySelectorAll<HTMLElement>(`.card:is(${reading ? '[data-tab="methods"], [data-tab="meta"]' : '[data-tab="about"]'}) [data-tab="story"]`).forEach((b) => b.click());
+    // The Scroll pill's own padding would keep it up on a card that now fits.
+    for (const c of moreCards) (c.parentElement!.classList.remove('has-more'), moreWas.delete(c), moreLater(c));
+    // The map and cards lay themselves out again for the new sizes.
+    queueMicrotask(() => dispatchEvent(new Event('resize')));
+  },
+});
+if (resumeHelp('story', tourSetup, backToPlace)) (openTourIfNeeded = false), storyView?.set(false, false);
 
 /** A hand-written note, its curved arrow drawn to a spot on the screen (its
  *  tip there), `wait` ms on and only if the reader's still on the same card;
@@ -2914,6 +2961,7 @@ function handNote(words: string, spot: () => { x: number; y: number } | null, wa
 /** Once the tour's done (or skipped): back to the reader's own card, not
  *  left on the one the tour stood on. */
 function backToPlace() {
+  if (readAfterTour) storyView?.set(true, false);
   if (stayPut) return void (stayPut = false);
   if (tourBack < 0) toWelcome();
   else goStep(tourBack);
@@ -2925,6 +2973,7 @@ let stayPut = false;
  *  Quick Start Guide. Once only. */
 const PROMPTED = 'ecoscapes-tour-prompted';
 function tourPrompt(i: number) {
+  if (storyView?.reading()) return;
   try {
     if (toured() || localStorage.getItem(PROMPTED) === '1') return;
   } catch { return; }
@@ -3131,7 +3180,8 @@ map.on('move', () => {
 });
 // What's here: any other click on the map.
 map.on('click', (e) => {
-  if (directing || pinning || areas.drawing()) return;
+  // Not in Read, which has no What's here box.
+  if (directing || pinning || areas.drawing() || storyView?.reading()) return;
   probe([e.lngLat.lng, e.lngLat.lat]);
 });
 map.on('click', (e) => {
@@ -3361,7 +3411,7 @@ uiMenu({
   changed: () => redrawSeen(),
   parts: [
     { key: 'top', label: standalone ? 'Logo and story name' : 'Site menu', sel: '.story-top, .wp-nav' },
-    { key: 'cards', label: 'Story cards', sel: '.steps, div.detour, .story-back' },
+    { key: 'cards', label: 'Story cards', sel: '.steps, div.detour, .story-back, .read-bar, .view-toggle' },
     { key: 'looks', label: 'Closer looks (words, line and dot)', sel: '.look-panel, .leader, .look-dot, .arc-pop' },
     { key: 'line', label: 'Story line', sel: '.progress, .rail-lab' },
     { key: 'overview', label: 'Overview map and its buttons', sel: '.minimap', gone: true },
