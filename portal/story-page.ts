@@ -1222,6 +1222,18 @@ function fillLegends() {
     if (keyEl.hidden) cardTab(c, 'story');
     else c.querySelector<HTMLElement>('.card-legend')!.innerHTML = fullKey;
   }
+  // Read on a computer has the key under the card, not behind a tab (the
+  // style sheet shows it there, and nowhere else).
+  for (const stack of document.querySelectorAll<HTMLElement>('.beat:is(.chapter, .section) > .stack')) {
+    let under = stack.querySelector<HTMLElement>(':scope > .read-legend');
+    if (!under) {
+      under = document.createElement('div');
+      under.className = 'card-legend read-legend';
+      stack.querySelector(':scope > .card')?.after(under);
+    }
+    under.hidden = !!keyEl.hidden;
+    under.innerHTML = keyEl.hidden ? '' : fullKey;
+  }
 }
 function cardTab(card: HTMLElement, want: Tab) {
   const tab: Tab = want === 'legend' && keyEl.hidden ? 'story' : want === 'chart' && !card.querySelector('.card-chart') ? 'story' : want === 'meta' && !metaBody ? 'story' : want === 'methods' && !methodsBody ? 'story' : want === 'about' && !metaBody && !methodsBody ? 'story' : want;
@@ -3006,7 +3018,7 @@ const storyView = previewing || new URLSearchParams(location.search).has('render
       probeMarker.remove();
     }
     // Off a tab this view doesn't have.
-    document.querySelectorAll<HTMLElement>(`.card:is(${reading ? '[data-tab="methods"], [data-tab="meta"]' : '[data-tab="about"]'}) [data-tab="story"]`).forEach((b) => b.click());
+    document.querySelectorAll<HTMLElement>(`.card:is(${reading ? '[data-tab="methods"], [data-tab="meta"], [data-tab="legend"]' : '[data-tab="about"]'}) [data-tab="story"]`).forEach((b) => b.click());
     // The Scroll pill's own padding would keep it up on a card that now fits.
     for (const c of moreCards) (c.parentElement!.classList.remove('has-more'), moreWas.delete(c), moreLater(c));
     // The map and cards lay themselves out again for the new sizes.

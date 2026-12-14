@@ -575,7 +575,7 @@ Skip shows the same tour in words alone.
 #### Read and Explore
 
 On a computer a story has two views. **Read** is the one a visitor lands on:
-the map, the card with its Story and Legend tabs, closer looks and an **i**
+the map, the card with the key to its map under it, closer looks and an **i**
 (the map's methods, references, credits and licence), one row of controls
 (Back, play and replay where the card is narrated, how far along they are, More
 and Next), and the years or the photo slider where a card has them. More holds

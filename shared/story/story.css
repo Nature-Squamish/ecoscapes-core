@@ -1735,7 +1735,27 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
 /* A computer: the same one row as a phone's, under the card. Back, play,
    replay, where you are, More and Next, with the narration's line along its
    top. More holds the rest. */
+.read-legend { display: none; }
 @media (min-width: 761px) {
+  /* As much room over the card as under the bar. */
+  html body.reading.reading:not(.presenting) { --card-top: 16px; }
+  /* The key sits under the card, between it and the bar, in the one panel. */
+  body.reading:not(.presenting) .card-tabs [data-tab="legend"] { display: none; }
+  body.reading:not(.presenting) .stack:has(> .read-legend:not([hidden])) { gap: 0; }
+  body.reading:not(.presenting) .stack > .read-legend:not([hidden]) {
+    display: block; flex: none; max-height: 34%; overflow-y: auto; overscroll-behavior: contain; margin: 0; box-sizing: border-box; padding: 12px 22px 14px;
+    background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); border-block: 1px solid rgba(255, 255, 255, 0.12) 0;
+    color: var(--ink); font-size: 13px; line-height: 1.35;
+  }
+  .read-legend strong { margin-bottom: 8px; font-size: 13px; }
+  .read-legend ul { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px 14px; }
+  .read-legend li i { width: 11px; height: 11px; }
+  /* A plain link, to leave the card its room; and no "click the map", which
+     Read doesn't answer. */
+  .card-legend.read-legend .key-open { display: inline-block; margin: 9px 0 0; padding: 0; border: 0; background: none; font-size: 12px; font-weight: 700; letter-spacing: 0; text-transform: none; text-align: left; color: var(--c, var(--gold)); }
+  .card-legend.read-legend .key-open:hover { background: none; color: #fff; }
+  .read-legend .drag { display: none; }
   .read-bar .ra-more, .read-bar .read-back, .read-bar .read-audio .ra-play, .read-bar .read-audio .ra-replay {
     display: inline-flex; flex: none; justify-content: center; width: 40px; height: 40px; padding: 0; border-radius: 50%;
   }
