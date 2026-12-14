@@ -241,8 +241,7 @@ export function readView({ place, step, changed, audio, look, key, force }: Opti
     panel.dataset.kind = open;
     panel.innerHTML = k
       ? k.html + (k.href ? `<a class="rp-map" href="${k.href}">Open in the Map</a>` : '')
-      : (box.hidden ? '' : row_('auto', 'Go on by itself', auto ? 'On' : 'Off')) +
-        row_('detail', 'Read with more detail') +
+      : (box.hidden ? '' : row_('auto', 'Auto play', auto ? 'On' : 'Off')) +
         (bar.querySelector('.read-home') ? row_('home', 'Back to welcome page') : '') +
         (box.hidden ? '' : '<p>The voice is AI-generated, reading the story\'s own words.</p>');
   };
@@ -261,7 +260,6 @@ export function readView({ place, step, changed, audio, look, key, force }: Opti
   panel.addEventListener('click', (e) => {
     const act = (e.target as Element).closest<HTMLElement>('[data-act]')?.dataset.act;
     if (act === 'auto') (box.querySelector<HTMLButtonElement>('.ra-auto')!.click(), fillPanel());
-    else if (act === 'detail') (show(''), toggle.click());
     else if (act === 'home') (show(''), bar.querySelector<HTMLElement>('.read-home')!.click());
     // The button pressed is gone once the panel is redrawn: not a tap off it.
     if (act) e.stopPropagation();
@@ -360,6 +358,9 @@ export function readView({ place, step, changed, audio, look, key, force }: Opti
   addEventListener('story:look', () => (narrate(), captionCard(), showChip()));
   /** `remember` false for a change the reader didn't ask for. */
   function set(want: boolean, remember = true) {
+    // A phone has the one view: no detailed one, whatever was chosen or asked
+    // for, and its choice on a computer is left as it was.
+    if (phone.matches) (want = true), (remember = false);
     reading = want;
     document.body.classList.toggle('reading', reading);
     toggle.textContent = reading ? 'Read with more detail' : 'Simple view';
@@ -393,5 +394,7 @@ export function readView({ place, step, changed, audio, look, key, force }: Opti
   let asked = new URLSearchParams(location.search).get('view') ?? force ?? null;
   if (!asked) try { asked = localStorage.getItem(STORE); } catch { /* private mode */ }
   set(asked !== 'explore', false);
+  // A window narrowed to a phone's width, or a tablet turned.
+  phone.addEventListener('change', () => phone.matches && set(true, false));
   return { set, listen, reading: () => reading };
 }
