@@ -595,7 +595,7 @@ page and a note that the voice is AI-generated. A swipe goes on or back, and a
 line of parts runs across the top. Closer looks are walked through in turn, as
 on a computer, each with its caption and clip; one with a picture or video
 shows its pop-up too. The photos and chart button lights when the card has a
-photo, a video or a chart to see (a spark circles it until it's opened); a chart's bars pick out the map as ever. A
+photo, a video or a chart to see (with a ✨ until it's opened); a chart's bars pick out the map as ever. A
 phone has this one view: no Read with more detail.
 
 #### Presenting a story
