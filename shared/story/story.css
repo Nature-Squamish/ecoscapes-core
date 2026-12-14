@@ -1621,10 +1621,10 @@ body.present-idle, body.present-idle * { cursor: none !important; }
 }
 
 /* A story marked draft: yes, stamped across the top, only once the story is
-   on screen (never on the welcome or Home's hero). On a computer it's centred
-   on the map, clear of the card. */
+   on screen (never on the welcome or Home's hero). Centred on the screen; a
+   computer wraps it where it would run onto the card. */
 .draft-mark { position: fixed; z-index: 60; left: 50%; top: calc(var(--nav-h, 0px) + 12px); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); margin: 0; color: rgba(255, 255, 255, 0.78); font: 800 15px/1.35 var(--brand-font); letter-spacing: 0.16em; text-align: center; text-transform: uppercase; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.7); pointer-events: none; }
-@media (min-width: 761px) { .draft-mark { left: calc(50% + 236px); max-width: calc(100vw - 500px); } }
+@media (min-width: 761px) { .draft-mark { max-width: min(520px, max(320px, calc(100vw - 984px))); } }
 .draft-mark[hidden], body:not(.in-story) .draft-mark { display: none; }
 
 /* ---- Read and Explore (shared/story/read-view.ts) ------------------------------------
