@@ -21,7 +21,7 @@ export type TagHost = {
 };
 
 /** The same name however it's cased, spaced or punctuated: <wetland> finds "Wetland". */
-export const tagKey = (s: string) => s.normalize('NFKD').toLowerCase().replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+export const tagKey = (s: string) => s.normalize('NFKD').toLowerCase().replace(/&amp;/g, '&').replace(/[_\s]+/g, ' ').trim();
 
 /** The entry a tag names, in the first of `layers` that has one. */
 export function findEntry(name: string, layers: TagLayer[]) {

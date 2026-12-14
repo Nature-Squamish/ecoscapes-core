@@ -44,23 +44,24 @@ const entry = await getEntry('portal', 'portal');
 if (!entry) throw new Error('portal.md is missing');
 const { data } = entry;
 
-// The pins that open something: each field post where it stands, and each
-// story that asks for one (`pin:` above its first heading, shared/story/files.ts)
-// and is on the list of stories. One kind of pin and card for both, told
-// apart by their icon.
+// The pins that open something: each story that asks for one (`pin:` above its
+// first heading, shared/story/files.ts) and is on the list of stories, and
+// each site, at its post. One card for both, told apart by their icon. A story
+// with a site is pinned once, at the post.
+const sites = on('stories') ? await livePosts() : [];
 const spots = [
-  ...(on('ecosite') ? await livePosts() : []).map((loc) => ({
+  ...sites.map((loc) => ({
     kind: 'post' as const,
-    href: moduleHref('ecosite', `${loc.id}/`),
+    href: moduleHref('stories', `${loc.id}/`),
     title: loc.data.title,
     text: loc.data.place,
     lat: loc.data.lat,
     lng: loc.data.lng,
     image: asset(loc.data.pano.card ?? loc.data.pano.src),
   })),
-  ...(on('ecotour') ? listStories() : []).filter((s) => s.pin && s.listed).map((s) => ({
+  ...(on('stories') ? listStories() : []).filter((s) => s.pin && s.listed && !sites.some((l) => l.id === s.slug)).map((s) => ({
     kind: 'story' as const,
-    href: moduleHref('ecotour', `${s.slug}/`),
+    href: moduleHref('stories', `${s.slug}/`),
     title: s.pin!.title,
     text: s.pin!.text,
     lat: s.pin!.lat,
@@ -652,7 +653,7 @@ const header = orgHeader();
 </Shell>
 
 <style is:global>
-  /* As the rest of the site looks (shared/story/story.css, ecosite/story-theme.css):
+  /* As the rest of the site looks (shared/story/story.css, site/site-theme.css):
      deep navy, Poppins, the yellow for what is picked and the one thing to do
      next. Every panel and button here reads these, so this is the whole theme. */
   body.no-web #web-btn, body.no-web .ex-mode[data-mode='web'] { display: none !important; }

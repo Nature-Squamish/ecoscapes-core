@@ -33,12 +33,12 @@ git checkout main && git merge dev && git push && git checkout dev
 | Change | Do | Goes live when |
 | --- | --- | --- |
 | Words in `portal.md`, a tour, a site, `home/home.md` | Edit, look in dev, commit | The portal's `main` is pushed |
-| Which page `/` opens on | Name a tour `home` (its folder `ecotour/home/`, its file `home.md`) to open on it; rename or remove it to open on the Map. A tour's old name stops being its address, so say if it's been shared. Its photos move with its folder | `main` is pushed |
+| Which page `/` opens on | Name a tour `home` (its folder `story/home/`, its file `home.md`) to open on it; rename or remove it to open on the Map. A tour's old name stops being its address, so say if it's been shared. Its photos move with its folder | `main` is pushed |
 | A layer's name, description, credit or colours | Change its `.qlr` in QGIS, then `npm run layer -- sync`; commit `layers.index.json` | `main` is pushed |
 | A layer's search words, role or place in the list | Edit `layers.json`, commit | `main` is pushed |
 | A new or changed GeoTIFF | Put it in the data folder ([LAYER-SPEC.md](LAYER-SPEC.md)), `npm run layer -- sync --dry-run` to look, then `npm run layer -- sync`; commit `layers.index.json` | Uploaded files: at once in the bucket; the site asks for them once the index is committed and `main` pushed |
-| Photos, a panorama, a video | Into `$PORTAL_DIR/media/` (each under 25 MB); a panorama through `ecosite/tools/prepare-pano.sh` | `main` is pushed |
-| An EcoSite (a tour filmed for phones) | In the Story Director, switch on EcoSite, set up its opening page, then Export to Mobile, and unzip into `ecosite/` over the site's folder (don't replace it: the zip leaves out the photo wall); or `npm run dev` in one Terminal, `npm run render:story -- <story>` in another. Commit the clips | `main` is pushed |
+| Photos, a panorama, a video | Into `$PORTAL_DIR/media/` (each under 25 MB); a panorama through `site/tools/prepare-pano.sh` | `main` is pushed |
+| A site (a story at a post) | In the Story Director, open the story, switch on Site, set up its opening, then Download and copy the folder's files into `story/<name>/`; or Save to portal in `npm run dev` | `main` is pushed |
 | The logo, colours, font | `portal.md` `brand:` and `brand/` | `main` is pushed |
 | Switch a module off or on | `portal.md` `modules:` | `main` is pushed |
 | A new version of the core | Nothing: portals on `stable` rebuild by themselves ([RELEASES.md](RELEASES.md)) | The release |
@@ -57,7 +57,7 @@ npx wrangler r2 bucket list           # their buckets: you're on the right accou
 | Deploys, and their logs | Cloudflare, the Pages project, *Deployments* | After each push or release |
 | Map requests (the worker) | The Pages project, *Metrics* (Functions requests) | Weekly at first, if the tiles have no domain: the free plan stops at 100,000 a day |
 | Bucket size | *R2*, the bucket, *Metrics* | Now and then: the free plan has 10 GB |
-| Photos waiting | `<site>/ecosite/review/` | A few times a week, if `photos:` has `review: true` |
+| Photos waiting | `<site>/galleries/review/` | A few times a week, if `photos:` has `review: true` |
 | `CORE_TOKEN` expiry | Your diary; GitHub, *Settings*, *Developer settings*, *Fine-grained tokens* | A week before it expires |
 | Who can get in | Their GitHub organisation's *People*; Cloudflare *Manage Account*, *Members* | Twice a year |
 
@@ -97,8 +97,8 @@ Squamish's are done: the bucket `ecoscapes-photos`, its binding, and
 3. The Pages project, *Settings*, *Variables and Secrets*, *Add*, type *Secret*: `PHOTOS_KEY`, a long random phrase. It's the review page's key; keep it in the password manager. Or: `npx wrangler pages secret put PHOTOS_KEY --project-name <project>` (it asks for the value).
 4. Deploy again (the binding and the secret only reach a new deployment).
 
-Then `<site>/ecosite/review/` lists what's waiting: *Approve* puts it in the
-post's Gallery, *Remove* deletes it for good. Photos already up can be
+Then `<site>/galleries/review/` lists what's waiting: *Approve* puts it in the
+site's gallery, *Remove* deletes it for good. Photos already up can be
 removed there too. Until the bucket is bound, a photo sent says it didn't
 send, so bind it before turning `photos:` on for a live portal.
 

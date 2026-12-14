@@ -13,7 +13,7 @@
 // lands on the same files rather than making a second copy. Its caption,
 // when it came in and its size ride on the photo's file as custom metadata.
 // The phone made both files the right size before sending
-// (ecosite/lib/photo-prep.ts); this checks them, by their own headers.
+// (site/lib/photo-prep.ts); this checks them, by their own headers.
 //
 // The addresses, all under /photos/:
 //   POST up/<post>          a photo (form: photo, thumb, caption, id, away, age)  -> { id, live }
@@ -23,7 +23,7 @@
 //   GET  f/review/...       a waiting photo                            (the key)
 //   POST approve | remove   { key }: waiting to live, or gone          (the key)
 // "The key" is the x-photos-key header, matched to the secret PHOTOS_KEY set
-// on the Pages project (the review page, /ecosite/review/, asks for it once).
+// on the Pages project (the review page, /galleries/review/, asks for it once).
 //
 // The distance and age the phone sends are its own word: they stop the easy
 // ways round, not a determined person. A rate limit in front of up/ (a WAF
@@ -44,7 +44,7 @@ const MAX_BODY = MAX_PHOTO + MAX_THUMB + 64 * 1024;
 const MAX_CAPTION = 280;
 /** Taken this long ago at most, and this far past the radius at most (how
  *  unsure a phone can be of where it is). The phone checks first
- *  (ecosite/lib/photo-checks.ts) and says what it found; this holds it to that. */
+ *  (site/lib/photo-checks.ts) and says what it found; this holds it to that. */
 const MAX_AGE = 20 * 60;
 const SLACK = 150;
 const TYPES = { 'image/webp': 'webp', 'image/jpeg': 'jpg' };

@@ -34,3 +34,6 @@ __pycache__/
 
 # Photos added at a post in dev (shared/tools/dev-photos.mjs)
 .dev-photos/
+
+# Story clips filmed on this computer (npm run render:story)
+renders/

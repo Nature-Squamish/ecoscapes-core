@@ -13,7 +13,7 @@ export const DRAFT_KEY = 'ecoscapes-director-draft';
 /** A story opened in the Story Viewer (/director/viewer/), kept apart from the
  *  one being written; the preview draws it with ?story=viewer. */
 export const VIEWER_KEY = 'ecoscapes-viewer-story';
-/** `site`: its EcoSite's opening page, as the Director keeps it (director/site.ts). */
+/** `site`: its site add-on, as the Director keeps it (director/site.ts). */
 export type Draft = { name: string; text: string; saved: number; site?: import('../../director/site').Site };
 /** Whose kept photos the preview shows: the Story Viewer's (?story=viewer) or the Director's. */
 const keptScope = () => (typeof location !== 'undefined' && new URLSearchParams(location.search).get('story') === 'viewer' ? 'viewer' : 'draft');

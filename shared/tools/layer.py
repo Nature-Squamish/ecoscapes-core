@@ -1258,8 +1258,8 @@ def ontology_nodes():
 # became Species Occurrences) is then said, until `check --accept`.
 STORY_CONCEPTS = PORTAL / "ontology/story-concepts.json"
 def story_files():
-    """Home's story (home/home.md) and each tour's (ecotour/<name>/<name>.md)."""
-    tours = sorted(d / f"{d.name}.md" for d in (PORTAL / "ecotour").glob("*") if (d / f"{d.name}.md").is_file()) if (PORTAL / "ecotour").is_dir() else []
+    """Home's story (home/home.md) and each tour's (story/<name>/<name>.md)."""
+    tours = sorted(d / f"{d.name}.md" for d in (PORTAL / "story").glob("*") if (d / f"{d.name}.md").is_file()) if (PORTAL / "story").is_dir() else []
     return [f for f in [PORTAL / "home" / "home.md"] if f.is_file()] + tours
 
 
@@ -1277,80 +1277,6 @@ def story_concepts():
 def _slug(s):
     """A heading as a name, as shared/story/parse.ts slug() makes it."""
     return re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", s.lower())))
-
-
-def story_step_ids(text):
-    """The step ids a story file gives its cards, as shared/story/parse.ts
-    parseStory() makes them -- what its filmed clips are named by. Only the
-    ids, so only the parts of the reading that change them: notes and cards
-    shown with `display: no` left out, the headings that are in error
-    skipped, and a repeated id given -2."""
-    text = re.sub(r"\r\n?", "\n", text)
-    text = re.sub(r"<!--[\s\S]*?-->", lambda m: re.sub(r"[^\n]", "", m.group(0)), text)
-    lines = text.split("\n")
-    hide = 0
-    for k, line in enumerate(lines):
-        h = re.match(r"^(#{1,5})\s", line)
-        if h and hide and len(h.group(1)) <= hide:
-            hide = 0
-        if h and not hide:
-            for j in range(k + 1, len(lines)):
-                if re.match(r"^#{1,5}\s", lines[j]):
-                    break
-                if re.match(r"^display:\s*(false|no|off)\s*$", lines[j], re.I):
-                    hide = len(h.group(1))
-                    break
-                if lines[j].strip() and not re.match(r"^[a-z-]+:", lines[j]):
-                    break
-        if hide:
-            lines[k] = ""
-    steps, used = [], set()
-    chapter = section = -1
-    for n, line in enumerate(lines):
-        if re.match(r"^#####\s+", line):
-            continue
-        h = re.match(r"^(#{1,4})\s+(.*?)\s*(?:\{#([\d.]+|ROOT)\})?\s*$", line)
-        if not h:
-            continue
-        kind = ["", "act", "chapter", "section", "stop"][len(h.group(1))]
-        card = section if section >= 0 else chapter
-        if kind == "stop" and (card < 0 or steps[card][1] == "ROOT"):
-            continue
-        node = h.group(3) or (steps[card][1] if kind == "stop" else None)
-        if not node:
-            node = f"look-{_slug(h.group(2))}" if kind == "stop" else _slug(h.group(2)) or f"step-{n + 1}"
-        i = len(steps)
-        if kind == "act":
-            chapter = section = -1
-        elif kind == "chapter":
-            chapter, section = i, -1
-        elif kind == "section":
-            section = i
-        sid = "s-" + (f"{node}-{_slug(h.group(2))}" if kind == "stop" else _slug(h.group(2)) if node == "ROOT" else node)
-        sid = sid.replace(".", "-")
-        while sid in used:
-            sid += "-2"
-        used.add(sid)
-        steps.append((sid, node))
-    return {sid for sid, _ in steps}
-
-
-def stale_clips():
-    """Each story's phone clips (an EcoSite's ecosite/<story>/phone/, Home's
-    home/phone/) that are of no card the story has now:
-    (where, story, its file or None, [ids]). Every build copies them, so
-    these ride along unseen."""
-    out = []
-    phones = sorted((PORTAL / "ecosite").glob("*/phone")) + sorted(PORTAL.glob("home/phone"))
-    for phone in phones:
-        slug = phone.parent.name
-        file = PORTAL / "home" / "home.md" if phone.parent.parent == PORTAL else PORTAL / "ecotour" / slug / f"{slug}.md"
-        story = file if file.exists() else None
-        ids = story_step_ids(story.read_text(encoding="utf-8")) if story else set()
-        gone = sorted({m.group(1) for f in phone.iterdir() if (m := re.match(r"^([^.]+)\.(arrive|hold|poster)\.", f.name)) and m.group(1) not in ids})
-        if gone:
-            out.append((phone.relative_to(PORTAL), slug, story, gone))
-    return out
 
 
 def cmd_check(layers, accept=False):
@@ -1410,21 +1336,13 @@ def cmd_check(layers, accept=False):
         errors.append("EcoProfiles is on, but no layer has an area sample to count: build one, or switch it off (portal.md modules:)")
     if "ecoplan" not in off and not [e for e in sampled if e.get("sandbox")]:
         warnings.append("EcoPLAN is on, but no layer is in the Data Sandbox (a `sandbox` entry, built): switch it off, or add one")
-    if (PORTAL / "ecosite").is_dir() and "ecosite" not in off:
-        for site in sorted((PORTAL / "ecosite").glob("*/site.md")):
-            name = site.parent.name
-            if not (PORTAL / "ecotour" / name / f"{name}.md").exists():
-                errors.append(f"ecosite/{name}/: there's no ecotour/{name}/{name}.md for this EcoSite to tell (a site's folder is named for its tour)")
-            elif not any((site.parent / "phone").glob("*.mp4")):
-                warnings.append(f"ecosite/{name}/: its tour isn't filmed for phones yet (the Director's Export to Mobile)")
-
-    # Clips filmed for cards since taken out of their story (or renamed).
-    for where, slug, story, gone in stale_clips():
-        if story:
-            warnings.append(f"{where}: clips of {len(gone)} card{'s' if len(gone) != 1 else ''} no longer in {story.relative_to(PORTAL)} ({', '.join(gone[:3])}{', ...' if len(gone) > 3 else ''}),"
-                            f" copied into every build: npm run render:story -- {slug} drops them")
-        else:
-            warnings.append(f"{where}: clips of a story there's no file for (ecotour/{slug}/{slug}.md), copied into every build")
+    # Every story with the site add-on (a site.md) has its story and its photo.
+    for site in sorted((PORTAL / "story").glob("*/site.md")):
+        name = site.parent.name
+        if not (site.parent / f"{name}.md").exists():
+            errors.append(f"story/{name}/: it has a site.md but no {name}.md for the site to tell")
+        if not (site.parent / "pano.jpg").exists():
+            warnings.append(f"story/{name}/: it has a site.md but no pano.jpg, its 360° photo")
 
     for w in dict.fromkeys(warnings):
         say(f"  {yellow('warn')}  {w}")

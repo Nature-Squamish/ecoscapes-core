@@ -1,0 +1,43 @@
+---
+// In short: A site's ending: take or pick a photo from the post and share it.
+// It fills the story's last card (portal/HomePage.astro) until the photo's sent
+// or passed over; then the story's own closing shows.
+import type { CollectionEntry } from 'astro:content';
+import Capture from './Capture.astro';
+
+interface Props {
+  entry: CollectionEntry<'locations'>;
+  /** The last card, for the way back. */
+  last: string;
+  photos?: { url: string; review: boolean; radius: number; privacy?: string[] };
+  org: string;
+  contact?: string;
+}
+const { entry, last, photos, org, contact } = Astro.props;
+const { data } = entry;
+---
+<div class="site-share site-panel">
+  <Capture prompt={data.capture.prompt} shareTo={data.capture.shareTo} title={data.title} prev={`#${last}`} post={entry.id} photos={photos} at={[data.lat, data.lng]} org={org} contact={contact} />
+</div>
+
+<style is:global>
+  .site-share { align-self: stretch; width: 100%; background: var(--brand-bg); text-align: center; }
+  .beat.outro.site-end:not(.shared) { display: block; padding: 0; }
+  .site-end:not(.shared) > :not(.site-share) { display: none !important; }
+  .site-end.shared > .site-share { display: none; }
+  /* A phone: a button more than other endings, and a site's story is often
+     named at length, so a smaller title and no list (All Stories has it). */
+  @media (max-width: 760px), (pointer: coarse) and (max-height: 500px) {
+    .site-end.shared .act-words h2 { font-size: 28px; }
+    .site-end.shared .outro-more { display: none; }
+  }
+</style>
+
+<script>
+  const end = document.querySelector<HTMLElement>('.site-end');
+  end?.addEventListener('capture:done', () => end.classList.add('shared'));
+  // Asked for again from the welcome: the camera, not the closing.
+  document.addEventListener('click', (e) => {
+    if ((e.target as Element).closest?.('a[href="#s-end"]')) end?.classList.remove('shared');
+  }, true);
+</script>

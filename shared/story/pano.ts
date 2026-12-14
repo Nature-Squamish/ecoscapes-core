@@ -8,7 +8,7 @@
 //
 // The two views agree because both are cameras at the same place pointing
 // the same way: the post's `north` turns the sphere so the viewer's yaw is a
-// compass bearing (ecosite/components/Panorama.astro), which is the map's
+// compass bearing (site/components/Panorama.astro), which is the map's
 // bearing; a pitch above or below level is the map's pitch less 90; and
 // both are given the same vertical field of view. What can't agree -- trees
 // and buildings the map doesn't have, the 30 m ground up close -- is what the

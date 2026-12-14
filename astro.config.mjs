@@ -4,14 +4,13 @@
 // cache version; and, in dev, reloading a story's page when its file is saved.
 import { defineConfig } from 'astro/config';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 
-import heroes from './ecosite/tools/hero-integration.mjs';
+import heroes from './site/tools/hero-integration.mjs';
 import swVersion from './shared/tools/sw-version.mjs';
-import unpublished from './ecosite/tools/unpublished.mjs';
+import unpublished from './site/tools/unpublished.mjs';
 import storyReload from './shared/tools/story-reload.mjs';
-import { PORTAL_DIR, portalPath } from './shared/portal-dir.mjs';
+import { PORTAL_DIR } from './shared/portal-dir.mjs';
 import portalFiles, { portalHas, portalSettings } from './shared/tools/portal-files.mjs';
 import { on } from './shared/modules.mjs';
 import { portalTiles, tilesBase } from './shared/tiles.mjs';
@@ -40,23 +39,11 @@ const base = process.env.PUBLIC_BASE_PATH || '/';
 // just built shows before it's uploaded.
 const tiles = portalTiles();
 if (process.argv.includes('build') && !process.env.PUBLIC_TILES_BASE && tilesBase(tiles, base)) process.env.PUBLIC_TILES_BASE = tilesBase(tiles, base);
+// A portal not yet moved would build with no stories at all, so it stops here.
+if (portalHas('ecotour')) throw new Error("The portal's ecotour/ folder is now story/. Rename it (and ecotour.md to stories.md): docs/CONTENT.md.");
 // The site's own address: PUBLIC_SITE_URL, else portal.md's site:.
 const site = process.env.PUBLIC_SITE_URL || portalSettings().site || 'http://localhost:4321';
 
-/** The old address of each page made from a folder's files, sent to its new
- *  one: one by one, as Astro can't redirect to a route whose own folder is a
- *  parameter (src/pages/[ecotour]/).
- *  @param {string} folder @param {string} from @param {string} to */
-const movedEach = (folder, from, to) =>
-  !portalHas(folder) ? {} : Object.fromEntries(
-    readdirSync(portalPath(folder))
-      // Pages only: not a README or a _draft, a name a _redirects line can
-      // hold (no spaces), and not a post switched off (published: false).
-      .filter((f) => /^[\w-]+\.md$/.test(f) && !/^readme\.md$/i.test(f) && !f.startsWith('_'))
-      .filter((f) => !/^published:\s*false\s*$/m.test(readFileSync(path.join(portalPath(folder), f), 'utf8').split(/^---\s*$/m)[1] ?? ''))
-      .map((f) => f.replace(/\.md$/, ''))
-      .map((slug) => [`${from}${slug}`, `${to}${slug}`]),
-  );
 // Which upload of the map files this build goes with: what's in the bucket, as
 // layers.index.json records it, hashed. Added to every address on the tile
 // host (shared/lib/paths.ts), so a file replaced there is asked for afresh
@@ -76,10 +63,6 @@ const redirects = {
   '/home': '/',
   // The bug list, now the repo's GitHub issues.
   '/bugs': '/',
-  ...(on('ecotour') && { '/stories': '/ecotour', ...movedEach('ecotour', '/stories/', '/ecotour/') }),
-  ...(on('ecosite') && {
-    '/posts': '/ecosite',
-  }),
   ...(on('ecoprofile') && { '/map/report': '/ecoprofile' }),
   ...(on('ecoplan') && { '/sandbox': '/ecoplan' }),
 };
@@ -88,9 +71,9 @@ export default defineConfig({
   site,
   base,
   // Re-renders each location's hero still from its frontmatter, on build and on
-  // save in dev. See tools/hero.mjs. A post marked `published: false` has its
-  // media taken back out of the build (tools/unpublished.mjs).
-  // A saved story file (<portal>/ecotour/*/, <portal>/home/home.md) or site (<portal>/ecosite/*/site.md) redraws its page in dev
+  // save in dev. See tools/hero.mjs. A site marked `published: false` has its
+  // photo taken back out of the build (tools/unpublished.mjs).
+  // A saved story file (<portal>/story/*/, <portal>/home/home.md) or site (<portal>/story/*/site.md) redraws its page in dev
   // (tools/story-reload.mjs). In dev, map files not built locally come from
   // the portal's bucket (shared/tools/dev-tiles.mjs), and photos added at a
   // post are kept in .dev-photos/ (shared/tools/dev-photos.mjs), and streamed

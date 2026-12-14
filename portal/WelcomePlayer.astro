@@ -1,0 +1,19 @@
+---
+// In short: The welcome's narration player: play or pause, start again, and
+// how far through. Shown where the title card has a recording; story-page.ts
+// plays it, and stops it as the story begins.
+interface Props { src: string }
+const { src } = Astro.props;
+---
+<p class="welcome-narrate">Narrate this page</p>
+<div class="welcome-player" data-audio={src}>
+  <button type="button" class="wp-play" aria-label="Play the welcome">
+    <svg class="wp-go" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3" /></svg>
+    <svg class="wp-stop" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h3v16H7zM14 4h3v16h-3z" /></svg>
+  </button>
+  <button type="button" class="wp-replay" aria-label="Play the welcome again">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></svg>
+  </button>
+  <div class="wp-track" role="slider" tabindex="0" aria-label="How far through" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+  <span class="wp-time">0:00</span>
+</div>

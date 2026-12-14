@@ -1,17 +1,17 @@
-// In short: Films a story for phones. Opens the story page in a browser with
+// In short: Films a story as short upright clips. Opens the story page in a browser with
 // its clock paused, goes to each step in turn and reads the map back one
 // finished frame at a time, so the clips are the page's own flights, fades
 // and years, with every tile in. Two clips a step: arriving (the flight from
 // the step before) and holding (its years round once, or its slow turn).
 //
 //   npm run render:story -- <story> [--only 1,2,5] [--fps 30] [--url http://localhost:4321]
-//   (<story>: a tour's name, its folder in <portal>/ecotour/, or "home" for
-//   Home's own story, which phones are shown on /)
+//   (<story>: a tour's name, its folder in <portal>/story/, or "home" for
+//   Home's own story)
 //
 // Needs the dev server running (npm run dev) or a preview of the build.
-// Writes <portal>/ecosite/<story>/phone/ (Home's: <portal>/home/phone/):
-// <step id>.arrive.*, .hold.*, and clips.json, which the EcoSite's phone page
-// reads. The site's site.md, from the Director's Export to Mobile, goes beside it. A step whose view, map and the
+// Writes renders/<portal>/<story>/ here in the core, outside the site: clips to
+// use elsewhere (social media), which no page reads. <step id>.arrive.*,
+// .hold.*, and clips.json. A step whose view, map and the
 // step before are as they were when last filmed is left alone, and the clips
 // of a card no longer in the story are deleted.
 import { chromium } from 'playwright';
@@ -46,7 +46,7 @@ const VIEW = { width: 540, height: 960 }, SCALE = 2;
 const TURN_SECONDS = 12;
 /** Longest a flight can be before giving up on it: a stuck step, not a long one. */
 const MOST_FRAMES = FPS * 20;
-const out = slug === 'home' ? portalPath('home', 'phone') : portalPath('ecosite', slug, 'phone');
+const out = path.resolve('renders', path.basename(portalPath()), slug);
 fs.mkdirSync(out, { recursive: true });
 const manifestFile = path.join(out, 'clips.json');
 const manifest = fs.existsSync(manifestFile) ? JSON.parse(fs.readFileSync(manifestFile, 'utf8')) : { story: slug, steps: {} };
@@ -101,7 +101,7 @@ async function encode(a) {
   }
 }
 
-/** The two files phones are given, as the posts' clips are (ecosite/tools/encode-walkthrough.sh):
+/** The two files phones are given, as the posts' clips are (site/tools/encode-walkthrough.sh):
  *  HEVC, small for its quality, and H.264 for browsers without it; a keyframe
  *  a second. HEVC at each of WIDTHS, H.264 at 720. */
 async function deliver(src, name) {
@@ -124,14 +124,14 @@ const browser = await chromium.launch({ headless: true, args: ['--use-angle=meta
 const page = await browser.newPage({ viewport: VIEW, deviceScaleFactor: SCALE });
 page.on('pageerror', (e) => console.error('page:', e.message));
 await page.clock.install();
-// A tour (<portal>/ecotour/) plays at /ecotour/<name>/; Home's own story
+// A tour (<portal>/story/) plays at /story/<name>/; Home's own story
 // ("home", <portal>/home/home.md) at /.
 const isHome = slug === 'home';
-if (!isHome && !fs.existsSync(portalPath('ecotour', slug, `${slug}.md`))) {
-  console.error(`No ${portalPath('ecotour', slug, `${slug}.md`)} (or "home", for Home's own)`);
+if (!isHome && !fs.existsSync(portalPath('story', slug, `${slug}.md`))) {
+  console.error(`No ${portalPath('story', slug, `${slug}.md`)} (or "home", for Home's own)`);
   process.exit(1);
 }
-await page.goto(`${BASE}/${isHome ? '' : `ecotour/${slug}/`}?render`);
+await page.goto(`${BASE}/${isHome ? '' : `story/${slug}/`}?render`);
 await page.waitForFunction(() => window.__render?.state().ready, null, { timeout: 60000 });
 const steps = await page.evaluate(() => window.__render.steps());
 // A card taken out of the story (or renamed) leaves its clips behind, and
@@ -197,7 +197,7 @@ async function arrive(i, rec) {
 /** Held on step i: its years once round, back to the one it started on, so
  *  the clip loops; else its slow turn; else nothing to film. Not on a 360°
  *  photo's card: the phone shows the photo itself once the flight has landed
- *  (ecosite/components/StoryCard.astro). */
+ *  (portal/story-page.ts). */
 async function hold(step, rec) {
   if (step.pano) return null;
   let s = await state();

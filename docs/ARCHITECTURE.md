@@ -80,13 +80,12 @@ ecoscapes-portal-<id>/
   places.json          towns and landmarks, for search            (optional)
   map-names.json       peaks, valleys, glaciers, lakes for the Map view (optional)
   MAP_THEMES.md        preset map views, cards on the map's search (optional)
-  ecotour/             a folder a tour: <name>/<name>.md + photos  (optional: EcoTours)
-  ecosite/             a folder a site, named for its tour         (optional: EcoSites)
+  story/             a folder a tour: <name>/<name>.md + photos  (optional: Stories)
   reports/, targets.json                                           (optional: EcoProfiles)
   layer-descriptions.md                                            (optional: EcoPLAN)
   home/                a Home story at / (home/home.md, its backdrop,
-                       film, photos, phone/); without it / is the
-                       tour ecotour/home/, or the Map              (optional)
+                       film, photos); without it / is the
+                       tour story/home/, or the Map              (optional)
   brand/               logo, map emblem                            (optional)
   media/               anything else served at /media/             (optional)
   ontology/, connections.json, outlines.json, ...                  (optional)
@@ -139,7 +138,8 @@ ecoscapes-core/
   src/pages/           the site's addresses (Astro)
   map/                 the Map                       (/ or /map/)
   portal/              Home, the story page
-  ecotour/ ecosite/ ecoprofile/ ecoplan/     the modules
+  site/                the site add-on: a story at its post
+  ecoprofile/ ecoplan/ modules
   shared/              everything they share: layouts, story engine, brand, tools
   shared/tools/        layer.py (the layer tool), portal.py, release.py, the build helpers
   public/              files served as they are: the shared animal pictures, icons, fonts, the service worker
@@ -252,8 +252,8 @@ chart, report count or Sandbox place yet.
 
 ## The photos people add
 
-With `photos:` in `portal.md`, Add your photograph sends the photo to the
-site. The phone does the work first (`ecosite/lib/photo-prep.ts`): the
+With `photos:` in `portal.md`, a site's photo step sends the photo to the
+site. The phone does the work first (`site/lib/photo-prep.ts`): the
 photo turned the right way up, 2500 px on its long edge, and a 480 px
 thumbnail, both WebP (JPEG in Safari, which can't write WebP from a
 canvas; tested once, so it's asked for the right one first time). Redrawn,
@@ -262,7 +262,7 @@ ready once: a "Try again" sends the same files under the same id, which the
 phone makes, so a send whose answer was lost isn't kept twice.
 
 Only a photo taken there and then: as it's taken, the phone checks
-(`ecosite/lib/photo-checks.ts`) that the camera took it in the last 15
+(`site/lib/photo-checks.ts`) that the camera took it in the last 15
 minutes (its EXIF DateTimeOriginal, else the file's time) and that the phone
 is within `radius` metres of the post (300 by default, give or take how
 sure the phone is). The location is compared on the phone and never sent;
@@ -276,21 +276,20 @@ In `npm run dev` the location isn't asked, so it can be tried anywhere.
 
 Before the first photo goes from a phone, it says what happens to it
 (the privacy words: `photos: privacy:`, else the house words in
-`ecosite/components/Capture.astro`), agreed to once and kept in that
+`site/components/Capture.astro`), agreed to once and kept in that
 browser; it asks again if the words change. A link under the camera brings
 them back.
 
 The site's worker takes it in (`shared/tools/photos-handler.mjs`, written
 into `_worker.js` with the map files' part by `shared/tools/tiles-worker.mjs`;
 `_routes.json` sends `/photos/*` to it). It refuses a body too large by
-its length before reading it, checks the post exists (the post pages' own
-ids, published ones only) and that the files are a WebP or JPEG no larger
+its length before reading it, checks the site exists (published ones only) and that the files are a WebP or JPEG no larger
 than 2600 px (600 px for the thumbnail), read from their own headers, then
 keeps them in the R2 bucket bound as `PHOTOS`, the photo first:
 
 ```
 review/<post>/<id>.webp   review/<post>/<id>.t.webp    waiting (review: true, the default)
-live/<post>/<id>.webp     live/<post>/<id>.t.webp      on the post's Gallery
+live/<post>/<id>.webp     live/<post>/<id>.t.webp      in /galleries/
 ```
 
 `<id>` is made by the phone: the time it was sent and eight random
@@ -308,23 +307,18 @@ metadata. Lists are sorted by that time.
 
 "The key" is the `x-photos-key` header, matched against the Pages
 project's secret `PHOTOS_KEY`, compared by their SHA-256 hashes so the
-time it takes says nothing. The review page, `/ecosite/review/`, asks for
+time it takes says nothing. The review page, `/galleries/review/`, asks for
 it once and keeps it in that browser. It shows each waiting photo whole,
 its thumbnail in the corner, so both are checked.
 
 The worker keeps the live files and lists in Cloudflare's edge cache
 (`caches.default`): `max-age` alone only reaches browsers, and without it
-every Gallery visit runs the worker and R2 once a photo. An upload (with
+every gallery visit runs the worker and R2 once a photo. An upload (with
 `review: false`), approve or remove clears the post's list there; a remove
 clears the photo's files too. The edge cache is per data centre, so
 elsewhere they last out their max-age. Approve copies the photo, then its
 thumbnail, streamed, and undoes the copy if either fails or the photo was
 removed meanwhile.
-
-The Gallery (`ecosite/components/PhotoViewer.astro`) shows the post's own
-record (its `wall:`) and the live photos together, by date. A photo just
-sent shows there at once on the phone that sent it, even while it waits,
-until the list has it. Play fetches only the next photo ahead.
 
 In dev, `shared/tools/dev-photos.mjs` runs the same handler over a folder,
 `.dev-photos/` in the core (never committed); the review key is `dev`.
@@ -341,17 +335,16 @@ starts.
 
 ## Media
 
-Each story's photos and videos are in its own folder, beside its words: a
-tour's in `<portal>/ecotour/<tour>/`, served at `/media/stories/<tour>/`;
-Home's in `<portal>/home/` (backdrop, film, photos and `phone/`), at
-`/media/home/`; each EcoSite's in `<portal>/ecosite/<tour>/` (its photo, hero
-still and phone clips), at `/media/sites/<tour>/`. Their `.md` files aren't
-served. Anything else under `/media/` comes from a `media/` folder, if the
-portal has one (`shared/media.mjs`). In dev they're served straight
-from the folders (`shared/tools/portal-media.mjs`); a build copies them into
-the site. The tools that make media (hero stills, `render:story`,
-`render:backdrop`, `prepare-pano.sh`) write into those folders. A site marked
-`published: false` has its folder taken out of the build.
+Each story's photos and videos are in its own folder, beside its words: in
+`<portal>/story/<name>/` (a site's 360° photo and still among them), served at
+`/media/stories/<name>/`; Home's in `<portal>/home/` (backdrop, film and
+photos), at `/media/home/`. Their `.md` files aren't served. Anything else
+under `/media/` comes from a `media/` folder, if the portal has one
+(`shared/media.mjs`). In dev they're served straight from the folders
+(`shared/tools/portal-media.mjs`); a build copies them into the site. The tools
+that make media (hero stills, `render:backdrop`, `prepare-pano.sh`) write into
+those folders. A site marked `published: false` has its 360° photo taken out of
+the build.
 
 Media is in git for now. When it outgrows that, it moves to R2 too.
 

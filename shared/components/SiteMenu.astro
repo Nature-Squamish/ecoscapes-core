@@ -1,6 +1,6 @@
 ---
 // In short: The menu button that joins the parts of EcoScapes up: Home, the
-// Map, EcoTours, EcoSites and the Sandbox, each only where the portal has it.
+// Map, Stories and the Sandbox, each only where the portal has it.
 // For a portal with no website of its own around it (no WordPress menu), so
 // each part is a click from the others. A round button (the map, a tour, a
 // post's last page) or a pill with its name (over a post); the list opens
@@ -8,7 +8,7 @@
 import { asset } from '../lib/paths';
 import { firstPage, moduleHref, on } from '../lib/portal';
 
-type Here = 'home' | 'map' | 'ecotour' | 'ecosite' | 'ecoplan';
+type Here = 'home' | 'map' | 'story' | 'ecoplan';
 interface Props {
   /** Which part this page is: marked in the list. */
   here?: Here;
@@ -29,8 +29,7 @@ const first = firstPage();
 const parts: { id: Here; name: string; href: string }[] = [
   ...(first !== 'map' ? [{ id: 'home' as const, name: 'Home', href: asset('/') }] : []),
   { id: 'map', name: first === 'map' ? 'Home' : 'Map', href: asset(first === 'map' ? '/' : '/map/') },
-  ...(on('ecotour') ? [{ id: 'ecotour' as const, name: 'Stories', href: moduleHref('ecotour') }] : []),
-  ...(on('ecosite') ? [{ id: 'ecosite' as const, name: 'EcoSites', href: moduleHref('ecosite') }] : []),
+  ...(on('stories') ? [{ id: 'story' as const, name: 'Stories', href: moduleHref('stories') }] : []),
   ...(on('ecoplan') ? [{ id: 'ecoplan' as const, name: 'Sandbox', href: moduleHref('ecoplan') }] : []),
 ];
 const items: { id?: Here; name: string; href: string }[] = links?.length

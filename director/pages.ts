@@ -126,7 +126,6 @@ export function createPages(o: Ctx) {
     const portal = cfg.intro ?? '';
     let text = open(INTRO_KEY, portal || '# Before you start\n');
     let status: ClipStatus | undefined;
-    let making = false;
     keep(INTRO_KEY, text, portal || '# Before you start\n');
 
     dlg.innerHTML =
@@ -141,15 +140,14 @@ export function createPages(o: Ctx) {
     const media = `${cfg.base.replace(/\/$/, '')}/media/home/`;
 
     function draw() {
-      const theirs = status?.state === 'recording' || status?.state === 'own';
       // A recording's captions file is what readers see, so the box shows it.
       area.readOnly = status?.state === 'recording';
       area.value = status?.state === 'recording' ? status.said! : line(text, 'narration');
       const clip = status?.clip || line(text, 'audio');
       const say = !status
-        ? (cfg.devNarrate ? 'Checking its clip…' : 'Clips are made in the Director on your own computer.')
+        ? (cfg.devNarrate ? 'Checking its clip…' : '')
         : {
-            none: 'No clip yet.',
+            none: 'No recording yet. Put its mp3 and <code>.vtt</code> in the <code>home</code> folder.',
             missing: `Its clip, <code>${esc(status.clip)}</code>, isn’t in the <code>home</code> folder.`,
             ok: 'Its clip is up to date.',
             changed: '<b>Out of date.</b> The words have changed since the clip was made.',
@@ -158,10 +156,8 @@ export function createPages(o: Ctx) {
             elsewhere: 'Its clip is on another site.',
           }[status.state];
       nar.classList.toggle('stale', status?.state === 'changed' || status?.state === 'missing');
-      nar.innerHTML = `<p>${say}</p><div class="btns">` +
-        (clip && status?.state !== 'missing' && status?.state !== 'none' ? '<button type="button" class="pill sm" data-nar="play">Play the clip</button>' : '') +
-        (status ? `<button type="button" class="pill sm" data-nar="make"${making || (!theirs && !line(text, 'narration')) ? ' disabled' : ''}>${making ? 'Making…' : theirs ? 'Use a computer voice instead' : status.state === 'none' ? 'Make the clip' : 'Make it again'}</button>` : '') +
-        '</div>';
+      nar.innerHTML = `<p>${say}</p>` +
+        (clip && status?.state !== 'missing' && status?.state !== 'none' ? '<div class="btns"><button type="button" class="pill sm" data-nar="play">Play the clip</button></div>' : '');
     }
     let soon = 0;
     async function check() {
@@ -197,26 +193,9 @@ export function createPages(o: Ctx) {
         if (at && area.value !== was && !area.readOnly) ((area.value = was), area.setSelectionRange(at[0], at[1]));
       }, 700);
     });
-    nar.addEventListener('click', async (e) => {
+    nar.addEventListener('click', (e) => {
       const b = (e.target as Element).closest<HTMLElement>('[data-nar]');
-      if (!b) return;
-      if (b.dataset.nar === 'play') return playClip(`${media}${status?.clip || line(text, 'audio')}`, b, o.note);
-      if ((status?.state === 'recording' || status?.state === 'own') && !confirm('Make a computer voice clip for this?\n\nIt will play instead of your recording. Your recording stays in the folder.')) return;
-      // The voice reads what's in the box: for a recording, its captions.
-      if (status?.said) text = setLine(text, 'narration', status.said);
-      making = true;
-      draw();
-      try {
-        const at = text.split('\n').findIndex((l) => /^#\s/.test(l));
-        const got = await askNarration(cfg.devNarrate!, 'home/intro.md', text, at);
-        text = setLine(setLine(text, 'audio', got.audio), 'cues', got.cues);
-        store_();
-        o.note(cfg.devSave ? 'Clip made. <b>Save to portal</b> to use it.' : 'Clip made.');
-      } catch (err) {
-        o.note(`The clip couldn’t be made. ${esc((err as Error).message)}`);
-      }
-      making = false;
-      await check();
+      if (b) playClip(`${media}${status?.clip || line(text, 'audio')}`, b, o.note);
     });
     dlg.querySelector('[data-show]')!.addEventListener('click', () => {
       if (!line(text, 'narration') && !line(text, 'audio')) return o.note('Write what the voice says first.');

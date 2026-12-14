@@ -27,8 +27,7 @@ Map. The rest are modules you can switch on or leave out.
 | --- | --- |
 | **The Map** | Every data layer, with search, a key, years to play through, 3D terrain and area measurement |
 | **Home** | A scrolling story of your landscape, told over its maps |
-| **EcoTours** | Guided stories that fly from place to place, with a built-in editor. One can be the portal's first page |
-| **EcoSites** | Pages for QR codes on posts in the field: a 360° panorama, a short story, and a way to take a repeat photo. They work offline once opened |
+| **Stories** | Guided stories that fly from place to place, with a built-in editor. One can be the portal's first page. Any can be a field site, for a QR code on a post: it opens on a 360° photo and asks for a repeat photo at its end |
 | **EcoProfiles** | A report on any area someone draws on the map, measured against conservation targets |
 | **EcoPLAN** | A data sandbox: weigh layers against each other and see where fits best |
 
@@ -140,7 +139,8 @@ Everything else is listed in the [documentation index](docs/README.md).
 | `map/` | The Map |
 | `portal/` | Home, and the page that tells every story |
 | `director/` | The Story Director, where stories are written |
-| `ecosite/` `ecoprofile/` `ecoplan/` | The modules |
+| `site/` | The field site add-on to a story |
+| `ecoprofile/` `ecoplan/` | The modules |
 | `shared/` | Code used by more than one part, and the command-line tools (`shared/tools/`) |
 | `portals/example/` | A copy of the demo portal, for trying things out and for tests |
 | `src/pages/` | One short file per web address |

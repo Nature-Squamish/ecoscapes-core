@@ -19,7 +19,7 @@ const STORE = 'ecoscapes:story-view';
  *  Null before the story starts and past its end. */
 /** `starts`: the number (from 0) of each part's first card, for the line of
  *  parts across the top of a phone. */
-export type ReadPlace = { part: string; at: number; of: number; colour: string; starts?: number[] } | null;
+export type ReadPlace = { part: string; at: number; of: number; colour: string; starts?: number[]; secs?: number; after?: number } | null;
 type Options = {
   place: () => ReadPlace;
   step: (dir: 1 | -1) => void;
@@ -32,6 +32,8 @@ type Options = {
   look?: () => { title: string; html: string; narration?: string; cues?: number[] } | null;
   /** The key to the map showing, and where it opens in the Map. */
   key?: () => { html: string; href?: string } | null;
+  /** The lighter map (flat ground, no turning): on or off, under More. */
+  lighter?: { on: () => boolean; set: (on: boolean) => void };
   /** Counts and draws the showing card's chart. */
   chart?: () => void;
   /** The view this story always opens in, whatever was chosen before (the
@@ -60,7 +62,7 @@ const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="14" y="4" wi
 const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 const time = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00');
 
-export function readView({ place, step, changed, audio, look, key, chart, force, preview }: Options) {
+export function readView({ place, step, changed, audio, look, key, chart, force, preview, lighter }: Options) {
   // ---- Before Part 1, once -------------------------------------------------------
   // A first-time visitor's Start the story: the portal's own few words on how
   // it works (#read-intro, HomePage.astro), heard and read over the first
@@ -205,6 +207,8 @@ export function readView({ place, step, changed, audio, look, key, chart, force,
   sound.addEventListener('pause', showPlay);
   sound.addEventListener('ended', () => {
     showPlay();
+    // The moment of silence (listen) isn't a card's narration: nothing to move on from.
+    if (sound.currentSrc === SILENT) return;
     // The intro over, Part 1 starts after a breath.
     if (intro) return void (nextTimer = window.setTimeout(finishIntro, 400));
     // A moment's quiet, then on, the next card's narration starting as it comes up.
@@ -212,6 +216,13 @@ export function readView({ place, step, changed, audio, look, key, chart, force,
     if (auto && listening && panel.hidden && !moved) nextTimer = window.setTimeout(() => step(1), 2000);
     nudge();
   });
+  // Where the card's narration has got to, for what's timed to it (the key's
+  // entries, legend:): null once it's over.
+  const tick = () => {
+    if (intro || !src || sound.currentSrc === SILENT || src !== (audio?.() ?? null)) return;
+    dispatchEvent(new CustomEvent('story:clock', { detail: sound.ended ? null : sound.currentTime }));
+  };
+  for (const e of ['timeupdate', 'seeked', 'ended']) sound.addEventListener(e, tick);
   play.addEventListener('click', () => {
     clearTimeout(nextTimer);
     if (sound.paused) (listening = true), (hushed = false), void sound.play().catch(() => {});
@@ -321,13 +332,17 @@ export function readView({ place, step, changed, audio, look, key, chart, force,
   };
   const fillPanel = () => {
     if (open === 'media') return fillMedia();
+    // The key's entries are marked once it's in (the story page does that).
+    if (open === 'key') queueMicrotask(() => dispatchEvent(new Event('story:keyshown')));
     const k = open === 'key' ? key?.() ?? null : null;
     if (open === 'key' && !k) return show('');
     panel.dataset.kind = open;
     panel.innerHTML = k
-      ? k.html + (k.href ? `<a class="rp-map" href="${k.href}">Open in the Map</a>` : '')
+      ? k.html
       : (box.hidden ? '' : row_('auto', 'Auto play', auto ? 'On' : 'Off')) +
+        (key?.()?.href ? row_('map', 'Open in the Map') : '') +
         (bar.querySelector('.read-home') ? row_('home', 'Back to welcome page') : '') +
+        (lighter ? row_('lighter', 'Lighter map', lighter.on() ? 'On' : 'Off') : '') +
         // A computer has the detailed view besides.
         (phone.matches || !reading ? '' : row_('detail', 'More detail')) +
         (box.hidden ? '' : '<p>The voice is AI-generated, reading the story\'s own words.</p>');
@@ -356,6 +371,8 @@ export function readView({ place, step, changed, audio, look, key, chart, force,
     if (act === 'auto') (box.querySelector<HTMLButtonElement>('.ra-auto')!.click(), fillPanel());
     else if (act === 'home') (show(''), bar.querySelector<HTMLElement>('.read-home')!.click());
     else if (act === 'detail') (show(''), toggle.click());
+    else if (act === 'map') location.href = key!()!.href!;
+    else if (act === 'lighter') (lighter!.set(!lighter!.on()), fillPanel());
     // The button pressed is gone once the panel is redrawn: not a tap off it.
     if (act) e.stopPropagation();
   });
@@ -449,6 +466,19 @@ export function readView({ place, step, changed, audio, look, key, chart, force,
     if (open && !(e.target as Element).closest('.read-panel, .read-bar, #lightbox')) show('');
   });
 
+  /** "3 of 12 · 4:20 left": the cards to come, and what's left of this one,
+   *  counting down as its narration plays. */
+  const showLeft = () => {
+    const p = place();
+    if (!p) return;
+    const playing = !intro && !!src && src === (audio?.() ?? null) && !!sound.duration;
+    const left = Math.max(0, Math.round((p.after ?? 0) + (playing ? sound.duration - sound.currentTime : p.secs ?? 0)));
+    const text = `${p.at} of ${p.of}` + (p.after === undefined ? '' : ` · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`);
+    const where = bar.querySelector('.read-where')!;
+    if (where.textContent !== text) where.textContent = text;
+  };
+  for (const e of ['timeupdate', 'durationchange', 'ended']) sound.addEventListener(e, showLeft);
+
   let reading = true;
   const draw = () => {
     const p = place();
@@ -465,7 +495,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force,
       (s.firstElementChild as HTMLElement).style.width = `${Math.max(0, Math.min(1, (p.at - a) / (b - a))) * 100}%`;
     });
     segs.style.setProperty('--c', p.colour);
-    bar.querySelector('.read-where')!.textContent = `${p.at} of ${p.of}`;
+    showLeft();
     bar.style.setProperty('--c', p.colour);
   };
   /** Once a browser: the intro, over the card `first` as it's arrived at. */

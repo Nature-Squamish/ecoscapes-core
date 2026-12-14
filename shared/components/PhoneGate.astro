@@ -28,7 +28,7 @@ const { name, text } = Astro.props;
   <a class="gate-btn gate-main" id="gate-mail" href="mailto:" data-name={name}>Email me the link</a>
   <slot />
   <a class="gate-btn" href={asset('/map/')}>Open the map</a>
-  {on('ecosite') && <a class="gate-home" href={moduleHref('ecosite')}>All the posts</a>}
+  {on('stories') && <a class="gate-home" href={moduleHref('stories')}>All stories</a>}
   <!-- The email's address filled in here, on its own: the page's main
        script may have a whole map library to load first, and the button must
        work whether or not that ever runs. -->

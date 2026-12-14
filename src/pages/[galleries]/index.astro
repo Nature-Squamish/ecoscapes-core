@@ -1,11 +1,11 @@
 ---
-// In short: /ecosite-galleries/: the photos people have shared at each EcoSite
-// (ecosite/GalleriesPage.astro). Only where the portal has EcoSites and takes
-// photos (portal.md's photos:).
-import GalleriesPage from '../../../ecosite/GalleriesPage.astro';
+// In short: /galleries/: the photos people have shared at each site
+// (site/GalleriesPage.astro). Only where a story has a site add-on and the
+// portal takes photos (portal.md's photos:).
+import GalleriesPage from '../../../site/GalleriesPage.astro';
 import { GALLERIES } from '../../../portal/lib/org-header';
 
-export const getStaticPaths = () => (GALLERIES ? [{ params: { galleries: 'ecosite-galleries' } }] : []);
+export const getStaticPaths = () => (GALLERIES ? [{ params: { galleries: 'galleries' } }] : []);
 ---
 
 <GalleriesPage />

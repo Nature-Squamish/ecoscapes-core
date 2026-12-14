@@ -1,0 +1,11 @@
+---
+// In short: /galleries/review/: the photos people have added at the posts,
+// waiting for a yes (site/ReviewPage.astro). Only where a story has a site
+// add-on and the portal takes photos.
+import ReviewPage from '../../../site/ReviewPage.astro';
+import { GALLERIES } from '../../../portal/lib/org-header';
+
+export const getStaticPaths = () => (GALLERIES ? [{ params: { galleries: 'galleries' } }] : []);
+---
+
+<ReviewPage />

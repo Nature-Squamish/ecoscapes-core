@@ -1,0 +1,12 @@
+---
+// In short: /story/: the list of tours (portal/StoriesPage.astro).
+// /story/: every tour, a card each (Stories). Only when the portal has
+// Stories on (shared/modules.mjs). The page itself is portal/StoriesPage.astro.
+// The old /stories/ redirects here (astro.config.mjs).
+import StoriesPage from '../../../portal/StoriesPage.astro';
+import { on } from '../../../shared/lib/portal';
+
+export const getStaticPaths = () => (on('stories') ? [{ params: { story: 'story' } }] : []);
+---
+
+<StoriesPage />

@@ -1,8 +1,7 @@
 // In short: Puts a portal's story folders on the site under /media/, beside
 // the core's public/media/ (shared/media.mjs): each tour's folder
-// (<portal>/ecotour/<name>/) at /media/stories/<name>/, Home's (<portal>/home/)
-// at /media/home/, each EcoSite's (<portal>/ecosite/<name>/) at
-// /media/sites/<name>/, all but their .md files; and a media/ folder, if the
+// (<portal>/story/<name>/) at /media/stories/<name>/, Home's (<portal>/home/)
+// at /media/home/, all but their .md files; and a media/ folder, if the
 // portal has one, at /media/. In dev, the files are served straight from the
 // folders (with byte ranges, which Safari needs for video); in a build, they
 // are copied into the finished site.
@@ -45,16 +44,16 @@ export default function portalMedia(base = '/') {
           return req.method === 'HEAD' ? res.end() : createReadStream(file).pipe(res);
         });
       },
-      // Before ecosite/tools/unpublished.mjs, which takes an unpublished
-      // post's folder back out.
+      // Before site/tools/unpublished.mjs, which takes a switched-off site's
+      // photo back out.
       'astro:build:done': async ({ dir, logger }) => {
         if (existsSync(MEDIA_DIR)) {
           await cp(MEDIA_DIR, path.join(fileURLToPath(dir), 'media'), { recursive: true, force: true });
           logger.info(`media/ copied from ${path.relative(process.cwd(), MEDIA_DIR) || '.'}`);
         }
-        // The story folders after, so theirs win: each tour's, Home's and each
-        // site's, without their words (.md). A folder of folders only those
-        // that are a story (a tour's <name>.md, a site's site.md), not drafts (_).
+        // The story folders after, so theirs win: each tour's and Home's, without
+        // their words (.md). A folder of folders only those that are a story
+        // (a tour's <name>.md), not drafts (_).
         const noMd = { recursive: true, force: true, filter: (f) => !f.endsWith('.md') };
         for (const m of MOUNTS) {
           if (!existsSync(m.dir)) continue;

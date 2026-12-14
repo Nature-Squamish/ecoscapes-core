@@ -1,0 +1,758 @@
+---
+// In short: The panel where a visitor takes or picks their own photo of the place and
+// sends it on.
+
+interface Props {
+  prompt: string;
+  shareTo: string;
+  title: string;
+  prev?: string;
+  /** The post's name, and where its photos go (shared/photos.mjs): none,
+   *  and the send is only shown, nothing leaving the phone. */
+  post: string;
+  photos?: { url: string; review: boolean; radius: number; privacy?: string[] };
+  /** The post's place, [lat, lng]: a photo is sent only from near it. */
+  at: [number, number];
+  /** Who the photos go to, by name, for the privacy words, and how to reach
+   *  them (portal.md's org: contact, a web address or an email). */
+  org: string;
+  contact?: string;
+}
+const { prompt, shareTo, title, prev, post, photos, at, org, contact } = Astro.props;
+const reach = contact && (contact.includes('@') && !contact.includes('/') ? `mailto:${contact}` : contact);
+/** What's said before the first photo is sent (portal.md's photos: privacy
+ *  in its place). Plain, and short enough to read standing at a post.
+ *  Drafts, for the organisation to check. */
+const privacy = photos?.privacy ?? [
+  `Your photo and caption go to ${org}. ${photos?.review ? 'Once someone has checked it, it' : 'It'} goes in this post's gallery, where anyone can see it.`,
+  `${org} may use it to show how this place changes, on this site and in its reports.`,
+  "We don't ask your name. Your phone removes the photo's location and camera details before it's sent.",
+  "We check your location only to make sure you're at the post. It isn't sent or kept.",
+  "Please keep people out of the shot, or ask them first.",
+];
+---
+<section class="panel" id="add" aria-label="Add your photograph" data-share-to={shareTo} data-title={title} data-post={post} data-photos={photos?.url} data-at={JSON.stringify(at)} data-radius={photos?.radius}>
+  <div class="panel-stage cap-stage">
+    <div class="cap-empty" id="cap-empty">
+      <!-- What to do, drawn rather than described: the phone goes into the
+           holder on the post, and then it takes the picture. The holder is the
+           whole point of the post -- it is what makes every photograph from
+           here line up with every other one. -->
+      <svg class="cap-guide" viewBox="0 0 200 170" aria-hidden="true">
+        <path class="g-ground" d="M44 150H156" />
+        <path class="g-post" d="M100 150V82" />
+        <!-- Held on its long edge, the way the view is framed, and resting on
+             the holder's arms rather than sitting on its floor. -->
+        <g class="g-phone">
+          <rect x="76" y="52" width="48" height="24" rx="4" />
+          <circle class="g-lens" cx="86" cy="64" r="2.8" />
+          <circle class="g-flash" cx="86" cy="64" r="2.8" />
+        </g>
+        <!-- Drawn after the phone so its arms close over it. -->
+        <path class="g-cradle" d="M70 60v16a6 6 0 006 6h48a6 6 0 006-6V60" />
+      </svg>
+      <div class="cap-copy">
+        <p class="eyebrow">Add to the record</p>
+        <h2>Take the shot</h2>
+        <p class="cap-prompt">{prompt}</p>
+      </div>
+      <!-- The whole camera integration, for now: the OS camera, no permissions
+           plumbing, works on iOS and Android. A label for the hidden input, so
+           the button is the input as far as the phone is concerned. Big and in
+           the middle, a shutter: it is the one thing this page asks for. -->
+      <label class="cap-go" id="cap-go" for="cap-input" aria-label="Open the camera">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <path d="M3 8.5A2.5 2.5 0 015.5 6h2L9 4h6l1.5 2h2A2.5 2.5 0 0121 8.5v9A2.5 2.5 0 0118.5 20h-13A2.5 2.5 0 013 17.5z" />
+          <circle cx="12" cy="13" r="3.4" />
+        </svg>
+      </label>
+      <!-- A photo that can't be sent from here (photo-checks.ts): why. -->
+      <p class="cap-refused" id="cap-refused" role="alert" hidden></p>
+      <p class="cap-skip-note">Not today? The arrow carries on without one.</p>
+      {photos && <button class="cap-privacy-link" id="cap-privacy-link" type="button">Your photo and your privacy</button>}
+      <input type="file" id="cap-input" accept="image/*" capture="environment" hidden />
+    </div>
+
+    <div class="cap-result" id="cap-result" hidden>
+      <img id="cap-preview" alt="The photograph you just took" decoding="async" />
+      <!-- Sending, over the photograph being sent. Nothing leaves the phone
+           yet; see the script. -->
+      <div class="cap-upload" id="cap-upload" hidden>
+        <div class="cap-upload-card">
+          <svg class="cap-tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+            <path d="M5 13l4.5 4.5L19 8" />
+          </svg>
+          <p class="cap-upload-said" id="cap-upload-said">Sending…</p>
+          <div class="cap-bar"><i id="cap-bar-fill"></i></div>
+          <!-- When it didn't go: the photo stays, and so does the way to send it. -->
+          <div class="cap-failed-row">
+            <button class="chip" id="cap-again" type="button">Try again</button>
+            <button class="chip" id="cap-later" type="button">Not now</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- What to do with a photograph before sending it, along the foot beside
+         the column once there is one: neither is the greater offer, and the
+         caption is only ever an offer -- the arrow sends with or without it. -->
+    <div class="cap-actions" id="cap-actions" data-no-tap hidden>
+      <button class="chip cap-retake" id="cap-retake" type="button">Retake</button>
+      <button class="chip cap-caption" id="cap-caption" type="button">Add caption</button>
+    </div>
+
+
+    <!-- The page's controls, in a column in the far corner: on, then back.
+         The top one is whichever the page is asking for -- carry on without
+         a photograph, or send the one taken. -->
+    <div class="cap-side" data-no-tap>
+      <button class="step" id="cap-skip" type="button" aria-label="Carry on without a photograph">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+      </button>
+      <button class="step cap-send" id="cap-send" type="button" aria-label={`Send your photograph to ${shareTo}`} hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+          <path d="M12 19V5m0 0l-6 6m6-6l6 6" />
+        </svg>
+      </button>
+      {prev && (
+        <a class="step" href={prev} aria-label="Previous section">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+        </a>
+      )}
+    </div>
+
+    <!-- Before the first photo is sent from this phone: what happens to it.
+         Agreed to once; read again from the link under the camera. -->
+    {photos && (
+      <div class="cap-privacy" id="cap-privacy" role="dialog" aria-modal="true" aria-labelledby="cap-privacy-title" data-no-tap hidden>
+        <div class="cap-privacy-card">
+          <h3 id="cap-privacy-title">Your photo, and what happens to it</h3>
+          <ul>
+            {privacy.map((line) => <li>{line}</li>)}
+            <li>Want a photo taken down? {reach ? <a href={reach} target="_blank" rel="noopener">Contact {org}</a> : <>Contact {org}</>}.</li>
+          </ul>
+          <div class="cap-privacy-row">
+            <button class="chip" id="cap-privacy-no" type="button">Not now</button>
+            <button class="chip cap-primary" id="cap-privacy-yes" type="button">Agree and send</button>
+          </div>
+        </div>
+      </div>
+    )}
+
+    <!-- Asked for once the photograph is taken and the send button tapped: a
+         line about the place, in your words, travelling with the picture. The
+         prompt rotates so it reads as an invitation rather than a form field,
+         and stops the moment it is being answered. -->
+    <div class="cap-sheet" id="cap-sheet" data-no-tap hidden>
+      <label class="sr-only" for="cap-note">Say something about this place</label>
+      <textarea id="cap-note" rows="2" maxlength="280" placeholder="What did you see?"></textarea>
+      <div class="cap-sheet-row">
+        <button class="chip" id="cap-cancel" type="button">Cancel</button>
+        <button class="chip cap-primary" id="cap-confirm" type="button">Done</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .cap-stage { display: grid; place-items: center; padding: 1.4rem 1.4rem calc(4.6rem + var(--foot)); }
+  /* No rail under this stage, so the arrow row clears the foot itself. */
+  #add { --nav-safe: var(--foot); }
+  .cap-empty {
+    display: flex; flex-direction: column; align-items: center; gap: 1.15rem;
+    text-align: center; max-width: 24rem;
+  }
+  .cap-guide {
+    width: min(58vw, 12.5rem); height: auto; fill: none;
+    stroke: var(--line); stroke-width: 2; stroke-linecap: round;
+  }
+  .g-phone rect { stroke: var(--ink-dim); }
+  .g-cradle, .g-lens { stroke: var(--accent); }
+  .g-flash { stroke: var(--accent); }
+
+  /* The post and its holder draw themselves in once, on arrival. */
+  .g-ground, .g-post, .g-cradle {
+    stroke-dasharray: 130;
+    stroke-dashoffset: 130;
+    animation: cap-draw 0.9s ease-out forwards;
+  }
+  .g-post { animation-delay: 0.15s; }
+  .g-cradle { animation-delay: 0.4s; }
+  @keyframes cap-draw { to { stroke-dashoffset: 0; } }
+
+  /* Then the phone goes in, and the shutter goes off, over and over: this is
+     the instruction, so it repeats rather than playing once and stopping. */
+  .g-phone {
+    transform-box: view-box;
+    animation: cap-place 4.6s ease-in-out 0.9s infinite;
+  }
+  @keyframes cap-place {
+    0%, 8% { transform: translateY(-26px); opacity: 0; }
+    30%, 100% { transform: translateY(0); opacity: 1; }
+  }
+  .g-flash {
+    transform-box: view-box;
+    transform-origin: 86px 64px;
+    opacity: 0;
+    animation: cap-flash 4.6s ease-out 0.9s infinite;
+  }
+  @keyframes cap-flash {
+    0%, 46% { opacity: 0; transform: scale(1); }
+    56% { opacity: 0.85; transform: scale(2.6); }
+    72%, 100% { opacity: 0; transform: scale(4.2); }
+  }
+  .cap-copy h2 { font-size: 1.55rem; margin: 0.3rem 0 0.5rem; }
+  .cap-prompt { margin: 0; font-size: 0.9rem; color: var(--ink-dim); line-height: 1.5; }
+  /* The shutter: a ring round a filled disc, in the accent, like the button
+     on a camera -- read as "take a picture" before the icon is. */
+  /* Put away while a photo is checked: a second one picked then would race it. */
+  .cap-go[data-busy] { opacity: 0.35; pointer-events: none; }
+  .cap-go {
+    width: 76px;
+    height: 76px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #08110c;
+    box-shadow: 0 0 0 4px var(--bg), 0 0 0 6px rgba(var(--accent-rgb), 0.55);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.15s ease, box-shadow 0.2s ease;
+  }
+  .cap-go svg { width: 32px; height: 32px; }
+  .cap-go:hover { box-shadow: 0 0 0 4px var(--bg), 0 0 0 6px var(--accent); }
+  .cap-go:active { transform: scale(0.94); }
+  .cap-refused {
+    margin: 0; max-width: 20rem; padding: 0.6rem 0.9rem; border-radius: 12px;
+    background: rgba(var(--glass), 0.7); border: 1px solid rgba(var(--accent-rgb), 0.5);
+    font-size: 0.85rem; line-height: 1.45; text-align: center;
+  }
+  .cap-privacy-link {
+    margin: 0.2rem 0 0; padding: 0.3rem 0.5rem; border: 0; background: none; color: var(--ink-dim);
+    font: inherit; font-size: 0.78rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+  }
+  .cap-privacy-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  /* Over the whole panel, the photo dimmed behind. */
+  .cap-privacy {
+    position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 1rem;
+    background: rgba(6, 10, 9, 0.6); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  }
+  .cap-privacy[hidden] { display: none; }
+  .cap-privacy-card {
+    width: min(24rem, 100%); max-height: calc(100% - 2rem); overflow-y: auto; box-sizing: border-box;
+    padding: 1.1rem 1.2rem 1rem; border-radius: 16px;
+    background: rgba(var(--glass), 0.94); border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+  .cap-privacy h3 { margin: 0 0 0.6rem; font-size: 1.05rem; line-height: 1.3; }
+  .cap-privacy ul { margin: 0 0 1rem; padding-left: 1.1rem; display: grid; gap: 0.45rem; font-size: 0.86rem; line-height: 1.45; color: var(--ink-dim); }
+  .cap-privacy li::marker { color: var(--accent); }
+  .cap-privacy a { color: var(--accent); }
+  .cap-privacy-row { display: flex; justify-content: flex-end; gap: 0.5rem; }
+  .cap-skip-note { margin: -0.2rem 0 0; font-size: 0.78rem; color: var(--ink-dim); }
+
+  /* The column in the corner: the same place, gap and buttons as the time
+     series', so the pages read as one design. */
+  .cap-side {
+    position: absolute;
+    z-index: 4;
+    right: 0.9rem;
+    bottom: calc(1rem + var(--nav-safe, 0px) + var(--ver-h, 0px));
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  .cap-side .step svg { width: 20px; height: 20px; }
+
+  .cap-result { position: absolute; inset: 0; }
+  #cap-preview { width: 100%; height: 100%; object-fit: cover; }
+
+  /* The send, made visible. It covers the photograph rather than sitting beside
+     it: the picture is the thing going away, and watching it go is the whole
+     point of a progress bar that has nothing real to report. */
+  .cap-upload {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    background: rgba(6, 10, 9, 0.55);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+  }
+  .cap-upload-card {
+    width: min(17rem, 78%);
+    padding: 1.1rem 1.2rem;
+    border-radius: 16px;
+    background: rgba(var(--glass), 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    text-align: center;
+  }
+  .cap-upload-said { margin: 0; font-size: 0.85rem; font-weight: 500; }
+  /* Arrives at the end, and takes the bar's place rather than joining it. */
+  .cap-tick {
+    width: 30px;
+    height: 30px;
+    margin-bottom: 0.35rem;
+    color: var(--accent);
+    opacity: 0;
+    transform: scale(0.7);
+    transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.2, 1.4, 0.4, 1);
+  }
+  .cap-upload[data-done] .cap-tick { opacity: 1; transform: none; }
+  .cap-upload[data-done] .cap-bar { opacity: 0; }
+  /* Failed: what went wrong, and the two ways on, in the bar's place. */
+  .cap-failed-row { display: none; justify-content: center; gap: 0.5rem; margin-top: 0.8rem; }
+  .cap-upload[data-failed] .cap-failed-row { display: flex; }
+  .cap-upload[data-failed] .cap-bar, .cap-upload[data-failed] .cap-tick { display: none; }
+  .cap-bar {
+    height: 3px;
+    margin-top: 0.8rem;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.16);
+    overflow: hidden;
+    transition: opacity 0.3s ease;
+  }
+  .cap-bar i {
+    display: block;
+    height: 100%;
+    width: 0;
+    border-radius: 3px;
+    background: var(--accent);
+  }
+
+  /* One long pill along the foot, level with the bottom button of the column
+     and stopping short of it. */
+  .cap-actions {
+    position: absolute;
+    z-index: 4;
+    /* Clear of the corners: the column in the far one. */
+    left: calc(0.9rem + 46px + 0.6rem);
+    right: calc(0.9rem + 46px + 0.6rem);
+    bottom: calc(1rem + var(--nav-safe, 0px) + var(--ver-h, 0px));
+    height: 46px;
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0 0.3rem;
+    border-radius: 999px;
+    background: rgba(var(--glass), 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .cap-actions[hidden] { display: none; }
+  /* Inside the pill, so no backing of their own. Half the row each, so the
+     pair reads as one control rather than as a button with an afterthought. */
+  .cap-actions .chip {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    padding: 0.5em 0.4em;
+    background: none;
+    border-color: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .cap-actions .chip:hover:not(:disabled) { border-color: transparent; color: var(--accent); }
+  /* Throwing the photograph away, which is the one thing here you cannot undo. */
+  .cap-retake { color: var(--danger); }
+  .cap-actions .cap-retake:hover:not(:disabled) { color: var(--danger); }
+  .cap-primary { color: var(--accent); font-weight: 600; }
+  .cap-send { color: var(--accent); border-color: rgba(var(--accent-rgb), 0.55); }
+  .cap-side [hidden] { display: none; }
+
+  .cap-sheet {
+    position: absolute;
+    z-index: 5;
+    left: 0.9rem;
+    right: 0.9rem;
+    bottom: calc(4.4rem + var(--nav-safe, 0px) + var(--ver-h, 0px));
+    padding: 0.8rem;
+    border-radius: 16px;
+    background: rgba(8, 13, 11, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    /* Driven from the visual viewport when the keyboard opens. */
+    transition: transform 0.22s ease-out;
+  }
+  #cap-note {
+    width: 100%;
+    resize: none;
+    font: inherit;
+    /* 16px exactly, and never in rem: iOS zooms the page in on focusing any
+       field whose text is smaller than this, and the panel is a fixed-size
+       deck that has no business being zoomed. */
+    font-size: 16px;
+    line-height: 1.4;
+    color: var(--ink);
+    background: none;
+    border: none;
+    padding: 0;
+    outline: none;
+  }
+  #cap-note::placeholder { color: var(--ink-dim); transition: opacity 0.35s; }
+  #cap-note[data-swapping]::placeholder { opacity: 0; }
+  .cap-sheet-row { display: flex; justify-content: flex-end; gap: 0.5rem; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+
+  @media (orientation: landscape) and (max-height: 520px) {
+    .cap-guide { width: 11rem; }
+    .cap-copy h2 { font-size: 1.25rem; }
+  }
+</style>
+
+<script>
+  import type { Prepared } from '../lib/photo-prep';
+  const section = document.getElementById('add');
+  if (section) {
+    const input = document.getElementById('cap-input') as HTMLInputElement;
+    const empty = document.getElementById('cap-empty')!;
+    const result = document.getElementById('cap-result')!;
+    const actions = document.getElementById('cap-actions')!;
+    const send = document.getElementById('cap-send') as HTMLButtonElement;
+    const skip = document.getElementById('cap-skip');
+    const onward = section.dataset.next;
+    const sheet = document.getElementById('cap-sheet')!;
+    const note = document.getElementById('cap-note') as HTMLTextAreaElement;
+    const preview = document.getElementById('cap-preview') as HTMLImageElement;
+    const shareTo = section.dataset.shareTo!;
+    let file: File | null = null;
+    let url: string | null = null;
+    /** The photo made ready, and the name it's sent under: kept for a "Try
+     *  again", so a retry sends the same thing under the same name (the site
+     *  then knows if the first one did arrive) rather than making it again. */
+    let ready: Prepared | null = null;
+    let sendId: string | null = null;
+
+    // ---- The prompt ------------------------------------------------------
+    // Asking "add a message" gets you nothing; asking something in particular
+    // gets you a sentence. They rotate because a single question starts to read
+    // as a label, and because a different one may be the one you can answer.
+    const PROMPTS = [
+      'What did you see?',
+      'How does this place make you feel?',
+      'What is your connection to this landscape?',
+      'What has changed since you were last here?',
+      'What would you want someone to notice here?',
+    ];
+    const ROTATE_MS = 4200;
+    let promptAt = Math.floor(Math.random() * PROMPTS.length);
+    let rotator: number | undefined;
+
+    const showPrompt = () => { note.placeholder = PROMPTS[promptAt % PROMPTS.length]; };
+
+    const stopRotating = () => {
+      clearInterval(rotator);
+      rotator = undefined;
+      note.removeAttribute('data-swapping');
+    };
+
+    // Rotating under someone who is reading or typing is just noise, so it runs
+    // only while the field is empty and unfocused.
+    const startRotating = () => {
+      stopRotating();
+      rotator = window.setInterval(() => {
+        if (note.value || document.activeElement === note) return;
+        note.setAttribute('data-swapping', '');
+        setTimeout(() => {
+          promptAt += 1;
+          showPrompt();
+          note.removeAttribute('data-swapping');
+        }, 350);
+      }, ROTATE_MS);
+    };
+
+    note.addEventListener('focus', stopRotating);
+    note.addEventListener('input', stopRotating);
+
+    // The deck is a fixed, unscrollable viewport, so the browser cannot scroll
+    // the field into view the way it would on an ordinary page -- the keyboard
+    // simply covers it. The visual viewport reports how much of the window the
+    // keyboard is taking, and the sheet rides up by exactly that.
+    const vv = window.visualViewport;
+    const GAP = 8; // breathing room between the sheet and the keyboard
+    const lift = () => {
+      if (!vv) return;
+      const covered = Math.max(0, innerHeight - vv.height - vv.offsetTop);
+      if (!covered) { sheet.style.transform = ''; return; }
+      // Only far enough to clear it. The sheet already sits above the nav row,
+      // so riding the keyboard's full height would leave it stranded halfway up
+      // the photograph with a gap underneath.
+      sheet.style.transform = '';
+      const restingGap = innerHeight - sheet.getBoundingClientRect().bottom;
+      const rise = Math.max(0, covered - restingGap + GAP);
+      sheet.style.transform = rise ? `translateY(-${Math.round(rise)}px)` : '';
+    };
+    const drop = () => { sheet.style.transform = ''; };
+    if (vv) {
+      // `scroll` as well as `resize`: iOS shifts the visual viewport around as
+      // the keyboard animates, and only the pair of them tracks it throughout.
+      vv.addEventListener('resize', lift);
+      vv.addEventListener('scroll', lift);
+    }
+    note.addEventListener('focus', lift);
+    note.addEventListener('blur', drop);
+
+    // ---- The sheet -------------------------------------------------------
+    const openSheet = () => {
+      promptAt = Math.floor(Math.random() * PROMPTS.length);
+      showPrompt();
+      sheet.hidden = false;
+      // Deliberately not focused: focusing would stop the rotation before it
+      // showed anything, and would throw the keyboard over the photograph
+      // before there is a word to type. Tapping the field does both.
+      startRotating();
+    };
+    const closeSheet = () => {
+      stopRotating();
+      note.blur();
+      drop();
+      sheet.hidden = true;
+    };
+
+    const reset = () => {
+      if (url) URL.revokeObjectURL(url);
+      url = null; file = null; input.value = ''; checked = null;
+      ready = null; sendId = null;
+      pick += 1; // a check still running is for a photo no longer wanted
+      result.hidden = true; empty.hidden = false;
+      actions.hidden = true;
+      send.hidden = true;
+      if (skip) skip.hidden = false;
+      note.value = '';
+      closeSheet();
+      caption.textContent = 'Add caption';
+    };
+
+    // ---- Taken here, just now ----------------------------------------------
+    // Checked as soon as it's taken (photo-checks.ts): a photo from the camera
+    // roll, or from far off, is turned away before anything else happens.
+    // In npm run dev, the location isn't asked, to try it from anywhere.
+    const refused = document.getElementById('cap-refused')!;
+    const postAt = JSON.parse(section.dataset.at || 'null') as [number, number] | null;
+    const radius = Number(section.dataset.radius) || 300;
+    let checked: { away: number; taken: number } | null = null;
+    const refuse = (why: string) => {
+      refused.textContent = why;
+      refused.hidden = !why;
+    };
+    const go = document.getElementById('cap-go')!;
+    /** Each pick of a photo is a run; only the latest one may finish. */
+    let pick = 0;
+    const busy = (on: boolean) => {
+      // No second photo while one is being checked: the camera is put away.
+      input.disabled = on;
+      go.toggleAttribute('data-busy', on);
+    };
+
+    input.addEventListener('change', async () => {
+      const mine = ++pick;
+      const picked = input.files?.[0] ?? null;
+      if (!picked) return;
+      refuse('');
+      let seen: { away: number; taken: number } | null = null;
+      if (section.dataset.photos && postAt) {
+        refuse('Checking it was taken here…');
+        busy(true);
+        try {
+          const { checkPhoto } = await import('../lib/photo-checks');
+          const c = await checkPhoto(picked, postAt, radius, import.meta.env.DEV);
+          if (mine !== pick) return;
+          if (!c.ok) {
+            refuse(c.why);
+            input.value = '';
+            return;
+          }
+          seen = { away: c.away, taken: c.taken };
+        } catch {
+          // Most likely the site was updated while this page was open, and
+          // the piece that checks is no longer there to load.
+          if (mine === pick) { refuse("Something didn't load. Reload the page and try again."); input.value = ''; }
+          return;
+        } finally {
+          busy(false);
+        }
+        refuse('');
+      }
+      if (url) URL.revokeObjectURL(url);
+      file = picked;
+      checked = seen;
+      ready = null;
+      sendId = null;
+      url = URL.createObjectURL(file);
+      preview.src = url;
+      empty.hidden = true; result.hidden = false;
+      actions.hidden = false;
+      send.hidden = false;
+      if (skip) skip.hidden = true;
+    });
+
+    // Sent or passed over: the panel has nothing left to ask for (SiteEnd.astro).
+    const moveOn = () => section.dispatchEvent(new CustomEvent('capture:done', { bubbles: true }));
+    skip?.addEventListener('click', moveOn);
+
+    let sending = false;
+    // Not while one is sending: a photo taken then would be wiped by the
+    // clear-up after the send.
+    document.getElementById('cap-retake')!.addEventListener('click', () => !sending && reset());
+
+    // The caption button owns the sheet now: writing something is a step of its
+    // own that can be skipped, rather than a gate on the way to sending.
+    const caption = document.getElementById('cap-caption')!;
+    const labelCaption = () => {
+      caption.textContent = note.value.trim() ? 'Edit caption' : 'Add caption';
+    };
+    caption.addEventListener('click', () => (sheet.hidden ? openSheet() : closeSheet()));
+    // Cancel throws the words away; Done keeps them and closes. Neither sends:
+    // that is the arrow's job, whether or not this was ever opened.
+    document.getElementById('cap-cancel')!.addEventListener('click', () => {
+      note.value = '';
+      labelCaption();
+      closeSheet();
+    });
+
+    // ---- Sending ---------------------------------------------------------
+    // Over the photograph: made smaller on the phone first (photo-prep.ts),
+    // then sent to the site with a bar that fills as it goes, then a tick. A
+    // portal that takes no photos (no photos: in portal.md) gets the same
+    // send as a performance, nothing leaving the phone.
+    const endpoint = section.dataset.photos;
+    const post = section.dataset.post!;
+    const upload = document.getElementById('cap-upload')!;
+    const uploadSaid = document.getElementById('cap-upload-said')!;
+    const barFill = document.getElementById('cap-bar-fill')!;
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+    const fakeSend = async () => {
+      upload.hidden = false;
+      upload.removeAttribute('data-done');
+      uploadSaid.textContent = `Sending to ${shareTo}…`;
+      // From a standing start each time, and animated rather than set, so the
+      // bar is seen to move rather than found already moved.
+      barFill.style.transition = 'none';
+      barFill.style.width = '0%';
+      void barFill.offsetWidth;
+      barFill.style.transition = 'width 1.5s cubic-bezier(0.3, 0.8, 0.3, 1)';
+      barFill.style.width = '100%';
+      await wait(1600);
+      upload.setAttribute('data-done', '');
+      uploadSaid.textContent = 'Sent. Thank you.';
+      await wait(900);
+    };
+
+    document.getElementById('cap-confirm')!.addEventListener('click', () => {
+      labelCaption();
+      closeSheet();
+    });
+
+    const bar = (f: number, ms = 200) => {
+      barFill.style.transition = `width ${ms}ms ease-out`;
+      barFill.style.width = `${Math.round(f * 100)}%`;
+    };
+    /** Made smaller, then sent: true once it's there. A failure stays on
+     *  screen with what went wrong, the photo still there to try again. */
+    const realSend = async (said: string) => {
+      upload.hidden = false;
+      upload.removeAttribute('data-done');
+      upload.removeAttribute('data-failed');
+      barFill.style.transition = 'none';
+      barFill.style.width = '0%';
+      uploadSaid.textContent = 'Getting it ready…';
+      let prep: typeof import('../lib/photo-prep');
+      try {
+        prep = await import('../lib/photo-prep');
+      } catch {
+        upload.setAttribute('data-failed', '');
+        uploadSaid.textContent = "It didn't send. Something didn't load, so reload the page and try again.";
+        return false;
+      }
+      try {
+        if (!ready) {
+          // The full-size preview let go first: on a phone, holding it as
+          // well as the copy being made can be more than the tab is allowed.
+          // It comes back as the smaller copy, the one that's sent.
+          preview.removeAttribute('src');
+          if (url) URL.revokeObjectURL(url);
+          url = null;
+          ready = await prep.preparePhoto(file!);
+          url = URL.createObjectURL(ready.photo);
+          preview.src = url;
+        }
+        sendId ??= prep.uploadId();
+        bar(0.08);
+        uploadSaid.textContent = `Sending to ${shareTo}…`;
+        const sent = await prep.sendPhoto(`${endpoint}up/${post}`, ready, said, checked ?? { away: 0, taken: Date.now() }, sendId, (f) => bar(0.08 + f * 0.9));
+        bar(1);
+        upload.setAttribute('data-done', '');
+        uploadSaid.textContent = sent.live ? 'Sent. Thank you.' : 'Sent. Thank you. It will show once it has been checked.';
+        // The Gallery has it at once, on this phone (PhotoViewer.astro), in
+        // an address of its own that the Gallery lets go when it's done.
+        document.dispatchEvent(new CustomEvent('photo:sent', { detail: { url: URL.createObjectURL(ready.photo), caption: said, live: sent.live, id: sent.id } }));
+        await wait(sent.live ? 1100 : 2200);
+        return true;
+      } catch (e) {
+        // Failed while being made ready: the photo back on screen as it was.
+        if (!url && file) { url = URL.createObjectURL(file); preview.src = url; }
+        upload.setAttribute('data-failed', '');
+        uploadSaid.textContent = `It didn't send. ${(e as Error).message || ''} Check your signal and try again.`.replace(/\s+/g, ' ');
+        return false;
+      }
+    };
+    document.getElementById('cap-again')!.addEventListener('click', () => { sending = false; send.click(); });
+    document.getElementById('cap-later')!.addEventListener('click', () => {
+      upload.hidden = true;
+      upload.removeAttribute('data-failed');
+      sending = false;
+    });
+
+    // ---- What happens to it ----------------------------------------------
+    // Said before the first photo is sent from this phone, and agreed to once
+    // (kept in this browser; asked again if the words change).
+    const privacy = document.getElementById('cap-privacy');
+    const CONSENT = 'ecoscapes-photo-consent';
+    const agreedTo = privacy?.querySelector('ul')?.textContent?.length ?? 0;
+    const agreed = () => { try { return localStorage.getItem(CONSENT) === String(agreedTo); } catch { return false; } };
+    const yes = document.getElementById('cap-privacy-yes');
+    const showPrivacy = (forSend: boolean) => {
+      if (!privacy || !yes) return;
+      yes.textContent = forSend ? 'Agree and send' : 'Agree';
+      yes.dataset.send = forSend ? '1' : '';
+      privacy.hidden = false;
+      yes.focus();
+    };
+    document.getElementById('cap-privacy-link')?.addEventListener('click', () => showPrivacy(false));
+    document.getElementById('cap-privacy-no')?.addEventListener('click', () => { if (privacy) privacy.hidden = true; });
+    yes?.addEventListener('click', () => {
+      try { localStorage.setItem(CONSENT, String(agreedTo)); } catch {}
+      privacy!.hidden = true;
+      if (yes.dataset.send) send.click();
+    });
+
+    send.addEventListener('click', async () => {
+      // A second tap while the first is still sending would run it all twice.
+      if (!file || sending) return;
+      if (endpoint && privacy && !agreed()) return showPrivacy(true);
+      sending = true;
+      const said = note.value.trim();
+      closeSheet();
+      if (endpoint) {
+        if (!(await realSend(said))) return;
+      } else await fakeSend();
+      moveOn();
+      // Cleared behind the deck, once the panel is no longer the one on screen,
+      // so coming back to it asks for a photograph rather than showing the last
+      // one already sent.
+      setTimeout(() => {
+        upload.hidden = true;
+        reset();
+        sending = false;
+      }, 700);
+    });
+  }
+</script>

@@ -4,7 +4,7 @@
 // and shows the send, but nothing leaves the phone.
 //
 //   photos:
-//     review: true     # new photos wait for a yes on /ecosite/review/ (default)
+//     review: true     # new photos wait for a yes on /galleries/review/ (default)
 //     radius: 300      # metres from the post a phone must be to send one
 //     privacy: [...]   # what's said before the first send, a line each
 //
@@ -25,12 +25,12 @@ export function portalPhotos() {
   return { review: p === true || p.review !== false, radius: Number(p.radius) || 300 };
 }
 
-/** Every post's id, the only places a photo can be added to: the same ids as
- *  the post pages (/ecosite/<id>/), which are the names of the folders holding
- *  a site.md (src/content.config.ts). A post with published: false has no
- *  page, so takes none, except in `npm run dev` (`all`), which shows it. */
+/** Every site's name, the only places a photo can be added to: the story
+ *  folders holding a site.md (src/content.config.ts). A site with
+ *  published: false has no 360° photo or sharing, so takes none, except in
+ *  `npm run dev` (`all`), which shows it. */
 export function postNames({ all = false } = {}) {
-  const dir = portalPath('ecosite');
+  const dir = portalPath('story');
   if (!existsSync(dir)) return [];
   return readdirSync(dir, { withFileTypes: true }).filter((f) => f.isDirectory() && existsSync(`${dir}/${f.name}/site.md`)).flatMap((f) => {
     let data = {};

@@ -17,7 +17,7 @@ export type Config = {
   places: Place[];
   /** The posts with a 360 photo, for a card to show in place of its map (pano:). */
   panos?: { id: string; name: string }[];
-  /** The portal's EcoSites, their site.md settings as written (./site.ts), and the site's base URL. */
+  /** The portal's sites, their site.md settings as written (./site.ts), and the site's base URL. */
   sites: import('./site').PortalSite[];
   base: string;
   schemes: Scheme[];

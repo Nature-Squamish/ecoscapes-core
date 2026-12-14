@@ -19,7 +19,7 @@ export type Section = { name: string; href: string; topics: { name: string; href
  *  whose own links stay on it (`first`, its first card). */
 export function menuSections(stories: StoryFile[], here?: { slug: string; first: string }): Section[] {
   return stories.map((s) => {
-    const page = s.slug === here?.slug ? '' : moduleHref('ecotour', `${s.slug}/`);
+    const page = s.slug === here?.slug ? '' : moduleHref('stories', `${s.slug}/`);
     const chapters = parseStory(s.text, () => true).steps.filter((c) => c.kind === 'chapter');
     return {
       name: s.name,
@@ -150,11 +150,11 @@ function phoneMap(html: string, map: string) {
 
 /** Stories, a menu of its own after the acts' (after Connectivity's <li>,
  *  made as it is): itself the list of stories, and under it All stories, the
- *  same list, then EcoSites and their galleries where the portal has them. Not where
+ *  same list, then the photo galleries where the portal has them. Not where
  *  WordPress has a Stories item of its own. */
-const addStories = (menu: string, stories: string, galleries?: string, sites?: string) => {
+const addStories = (menu: string, stories: string, galleries?: string) => {
   if (hasTop(menu, 'Stories')) return menu;
-  const topics = [{ name: 'All stories', href: stories }, ...(sites ? [{ name: 'EcoSites', href: sites }] : []), ...(galleries ? [{ name: 'EcoSite Galleries', href: galleries }] : [])];
+  const topics = [{ name: 'All stories', href: stories }, ...(galleries ? [{ name: 'Photo Galleries', href: galleries }] : [])];
   return eachTop(menu, SHORT[2], (m) => {
     // Without a chapter to copy a line from, a plain link.
     const made = /<ul class="sub-menu">[\s\S]*class="menu-link"/.test(m)
@@ -174,7 +174,7 @@ const toHome = (html: string, home: string) =>
  *  link going to the Map (its address, `map`), in both its desktop and its
  *  mobile copy; Stories (`stories`, the list of them) after the acts' menus; and
  *  the Map in the mobile one's menu. */
-export function sectionNav(html: string, sections: Section[], map: string, home: string, stories?: string, galleries?: string, sites?: string) {
+export function sectionNav(html: string, sections: Section[], map: string, home: string, stories?: string, galleries?: string) {
   const make = (menu: string, i: number) => (sections[i] ? remake(menu, sections[i], SHORT[i] ?? sections[i].name) : '');
   /** One menu made over. Where WordPress has the acts' menus (linking into
    *  the story here), each made from the story, so its chapters and links are
@@ -188,7 +188,7 @@ export function sectionNav(html: string, sections: Section[], map: string, home:
       out = eachTop(out, 'Biodiversity', (m) => `${make(m, 0)}\n${make(m, 1)}`);
       out = eachTop(out, 'Connectivity', (m) => make(m, 2));
     }
-    return stories ? addStories(out, stories, galleries, sites) : out;
+    return stories ? addStories(out, stories, galleries) : out;
   };
   let out = phoneMap(toMap(toHome(html, home), map), map);
   for (const r of menus(out).reverse()) out = out.slice(0, r.start) + oneMenu(out.slice(r.start, r.end)) + out.slice(r.end);

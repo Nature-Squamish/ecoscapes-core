@@ -62,7 +62,7 @@ def in_short(path):
 
 GROUPS = [("src", "Web addresses", "One short file for each, loading its part's page. Square brackets mean a module that can be off."),
           ("map", "The Map", ""), ("portal", "Home, and the page every story is told by", ""), ("director", "The Story Director", ""),
-          ("ecosite", "EcoSites", ""), ("ecoprofile", "EcoProfiles", ""), ("ecoplan", "EcoPLAN, the Data Sandbox", ""),
+          ("site", "The site add-on (a story's 360° photo and photo sharing)", ""), ("ecoprofile", "EcoProfiles", ""), ("ecoplan", "EcoPLAN, the Data Sandbox", ""),
           ("shared", "Shared by more than one part", ""), ("public", "Served as it is", ""), ("", "At the top", "")]
 
 
@@ -135,7 +135,7 @@ def check_paths(files):
         if f.endswith("FILES.md"):
             continue
         for p in sorted(set(re.findall(r"`([\w.\[\]-]+/[\w./\[\]-]+\.(?:ts|mjs|js|py|astro|sh|json|md))`", (ROOT / f).read_text(encoding="utf-8")))):
-            if p.split("/")[0] in tops and p not in have and not p.startswith(("ecotour/", "portal/", "media/")) and not p.endswith("/site.md") and not (ROOT / f).parent.joinpath(p).exists():
+            if p.split("/")[0] in tops and p not in have and not p.startswith(("story/", "portal/", "media/")) and not p.endswith("/site.md") and not (ROOT / f).parent.joinpath(p).exists():
                 yield f"{f}: there's no file {p}"
 
 

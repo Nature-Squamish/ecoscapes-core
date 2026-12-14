@@ -36,13 +36,13 @@ export const HAS_HOME = portalHas('home/home.md');
 export { firstPage, MODULES, modulesOn, on } from '../modules.mjs';
 import { on } from '../modules.mjs';
 
-/** The Director, where stories are written: part of EcoTours, and there too
+/** The Director, where stories are written: part of Stories, and there too
  *  for a portal with a Home of its own to write. */
-export const DIRECTOR = on('ecotour') || HAS_HOME;
+export const DIRECTOR = on('stories') || HAS_HOME;
 
 import { asset } from './paths';
 import { MODULES } from '../modules.mjs';
-/** A module's address, or a page in it ('ecosite', 'feather-park-01/'), with
+/** A module's address, or a page in it ('stories', 'the-valley/'), with
  *  the site's base path. Ask on() first: this doesn't. */
 export const moduleHref = (id: keyof typeof MODULES, rest = '') => asset(`${MODULES[id].path}${rest}`);
 

@@ -159,7 +159,6 @@
 .concept-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
 .concept-top h3 { margin: 0 !important; }
 .concept-chip { flex: none; padding: 3px 10px; border: 1px solid var(--c); border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; line-height: 1.4; text-transform: uppercase; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
-.ph-part .concept-chip { display: inline-block; margin: 0 0 10px; }
 .concept-card h3 { margin: 0 0 10px; font-size: 21px; font-weight: 800; color: var(--c); }
 .concept-card p { margin: 0 0 12px; font-size: 15px; line-height: 1.6; color: #cfdbe2; }
 .concept-go { margin-top: auto; align-self: flex-start; font-weight: 700; font-size: 14px; color: var(--c); text-decoration: none; }
@@ -1393,7 +1392,10 @@ body.story-page.site-nav .wp-nav { display: block; }
   .has-overview h1 { margin-top: -0.16em; }
   .has-overview .welcome-actions { justify-content: flex-start; gap: 10px; }
   .has-overview .welcome-actions .button { padding-inline: 18px; font-size: 13px; }
-  .has-overview .welcome-overview { margin-top: 0; justify-self: end; }
+  /* The overview as tall as the words beside it, its list scrolling if it
+     must: it takes its height from them and never adds to it. */
+  .has-overview .welcome-overview { margin-top: 0; justify-self: end; align-self: stretch; width: min(100%, 34rem); aspect-ratio: auto; contain: size; }
+  .has-overview .welcome-words > :last-child { margin-bottom: 0; }
 }
 /* A short window: smaller words, so the buttons stay on screen. */
 @media (max-height: 760px) and (min-width: 761px) {
@@ -1531,73 +1533,8 @@ body.presenting .present-brand {
 body.present-idle .present-bar { opacity: 0; pointer-events: none; }
 body.present-idle, body.present-idle * { cursor: none !important; }
 
-/* ---- On a phone: a note in place of the story ----------------------------------------
-   A story's maps and data are too much for a phone: the page shows this
-   instead (its script isn't loaded, portal/HomePage.astro), sending it to the
-   mobile stories (posts) and offering to email the story on to a computer.
-   The same test as the page's script makes. */
-.phone-note, .phone-deck { display: none; }
-@media (max-width: 760px), (pointer: coarse) and (max-height: 500px) {
-  :is(.phone-note, .phone-deck) ~ :not(script, style, link) { display: none !important; }
-  /* Home: its story as filmed for phones, a card to a screen, the whole
-     screen high so the films and photos show through the header's see-through
-     bar. What sits at a screen's top is set down by --safe-t, which here
-     counts the bar too. */
-  .phone-deck { display: flex; height: 100dvh; --safe-t: calc(env(safe-area-inset-top, 0px) + var(--nav-h, 0px)); }
-  .phone-deck > .panel { height: 100dvh; }
-  /* Its opening, before the cards: Welcome over the hero film, then a screen
-     for each big idea over the turning backdrop (portal/HomePage.astro). */
-  .ph-open { background: #000; color: #fff; font-family: var(--brand-font); }
-  .ph-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  /* The film the opening's words slide over: held where it is under the deck
-     (the first thing in it, so every screen paints over it), the screens
-     over it see-through. The story's cards are solid and cover it. */
-  .ph-shared { position: fixed; inset: 0 0 auto; height: 100dvh; z-index: 0; pointer-events: none; }
-  .ph-open.ph-over { background: transparent; }
-  .phone-deck { background: #000; }
-  /* The film's still behind it until it plays (the poster alone waits on
-     the video element). */
-  .ph-shared { background: #000 var(--ph-still, none) center / cover; }
-  .ph-open .panel-stage::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.45) 45%, rgba(0, 0, 0, 0.1) 75%); pointer-events: none; }
-  /* Over the shared film, its shade is the film's own, not each screen's:
-     a screen sliding in is painted a moment after it arrives, and the film
-     behind it showed bright until its shade did. The same shade as a mask,
-     over the deck's black: as dark at each height as the screens' was. */
-  .ph-open.ph-over .panel-stage::after { content: none; }
-  .ph-shared {
-    -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.18) 0%, rgba(0, 0, 0, 0.55) 45%, rgba(0, 0, 0, 0.9) 75%);
-    mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.18) 0%, rgba(0, 0, 0, 0.55) 45%, rgba(0, 0, 0, 0.9) 75%);
-  }
-  .ph-words { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; box-sizing: border-box; max-height: 78%; overflow-y: auto; padding: 24px 22px calc(5.2rem + var(--foot, 0px) + var(--ver-h, 0px)); }
-  .ph-welcome .ph-words { text-align: center; }
-  .ph-welcome h1 { margin: 0 0 12px; font-size: 40px; font-weight: 800; line-height: 1.1; }
-  .ph-lead { margin: 0; font-size: 18px; line-height: 1.45; }
-  .ph-swipe { margin: 22px 0 0; font-size: 13px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
-  .ph-kicker { margin: 0 0 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
-  .ph-kicker span { color: rgba(255, 255, 255, 0.7); }
-  .ph-part h2 { margin: 0 0 12px; padding-left: 12px; border-left: 4px solid var(--c, var(--gold)); font-size: 30px; font-weight: 800; line-height: 1.15; }
-  .ph-text p { margin: 0 0 12px; font-size: 16px; line-height: 1.55; color: #e6eef2; }
-  .ph-go { display: inline-block; margin-top: 6px; padding: 9px 18px; border-radius: 999px; background: var(--c, var(--gold)); color: #0a1824; font-size: 14px; font-weight: 700; text-decoration: none; }
-  /* After the parts: where to start, any part or the beginning. */
-  .ph-pick-lead { margin: 0 0 16px; font-size: 16px; line-height: 1.5; color: #e6eef2; }
-  .ph-picks { display: grid; gap: 10px; margin: 0 0 18px; }
-  .ph-pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--c); border-radius: 12px; background: rgba(7, 15, 22, 0.55); color: #fff; text-decoration: none; }
-  .ph-pick-name { font-size: 19px; font-weight: 800; color: var(--c); }
-  /* As the yellow buttons are: dark glass, edged in the accent colour. */
-  .ph-begin { background: rgba(var(--glass), 0.5); border: 2px solid var(--gold); color: #fff; }
-  .ph-pick .concept-chip { margin: 0; }
-  .phone-note {
-    display: block; box-sizing: border-box; min-height: calc(100dvh - var(--nav-h, 0px)); margin-top: var(--nav-h, 0px); padding: 40px 24px 48px;
-    color: var(--ink); font-family: var(--brand-font);
-    background: radial-gradient(ellipse 120% 70% at 50% 0%, rgba(26, 58, 92, 0.6), transparent 70%), var(--deep, #0a1824);
-  }
-  .phone-note .pn-kicker { margin: 0 0 10px; font-size: 12px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
-  .phone-note h1 { margin: 0 0 18px; font-size: 30px; font-weight: 800; line-height: 1.2; color: #fff; }
-  .phone-note p { margin: 0 0 14px; font-size: 16px; line-height: 1.6; color: #dde7ec; }
-  .phone-note .pn-actions { display: flex; flex-direction: column; gap: 12px; margin: 26px 0 18px; }
-  .phone-note .pn-actions .button { justify-content: center; text-align: center; }
-  .phone-note .pn-small { font-size: 13px; color: var(--ink-dim); }
-}
+/* Said once when the map is made lighter by itself (portal/story-page.ts). */
+.lighter-note { position: fixed; z-index: 70; left: 50%; top: calc(var(--nav-h, 0px) + 40px); transform: translateX(-50%); width: max-content; max-width: min(420px, calc(100vw - 32px)); margin: 0; padding: 10px 16px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 12px; background: rgba(7, 15, 22, 0.92); color: #fff; font: 500 14px/1.45 var(--brand-font); text-align: center; }
 
 /* A note beside a button, as if written there by hand at a slight tilt: the
    words written out, then a curved arrow drawn towards it, then a gentle
@@ -1623,8 +1560,9 @@ body.present-idle, body.present-idle * { cursor: none !important; }
 /* A story marked draft: yes, stamped across the top, only once the story is
    on screen (never on the welcome or Home's hero). Centred on the screen; a
    computer wraps it where it would run onto the card. */
-.draft-mark { position: fixed; z-index: 60; left: 50%; top: calc(var(--nav-h, 0px) + 12px); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); margin: 0; color: rgba(255, 255, 255, 0.78); font: 800 15px/1.35 var(--brand-font); letter-spacing: 0.16em; text-align: center; text-transform: uppercase; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.7); pointer-events: none; }
-@media (min-width: 761px) { .draft-mark { max-width: min(520px, max(320px, calc(100vw - 984px))); } }
+.draft-mark { position: fixed; z-index: 39; left: 50%; top: calc(var(--nav-h, 0px) + 12px); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); margin: 0; color: rgba(255, 255, 255, 0.78); font: 800 15px/1.35 var(--brand-font); letter-spacing: 0.16em; text-align: center; text-transform: uppercase; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.7); pointer-events: none; }
+/* On a computer, centred over the map, clear of the card and its buttons. */
+@media (min-width: 761px) { .draft-mark { left: calc((var(--rail-x, 0px) + var(--rail-w, 0px) + 476px + 100%) / 2); max-width: min(520px, calc(100vw - var(--rail-x, 0px) - var(--rail-w, 0px) - 560px)); } }
 .draft-mark[hidden], body:not(.in-story) .draft-mark { display: none; }
 
 /* ---- Read and Explore (shared/story/read-view.ts) ------------------------------------
@@ -1705,7 +1643,7 @@ body.present-idle, body.present-idle * { cursor: none !important; }
   .ra-pop b { display: block; margin-bottom: 4px; font-size: 13px; color: #fff; }
   /* Explore has the same bar, in the middle of the open map at the foot, with
      Simple view in it. */
-  body:not(.reading) .read-bar { left: calc((var(--rail-x) + var(--rail-w) + 16px + 460px + 14px + 100% - 72px) / 2); transform: translateX(-50%); bottom: 14px; width: max-content; border-radius: 12px; border-top: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); }
+  body:not(.reading) .read-bar { left: calc((var(--rail-x) + var(--rail-w) + 16px + 460px + 14px + 100% - 72px) / 2); transform: translateX(-50%); bottom: var(--card-foot, 14px); width: max-content; border-radius: 12px; border-top: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); }
   body:not(.reading) .read-bar .read-where { min-width: 76px; }
   .read-bar button.view-toggle { flex: none; order: 6; height: 40px; padding: 0 14px; border-color: var(--gold); }
   .read-bar button.view-toggle:hover { background: var(--gold); color: var(--brand-on-accent); }
@@ -1717,21 +1655,20 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
 /* ---- I am a… (portal/WhoChooser.astro) -------------------------------------------- */
 .welcome-who { margin: 22px 0 6px; }
 .welcome-who-q { margin: 0 0 10px; font: 700 13px/1 var(--brand-font); letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
-.who-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.welcome-who-hint { margin: -2px 0 10px; font-size: 13px; line-height: 1.45; color: var(--ink-dim); }
+.who-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .who {
-  display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 12px; text-align: left; cursor: pointer;
+  display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 10px; text-align: left; cursor: pointer;
   background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.22); color: var(--ink); font-family: var(--brand-font); text-decoration: none;
 }
-.who strong { font-size: 15px; }
-.who span { font-size: 12.5px; color: var(--ink-dim); }
-.who:hover, .who:focus-visible, .who[aria-expanded="true"] { border-color: var(--gold); background: rgba(253, 210, 5, 0.08); }
-.who.last { border-color: color-mix(in srgb, var(--gold) 60%, transparent); }
-.who.last strong::after { content: ' · last time'; font-weight: 500; font-size: 12px; color: var(--ink-dim); }
-.who-pro:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 14px; }
-.who-read { color: var(--ink-dim); font-size: 13.5px; }
-.who-read:hover { color: var(--ink); }
+.who strong { font-size: 12.5px; line-height: 1.25; }
+.who span { font-size: 11px; line-height: 1.35; color: var(--ink-dim); }
+.who:hover, .who:focus-visible { border-color: var(--gold); }
+.who[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); background: rgba(253, 210, 5, 0.1); }
+.who-go:not([hidden]) { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 10px; }
+.who-go .button { margin: 0; text-align: center; justify-content: center; }
 .welcome-time-alone { margin: 6px 0 0; }
-@media (max-width: 520px) { .who-row { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .who-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Read on a phone, a story heard and watched rather than read
    The map fills the screen. There's no card: its words come as captions over
@@ -1783,8 +1720,8 @@ body.intro-in :is(.beat.now > *, .read-cap) { animation: intro-in 0.8s ease both
   .read-legend li i { width: 11px; height: 11px; }
   /* A small pill in the middle; and no "click the map", which Read doesn't
      answer. */
-  .card-legend.read-legend .key-open { display: block; width: max-content; margin: 10px auto 0; padding: 6px 14px; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px; background: transparent; box-shadow: none; text-shadow: none; font: 700 12px/1 var(--brand-font); letter-spacing: 0; text-transform: none; text-decoration: none; color: var(--ink); }
-  .card-legend.read-legend .key-open:hover { border-color: #fff; background: transparent; color: #fff; }
+  /* The way to the Map is under the bar's three dots. */
+  .card-legend.read-legend .key-open { display: none; }
   .read-legend .drag { display: none; }
   .read-bar .ra-more, .read-bar .read-back, .read-bar .read-audio .ra-play, .read-bar .read-audio .ra-replay {
     display: inline-flex; flex: none; justify-content: center; width: 40px; height: 40px; padding: 0; border-radius: 50%;
@@ -1815,11 +1752,11 @@ body.intro-in :is(.beat.now > *, .read-cap) { animation: intro-in 0.8s ease both
   .read-panel[data-kind="menu"] button:hover { color: var(--gold); }
   .read-panel[data-kind="menu"] b { color: var(--gold); }
   .read-panel[data-kind="menu"] p { margin: 10px 0; font-size: 12px; color: var(--ink-dim); }
-  body.in-story:not(.reading) .read-panel:not([hidden]) { left: calc((var(--rail-x) + var(--rail-w) + 16px + 460px + 14px + 100% - 72px) / 2); transform: translateX(-50%); bottom: 84px; width: 320px; }
+  body.in-story:not(.reading) .read-panel:not([hidden]) { left: calc((var(--rail-x) + var(--rail-w) + 16px + 460px + 14px + 100% - 72px) / 2); transform: translateX(-50%); bottom: calc(var(--card-foot, 14px) + 70px); width: 320px; }
 }
 @media (max-width: 760px) {
-  html body.reading.reading:not(.presenting) { --read-h: 50px; --card-foot: calc(var(--read-h) + env(safe-area-inset-bottom, 0px)); }
-  html body.reading.read-narrated:not(.presenting) { --read-h: 52px; }
+  html body.reading.reading:not(.presenting) { --read-h: 66px; --card-foot: calc(var(--read-h) + env(safe-area-inset-bottom, 0px)); }
+  html body.reading.read-narrated:not(.presenting) { --read-h: 68px; }
   body.reading:not(.presenting) .beat { align-items: flex-end; padding: 0 0 var(--card-foot); }
 
   /* In the card's place, only its words, small; the map has the screen. The
@@ -1845,15 +1782,16 @@ body.intro-in :is(.beat.now > *, .read-cap) { animation: intro-in 0.8s ease both
   .read-cap small:empty { display: none; }
   body.reading:not(.presenting) .beat:is(.chapter, .section) > .stack { width: 100%; height: auto; max-height: none; }
 
-  /* One row, always: Back, play, replay, key, More, Next. */
+  /* The count and time left, then one row, always: Back, play, replay, key,
+     More, Next. */
   body.reading.in-story .read-bar:not([hidden]) {
-    left: 0; right: 0; bottom: 0; width: auto; height: var(--card-foot); gap: 8px 5px; padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px));
-    justify-content: space-between; border-radius: 0; border-inline: 0; border-bottom: 0;
+    left: 0; right: 0; bottom: 0; width: auto; height: var(--card-foot); gap: 2px 5px; padding: 4px 10px calc(6px + env(safe-area-inset-bottom, 0px));
+    flex-wrap: wrap; align-content: center; justify-content: space-between; border-radius: 0; border-inline: 0; border-bottom: 0;
   }
   body.on-part .read-bar { border-radius: 0; border-top: 1px solid rgba(255, 255, 255, 0.12); }
   /* The narration's line lies along the bar's top (3px): as much again above
      the buttons, so they sit evenly between it and the foot. */
-  body.reading.read-narrated.in-story .read-bar:not([hidden]) { padding-top: 9px; }
+  body.reading.read-narrated.in-story .read-bar:not([hidden]) { padding-top: 7px; }
   .read-bar button { padding: 6px 12px; min-height: 34px; font-size: 13px; }
   .read-bar svg { width: 14px; height: 14px; }
   .read-bar .read-back { order: 1; }
@@ -1874,7 +1812,7 @@ body.intro-in :is(.beat.now > *, .read-cap) { animation: intro-in 0.8s ease both
   /* Back is its arrow alone, to keep the seven to one line. */
   .read-bar .read-back { font-size: 0; min-width: 36px; }
   .read-bar .read-audio:not([hidden]) { display: contents; }
-  .read-bar .read-where { display: none; }
+  body.reading .read-bar .read-where { display: block; order: 0; flex: 0 0 100%; min-width: 0; font-size: 11px; line-height: 14px; }
   .read-bar .read-audio .ra-play { order: 2; width: 36px; height: 36px; min-height: 36px; padding: 0; }
   .read-bar .ra-play svg { width: 14px; height: 14px; fill: currentColor; stroke: none; }
   .read-bar .ra-track { position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 0; }
@@ -1913,7 +1851,6 @@ body.intro-in :is(.beat.now > *, .read-cap) { animation: intro-in 0.8s ease both
   .read-panel .ends { display: flex; justify-content: space-between; margin-top: 3px; font-size: 11px; color: var(--ink-dim); }
   .read-panel .key-note { margin: 6px 0 0; font-size: 11px; color: var(--ink-dim); }
   .read-panel a { color: var(--ink); }
-  .read-panel .rp-map { display: inline-block; margin-top: 10px; font-weight: 700; text-decoration: underline; }
 
   /* The line of parts. */
   body.in-story.reading:not(.presenting) .read-segs:not([hidden]) { display: flex; gap: 4px; position: fixed; z-index: 30; left: 14px; right: 14px; top: calc(var(--nav-h, 0px) + 2px); pointer-events: none; }
@@ -1954,3 +1891,65 @@ body.presenting .story-action { display: none; }
   .draft-mark { left: 50%; top: calc(var(--nav-h, 0px) + 12px); bottom: auto; font-size: 10.5px; }
   body.in-story.reading .version-line { display: none; }
 }
+
+/* The key's entries are buttons: one picked out, the map keeps its colour and
+   fades the rest. Room round each to press, without moving the columns. */
+.key-layer li.pickable { cursor: pointer; margin: -2px -6px !important; padding: 2px 6px; border-radius: 7px; transition: background 0.15s, opacity 0.15s; }
+.key-layer li.pickable:hover { background: rgba(255, 255, 255, 0.09); }
+.key-layer li.pickable:focus-visible { outline: 2px solid var(--gold); outline-offset: 0; }
+.key-layer li.pickable[aria-pressed="true"] { background: rgba(255, 255, 255, 0.16); font-weight: 700; }
+.key-layer.picking li.pickable[aria-pressed="false"] { opacity: 0.45; }
+.key-hint { margin: 8px 0 0; font-size: 11px; color: var(--ink-dim); }
+.key-all { padding: 3px 12px; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 999px; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.key-all:hover { border-color: #fff; }
+/* The welcome read aloud: the story's player, the width of its column. */
+.welcome-narrate { margin: 14px 0 6px; font-size: 12.5px; color: var(--ink-dim); }
+.welcome-player { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; margin: 0; padding: 7px 14px 7px 8px; border: 0.5px solid rgba(255, 255, 255, 0.35); border-radius: 999px; background: rgba(6, 15, 24, 0.6); }
+.welcome-player button { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 50%; background: none; color: #fff; cursor: pointer; }
+.welcome-player button:hover { border-color: #fff; }
+.welcome-player .wp-play { border-color: var(--gold); background: var(--gold); color: var(--brand-on-accent); }
+.welcome-player svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.welcome-player .wp-play svg { fill: currentColor; }
+.welcome-player:not(.playing) .wp-stop, .welcome-player.playing .wp-go { display: none; }
+.wp-track { flex: 1; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.18); cursor: pointer; }
+.wp-track i { display: block; width: 0; height: 100%; border-radius: 3px; background: var(--gold); }
+.wp-time { flex: none; font: 600 12px/1 var(--brand-font); font-variant-numeric: tabular-nums; color: var(--ink-dim); }
+
+
+/* Explore: the bar small, at the foot beside the dock's search, and what's
+   being said in a card above it. */
+@media (min-width: 761px) {
+  html body:not(.reading) .read-bar { left: calc(var(--rail-x) + var(--rail-w) + 16px + 460px + 14px); right: auto; transform: none; bottom: var(--card-foot, 14px); width: clamp(420px, calc(100vw - var(--rail-x) - var(--rail-w) - 506px), 470px); height: 41px; box-sizing: border-box; padding: 0 6px; gap: 5px; justify-content: space-between; }
+  html body:not(.reading) .read-bar button { min-height: 30px; height: 30px; padding: 0 10px; font-size: 12px; }
+  html body:not(.reading) .read-bar button:is(.read-back, .ra-more, .ra-play, .ra-replay) { flex: none; width: 30px; height: 30px; padding: 0; }
+  html body:not(.reading) .read-bar button.read-back { font-size: 0; }
+  html body:not(.reading) .read-bar svg { width: 14px; height: 14px; }
+  html body:not(.reading) .read-bar .read-where { min-width: 0; padding: 0 4px; font-size: 11.5px; }
+  body.in-story:not(.reading):not(.presenting) .read-panel:not([hidden]) { left: calc(var(--rail-x) + var(--rail-w) + 16px + 460px + 14px); transform: none; bottom: calc(var(--card-foot, 14px) + 49px); }
+  body.in-story.read-narrated:not(.reading):not(.presenting) .read-cap:not([hidden]) {
+    display: block; position: fixed; z-index: 29; left: calc(var(--rail-x) + var(--rail-w) + 16px + 460px + 14px); bottom: calc(var(--card-foot, 14px) + 49px);
+    width: clamp(420px, calc(100vw - var(--rail-x) - var(--rail-w) - 506px), 470px); max-height: 26dvh; overflow-y: auto; box-sizing: border-box; padding: 10px 14px;
+    border-radius: 12px; background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent);
+    font-family: var(--brand-font); color: var(--ink);
+  }
+  body:not(.reading) .read-cap b { display: none; }
+  body:not(.reading) .read-cap p { margin: 0; font-size: 13.5px; line-height: 1.45; }
+  body:not(.reading) .read-cap small { display: block; margin-top: 3px; font-size: 11px; color: var(--ink-dim); text-align: right; }
+  body:not(.reading) .read-cap small:empty { display: none; }
+  body.overlay-open .read-cap { display: none !important; }
+}
+
+/* Explore with no card up (a part's opening, or the story put away): the
+   player and its captions flush left, pushed across as the card comes back. */
+@media (min-width: 761px) {
+  body:not(.reading) :is(.read-bar, .read-cap, .read-panel) { transition: left var(--hide-t, 0.45s) var(--hide-ease, ease); }
+  html body:is(.on-part, .story-hidden):not(.reading) :is(.read-bar, .read-cap, .read-panel) { left: calc(var(--rail-x) + var(--rail-w) + 16px) !important; }
+}
+.welcome-time-story { margin: 4px 0 0; }
+
+/* The narration's second (U menu), big enough to read as it goes. */
+.narration-seconds { position: fixed; z-index: 39; top: calc(var(--nav-h, 0px) + 46px); right: 16px; min-width: 4.5em; padding: 8px 14px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(6, 15, 24, 0.9); color: var(--gold); font: 700 22px/1 var(--brand-font); font-variant-numeric: tabular-nums; text-align: center; pointer-events: none; }
+body.presenting .narration-seconds { display: none; }
+
+/* Simple view goes on by the bar's Next: no Scroll pill on the card. */
+@media (min-width: 761px) { body.reading:not(.presenting) :is(.card-more, .stack.has-more > .card-more) { display: none !important; } }

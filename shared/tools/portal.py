@@ -27,8 +27,7 @@ NEEDS = {
     "map": "the Map",
     "home": "Home",
     "connections": "the web of connections",
-    "ecotour": "EcoTours",
-    "ecosite": "EcoSites",
+    "stories": "Stories",
     "ecoprofile": "EcoProfiles (the area report)",
     "ecoplan": "EcoPLAN (the Data Sandbox)",
 }
@@ -121,12 +120,11 @@ def check(portal: Path) -> int:
         ("Home at /", has.get("home/home.md")),
         ("the Map", True),
         ("the web of connections", has.get("connections.json")),
-        ("EcoTours", mod("ecotour", has.get("ecotour/"))),
-        ("EcoSites", mod("ecosite", has.get("ecosite/"))),
+        ("Stories", mod("stories", has.get("story/"))),
         ("EcoProfiles", mod("ecoprofile", has.get("reports/biodiversity-profile.md"))),
         ("EcoPLAN", mod("ecoplan", True)),
     ]
-    tour = mod("ecotour", has.get("ecotour/home/home.md"))
+    tour = mod("stories", has.get("story/home/home.md"))
     first = "Home" if has.get("home/home.md") else "its home tour" if tour else "the Map"
     print(f"\n  Opens on {first}. Has: {', '.join(p for p, on in parts if on and p != 'Home at /')}.")
     off = [p for p, on in parts if not on and p != "Home at /"]

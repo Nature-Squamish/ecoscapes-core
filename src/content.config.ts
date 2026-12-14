@@ -3,42 +3,23 @@
 // breaking a page.
 import { defineCollection, z } from 'astro:content';
 
-/** A post's last page's words, any of them (ecosite/lib/closing-words.ts). */
-const closingWords = z.object({
-  eyebrow: z.string(),
-  title: z.string(),
-  body: z.string(),
-  /** The quieter second paragraph. */
-  note: z.string(),
-  /** The label on the button that opens the map. */
-  action: z.string(),
-  /** The label on the button that offers to install the app. */
-  install: z.string(),
-  /** The label on the button that opens the list of posts. */
-  stories: z.string(),
-  /** The label on the button that goes to the organisation's own page about itself. */
-  about: z.string(),
-  /** Where that button goes. Left out, there is no About button. */
-  about_link: z.string(),
-}).partial();
 import { glob } from 'astro/loaders';
 import { PORTAL_DIR } from '../shared/portal-dir.mjs';
 import { portalHas } from '../shared/tools/portal-files.mjs';
 import { DEFAULT_APP, DEFAULT_BRAND } from '../shared/brand/brand.mjs';
 
-// One folder per EcoSite (<portal>/ecosite/<name>/), named for the tour it
-// tells (<portal>/ecotour/<name>.md): its site.md (these fields), its 360°
-// photo and its cards' phone clips (phone/), all served at
-// /media/sites/<name>/. The Story Director's Export to Mobile makes the lot.
+// The site add-on: a story folder (<portal>/story/<name>/) with a site.md in it
+// (these fields) and its 360° photo. The page puts the photo where the story's
+// welcome is and asks for a photo at its end. Made in the Story Director.
 const locations = defineCollection({
-  // None for a portal without EcoSites, rather than a warning that the
-  // folder isn't there.
-  loader: portalHas('ecosite') ? glob({ pattern: '*/site.md', base: `${PORTAL_DIR}/ecosite`, generateId: ({ entry }) => entry.split('/')[0] }) : () => [],
+  // None for a portal without stories, rather than a warning that the folder
+  // isn't there.
+  loader: portalHas('story') ? glob({ pattern: '*/site.md', base: `${PORTAL_DIR}/story`, generateId: ({ entry }) => entry.split('/')[0] }) : () => [],
   schema: z.object({
     title: z.string(),
     /** false keeps a post in the works off the built site -- no page, no pin
      *  on the map, no card on the home page, and its media left out (see
-     *  ecosite/tools/unpublished.mjs) -- while `npm run dev` still shows it, so
+     *  site/tools/unpublished.mjs) -- while `npm run dev` still shows it, so
      *  it can be committed half-done. */
     published: z.boolean().default(true),
     place: z.string(),
@@ -143,47 +124,12 @@ const locations = defineCollection({
         )
         .default([]),
     }),
-    // (The story told between the panorama and "Add your photograph" is the
-    // tour the folder is named for, <portal>/ecotour/<name>.md, its cards
-    // played as the clips in phone/.)
-    /** The Raven's page, opened from its pill on the story's cards and on to
-     *  the end: whose way of looking this is, and what to do with it.
-     *  Defaulted to the house copy, so a post only says it when it wants to
-     *  say something else. */
-    raven: z
-      .object({
-        title: z.string(),
-        body: z.string(),
-        /** The animal's picture, under public/ -- the hero of its page. */
-        image: z.string().optional(),
-      })
-      .default({ title: 'Raven', body: 'Ravens are among the cleverest birds. They remember places and faces for years, and notice when something has changed. Look back over forty years of change here, then add what you see today: photograph this place and tell us about it.' }),
     capture: z
       .object({
         prompt: z.string(),
         shareTo: z.string(),
       })
       .default({ prompt: 'Help us tell the story of this landscape. Snap a photo of the view, and share it with us.', shareTo: 'EcoScapes' }),
-    /** The last panel's words (Take this with you): any of them, each in
-     *  place of the portal's (portal.md closing:), which are in place of the
-     *  house words (ecosite/lib/closing-words.ts). Most posts say none. */
-    closing: closingWords.optional(),
-    /** Repeat photographs from this same post, drifting behind the closing
-     *  panel. Prepared by ecosite/tools/make-story-wall.py, which names every file for
-     *  the day it was taken -- so the dates below are the filenames, and the
-     *  page has its captions without a second list to keep in step. */
-    wall: z
-      .object({
-        dir: z.string(),
-        /** Larger copies of the same dates, for the full-screen gallery. Same
-         *  tool, a wider --width. */
-        full: z.string().optional(),
-        ext: z.string().default('webp'),
-        /** ISO dates, kept as strings: these are filenames, and a Date here
-         *  would drag timezones into what is really a label. */
-        dates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).min(3),
-      })
-      .optional(),
   }),
 });
 
@@ -246,17 +192,13 @@ const portal = defineCollection({
     raven: z.object({ title: z.string(), body: z.string(), image: z.string().optional() }).optional(),
     /** Photos added at a post (shared/photos.mjs): taken in by the site, kept
      *  in the R2 bucket bound as PHOTOS, shown in the post's Gallery.
-     *  `review`: each waits for a yes on /ecosite/review/ first. */
-    /** Every post's last page's words (Take this with you): any left out
-     *  are the house words (ecosite/lib/closing-words.ts), and a post can
-     *  say its own in place of any (its closing:). */
-    closing: closingWords.optional(),
+     *  `review`: each waits for a yes on /galleries/review/ first. */
     photos: z.object({
       review: z.boolean().default(true),
       /** How near the post, in metres, a phone must be to send one. */
       radius: z.number().default(300),
       /** What's said before the first photo is sent, a line each; left out,
-       *  the house words (ecosite/components/Capture.astro). */
+       *  the house words (site/components/Capture.astro). */
       privacy: z.array(z.string()).optional(),
     }).optional(),
     /** What someone standing in a layer is told, by the layer's id. */
@@ -276,7 +218,7 @@ const portal = defineCollection({
     /** The modules beside the Map, any switched off (shared/modules.mjs).
      *  Each is on when the portal has what it needs. */
     modules: z
-      .object({ ecotour: z.boolean(), ecosite: z.boolean(), ecoprofile: z.boolean(), ecoplan: z.boolean() })
+      .object({ stories: z.boolean(), ecoprofile: z.boolean(), ecoplan: z.boolean() })
       .partial()
       .strict()
       .optional(),

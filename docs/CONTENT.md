@@ -19,17 +19,16 @@ below (`layers.json`, `home/home.md`) is in that folder.
 | Changes to layers | `<portal>/layers.json` | Map, Home, Data Sandbox | By hand |
 | Home's story (needs an ontology) | `<portal>/home/home.md`, its photos beside it | Home, at `/` | By hand, or in the Story Director (`/director/`) |
 | The area report | `<portal>/reports/biodiversity-profile.md` | `/ecoprofile/` (Area, then Make the report, on the Map) | By hand (the guide is at its foot) |
-| Other stories | `<portal>/ecotour/<name>/<name>.md`, its photos beside it | Each its own page, `/ecotour/<name>/` | In the Story Director, then a pull request |
-| The flagship story (optional) | `<portal>/ecotour/home/home.md` | `/`, in a portal without its own `home/home.md` (else the Map is there), and `/ecotour/home/` | As any other story |
+| Other stories | `<portal>/story/<name>/<name>.md`, its photos beside it | Each its own page, `/story/<name>/` | In the Story Director, then a pull request |
+| The flagship story (optional) | `<portal>/story/home/home.md` | `/`, in a portal without its own `home/home.md` (else the Map is there), and `/story/home/` | As any other story |
 | Map connections | `<portal>/connections.json` | Map (the web, and short names in the search) | Its links: `npm run ontology`, from the workbook's Connections sheet, where it has one; its names and starts, by hand. The Map offers the web only with links here and an ontology |
 | Home's big ideas (optional) | `<portal>/home-concepts.md` | Home's second screen, in place of the network of concepts | By hand |
-| The stories page (optional) | `<portal>/ecotour.md` | `/ecotour/`: its themes, a row of stories each | By hand |
-| The posts page (optional) | `<portal>/ecosite.md` | `/ecosite/`: its themes, a row of posts each | By hand |
-| The list pages' photos (optional) | `<portal>/media/banners/<page>.jpg` | Across the top of `/ecotour/`, `/ecosite/` and `/ecosite-galleries/` | By hand |
+| The stories page (optional) | `<portal>/stories.md` | `/story/`: its themes, a row of stories each | By hand |
+| The list pages' photos (optional) | `<portal>/media/banners/<page>.jpg` | Across the top of `/story/` and `/galleries/` | By hand |
 | The tab icon (optional) | `<portal>/media/favicon.png` | Every page's browser tab, and a saved page on an iPhone; square, 512px. Without it, EcoScapes's mark | By hand |
 | Sandbox (i) text | `<portal>/layer-descriptions.md` | Data Sandbox | By hand |
 | Study area and "you are here" words | `<portal>/portal.md` | Map, Sandbox, `layer.py` | By hand |
-| Field posts (EcoSites) | `<portal>/ecosite/<tour>/` | Explore | The Story Director's EcoSite switch, then Export to Mobile ([SITES.md](SITES.md)) |
+| Field sites (optional) | `<portal>/story/<name>/site.md` and `pano.jpg` | That story's page, `/story/<name>/` | The Story Director's Site switch ([SITES.md](SITES.md)) |
 
 ## 2. How to update each
 
@@ -117,17 +116,17 @@ Unticked, it leaves out `map:` and the views, suggesting them in `<!-- -->`
 notes, for the writer to add.
 
 - **Home's story** is `<portal>/home/home.md`, with its backdrop, film,
-  photos and phone clips beside it. Open it from Stories, Portal stories, and
+  photos beside it. Open it from Stories, Portal stories, and
   the download's `home.md` replaces it in a pull request. Home adds what the
   ontology and documentation give it (arcs, tags, Learn more), which the
   Director's story leaves out.
-- **Any other story** is a folder in `<portal>/ecotour/`, named for it, with
+- **Any other story** is a folder in `<portal>/story/`, named for it, with
   its words in a file of the same name and its photos and videos beside them
-  (`ecotour/<name>/<name>.md`). It becomes its own page, `/ecotour/<name>/`:
+  (`story/<name>/<name>.md`). It becomes its own page, `/story/<name>/`:
   the story over its map with just the logo above it, no ontology needed. Its
   name is the `title:` line at the top, which the director writes on
   download. A folder starting with `_` is a draft, left out. The one named
-  `ecotour/home/` is also the portal's first page, at `/`, in a portal
+  `story/home/` is also the portal's first page, at `/`, in a portal
   without its own Home (the director's download is named after the story's
   title: rename the folder and its file).
   A tour's page opens on a welcome screen, ahead of its first card: what
@@ -153,7 +152,7 @@ notes, for the writer to add.
   (the map and the data offered first, with the story still a press away).
   The answer is remembered and marked next time. Keep the line to one claim a newcomer should care about, and the
   words under it to two or three short sentences.
-  A portal can give the story in `ecotour/home/` a landing screen ahead of
+  A portal can give the story in `story/home/` a landing screen ahead of
   its welcome, in `home/landing.md`: `title:`, `text:` and up to a few
   `cards:` (each `title:`, `text:`, `link:`, and `icon:` of book, map,
   library or compass), between `---` lines. `end_cards:`, written the same
@@ -170,13 +169,13 @@ notes, for the writer to add.
   to three stories, behind the header's Landscapes, Biodiversity and
   Connectivity menus: each story's chapters are its menu's items, and the
   story wears that header too. Other stories keep their slim header, with the organisation's
-  menus folded into its menu button. The header also gets a Stories menu (EcoTours, the
-  list of them all; EcoSites; and EcoSite Galleries where the portal takes
+  menus folded into its menu button. The header also gets a Stories menu (Stories, the
+  list of them all; and Photo Galleries where the portal has sites and takes
   photos). That list, the galleries and the Map wear the header as well.
   A story's card on the stories list shows the `cover.jpg` (or `cover.webp`)
   in its folder, about 16 by 10; without one, its first photo.
   `footer.md`, in the portal's own folder, gives the pages that scroll (the
-  stories list, the posts list) the organisation's foot.
+  stories list, the galleries) the organisation's foot.
   `menu.md`, beside it, makes the header menus it names full-width panels on a
   desktop: the menu's intro on the left, its links beside it. A `## Landscapes`
   heading per menu, then `### A title`, a paragraph or two, and
@@ -185,20 +184,15 @@ notes, for the writer to add.
   A `draft: yes` line above the first heading stamps the story "DRAFT STORY -
   THIS IS NOT FINAL CONTENT" along the bottom (the Director's Draft story
   switch writes it).
-  Every story has a card on the list at `/ecotour/`, unless a `listed: no`
+  Every story has a card on the list at `/story/`, unless a `listed: no`
   line sits above its first heading (its page stays up, for those sent it).
   For a pin on the Map, with a card that floats open over it, add above the
   first heading: `pin: -123.16, 49.72` (where, as a card's `at:`),
   `pin-title: Its heading` (else the story's name) and `pin-text: A line or
-  two.` Posts get the same pin, with their own icon, from where they stand.
-- **An EcoSite** is a tour made ready for phones: a folder named for the
-  tour in `<portal>/ecosite/` (`ecosite/<tour>/`, with its `site.md`, 360°
-  photo and the cards filmed for phones). The Story Director makes it: switch
-  on EcoSite under the tour's name, set up its opening page, and Export to
-  Mobile ([SITES.md](SITES.md)). The site shows the tour as its cards, and
-  "Explore the full story" opens the tour. A tour that's only a site's can be
-  `listed: no`.
-  A mistake in a story file stops the build, naming the line.
+  two.` A site gets a pin with its own icon, at its post, without these.
+- **A site** is a story with a `site.md` and a 360° photo in its folder: the
+  photo takes the welcome's place and sharing a photo takes the closing's. The
+  Story Director makes it (the Site switch, [SITES.md](SITES.md)).
 
   A `## Search` section there makes the header's 🔎 open a search box: its
   `### Title`, its words, and `- Send to:` with a WordPress site's address,
@@ -322,10 +316,10 @@ note at the foot of the file. `npm run build` stops on a tag, layer, class,
 measure or documentation heading that doesn't exist, naming the line. A
 layer it counts needs an area sample (the layer build makes one).
 
-### `home/home.md` and `ecotour/<name>/<name>.md`
+### `home/home.md` and `story/<name>/<name>.md`
 
 The full guide is in the comment at the top of `home/home.md`. A story in
-`ecotour/` is written the same way, except the `{#…}` numbers are optional
+`story/` is written the same way, except the `{#…}` numbers are optional
 (`# Introduction {#ROOT}` still marks an introduction before the parts) and
 it can start with `title: Its Name`. In short:
 
@@ -370,7 +364,7 @@ pano: tantalus-range            (a site's 360° photo in place of the map:
                                   the camera flies to where it was taken and
                                   fades into it; readers drag to look round,
                                   and a slider fades the card's map back in.
-                                  A site's name (its folder in ecosite/), then
+                                  A site's name (its folder in story/), then
                                   if wanted the height it's seen from, in
                                   metres above the ground; left out, the
                                   drone's own. The card's at:, pitch: and
@@ -501,7 +495,7 @@ place for one is a closer look pinned to the spot it shows.
   warning over 25 MB. Each is kept in the browser (IndexedDB,
   `shared/story/local-media.ts`) under a name of its own, written into the
   card as a file named alone, and the preview shows the kept copy at once.
-  **Download** then gives a zip of the story's folder (`ecotour/<name>/`, or
+  **Download** then gives a zip of the story's folder (`story/<name>/`, or
   Home's `home/`), with its words and the files the story names: copied into
   the portal folder, it's all in place. Kept files no story in the browser (or its
   History) names are let go when the Director opens.
@@ -514,7 +508,7 @@ place for one is a closer look pinned to the spot it shows.
   those paths and file names, and only from a page of the same server; the
   built site has neither it nor the button.
 - A file named alone lives in the story's folder, beside its words
-  (`<portal>/ecotour/<name>/`, served at `/media/stories/<name>/`; Home's:
+  (`<portal>/story/<name>/`, served at `/media/stories/<name>/`; Home's:
   `<portal>/home/`, at `/media/home/`). A path from `/`, or a web address, is
   used as written.
 - Photos: about 1600 px wide, JPEG or WebP, a few hundred KB.
@@ -545,7 +539,7 @@ stories, another site, or a book for anything else):
 
 You've seen how the land, the life on it and the way it moves fit together.
 
-- [Discover more stories](/ecotour/) Explore the region through EcoTours.
+- [Discover more stories](/story/) Explore the region through Stories.
 - [Find your own corner](/map/) Every map in this story, and many more.
 ```
 
@@ -555,42 +549,63 @@ stories. The Story Director doesn't show it yet.
 
 #### Narration
 
-`npm run narrate -- ecotour/<story>/<story>.md` makes a clip for each part,
-chapter, section and closer look from its `narration:`, or its title and words
-(not the welcome or the closing), puts it in the story's folder as `narration-<card>.m4a`, and
-adds the card's `audio:` line. `narration.json` beside it keeps a fingerprint
-of the words each clip was made from: run it again after editing and only the
-changed cards are made afresh; `--check` lists them without making any. The
-voice is macOS's own (`--voice Samantha`) until another is given: `--cmd`
-runs any command, `{text}`, `{text_file}` and `{out}` standing for the
-words, a file of them and the clip to write (`--ext wav` for its kind).
-Write for the ear: numbers as they're said, no lists, the reason to go on
-at the end.
+A card is read aloud from a recording beside the story. Three things do it:
 
-It also times the captions: each clip's pauses (found with ffmpeg) give the
-card's `cues:` line. For clips recorded or made by hand, put each card's
-`audio:` line in and run it with `--cues`, which times them and makes none;
-without it, a clip with no record in `narration.json` is made over.
+1. A `narration:` line under the card's heading: what the voice says, all on
+   one line, written for the ear. It's what you give your voice tool.
+2. The recording, in the story's folder, named for the card: its title and
+   its number, `narration-climate-zones-and-ecosystems-2-1.mp3` for
+   `## Climate Zones and Ecosystems {#2.1}` (the title alone where there's no
+   number).
+3. A WebVTT file of the same name (`.vtt`): the captions and when each
+   starts. One sentence an entry is best (longer ones are shared out, parts
+   of one joined), the words spelt as they should be read on screen.
 
-A recording tool that knows the words and their times can give both: save a
-WebVTT file under the clip's name beside it (`intro.mp3`, `intro.vtt`). That's
-all: each page reads it as it's made, over whatever `narration:` and `cues:`
-say, and a clip named `narration-<card>.mp3` is found with no `audio:` line.
-(`npm run narrate -- <story.md> --cues` writes the same into the story file,
-for keeping it there.) One sentence an entry is best (longer ones are shared
-out, parts of one joined), the times counted from the start of the finished
-file, the words spelt as they should be read on screen.
+No other lines are needed: each page finds the two files as it's made. The
+captions are the `.vtt`'s words. Edit a `narration:` line and record it again:
+until then the old recording plays, the build's log says so, and it says too
+of a recording no card goes by (a renamed card). An `audio:` line names a
+clip of any other name.
 
-**In the Story Director**, **View as** shows the story in **Simple view**, on
-a laptop-sized or a phone-sized screen (nothing plays until play is pressed,
-and your own browser's choices are left alone). Under `npm run dev`, a card's
-Text, **Narration** tab says how its clip stands, plays it, and makes it: the
-dev server runs `narrate.py` on the story as it's written there, puts the clip
-in the story's folder and adds the card's `audio:` and `cues:` lines. A card
-whose words have changed since its clip was made is marked in the card list.
-A recording of your own is never written over, and a computer voice replaces
-it only when you ask. The voice is macOS `say`; for another, put a command
-like `--cmd`'s, writing an mp3, in `~/.config/ecoscapes/voice-command`.
+**The welcome.** A recording for the title card (`{#ROOT}`), named like any
+other (`narration-regional-biodiversity-root.mp3`, with its `.vtt`), reads the
+welcome screen. It's tried as the page opens; where the browser wants a press
+first, the play button on the welcome's player does it.
+
+**Highlighting the key in time.** A `legend:` line under a card's `map:` picks
+out entries of that map's key while the card is narrated, each from one second
+of the recording to another, in whole seconds:
+
+```markdown
+map: human-footprint
+legend: Moderate 3-8, High 8-12
+```
+
+Here Moderate shows alone from 3 to 8 seconds, then High until 12, then the
+whole map again. Entries whose times overlap show together. Names are as the
+key has them (capitals don't matter). Without a recording the line does
+nothing; the build's log names an entry the map's key hasn't got. A reader can
+also press any entry of a key to pick it out. To find the seconds, press **U** on the
+story and tick **Narration seconds**: the card's time shows in the corner as
+it plays.
+
+The Director times these for you: on a card with a recording and a map with a
+key, the Narration tab has **Highlight the legend**. Play, and press a class as
+the voice names it; press the next to switch, or the same one to stop. The
+times can be typed over, and the `legend:` line is written for you.
+
+**In the Story Director**, a card's Text, **Narration** tab is where the
+`narration:` line is written. Under it the card's recording can be played,
+and it says when there's none yet (and the name to give it) or when the words
+have changed since. A card out of date is marked in the card list.
+
+For drafts, `npm run narrate -- story/<story>/<story>.md` makes clips with
+macOS's own voice (or any command, `--cmd`, with `{text}`, `{text_file}` and
+`{out}`; `--ext wav` for its kind), adds each card's `audio:` line, and times
+the captions from the clip's pauses (ffmpeg) as a `cues:` line.
+`narration.json` beside the story keeps a fingerprint of the words each clip
+was made from, so only changed cards are made again; `--check` lists them.
+`--cues` times clips recorded by hand and makes none.
 
 `npm run narrate -- --tour map` does the same for the Map's audio tour, from
 its stops (`shared/lib/help-stops.mjs`, each stop's `say:` or its words),
@@ -696,15 +711,15 @@ Write a `present:` line for any card whose title alone doesn't say enough
 (in the Story Director: Text, **Presentation text**). A card without one
 shows its title, and its text is still in the notes.
 
-### `<portal>/ecotour.md` and `<portal>/ecosite.md`
+### `<portal>/stories.md`
 
-The stories page (`/ecotour/`) and the posts page (`/ecosite/`): a `#` title
+The stories page (`/story/`): a `#` title
 and a line or two, then a `##` heading for each theme, a line about it if
-wanted, and its stories (or posts) by their address or file name, one to a
+wanted, and its stories by their address or file name, one to a
 line starting `- `. Each theme is a row of cards that scrolls sideways. A
 story can be in more than one theme, and the file can name one with
 `listed: no`. One it names that isn't there stops the build. Without the
-file, every listed story (every post) is in one row.
+file, every listed story is in one row.
 
 ```markdown
 # Stories
@@ -712,19 +727,18 @@ Each story walks you through part of the landscape.
 
 ## Start here
 The big picture.
-- /ecotour/agm-2026/
+- /story/agm-2026/
 - wildlife-corridors
 ```
 
-A card's picture is the story's first photo, else a poster of its EcoSite's
-phone clips (`ecosite/<story>/phone/`), whose clip plays while the card is pointed at;
-else its colour.
+A card's picture is the `cover.jpg` in the story's folder, else its first
+photo, else its site's still (`hero.jpg`), else its colour.
 
 #### The photo across the top
 
-`/ecotour/`, `/ecosite/` and `/ecosite-galleries/` each open with a short photo
+`/story/` and `/galleries/` each open with a short photo
 under the title. It is the portal's own, in `<portal>/media/banners/`, named for
-the page: `ecotour.jpg`, `ecosite.jpg`, `ecosite-galleries.jpg`. A wide photo,
+the page: `stories.jpg`, `galleries.jpg`. A wide photo,
 1600 pixels across or more, looks best. Without it the page opens on its title
 alone.
 
@@ -736,20 +750,13 @@ with its words, `go:` the part of the story it opens (its heading's words, or
 `#s-...`) and `colour:` as a part's. A heading that starts `Part 1:` shows
 "Part 1" as a chip beside the rest. Without it, the network shows.
 
-On a phone, Home opens the same way, a screen at a time: Welcome over the hero
-film, then the big ideas' title and words, a screen for each big idea over the
-turning backdrop (`home/backdrop.*`), then Where to start: each part to
-pick up the story at, or From the Beginning. Then the story's filmed cards.
-Without big ideas, one screen of A Connected Landscape.
-
 ### `<portal>/home/film.*`
 
 One film behind Home's opening and its big ideas, the words sliding over it,
 in place of the hero's own film and the turning backdrop: `film.mp4`, and if
 you have them `film.hevc.mp4` (smaller, for Safari) and `film.jpg` (the still
 shown until it plays). A short, calm loop works best, wide shots with no hard
-cuts, under about 10 MB. On a phone it plays behind Welcome and each big idea,
-one film held behind them all as the words slide over it.
+cuts, under about 10 MB.
 Without it, the hero film and `backdrop.*` as before.
 
 ### `<portal>/connections.json`
@@ -791,16 +798,9 @@ YAML front matter. `limit: [[w, s], [e, n]]` is the study area, which the
 basemap and `layer.py` are cut to. `here:` takes a layer id, with a
 `label` and a `what` for each: what someone standing in that layer is told.
 
-`closing:` is every post's last page (Take this with you): `eyebrow`,
-`title`, `body`, `note`, and the buttons' labels: `action` (the map),
-`stories` (the list of posts), `install` and `about`. `about_link` is where
-About goes, and without it there is no About button. A post can have its own `closing:` with any of them, each in
-place of the portal's; any neither says are the house words
-(`ecosite/lib/closing-words.ts`).
-
-`photos:` takes the photos people add at a post (Add your photograph) and
-shows them in its Gallery; `review: true` (the default) holds each one for a
-yes on `/ecosite/review/` first; `radius` is how near the post (in metres,
+`photos:` takes the photos people add at a site and shows them in
+`/galleries/`; `review: true` (the default) holds each one for a
+yes on `/galleries/review/` first; `radius` is how near the post (in metres,
 300 by default) a phone must be to send one; `privacy` replaces the words
 said before the first send, a line each (the house words are drafts for
 the organisation to check). The last line, on taking a photo down, is

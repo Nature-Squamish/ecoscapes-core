@@ -30,7 +30,7 @@ export type ShownView = { map: string | null; at?: [number, number, number]; pit
 /** A closer look's pinned card: its name, words and spot, and its own map
  *  if it has one (left out: the closer look's; null: bare land). */
 export type LookPin = Area & { name: string; html: string; pin?: [number, number]; map?: string | null; tuck?: true; present?: string };
-export type Look = ShownView & Area & { name: string; html: string; pin?: [number, number]; story?: false; lightbox?: true; tuck?: true; pins?: LookPin[]; years?: string; present?: string; audio?: string; narration?: string; cues?: number[] };
+export type Look = ShownView & Area & { name: string; html: string; pin?: [number, number]; story?: false; lightbox?: true; tuck?: true; pins?: LookPin[]; years?: string; present?: string; audio?: string; narration?: string; cues?: number[]; legend?: { name: string; from: number; to: number }[] };
 
 
 /** A step's or pinned card's own area, label and all, if it has one: not
@@ -88,7 +88,7 @@ export function looksOf(steps: Step[], shown: Shown[]) {
   steps.forEach((s, i) => {
     if (s.kind !== 'stop') return;
     (looks[steps[s.section].node] ??= []).push({ name: s.name, html: paras(s.text), ...viewOf(shown, i), ...(s.pin ? { pin: s.pin } : {}), ...(s.story === false ? { story: false } : {}), ...(s.lightbox ? { lightbox: true as const } : {}), ...(s.tuck ? { tuck: true as const } : {}), ...areaOf(s), ...(s.years ? { years: s.years } : {}), ...(s.present ? { present: s.present } : {}),
-      ...(s.audio ? { audio: s.audio } : {}), ...(s.narration ? { narration: s.narration } : {}), ...(s.cues ? { cues: s.cues } : {}),
+      ...(s.audio ? { audio: s.audio } : {}), ...(s.narration ? { narration: s.narration } : {}), ...(s.cues ? { cues: s.cues } : {}), ...(s.legend ? { legend: s.legend } : {}),
       ...(s.pins?.length ? { pins: s.pins.map((p) => ({ name: p.name, html: paras(p.text), ...(p.pin ? { pin: p.pin } : {}), ...(p.map !== undefined ? { map: p.map } : {}), ...(p.tuck ? { tuck: true as const } : {}), ...(p.present ? { present: p.present } : {}), ...areaOf(p) })) } : {}) });
   });
   return looks;

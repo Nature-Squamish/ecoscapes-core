@@ -1,12 +1,13 @@
-// In short: A tour's EcoSite in the Story Director: the opening page a phone
-// shows before the story's cards (ecosite/<tour>/site.md). Switched on beside
-// the story's name; its settings kept with the draft. Where it is (the map
-// clicked, the photo's own GPS, or another site's spot), the 360° photo
-// (shrunk here to 4096 x 2048, with a 1200 x 600 card), which way is north,
-// the view it opens on (the hero still is framed the same way), its words and
-// its markers, set in a 360° viewer laid over the story. Export to Mobile
-// puts it all in the site's folder (siteFiles); without the photo and its
-// words it says what's missing instead (siteMissing).
+// In short: A story's site add-on in the Story Director: the 360° photo that
+// opens the story at a post, where sharing a photo ends it
+// (story/<name>/site.md). Switched on beside the story's name; its settings
+// kept with the draft. Where it is (the map clicked, the photo's own GPS, or
+// another site's spot), the 360° photo (shrunk here to 4096 x 2048, with a
+// 1200 x 600 card), which way is north, the view it opens on (the hero still
+// is framed the same way), its words and its markers, set in a 360° viewer
+// laid over the story. Download and Save to portal put it in the story's
+// folder (siteFiles); without the photo and its words it says what's missing
+// instead (siteMissing).
 import { stringify } from 'yaml';
 import { allFiles, putFile } from '../shared/story/local-media';
 import { esc } from './state';
@@ -34,13 +35,13 @@ export type Site = {
   markers: Marker[];
   /** The photo: 'kept' when added here (this browser), else where the portal has it. */
   photo?: string;
-  /** The rest of a site.md opened here, kept as it was (photo wall, Raven, ...). */
+  /** The rest of a site.md opened here, kept as it was (the photo prompt). */
   extra?: Record<string, unknown>;
 };
 /** A site the portal has: its folder's name and its site.md's settings. */
 export type PortalSite = { name: string; data: Record<string, any> };
 
-const MEDIA = (name: string) => `/media/sites/${name}/`;
+const MEDIA = (name: string) => `/media/stories/${name}/`;
 const PHOTO = 'pano.jpg', CARD = 'pano-card.jpg';
 const deg = (r: number) => (r * 180) / Math.PI, rad = (d: number) => (d * Math.PI) / 180;
 const turn = (d: number) => Math.round((((d % 360) + 360) % 360) * 10) / 10;
@@ -75,7 +76,7 @@ export function siteFrom(s: PortalSite, base: string): Site {
   };
 }
 
-/** What the site still needs before it can be exported, said plainly. */
+/** What the site still needs before it can be saved, said plainly. */
 export function siteMissing(s: Site): string[] {
   const need: string[] = [];
   if (!s.photo) need.push('its 360° photo');
@@ -116,7 +117,7 @@ export function siteMd(s: Site, name: string): string {
     pano,
   };
   for (const k of ['title', 'published', 'place', 'installed', 'lat', 'lng', 'intro', 'hero', 'pano']) delete x[k];
-  // YAML 1.1 so a date stays a word when read back (the photo wall's dates).
+  // YAML 1.1 so a date stays a word when read back.
   return `---\n${stringify({ ...out, ...x }, { version: '1.1', lineWidth: 80 })}---\n`;
 }
 
@@ -238,8 +239,8 @@ export function createSite(o: Opts) {
     const need = siteMissing(s);
     const others = o.sites.filter((x) => typeof x.data.lat === 'number');
     o.form.innerHTML =
-      `<div class="f-head"><span class="f-kind">EcoSite opening page</span></div>` +
-      (need.length ? `<div class="f-note warn">To export it as a site, it needs ${esc(list(need))}.</div>` : '<div class="f-note">Ready to export. Export to Mobile downloads the site’s folder: its words, 360° photo and clips.</div>') +
+      `<div class="f-head"><span class="f-kind">Site opening</span></div>` +
+      (need.length ? `<div class="f-note warn">Before it can be saved as a site, it needs ${esc(list(need))}.</div>` : '<div class="f-note">Ready. Download or Save includes the site’s words and 360° photo.</div>') +
       `<section class="f-sec"><h3>360° photo</h3>` +
       `<p class="say">${s.photo ? 'Shown over the story. Drag it to look around.' : 'Add the stitched 360° photo from the drone. It’s made smaller here, ready for phones.'}</p>` +
       `<div class="btns"><label class="pill"><input type="file" accept="image/jpeg,image/png,image/webp" data-s="photo" hidden />${s.photo ? 'Change the photo' : 'Add the photo'}</label>` +

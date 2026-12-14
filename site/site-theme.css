@@ -1,0 +1,31 @@
+/* In short: A site's two pieces of a story page (the 360° photo and sharing a
+   photo) dressed as the stories are: the site's deep navy, Poppins, yellow for
+   the one thing to do next, dark glass. */
+.site-panel {
+  --navy: var(--brand-panel);
+  --blue: var(--brand-button);
+  --gold: var(--brand-accent);
+  --bg: var(--brand-bg);
+  --bg-lift: var(--brand-raised);
+  --line: var(--brand-line);
+  --ink: var(--brand-ink);
+  --ink-dim: var(--brand-ink-dim);
+  --accent: var(--gold);
+  --accent-rgb: var(--brand-accent-rgb);
+  --glass: var(--brand-glass);
+  font-family: var(--brand-font);
+}
+/* The type, as the site sets it: heavy headings, no tightening. */
+.site-panel :is(h1, h2) { font-weight: 800; letter-spacing: 0; }
+.site-panel h3 { font-weight: 700; letter-spacing: 0; }
+/* Where you are, over a heading: small capitals in the yellow, as on a card. */
+.site-panel :is(.eyebrow, .sc-where) { font-weight: 800; letter-spacing: 0.1em; color: var(--gold); }
+
+/* The one thing to do next: the site's yellow pill, in capitals. */
+.site-panel :is(.cap-primary, .howto-close) {
+  border-color: transparent; background: var(--gold); color: var(--brand-on-accent);
+  font-weight: 700; text-transform: uppercase; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.site-panel :is(.cap-primary, .howto-close):hover:not(:disabled) { border-color: transparent; background: var(--brand-accent-hover); color: var(--brand-on-accent); }
+/* The camera button: yellow, its picture in navy. */
+.site-panel .cap-go { color: var(--brand-on-accent); }

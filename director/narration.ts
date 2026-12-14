@@ -1,9 +1,8 @@
-// In short: A card's narration clip in the Story Director: play it, make it
-// (the dev server runs shared/tools/narrate.py), and say when the card's words
-// have changed since it was made. A recording of your own is left as it is.
-// On a built site there's no server to ask, so a clip can only be played.
+// In short: A card's narration recording in the Story Director: play it, and
+// say when the card's narration words have changed since it was made. The
+// recordings are made elsewhere and put beside the story (mp3 and vtt).
 import * as B from './lib/build';
-import type { Change } from './lib/build';
+import { createLegendTimes, type Entry } from './legend-times';
 import { esc } from './state';
 
 export type ClipStatus = {
@@ -13,6 +12,7 @@ export type ClipStatus = {
   clip: string;
   state: 'none' | 'missing' | 'ok' | 'changed' | 'recording' | 'own' | 'elsewhere';
   /** A recording's captions file, and its words. */
+  off?: boolean;
   captions?: string;
   said?: string;
   cues?: number[];
@@ -25,23 +25,25 @@ type Ctx = {
   url?: string;
   text(): string;
   where(): Where;
-  cards(): B.Card[];
-  lines(): string[];
-  make(c: Change, o?: { form?: boolean; done?: string }): void;
   note(html: string): void;
+  /** For timing the key's highlights (./legend-times). */
+  entries(c: B.Card): Entry[];
+  write(c: B.Card, value: string | null): void;
   /** The statuses changed: the cards' marks and the clip's place drawn again. */
   drawn(): void;
 };
 
-const spoken = (c: B.Card) => c.kind !== 'pinned' && !/#(ROOT|END)\b/.test(c.num);
-export const stale = (s?: ClipStatus) => s?.state === 'changed' || s?.state === 'missing';
+const spoken = (c: B.Card) => c.kind !== 'pinned' && !/#END\b/.test(c.num);
+export const stale = (s?: ClipStatus) => s?.state === 'changed' || s?.state === 'missing' || !!s?.off;
+const words = (t: string) => t.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '');
+/** The name a card's recording goes by (shared/tools/narrate.py's). */
+const fileFor = (c: B.Card) => `narration-${`${c.name} ${c.num}`.toLowerCase().replace(/[’'`]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'card'}.mp3`;
 
-/** Ask the dev server: how the story's clips stand, or (with `line`) one made. */
-export async function askNarration(url: string, path: string, story: string, line?: number) {
+/** Ask the dev server how the story's clips stand. */
+export async function askNarration(url: string, path: string, story: string) {
   const form = new FormData();
   form.set('path', path);
   form.set('story', story);
-  if (line !== undefined) form.set('line', String(line));
   const r = await fetch(url, { method: 'POST', body: form });
   const got = await r.json().catch(() => ({ error: `The dev server answered ${r.status}.` }));
   if (!r.ok || got.error) throw new Error(got.error ?? `The dev server answered ${r.status}.`);
@@ -62,10 +64,11 @@ export function playClip(src: string, b: HTMLElement, note: (h: string) => void)
 }
 
 export function createNarration(o: Ctx) {
+  const times = createLegendTimes(o);
   let list: ClipStatus[] = [];
   /** The story and place the list was read from. */
   let read = '';
-  let soon = 0, making: B.Card | null = null;
+  let soon = 0;
   /** Why the last check didn't work, if it didn't. */
   let failed = '';
 
@@ -95,64 +98,43 @@ export function createNarration(o: Ctx) {
   /** The card's status: by its line, else (mid-edit) by its title. */
   function status(c: B.Card) {
     if (!spoken(c)) return undefined;
-    return list.find((s) => s.line === c.head && s.title === c.name) ?? list.find((s) => s.title === c.name);
+    const s = list.find((s) => s.line === c.head && s.title === c.name) ?? list.find((s) => s.title === c.name);
+    return s && s.state === 'recording' && c.set.narration && words(c.set.narration) !== words(s.said ?? '') ? { ...s, off: true } : s;
   }
 
-  const say = (s: ClipStatus) =>
-    ({
-      none: 'No clip yet.',
-      missing: `Its clip, <code>${esc(s.clip)}</code>, isn’t in the story’s folder.`,
-      ok: 'Its clip is up to date.',
-      changed: '<b>Out of date.</b> The words have changed since the clip was made.',
-      recording: `Your own recording, <code>${esc(s.clip)}</code>. Its captions come from <code>${esc(s.captions ?? '')}</code>, which wins over the words here.`,
-      own: `Your own clip, <code>${esc(s.clip)}</code>.`,
-      elsewhere: 'Its clip is on another site.',
-    })[s.state];
+  const say = (s: ClipStatus, c: B.Card) =>
+    s.off
+      ? `<b>Out of date.</b> These words have changed since <code>${esc(s.clip)}</code> was recorded. Record it again.`
+      : {
+          none: `No recording yet. Put <code>${esc(fileFor(c))}</code> and its <code>.vtt</code> in the story’s folder.`,
+          missing: `Its clip, <code>${esc(s.clip)}</code>, isn’t in the story’s folder.`,
+          ok: 'Its clip is up to date.',
+          changed: '<b>Out of date.</b> The words have changed since the clip was made.',
+          recording: `Your recording, <code>${esc(s.clip)}</code>, with its captions from <code>${esc(s.captions ?? '')}</code>.`,
+          own: `Your own clip, <code>${esc(s.clip)}</code>.`,
+          elsewhere: 'Its clip is on another site.',
+        }[s.state];
 
-  /** The clip's line and buttons, under the Narration box. */
+  /** The clip's line and button, under the Narration box. */
   function html(c: B.Card) {
     if (!spoken(c)) return '';
     const s = status(c), clip = s?.clip || c.set.audio;
-    if (!o.url)
-      return `<div class="nar"><p>${clip ? `Clip: <code>${esc(clip)}</code>` : 'No clip yet.'} Clips are made in the Director on your own computer.</p>` +
-        (clip ? `<div class="btns"><button type="button" class="pill sm" data-nar="play" data-clip="${esc(clip)}">Play the clip</button></div>` : '') + '</div>';
+    const play = (f: string) => `<div class="btns"><button type="button" class="pill sm" data-nar="play" data-clip="${esc(f)}">Play the clip</button></div>`;
+    if (!o.url) return `<div class="nar"><p>${clip ? `Clip: <code>${esc(clip)}</code>` : 'No recording yet.'}</p>${clip ? play(clip) : ''}</div>`;
     if (!s) return `<div class="nar"><p>${failed ? `Couldn’t check its clip. If you’ve just updated, restart <code>npm run dev</code>. (${esc(failed)})` : 'Checking its clip…'}</p></div>`;
-    const theirs = s.state === 'recording' || s.state === 'own';
-    const busy = making?.name === c.name;
-    const label = busy ? 'Making…' : theirs ? 'Use a computer voice instead' : s.state === 'none' ? 'Make the clip' : 'Make it again';
-    return `<div class="nar${stale(s) ? ' stale' : ''}"><p>${say(s)}</p><div class="btns">` +
-      (s.clip && s.state !== 'missing' && s.state !== 'elsewhere' ? `<button type="button" class="pill sm" data-nar="play" data-clip="${esc(s.clip)}">Play the clip</button>` : '') +
-      `<button type="button" class="pill sm${s.state === 'none' || stale(s) ? ' blue' : ''}" data-nar="make"${busy ? ' disabled' : ''}>${label}</button></div></div>`;
-  }
-
-  async function make(c: B.Card) {
-    if (!o.url || making) return;
-    const s = status(c);
-    if ((s?.state === 'recording' || s?.state === 'own') && !confirm(`Make a computer voice clip for “${c.name}”?\n\nThe card will play that instead of your recording. Your recording stays in the folder.`)) return;
-    making = c;
-    o.drawn();
-    try {
-      const got = await askNarration(o.url, o.where().path, o.text(), c.head);
-      // The story may have been edited while the voice was reading.
-      const now = o.cards().filter((x) => x.name === c.name && x.kind === c.kind).sort((a, b) => Math.abs(a.head - c.head) - Math.abs(b.head - c.head))[0];
-      if (now) o.make(B.setSettings(o.lines(), now, { audio: got.audio, cues: got.cues || null }), { form: true, done: `Clip made for <b>${esc(c.name)}</b>.` });
-    } catch (e) {
-      o.note(`The clip couldn’t be made. ${esc((e as Error).message)}`);
-    } finally {
-      making = null;
-      read = '';
-      o.drawn();
-      refresh(100);
-    }
+    const there = !!s.clip && s.state !== 'missing' && s.state !== 'elsewhere';
+    // With a key on its map, the timing panel plays the recording itself.
+    const timing = there ? times.html(c, `${o.where().media}${s.clip}`) : '';
+    return `<div class="nar${stale(s) ? ' stale' : ''}"><p>${say(s, c)}</p>${there && !timing ? play(s.clip) : ''}${timing}</div>`;
   }
 
   function click(e: Event, c: B.Card | null) {
     const b = (e.target as Element).closest<HTMLElement>('[data-nar]');
     if (!b || !c) return;
-    if (b.dataset.nar === 'play') playClip(`${o.where().media}${b.dataset.clip}`, b, o.note);
-    else void make(c);
+    if (times.click(b)) return;
+    playClip(`${o.where().media}${b.dataset.clip}`, b, o.note);
   }
 
-  return { refresh, status, html, click };
+  return { refresh, status, html, click, input: times.input, stop: times.stop };
 }
 export type Narration = ReturnType<typeof createNarration>;

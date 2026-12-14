@@ -1,15 +1,15 @@
-// In short: The catalogue of stories or posts (/ecotour/, /ecosite/): themes, each a row of cards, from a file in the portal.
+// In short: The catalogue of stories (/story/): themes, each a row of cards, from a file in the portal.
 /** A module's catalogue page: its stories (or posts) grouped into themes, a
  *  row of cards each, from a markdown file in the portal's root --
- *  `ecotour.md` for /ecotour/, `ecosite.md` for /ecosite/:
+ *  `stories.md` for /story/:
  *
  *      # Stories                          the page's title
  *      A line or two under it.
  *
  *      ## Wildlife and corridors           a theme: a row of cards
  *      A line about the theme (optional).
- *      - /ecotour/wildlife-corridors/      each story by its address (or its
- *      - /ecotour/agm-2026/                file's name, wildlife-corridors)
+ *      - /story/wildlife-corridors/      each story by its address (or its
+ *      - /story/agm-2026/                file's name, wildlife-corridors)
  *
  *  A story can be in more than one theme. One the file names that the portal
  *  hasn't got stops the build, saying which. Without the file, every story is
@@ -58,25 +58,11 @@ export function readCatalogue(file: string, items: CatalogueItem[], fallback: { 
 }
 
 /** A story's preview: the cover.jpg (or .webp) in its folder, else its own
- *  first photo, else a poster of its phone clips
- *  (npm run render:story) -- its first section's -- with that clip to play
- *  when pointed at. */
+ *  first photo, else its site's opening still (hero.jpg), if it has one. */
 export function previewOf(slug: string, text: string, media: string): { image?: string; video?: string } {
-  const cover = ['cover.jpg', 'cover.webp'].find((f) => portalHas(`ecotour/${slug}/${f}`));
+  const cover = ['cover.jpg', 'cover.webp'].find((f) => portalHas(`story/${slug}/${f}`));
   if (cover) return { image: `${media}${cover}` };
   const photo = text.match(/!\[[^\]]*\]\(([^)\s]+\.(?:jpe?g|png|webp|avif))\)/i)?.[1];
   if (photo) return { image: /^(https?:)?\//.test(photo) ? photo : `${media}${photo}` };
-  // Its EcoSite's phone clips, if it has one (<portal>/ecosite/<name>/phone/).
-  const clips = `ecosite/${slug}/phone/clips.json`;
-  if (!portalHas(clips)) return {};
-  try {
-    const steps = Object.entries(JSON.parse(portalText(clips)).steps as Record<string, { kind: string; hold?: { sizes: Record<string, number> } }>);
-    const [id, s] = steps.find(([, s]) => s.kind === 'section') ?? steps[0] ?? [];
-    if (!id) return {};
-    const dir = `/media/sites/${slug}/phone/`;
-    const hold = Object.keys(s?.hold?.sizes ?? {}).find((f) => f.endsWith('.720.mp4'));
-    return { ...(portalHas(`ecosite/${slug}/phone/${id}.poster.jpg`) ? { image: `${dir}${id}.poster.jpg` } : {}), ...(hold ? { video: `${dir}${hold}` } : {}) };
-  } catch {
-    return {};
-  }
+  return portalHas(`story/${slug}/hero.jpg`) ? { image: `${media}hero.jpg` } : {};
 }

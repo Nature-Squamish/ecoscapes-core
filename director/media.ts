@@ -5,7 +5,7 @@
 // its media folder. Download puts the ones the story names into a zip with
 // the story, laid out as the portal's folders are.
 
-import { shrinkPhoto } from '../ecosite/lib/photo-prep';
+import { shrinkPhoto } from '../site/lib/photo-prep';
 import { allFiles, cleanName, dropFiles, freeName, namedFiles, putFile } from '../shared/story/local-media';
 import { VIDEO } from '../shared/story/parse';
 

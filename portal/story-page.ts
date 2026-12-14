@@ -42,7 +42,7 @@ import { countAll, type Shape, type Source } from '../shared/lib/area-count';
 import { barsOf, chartHtml, classTable, type ChartLayer } from '../shared/story/chart';
 // rail lab: the story bar, key 0; the old line is key 1.
 import { railLab } from '../shared/story/rail-lab';
-import { wireTags, type TagLayer } from '../shared/story/tags';
+import { findEntry, wireTags, type TagLayer } from '../shared/story/tags';
 import { presentMode, type Shot, type Steer } from '../shared/story/present';
 import { atLeave, pageId, track as send, trackOnce } from '../shared/lib/track';
 import { openLayerPicker } from '../shared/lib/layer-picker';
@@ -54,7 +54,7 @@ type Shown = Area & { kind: 'act' | 'chapter' | 'section' | 'stop'; id: string; 
 /** Where the map looks for a thing told: its layer, place and tilt. */
 type View = Area & { map: string | null; at?: [number, number, number]; pitch: number; bearing: number; pin?: [number, number]; orbit?: boolean; orbitDir?: -1; centre?: boolean; years?: string | null };
 type Told = View & { name: string; html: string; anchor: string };
-type Look = View & { name: string; html: string; present?: string; audio?: string; narration?: string; cues?: number[]; story?: false; lightbox?: true; tuck?: true; pins?: (Area & { name: string; html: string; present?: string; pin?: [number, number]; map?: string | null; tuck?: true })[] };
+type Look = View & { name: string; html: string; present?: string; audio?: string; narration?: string; cues?: number[]; legend?: { name: string; from: number; to: number }[]; story?: false; lightbox?: true; tuck?: true; pins?: (Area & { name: string; html: string; present?: string; pin?: [number, number]; map?: string | null; tuck?: true })[] };
 type Config = {
   /** Each layer's documentation Metadata table(s) and References, as safe HTML. */
   meta?: Record<string, { name: string; methods?: string[]; tables: [string, string][][]; refs: string[]; license?: [string, string][] }>;
@@ -98,7 +98,7 @@ let directing = false;
 /** Straight to each view, as inside the director: not while it's filmed for
  *  phones there (Export to Mobile, ?render), which flies as the page does. */
 const instant = inDirector && !new URLSearchParams(location.search).has('render');
-/** A story on its own page (<portal>/ecotour/): no welcome, graph or tour. */
+/** A story on its own page (<portal>/story/): no welcome, graph or tour. */
 const standalone = story.dataset.standalone !== undefined;
 if (previewing) applyDraft(story, [...COLOUR_SETS, ...PALETTES].map((x) => x.id));
 // Tidy (?tidy, or the director asking): the reader's overview, What's here
@@ -194,7 +194,8 @@ let keyPick: { id: string; ks: number[] } | null = null;
 const chartLayer = (l: Layer): ChartLayer => ({ ...specOf(l), name: l.name, kind: l.kind, source: l.source });
 /** A layer's key in the colours it's drawn in. */
 const keyOf = (l: Layer, look?: string) =>
-  look ? l.legend.map((k, i) => ({ ...k, colour: toHex(themeColour(l.kind, specOf(l), look, i, l.legend.length)) })) : l.legend;
+  // The data's own names, read as words ("Built_up" is "Built up").
+  l.legend.map((k, i) => ({ ...k, label: k.label.replace(/_/g, ' '), ...(look ? { colour: toHex(themeColour(l.kind, specOf(l), look, i, l.legend.length)) } : {}) }));
 const narrow = () => innerWidth <= 760;
 const fine = matchMedia('(pointer: fine)').matches;
 /** Views are saved on a computer's screen: on a phone's narrower one the
@@ -747,7 +748,8 @@ map.on('load', () => {
   map.addLayer({ id: 'light', type: 'hillshade', source: 'relief', layout: { visibility: 'none' }, paint: LIGHT }, firstRoad);
   // The ground in 3D from the start and all the way through: switching it
   // off and on between views made the land jump flat at the end of a flight.
-  map.setTerrain({ source: 'mesh', exaggeration: EXAGGERATION });
+  // Not where the map's been made lighter (below).
+  if (!lighter) map.setTerrain({ source: 'mesh', exaggeration: EXAGGERATION });
   holdOut();
   ready = true;
   putNames();
@@ -893,6 +895,47 @@ function warmAround(i: number) {
   }, 900);
 }
 
+// ---- A lighter map, for a slower device --------------------------------------------
+// Flat ground (no 3D terrain) and no slow turns. The reader's choice under
+// More, kept on their device; with none made, turned on by itself where the
+// map is slow to draw in its first few flights, and said so.
+const LIGHTER = 'ecoscapes:lighter-map';
+const lighterChosen = previewing || rendering ? null : localStorage.getItem(LIGHTER);
+let lighter = lighterChosen === 'on';
+function setLighter(on: boolean) {
+  lighter = on;
+  if (on) stopSpin();
+  if (ready) map.setTerrain(on ? null : { source: 'mesh', exaggeration: EXAGGERATION });
+}
+const chooseLighter = (on: boolean) => {
+  localStorage.setItem(LIGHTER, on ? 'on' : 'off');
+  setLighter(on);
+};
+if (!previewing && !rendering && lighterChosen === null) {
+  // The time between frames while the camera moves: under about 20 a second,
+  // by the middle one of the first sixty, is a slow device.
+  const gaps: number[] = [];
+  let last = 0;
+  const sample = () => {
+    const now = performance.now(), gap = now - last;
+    last = now;
+    if (!ready || !map.isMoving() || !mapSeen() || gap > 500) return;
+    gaps.push(gap);
+    if (gaps.length < 60) return;
+    map.off('render', sample);
+    // Chosen under More meanwhile: left as chosen.
+    if (localStorage.getItem(LIGHTER) !== null || gaps.sort((a, b) => a - b)[30] < 50) return;
+    setLighter(true);
+    const note = document.createElement('p');
+    note.className = 'lighter-note';
+    note.setAttribute('role', 'status');
+    note.textContent = 'We’ve made the map lighter so it runs smoothly on this device. You can change that under More.';
+    document.body.append(note);
+    setTimeout(() => note.remove(), 9000);
+  };
+  map.on('render', sample);
+}
+
 /** A part's title turns the land slowly under you while you read. */
 let orbit = 0;
 /** The view the camera is turning round, if a card's flight left it
@@ -906,7 +949,7 @@ let spinDir: 0 | 1 | -1 = 0;
 const spinKey = (s: Omit<View, 'map'>, turning: boolean) => JSON.stringify([s.at ?? null, s.pitch ?? 0, s.bearing ?? 0, turning, s.orbitDir ?? 1]);
 /** Round slowly: clockwise (the bearing growing), or anticlockwise (dir -1, orbit: true a). */
 const spin = (dir: 1 | -1 = 1) => {
-  if (reduce || (northLocked && !directing)) return;
+  if (reduce || lighter || (northLocked && !directing)) return;
   clearTimeout(orbit); // only ever one turn going
   spinDir = dir;
   // Out of sight (scrolled up to the top, the graph over it, another tab):
@@ -1084,7 +1127,7 @@ function showKeyOf(spec: string | null) {
       ? (rampOf(look) ?? [toHex(themeColour(l.kind, specOf(l), look, 0, 1))])
       : ((l.colours ?? []) as [number, string][]).map(([, c]) => c);
     const key = legend.length
-      ? `<ul>${legend.slice(0, most).map((k, i) => `<li data-layer="${esc(id)}" data-k="${i}"><i style="--k:${k.colour}"></i>${esc(k.label)}</li>`).join('')}${legend.length > most ? `<li>and ${legend.length - most} more</li>` : ''}</ul>`
+      ? `<ul>${legend.slice(0, most).map((k, i) => `<li${l.stream || l.imagery ? '' : ' class="pickable" role="button" tabindex="0" aria-pressed="false"'} data-layer="${esc(id)}" data-k="${i}"><i style="--k:${k.colour}"></i>${esc(k.label)}</li>`).join('')}${legend.length > most ? `<li>and ${legend.length - most} more</li>` : ''}</ul>`
       : ramp.length ? `<div class="ramp" style="background:linear-gradient(to right, ${ramp.join(', ')})"></div><div class="ends"><span>Less</span><span>More</span></div>` : '';
     // A streamed layer's makers, and what they ask to be said with it.
     const note = l.stream?.note || l.stream?.link
@@ -1249,6 +1292,7 @@ function fillLegends() {
     under.hidden = !!keyEl.hidden;
     under.innerHTML = keyEl.hidden ? '' : fullKey;
   }
+  markKey();
 }
 function cardTab(card: HTMLElement, want: Tab) {
   const tab: Tab = want === 'legend' && keyEl.hidden ? 'story' : want === 'chart' && !card.querySelector('.card-chart') ? 'story' : want === 'meta' && !metaBody ? 'story' : want === 'methods' && !methodsBody ? 'story' : want === 'about' && !metaBody && !methodsBody ? 'story' : want;
@@ -1257,7 +1301,7 @@ function cardTab(card: HTMLElement, want: Tab) {
   card.querySelectorAll<HTMLElement>('.card-tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
   const legend = card.querySelector<HTMLElement>('.card-legend')!, chart = card.querySelector<HTMLElement>('.card-chart');
   legend.hidden = tab !== 'legend';
-  if (tab === 'legend') legend.innerHTML = fullKey;
+  if (tab === 'legend') (legend.innerHTML = fullKey), markKey();
   if (chart) chart.hidden = tab !== 'chart';
   const methods = card.querySelector<HTMLElement>('.card-methods');
   if (methods) {
@@ -1527,6 +1571,58 @@ function markPick(fig: HTMLElement) {
     (outside ?? foot).insertAdjacentHTML(outside ? 'beforeend' : 'afterend', '<div class="chart-undo"><button type="button" class="chip">Show all categories</button><small>or click the legend item again.</small></div>');
   }
 }
+/** A raster on the map given a new file, the one fading into the other: the
+ *  new one in over it (once its tiles are in), the old one out behind. Asked
+ *  again before then, only the newest is shown. */
+const STALE = new WeakMap<Drawn[number], string[]>();
+let swaps = 0;
+const PICK_FADE = 900;
+function blendTo(g: Drawn[number], url: string) {
+  const was = g.lid, lid = `${was.split('~')[0]}~${++swaps}`;
+  const order = map.getStyle().layers.map((x) => x.id), above = order[order.indexOf(was) + 1];
+  if (!map.getLayer(was)) return;
+  map.addSource(lid, { type: 'raster', url, tileSize: 256 });
+  map.addLayer(
+    { id: lid, type: 'raster', source: lid, paint: { 'raster-resampling': 'nearest', 'raster-opacity': 0, 'raster-opacity-transition': { duration: 0, delay: 0 }, 'raster-fade-duration': 0 } },
+    above,
+  );
+  g.lid = lid;
+  STALE.set(g, [...(STALE.get(g) ?? []), was]);
+  const gone = (ids: string[]) => ids.forEach((id) => {
+    if (map.getLayer(id)) map.removeLayer(id);
+    if (map.getSource(id)) map.removeSource(id);
+  });
+  let shown = false;
+  const show = () => {
+    map.off('sourcedata', check);
+    clearTimeout(late);
+    // Asked again since: that one will clear up.
+    if (shown || g.lid !== lid) return;
+    shown = true;
+    const old = STALE.get(g) ?? [];
+    STALE.delete(g);
+    const from = old.map((id) => (map.getLayer(id) ? Number(map.getPaintProperty(id, 'raster-opacity') ?? 0) : 0));
+    const start = performance.now();
+    // By the frame, as one map gives way to another (crossfade): the old
+    // held so the two together keep the map's strength all the way.
+    const frame = (now: number) => {
+      // The story's gone on to another map, or another pick: tidy and stop.
+      if (!currentLayer?.includes(g) || g.lid !== lid || !map.getLayer(lid)) return gone(old);
+      const t = reduce ? 1 : Math.min(1, (now - start) / PICK_FADE), e = t * t * (3 - 2 * t);
+      map.setPaintProperty(lid, 'raster-opacity', g.opacity * e);
+      old.forEach((id, k) => {
+        if (map.getLayer(id)) map.setPaintProperty(id, 'raster-opacity', (from[k] * (1 - e)) / (1 - Math.min(from[k], 0.9) * e));
+      });
+      if (t < 1) requestAnimationFrame(frame);
+      else gone(old);
+    };
+    requestAnimationFrame(frame);
+  };
+  // Once its tiles are in, so there's something to fade to.
+  const check = (e: maplibregl.MapSourceDataEvent) => e.sourceId === lid && !!e.tile && !!map.getSource(lid) && map.isSourceLoaded(lid) && show();
+  map.on('sourcedata', check);
+  const late = setTimeout(show, 1500);
+}
 function pick(fig: HTMLElement, k: string | null) {
   const was = picked?.fig;
   picked = k === null ? null : { fig, k };
@@ -1537,7 +1633,7 @@ function pick(fig: HTMLElement, k: string | null) {
   const only = k === null ? undefined : k.split(',').map(Number);
   for (const g of currentLayer ?? []) {
     if (g.id !== id) continue;
-    (map.getSource(g.lid) as maplibregl.RasterTileSource | undefined)?.setTiles([`${valueUrl(l, g.look, only)}/{z}/{x}/{y}`]);
+    blendTo(g, valueUrl(l, g.look, only));
   }
 }
 document.addEventListener('click', (e) => {
@@ -1591,6 +1687,7 @@ function enter(i: number) {
   if (i >= cfg.steps.length) trackOnce('story_finished', { story: pageId() });
   // A colour picked out from a tag in the words goes back with the card.
   if (keyPick) pickKey(keyPick.id, []);
+  scripted = '';
   swapCards(was, i);
   dispatchEvent(new Event('story:at')); // rail lab
   next.disabled = i >= cfg.steps.length;
@@ -2028,6 +2125,40 @@ const markAddress = (el: HTMLElement | null) => {
 // are let be.
 /** A story's own welcome screen, ahead of its title card (HomePage.astro). */
 const welcome = document.getElementById('welcome');
+// Read aloud where the title card has a recording: tried as the page opens,
+// and where the browser wants a press first, at the player's play button.
+const player = welcome?.querySelector<HTMLElement>('.welcome-player');
+if (welcome && player) {
+  const voice = new Audio(player.dataset.audio);
+  const [play, track, fill, time] = ['.wp-play', '.wp-track', '.wp-track i', '.wp-time'].map((q) => player.querySelector<HTMLElement>(q)!);
+  const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  const show = () => {
+    const d = voice.duration || 0, pc = d ? (voice.currentTime / d) * 100 : 0;
+    player.classList.toggle('playing', !voice.paused);
+    play.setAttribute('aria-label', voice.paused ? 'Play the welcome' : 'Pause the welcome');
+    fill.style.width = `${pc}%`;
+    track.setAttribute('aria-valuenow', String(Math.round(pc)));
+    time.textContent = d ? `${clock(voice.currentTime)} / ${clock(d)}` : '0:00';
+  };
+  for (const e of ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata']) voice.addEventListener(e, show);
+  const start = () => void voice.play().catch(() => {});
+  play.addEventListener('click', () => (voice.paused ? start() : voice.pause()));
+  player.querySelector('.wp-replay')!.addEventListener('click', () => ((voice.currentTime = 0), start()));
+  track.addEventListener('click', (e) => {
+    const r = track.getBoundingClientRect();
+    if (voice.duration) voice.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * voice.duration;
+  });
+  track.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    e.stopPropagation();
+    voice.currentTime += e.key === 'ArrowLeft' ? -5 : 5;
+  });
+  // The story begun, or the welcome scrolled away: quiet.
+  welcome.addEventListener('click', (e) => { if ((e.target as Element).closest('a')) voice.pause(); });
+  new IntersectionObserver(([x]) => { if (x.intersectionRatio < 0.5) voice.pause(); }, { threshold: 0.5 }).observe(welcome);
+  if (!location.hash) start();
+}
 const jumpTo = (() => {
   const el = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
   if (!el?.classList.contains('beat') || !el.dataset.i) return null;
@@ -2316,7 +2447,7 @@ addEventListener('wheel', (e: WheelEvent) => {
   if (directing) return;
   if (e.ctrlKey || !overlay.hidden || animalOpen() || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
   // The header, a graph's card and the side panels (d, L) scroll as themselves.
-  if ((e.target as Element).closest('#masthead, .node-card, .debug, .guide-modal')) return;
+  if ((e.target as Element).closest('#masthead, .node-card, .debug, .guide-modal, .psv')) return;
   // Over the rail map, opened out: the wheel runs down its list, round and
   // round, and the story stays where it is.
   if (fine && (e.target as Element).closest('#progress')) {
@@ -2999,8 +3130,18 @@ function startTour(at = current, back = at) {
 // words before Part 1 too, ?intro.)
 const asks = new URLSearchParams(location.search);
 const introAsked = previewing && asks.has('intro') && introDraft(cfg);
+/** How long a card takes, for the time left: its recording's length, else
+ *  its words at speaking (150 a minute) or reading (200) pace. */
+function secondsOf(i: number) {
+  const beat = beatOf(i);
+  if (!beat) return 0;
+  if (beat.dataset.secs) return Number(beat.dataset.secs);
+  const said = beat.dataset.narration ?? [...beat.querySelectorAll('.stack > .card > p:not(.present-line), :scope > .act-words > p')].map((p) => p.textContent).join(' ');
+  return (said.split(/\s+/).filter(Boolean).length / (beat.dataset.audio ? 150 : 200)) * 60;
+}
 const storyView = (previewing && !asks.has('read')) || asks.has('render') ? null : readView({
   preview: previewing,
+  lighter: { on: () => lighter, set: chooseLighter },
   step,
   // The narration (audio:) of what's showing: the closer look open, else the
   // card. Not while on a story arc.
@@ -3029,6 +3170,8 @@ const storyView = (previewing && !asks.has('read')) || asks.has('render') ? null
     if (k < 0) return null;
     const act = cfg.steps.findLast((s, i) => i <= cards[k] && s.kind === 'act');
     return {
+      secs: secondsOf(cards[k]),
+      after: cards.slice(k + 1).reduce((sum, i) => sum + secondsOf(i), 0),
       part: act && act.node !== 'ROOT' ? cfg.names[cfg.steps.indexOf(act)] : '',
       at: k + 1,
       of: cards.length,
@@ -3069,30 +3212,28 @@ document.querySelector('.outro-share')?.addEventListener('click', async () => {
   } catch { /* closed without sharing */ }
 });
 
-// The welcome's ways in (WhoChooser.astro). Who's reading sets the view and is
-// remembered; a planner or scientist sees the map and the data first. Any
-// press that starts the story wakes the narration, so it can play.
+// The welcome's ways in (WhoChooser.astro). Picking who's reading brings up
+// the way on, and is remembered; any press that starts the story sets the view
+// and wakes the narration, so it can play.
 const WHO = 'ecoscapes:who';
-const whoPro = document.querySelector<HTMLElement>('.who-pro');
+function pickWho(who: string) {
+  for (const b of document.querySelectorAll<HTMLElement>('.who')) b.setAttribute('aria-pressed', String(b.dataset.who === who));
+  for (const g of document.querySelectorAll<HTMLElement>('.who-go')) g.hidden = g.dataset.for !== who;
+}
 try {
   const was = localStorage.getItem(WHO);
-  if (was) document.querySelector(`.who[data-who="${was}"]`)?.classList.add('last');
+  if (was) pickWho(was);
 } catch { /* private mode */ }
 document.addEventListener('click', (e) => {
-  const way = (e.target as Element).closest?.<HTMLElement>('.welcome a[href^="#"], .welcome .who');
-  if (!way || !storyView) return;
-  const who = way.dataset.who;
+  const who = (e.target as Element).closest?.<HTMLElement>('#welcome .who')?.dataset.who;
   if (who) {
     try { localStorage.setItem(WHO, who); } catch { /* private mode */ }
     send('story_who', { story: pageId(), who });
-    document.querySelectorAll('.who').forEach((b) => b.classList.toggle('last', b === way));
+    return pickWho(who);
   }
-  if (way instanceof HTMLButtonElement) {
-    // The map and the data, with the story still a press away.
-    if (whoPro) whoPro.hidden = false;
-    document.querySelectorAll('button.who').forEach((b) => b.setAttribute('aria-expanded', String(b === way)));
-    return;
-  }
+  const way = (e.target as Element).closest?.<HTMLElement>('#welcome a[href^="#"]');
+  // Straight to sharing a photo (a site): nothing to narrate.
+  if (!way || !storyView || way.getAttribute('href') === '#s-end') return;
   if (way.dataset.view) storyView.set(way.dataset.view === 'read');
   storyView.listen();
   // Start the story: a first-time visitor hears how it works before Part 1.
@@ -3570,6 +3711,22 @@ addEventListener('keydown', (e: KeyboardEvent) => {
   if (e.key === '/') (e.preventDefault(), (keyList.hidden = !keyList.hidden));
   if (e.key === 'Escape' && !keyList.hidden) keyList.hidden = true;
 });
+// The narration's second, for writing a card's legend: lines: ticked in the U
+// menu, kept for the tab.
+const SECONDS = 'ecoscapes:narration-seconds';
+let seconds: HTMLElement | null = null;
+function showSeconds(on: boolean) {
+  try { on ? sessionStorage.setItem(SECONDS, '1') : sessionStorage.removeItem(SECONDS); } catch { /* private mode */ }
+  if (!on) return void (seconds?.remove(), (seconds = null));
+  seconds ??= document.body.appendChild(Object.assign(document.createElement('div'), { className: 'narration-seconds', textContent: '0 s' }));
+}
+addEventListener('story:clock', (e) => {
+  const t = (e as CustomEvent<number | null>).detail;
+  // Whole seconds, as legend: counts them: 3-8 is from 3 until the 8 shows.
+  if (seconds) seconds.textContent = t === null ? 'ended' : `${Math.floor(t)} s`;
+});
+addEventListener('story:at', () => { if (seconds) seconds.textContent = '0 s'; });
+try { if (sessionStorage.getItem(SECONDS)) showSeconds(true); } catch { /* private mode */ }
 // U: a menu of what shows on the screen, part by part (shared/lib/ui-menu.ts).
 // The map itself always stays.
 uiMenu({
@@ -3587,6 +3744,7 @@ uiMenu({
     { key: 'mapbtns', label: 'Map buttons', sel: '.map .maplibregl-control-container' },
     { key: 'years', label: 'Years', sel: '.years' },
     { key: 'pano', label: 'Photo and map slider', sel: '.pano-mix' },
+    { key: 'seconds', label: 'Narration seconds', get: () => !!seconds, set: showSeconds, debug: true },
   ],
 });
 // ---- rail lab: the story bar (shared/story/rail-lab.ts) ------------------------------
@@ -3649,8 +3807,65 @@ function pickKey(id: string, ks: number[]) {
   keyPick = ks.length ? { id, ks: [...ks].sort((a, b) => a - b) } : null;
   const l = cfg.layers[id];
   for (const g of currentLayer ?? [])
-    if (g.id === id && !l?.outline && !l?.stream) (map.getSource(g.lid) as maplibregl.RasterTileSource | undefined)?.setTiles([`${layerUrl(l, g.look, g.year, keyPick?.ks)}/{z}/{x}/{y}`]);
+    if (g.id === id && !l?.outline && !l?.stream) blendTo(g, layerUrl(l, g.look, g.year, keyPick?.ks));
+  markKey();
 }
+// The keys' entries are buttons: each one picked out on the map, or put back.
+/** Every key showing, marked with what's picked, and a line under it saying so. */
+function markKey() {
+  for (const layer of document.querySelectorAll<HTMLElement>('.key-layer:has(li.pickable)')) {
+    const items = [...layer.querySelectorAll<HTMLElement>('li.pickable')];
+    const picking = !!keyPick && items[0].dataset.layer === keyPick.id;
+    for (const li of items) li.setAttribute('aria-pressed', String(picking && keyPick!.ks.includes(Number(li.dataset.k))));
+    layer.classList.toggle('picking', picking);
+    let hint = layer.querySelector<HTMLElement>(':scope > .key-hint');
+    if (!hint) layer.append((hint = Object.assign(document.createElement('p'), { className: 'key-hint' })));
+    const want = picking ? '<button type="button" class="key-all">Show all</button>' : `${fine ? 'Click' : 'Tap'} a colour to see it on the map`;
+    if (hint.innerHTML !== want) hint.innerHTML = want;
+  }
+}
+function pickFromKey(t: Element) {
+  if (t.closest('.key-all')) return keyPick && pickKey(keyPick.id, []);
+  const li = t.closest<HTMLElement>('.key-layer li.pickable');
+  if (!li) return;
+  const id = li.dataset.layer!, k = Number(li.dataset.k), was = keyPick?.id === id ? keyPick.ks : [];
+  pickKey(id, was.includes(k) ? was.filter((x) => x !== k) : [...was, k]);
+}
+// Caught on the way down: redrawn, the button pressed is gone before the
+// click reaches the document, and would read as a tap off its panel.
+document.addEventListener('click', (e) => pickFromKey(e.target as Element), true);
+document.addEventListener('keydown', (e) => {
+  if ((e.key !== 'Enter' && e.key !== ' ') || !(e.target as Element).matches?.('.key-layer li.pickable')) return;
+  e.preventDefault();
+  e.stopPropagation();
+  pickFromKey(e.target as Element);
+}, true);
+addEventListener('story:keyshown', markKey);
+// A card's legend: line: its key entries picked out as its narration reaches
+// their seconds. Only when what's due changes, so a reader's own pick holds
+// until then; the recording over, the whole map is back.
+let scripted = '';
+addEventListener('story:clock', (e) => {
+  const t = (e as CustomEvent<number | null>).detail, at = placeNow();
+  const [node, k] = [lookPicked.split('#')[0], Number(lookPicked.split('#')[1])];
+  const timed: { name: string; from: number; to: number }[] | undefined = lookPicked
+    ? cfg.looks[node]?.[k]?.legend
+    : JSON.parse(beatOf(cardOf(current))?.dataset.legend ?? 'null') ?? undefined;
+  if (!timed) return;
+  const layers = [...keyStack].reverse().flatMap((x): TagLayer[] => {
+    const l = cfg.layers[x.id];
+    return l && !l.outline && !l.stream && !l.imagery && l.legend.length ? [{ id: x.id, name: l.name, legend: keyOf(l, x.look) }] : [];
+  });
+  const due = t === null ? [] : timed.filter((x) => t >= x.from && t < x.to).flatMap((x) => findEntry(x.name, layers) ?? []);
+  // One map's entries at a time: the first due says which.
+  const id = due[0]?.layer.id, ks = due.filter((x) => x.layer.id === id).map((x) => x.k);
+  const now = `${at}|${id ?? ''}|${ks.join()}`;
+  if (now === scripted) return;
+  const had = scripted.startsWith(`${at}|`) && !scripted.endsWith('||');
+  scripted = now;
+  if (id) pickKey(id, ks);
+  else if (had && keyPick) pickKey(keyPick.id, []);
+});
 // <Freshwater> in a card's words: a box in that legend entry's colour, read against the map the card has (a
 // closer look's or an arc's words, against the map showing), clicked to pick that colour out on the map.
 const tags = wireTags({

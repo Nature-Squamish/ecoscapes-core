@@ -93,6 +93,13 @@ export function hiddenBy(cards: B.Card[], c: B.Card) {
   return null;
 }
 /** The card it sits under. */
+/** The map a card shows, as layers: its own, or the one it carries on from. */
+export const layersShown = (cards: B.Card[], c: B.Card): B.MapLayer[] => {
+  if (Array.isArray(c.map)) return c.map;
+  if (c.map === 'none' || !['section', 'look', 'pinned'].includes(c.kind)) return [];
+  const up = parentOf(cards, c);
+  return up ? layersShown(cards, up) : [];
+};
 export const parentOf = (cards: B.Card[], c: B.Card) => [...cards.slice(0, c.n)].reverse().find((x) => B.KINDS.indexOf(x.kind) < B.KINDS.indexOf(c.kind)) ?? null;
 /** A pinned card's closer look; the line the story goes to for a card. */
 export const lookOf = (cards: B.Card[], c: B.Card) => [...cards.slice(0, c.n)].reverse().find((x) => x.kind === 'look') ?? c;
@@ -199,7 +206,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
   function words(c: B.Card) {
     // Narration is for what's read aloud: not a pinned card, nor the opening
     // and closing cards.
-    const spoken = c.kind !== 'pinned' && !/#(ROOT|END)\b/.test(c.num);
+    const spoken = c.kind !== 'pinned' && !/#END\b/.test(c.num);
     const seg = '<div class="seg" role="group" aria-label="Which text">' +
       `<button type="button" data-act="text-main" aria-pressed="${textAs === 'main' || (textAs === 'narration' && !spoken)}">Main text</button>` +
       `<button type="button" data-act="text-present" aria-pressed="${textAs === 'present'}">Presentation text${c.set.present ? ' <i class="has" title="This card has one"></i>' : ''}</button>` +

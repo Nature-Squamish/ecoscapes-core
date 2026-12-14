@@ -1,18 +1,19 @@
 // In short: The story files, read at build time. Every story is a folder in
-// <portal>/ecotour/, named for it, with its words in a file of the same name
-// and its photos and videos beside it (<portal>/ecotour/<name>/<name>.md):
-// one page each, /ecotour/<name>/, and a card each on /ecotour/ unless it's
-// unlisted. One with an EcoSite folder of the same name
-// (<portal>/ecosite/<name>/) is also told there, as its phone cards.
+// <portal>/story/, named for it, with its words in a file of the same name
+// and its photos and videos beside it (<portal>/story/<name>/<name>.md):
+// one page each, /story/<name>/, and a card each on /story/ unless it's
+// unlisted. One with a site.md in its
+// folder has the site add-on (site/): a 360° photo ahead of it, sharing a
+// photo at its end.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { storyTitle } from './parse';
 import { portalRel } from '../lib/portal';
 
-export const STORIES_DIR = portalRel('ecotour');
+export const STORIES_DIR = portalRel('story');
 
 export type StoryFile = { slug: string; name: string; file: string; text: string;
-  /** Shown on the list of stories (/ecotour/). A story with `listed: no` above
+  /** Shown on the list of stories (/story/). A story with `listed: no` above
    *  its first heading still has its page, for those given its address. */
   listed: boolean;
   /** Its pin on the Map, if it asks for one (`pin:` above its first heading). */
@@ -81,9 +82,9 @@ function readStories(folder: string, dir: string): StoryFile[] {
   });
 }
 
-/** A tour's file: <portal>/ecotour/<name>/<name>.md. */
+/** A tour's file: <portal>/story/<name>/<name>.md. */
 export const tourFile = (folder: string, slug: string) => `${folder}/${slug}/${slug}.md`;
 
-/** The site's stories (<portal>/ecotour/): a page each, /ecotour/<name>/. */
+/** The site's stories (<portal>/story/): a page each, /story/<name>/. */
 export const listStories = () => storiesIn(STORIES_DIR);
 

@@ -47,7 +47,7 @@ portal's bucket, through its `site:`'s `/map-files/` or its `host:`. The dev
 server says which when it starts. See
 [ARCHITECTURE.md](ARCHITECTURE.md#in-development).
 
-**Media in dev** comes straight from the portal's story folders (`ecotour/<tour>/`, `home/`, `ecosite/<tour>/`) and any `media/` folder.
+**Media in dev** comes straight from the portal's story folders (`story/<name>/`, `home/`) and any `media/` folder.
 
 ## Branches and the flow of work
 

@@ -10,7 +10,7 @@ import { MEDIA } from './parse';
 
 /** Whose files: the story being written in the Director, or the one open in
  *  the Story Viewer (kept apart, as their words are), or the 360° photo of the
- *  EcoSite being made in the Director (director/site.ts). */
+ *  site being made in the Director (director/site.ts). */
 export type Scope = 'draft' | 'viewer' | 'site';
 export type LocalFile = { key: string; scope: Scope; name: string; blob: Blob; added: number };
 

@@ -3,14 +3,14 @@
 // needs and portal.md's modules: doesn't switch it off. Every page, link, pin
 // and list asks on() (through shared/lib/portal.ts), so a module that's off
 // leaves nothing behind: no page, no link, no pin.
+import { existsSync, readdirSync } from 'node:fs';
+import { portalPath } from './portal-dir.mjs';
 import { portalHas, portalSettings } from './tools/portal-files.mjs';
 
 /** Each module: its address, and the file or folder it can't be without. */
 export const MODULES = {
   /** The tours: the list, a page each, and the Director that writes them. */
-  ecotour: { name: 'EcoTours', path: '/ecotour/', needs: 'ecotour/' },
-  /** The sites: the field posts, a page each, and their list. */
-  ecosite: { name: 'EcoSites', path: '/ecosite/', needs: 'ecosite/' },
+  stories: { name: 'Stories', path: '/story/', needs: 'story/' },
   /** The area report, made from the Map's area tool. */
   ecoprofile: { name: 'EcoProfiles', path: '/ecoprofile/', needs: 'reports/biodiversity-profile.md' },
   /** The Data Sandbox. */
@@ -26,12 +26,16 @@ export function on(id) {
 }
 
 /** The portal's first page, at /: its Home (home/home.md); else its tour called
- *  home (ecotour/home/home.md, with EcoTours on); else the Map. */
+ *  home (story/home/home.md, with Stories on); else the Map. */
 export function firstPage() {
   if (portalHas('home/home.md')) return 'home';
-  if (on('ecotour') && portalHas('ecotour/home/home.md')) return 'tour';
+  if (on('stories') && portalHas('story/home/home.md')) return 'tour';
   return 'map';
 }
 
 /** Every module that's on, by id. */
 export const modulesOn = () => Object.fromEntries(Object.keys(MODULES).map((id) => [id, on(id)]));
+
+/** Whether any story has the site add-on: a site.md in its folder, which puts
+ *  its 360° photo ahead of it and a photo to share at its end (site/). */
+export const hasSites = () => on('stories') && readdirSync(portalPath('story')).some((n) => existsSync(portalPath('story', n, 'site.md')));

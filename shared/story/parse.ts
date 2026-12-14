@@ -138,7 +138,7 @@ export type Step = View & Walked & {
    *  "yes" for all of them, else the years named ("1985, 2005, 2022"). */
   years?: string;
   /** A panorama in place of the map (pano:): a post's 360 (its slug,
-   *  <portal>/ecosite/); the map flies to where it was taken and fades into it.
+   *  <portal>/story/ with a site.md); the map flies to where it was taken and fades into it.
    *  Taken from the height the post's drone: line gives, or `height` metres
    *  above the ground where the story says. */
   pano?: { id: string; height?: number };
@@ -155,6 +155,11 @@ export type Step = View & Walked & {
   /** When each caption sentence starts in the clip, seconds (cues:, written
    *  by npm run narrate). */
   cues?: number[];
+  /** How long its recording speaks, seconds (from its .vtt). */
+  secs?: number;
+  /** Entries of its map's key picked out while it's narrated (legend:), each
+   *  from one second of the recording to another. */
+  legend?: { name: string; from: number; to: number }[];
   /** Something to try on the map (action:), offered in Explore on Next. */
   action?: string;
   /** The documentation heading it tells, when the story names one (doc:). */
@@ -423,7 +428,7 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
       continue;
     }
     const s = steps.at(-1);
-    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|label|label-at|label-style|display|pano|present|audio|action|narration|cues):\s*(.*)$/);
+    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|label|label-at|label-style|display|pano|present|audio|action|narration|cues|legend):\s*(.*)$/);
     if (set && pinned) {
       const [, key, v] = set;
       const pin = v.split(',').map(Number);
@@ -468,6 +473,14 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
           if (cues.some((c) => !Number.isFinite(c) || c < 0)) problem('"cues:" wants seconds, as npm run narrate writes them');
           else s.cues = cues;
         }
+      } else if (key === 'legend') {
+        // "Moderate 3-8, High 8-12": each entry, from and to, in whole seconds
+        // (commas if wanted; a plain hyphen between the seconds).
+        const each = /\s*(.+?)\s+(\d+)\s*-\s*(\d+)(?:\s*,|\s+|$)/gy;
+        const found = [...v.trim().matchAll(each)];
+        if (!found.length || found.reduce((n, m) => n + m[0].length, 0) !== v.trim().length || found.some((m) => Number(m[3]) <= Number(m[2]))) {
+          problem('"legend:" wants a key entry and its seconds, from and to, like: legend: Moderate 3-8, High 8-12');
+        } else (s.legend ??= []).push(...found.map((m) => ({ name: m[1], from: Number(m[2]), to: Number(m[3]) })));
       } else if (key === 'action') {
         // Asked of the reader in Explore as they press Next (story-page.ts).
         if (s.kind === 'stop') problem('"action:" goes on a part, chapter or section, not a closer look');
@@ -516,7 +529,7 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
       } else if (key === 'pano') {
         const [id, h] = v.trim().split(/\s+/);
         const height = h === undefined ? undefined : Number(h);
-        if (!id || (height !== undefined && !(height >= 0))) problem('"pano:" wants a post\'s name (its file in the portal\'s ecosite/ folder), then if wanted the height it was taken from, in metres above the ground');
+        if (!id || (height !== undefined && !(height >= 0))) problem('"pano:" wants a post\'s name (a story with a site.md), then if wanted the height it was taken from, in metres above the ground');
         else s.pano = { id, ...(height !== undefined ? { height } : {}) };
       } else if (key === 'orbit') {
         const o = readOrbit(v);

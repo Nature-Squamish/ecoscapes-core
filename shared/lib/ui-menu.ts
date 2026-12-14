@@ -10,7 +10,10 @@
 export type UiPart =
   /** `gone`: out of the layout too (display: none), so what is below moves up. */
   | { key: string; label: string; sel: string; gone?: boolean }
-  | { key: string; label: string; get: () => boolean; set: (on: boolean) => void };
+  | { key: string; label: string; get: () => boolean; set: (on: boolean) => void;
+      /** A tool for whoever's making the story, not part of the screen: off
+       *  until ticked, and left alone by show all, hide all and Shift+U. */
+      debug?: boolean };
 
 interface Options {
   /** The element the hiding classes go on, and its selector for the rules. */
@@ -75,15 +78,19 @@ export function uiMenu({ root, rootSel, parts, storeKey, changed }: Options) {
     if ('sel' in p) on ? hidden.delete(p.key) : hidden.add(p.key);
     else p.set(on);
   };
+  const debug = (p: UiPart) => !('sel' in p) && !!p.debug;
+  const screen = parts.filter((p) => !debug(p)), tools = parts.filter(debug);
+  const boxes = (list: UiPart[]) => list.map((p) => `<label><input type="checkbox" data-part="${p.key}"${isOn(p) ? ' checked' : ''} />${p.label}</label>`).join('');
   const draw = () => {
     menu.innerHTML =
       `<h2>Show on screen</h2>` +
-      parts.map((p) => `<label><input type="checkbox" data-part="${p.key}"${isOn(p) ? ' checked' : ''} />${p.label}</label>`).join('') +
+      boxes(screen) +
       `<div class="ui-menu-row"><button type="button" data-all="show">Show all</button><button type="button" data-all="hide">Hide all</button></div>` +
+      (tools.length ? `<h2 style="margin-top:0.8rem">Making the story</h2>${boxes(tools)}` : '') +
       `<p class="ui-menu-hint">U or Esc to close · Shift+U hides or shows everything</p>`;
   };
   const setAll = (on: boolean) => {
-    for (const p of parts) setPart(p, on);
+    for (const p of screen) setPart(p, on);
     apply();
     if (!menu.hidden) draw();
   };
@@ -112,7 +119,7 @@ export function uiMenu({ root, rootSel, parts, storeKey, changed }: Options) {
     const t = e.target as Element;
     if (t instanceof Element && t.closest('input:not([type="range"]):not([type="checkbox"]), textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
     e.stopImmediatePropagation();
-    if (e.shiftKey) return setAll(parts.some((p) => !isOn(p)));
+    if (e.shiftKey) return setAll(screen.some((p) => !isOn(p)));
     open(!!menu.hidden);
   }, true);
   apply();

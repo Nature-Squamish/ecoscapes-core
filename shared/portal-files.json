@@ -88,7 +88,7 @@
     },
     "home/home.md": {
       "need": "home",
-      "what": "Home's story, with its backdrop, film, photos and phone clips beside it in home/. Without it there's no Home, and the portal's first page is its tour called home (ecotour/home/home.md), or the map"
+      "what": "Home's story, with its backdrop, film, photos and phone clips beside it in home/. Without it there's no Home, and the portal's first page is its tour called home (story/home/home.md), or the map"
     },
     "home/landing.md": {
       "need": "optional",
@@ -125,19 +125,14 @@
       "what": "The <body> classes the WordPress styles expect",
       "default": ""
     },
-    "ecotour/": {
-      "need": "ecotour",
-      "what": "The tours: a folder each, with its words in a file of the same name (<name>/<name>.md) and its photos and videos beside it; a page each",
+    "story/": {
+      "need": "stories",
+      "what": "The tours: a folder each, with its words in a file of the same name (<name>/<name>.md) and its photos and videos beside it; a page each. One with a site.md and pano.jpg is a site too (docs/SITES.md)",
       "folder": true
     },
-    "ecotour/home/home.md": {
-      "need": "ecotour",
+    "story/home/home.md": {
+      "need": "stories",
       "what": "The flagship tour: the portal's first page, at / (unless it has home/home.md)"
-    },
-    "ecosite/": {
-      "need": "ecosite",
-      "what": "The EcoSites: a folder each, named for its tour, as the Director's Export to Mobile makes it (site.md, the 360° photo, phone/)",
-      "folder": true
     },
     "targets.json": {
       "need": "ecoprofile",

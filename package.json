@@ -15,7 +15,7 @@
     "check:docs": "python3 shared/tools/docs.py",
     "docs:files": "python3 shared/tools/docs.py files",
     "check:data": "python3 shared/tools/layer.py check",
-    "hero": "node ecosite/tools/hero.mjs",
+    "hero": "node site/tools/hero.mjs",
     "render:story": "node shared/tools/render-story.mjs",
     "render:backdrop": "node shared/tools/render-backdrop.mjs",
     "build:basemap": "python3 shared/tools/extract-basemap.py",

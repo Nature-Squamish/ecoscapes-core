@@ -390,7 +390,7 @@ async function recordYearsNow() {
     const note = [
       `# ${s.name}, ${first}–${last}: from the EcoScapes map, ${stamp()}.`,
       `# Make the files the post plays, then paste this into its series:`,
-      `#   ecosite/tools/encode-walkthrough.sh ~/Downloads/${name}.mp4 <slug> ${name}`,
+      `#   site/tools/encode-walkthrough.sh ~/Downloads/${name}.mp4 <slug> ${name}`,
       `#   cp ~/Downloads/${name}-base.jpg public/media/<slug>/`,
       `series:`,
       `  caption: ${JSON.stringify(`${s.name}, ${first}–${last}`)}`,

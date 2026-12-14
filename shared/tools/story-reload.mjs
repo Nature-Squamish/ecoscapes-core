@@ -1,4 +1,4 @@
-// In short: In dev, saving a story file (<portal>/ecotour/<name>/<name>.md, <portal>/home/home.md), or
+// In short: In dev, saving a story file (<portal>/story/<name>/<name>.md, <portal>/home/home.md), or
 // the layers (layers.index.json, layers.json), redraws its pages, as saving code does.
 /**
  * The story files are read off disk when a page is made (shared/story/files.ts,
@@ -11,7 +11,7 @@
 import path from 'node:path';
 import { portalPath } from '../portal-dir.mjs';
 
-const STORIES = [portalPath('ecotour'), portalPath('home')];
+const STORIES = [portalPath('story'), portalPath('home')];
 const READERS = ['shared/story/files.ts', 'portal/lib/story.ts'];
 // The layers, read off disk too (shared/layers-file.mjs): a layer's words or
 // colours saved, or a layer built, redraws the pages that show it.
