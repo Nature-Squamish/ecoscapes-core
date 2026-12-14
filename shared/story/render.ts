@@ -70,9 +70,9 @@ export const TABS = '<div class="card-tabs" role="tablist" aria-label="Story, le
 /** The card's strip along its top: the tabs, and Hide at its end. */
 const head = (tabs: string) => `<div class="card-head">${tabs}${AWAY}</div>`;
 const LEGEND = '<div class="card-legend" role="tabpanel" hidden></div>';
-/** The Read view's way to the last two (shared/story/read-view.ts): an i at the
- *  end of the tabs, showing both together. Lucide "info" (ISC licence). */
-const ABOUT = '<button type="button" role="tab" class="card-about" data-tab="about" aria-selected="false" aria-label="References and credits" title="References and credits"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>';
+/** The Read view's way to the last two (shared/story/read-view.ts): a pill at
+ *  the card's top that shows both together, and pressed again goes back. */
+const ABOUT = '<button type="button" role="tab" class="card-about" data-tab="about" aria-selected="false" title="The map\'s methods, references, credits and licence"><span class="when-shut">Map Metadata</span><span class="when-open">Back to story</span></button>';
 /** A card with a chart (chart:): a third tab, Chart, its words (chart-desc:)
  *  over the chart, which the page counts and draws. On a small screen the
  *  chart sits under the card instead (chartBox). */

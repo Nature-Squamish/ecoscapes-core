@@ -1260,8 +1260,10 @@ document.addEventListener('click', (e) => {
   const b = (e.target as Element).closest<HTMLButtonElement>('.card-tabs [data-tab]');
   if (!b || b.disabled) return;
   const card = b.closest<HTMLElement>('.card')!;
-  // The i pressed again puts it away.
-  cardTab(card, b.dataset.tab === 'about' && card.dataset.tab === 'about' ? 'story' : (b.dataset.tab as Tab));
+  // In Read they're pills with no Story tab beside them: pressed again, the
+  // story is back.
+  const again = card.dataset.tab === b.dataset.tab && (b.dataset.tab === 'about' || document.body.classList.contains('reading'));
+  cardTab(card, again ? 'story' : (b.dataset.tab as Tab));
 });
 // Left and right between them, as tabs go; up and down still walk the story.
 document.addEventListener('keydown', (e) => {

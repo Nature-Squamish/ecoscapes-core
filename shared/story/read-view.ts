@@ -71,7 +71,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
     '<div class="ra-pop" id="ra-pop" role="note" hidden><b>About this voice</b>This narration is an AI-generated voice reading the card\'s own words. Everything it says is on the card.</div>' +
     '</div>' +
     '<button type="button" class="read-back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Back</button>' +
-    '<p class="read-where"><span></span></p>' +
+    '<p class="read-where"></p>' +
     '<button type="button" class="read-next">Next<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>' +
     `<button type="button" class="ra-more" aria-label="More" aria-expanded="false">${MORE}</button>` +
     '<div class="read-row"></div>';
@@ -115,7 +115,6 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
   panel.className = 'read-panel';
   panel.hidden = true;
   document.body.append(segs, cap, panel);
-  const words = bar.querySelector<HTMLElement>('.read-where span')!;
 
   // ---- Narration ---------------------------------------------------------------------
   const box = bar.querySelector<HTMLElement>('.read-audio')!;
@@ -426,7 +425,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
       (s.firstElementChild as HTMLElement).style.width = `${Math.max(0, Math.min(1, (p.at - a) / (b - a))) * 100}%`;
     });
     segs.style.setProperty('--c', p.colour);
-    words.textContent = `${p.part ? `${p.part} · ` : ''}${p.at} of ${p.of}`;
+    bar.querySelector('.read-where')!.textContent = `${p.at} of ${p.of}`;
     bar.style.setProperty('--c', p.colour);
   };
   addEventListener('story:at', () => narrate());

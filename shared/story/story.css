@@ -1635,9 +1635,17 @@ body.present-idle, body.present-idle * { cursor: none !important; }
   body.reading:not(.presenting) :is(.card-away, .card-tabs [data-tab="methods"], .card-tabs [data-tab="meta"], .explore-arc, .open-graph, .howto) { display: none !important; }
   /* Where the Methods and Metadata tabs were: an i at the far end. */
   body.reading:not(.presenting) .card-tabs { flex: 1; }
-  body.reading:not(.presenting) .card-tabs .card-about:not([hidden]) { display: grid; }
-  .card-tabs .card-about { place-items: center; margin-left: auto; padding: 4px 4px 5px; }
-  .card-about svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  body.reading:not(.presenting) .card-tabs .card-about:not([hidden]) { display: inline-flex; }
+  /* No strip of tabs: the story is simply the card, with a pill or two in its
+     top corner. */
+  body.reading:not(.presenting) .card-tabs :is([data-tab="story"], [data-tab="legend"]) { display: none; }
+  body.reading:not(.presenting) .card-head { top: -16px; justify-content: flex-end; margin: -28px -30px -34px; padding: 14px 14px 12px; border: 0; background: linear-gradient(color-mix(in srgb, var(--deep, #0a1824) 96%, transparent) 62%, transparent); pointer-events: none; }
+  body.reading:not(.presenting) .card[data-tab] > .card-head { margin-bottom: 2px; }
+  body.reading:not(.presenting) .card-tabs { justify-content: flex-end; gap: 8px; }
+  body.reading:not(.presenting) .card-tabs button { padding: 7px 12px; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px; background: color-mix(in srgb, var(--deep, #0a1824) 94%, transparent); font-size: 11.5px; letter-spacing: 0; pointer-events: auto; }
+  body.reading:not(.presenting) .card-tabs button:hover:not(:disabled) { border-color: #fff; }
+  body.reading:not(.presenting) .card-tabs button[aria-selected="true"] { border-color: var(--c, var(--gold)); }
+  .card-about[aria-selected="true"] .when-shut, .card-about[aria-selected="false"] .when-open { display: none; }
   /* The card runs down to the bar and joins it: one panel, the controls its
      foot, in the same place on every card. */
   body.reading:not(.presenting) .beat:is(.chapter, .section) > .stack { height: calc(100dvh - var(--nav-h, 0px) - var(--card-top) - var(--card-foot)); }
@@ -1663,8 +1671,8 @@ body.present-idle, body.present-idle * { cursor: none !important; }
   .read-bar svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
   .read-bar .read-next { background: var(--gold); border-color: var(--gold); color: var(--brand-on-accent); }
   .read-bar button:hover { border-color: #fff; }
-  .read-where { flex: 1; min-width: 0; margin: 0; text-align: center; font-size: 12.5px; color: var(--ink-dim); }
-  .read-where span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .read-where { flex: 1; min-width: 0; margin: 0; text-align: center; font-size: 12.5px; color: var(--ink-dim); white-space: nowrap; }
 
   body.in-story .view-toggle:not([hidden]) { display: inline-flex; }
   /* In Read, Back to welcome page leaves the corner of the map for the bar's
@@ -1740,7 +1748,6 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
   /* As much room over the card as under the bar. */
   html body.reading.reading:not(.presenting) { --card-top: 16px; }
   /* The key sits under the card, between it and the bar, in the one panel. */
-  body.reading:not(.presenting) .card-tabs [data-tab="legend"] { display: none; }
   body.reading:not(.presenting) .stack:has(> .read-legend:not([hidden])) { gap: 0; }
   body.reading:not(.presenting) .stack > .read-legend:not([hidden]) {
     display: block; flex: none; max-height: 34%; overflow-y: auto; overscroll-behavior: contain; margin: 0; box-sizing: border-box; padding: 12px 22px 14px;
@@ -1838,8 +1845,8 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
   @media (prefers-reduced-motion: reduce) { .ra-media.unseen::after { animation: none; } }
   /* Back is its arrow alone, to keep the seven to one line. */
   .read-bar .read-back { font-size: 0; min-width: 36px; }
-  .read-bar .read-where { display: none; }
   .read-bar .read-audio:not([hidden]) { display: contents; }
+  .read-bar .read-where { display: none; }
   .read-bar .read-audio .ra-play { order: 2; width: 36px; height: 36px; min-height: 36px; padding: 0; }
   .read-bar .ra-play svg { width: 14px; height: 14px; fill: currentColor; stroke: none; }
   .read-bar .ra-track { position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 0; }

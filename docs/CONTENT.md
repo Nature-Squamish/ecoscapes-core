@@ -575,16 +575,16 @@ Skip shows the same tour in words alone.
 #### Read and Explore
 
 On a computer a story has two views. **Read** is the one a visitor lands on:
-the map, the card with the key to its map under it, closer looks and an **i**
-(the map's methods, references, credits and licence), one row of controls
-(Back, play and replay where the card is narrated, how far along they are, More
-and Next), and the years or the photo slider where a card has them. More holds
-Auto play, Back to welcome page and **Read with more detail**, which swaps to
-the whole screen: the story bar, the overview and What's here, the map's tools,
-story arcs, Connections, and the Methods and Metadata tabs. **Simple view**,
-bottom right, swaps back. The choice is remembered in the browser;
-`?view=explore` or `?view=read` in an address picks one (the home story always
-opens in Read).
+the map, the card with the key to its map under it, closer looks and a **Map
+Metadata** pill (the map's methods, references, credits and licence) and, where
+the card has a chart, a **Chart** one, one row of controls (Back, play and
+replay where the card is narrated, how far along they are, More and Next), and
+the years or the photo slider where a card has them. More holds Auto play, Back
+to welcome page and **Read with more detail**, which swaps to the whole screen:
+the story bar, the overview and What's here, the map's tools, story arcs,
+Connections, and the Methods and Metadata tabs. **Simple view**, bottom right,
+swaps back. The choice is remembered in the browser; `?view=explore` or
+`?view=read` in an address picks one (the home story always opens in Read).
 
 On a phone the story is heard and watched, in Read, under a slim header: the
 map has the screen, with no card. The words are captions in small type over its
