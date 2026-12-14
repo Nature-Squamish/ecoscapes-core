@@ -1681,7 +1681,7 @@ body.present-idle, body.present-idle * { cursor: none !important; }
   .ra-replay svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   .read-audio .ra-replay, .ra-float .ra-replay { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 50%; }
   .ra-track { flex: 1; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.15); cursor: pointer; overflow: hidden; }
-  .ra-track i { display: block; height: 100%; width: 0; background: var(--c, var(--gold)); }
+  .ra-track i { display: block; height: 100%; width: 100%; transform: scaleX(0); transform-origin: left; background: var(--c, var(--gold)); }
   .ra-track:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   .ra-time { flex: none; min-width: 64px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-dim); }
   .read-audio :is(.ra-auto, .ra-ai) { padding: 5px 9px; font-size: 11px; font-weight: 700; border-color: rgba(255, 255, 255, 0.2); color: var(--ink-dim); }
@@ -1821,7 +1821,7 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
   /* The line of parts. */
   body.in-story.reading:not(.presenting) .read-segs:not([hidden]) { display: flex; gap: 4px; position: fixed; z-index: 30; left: 14px; right: 14px; top: calc(var(--nav-h, 0px) + 2px); pointer-events: none; }
   .read-segs i { flex: 1; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.35); overflow: hidden; }
-  .read-segs b { display: block; height: 100%; background: var(--c, var(--gold)); }
+  .read-segs b { display: block; height: 100%; background: var(--c, var(--gold)); transition: width 0.5s ease; }
   /* A closer look (the popup, on a phone): in the sheet's place, over the
      bar, the card waiting. */
   body.reading:not(.presenting) .arc-pop:not([hidden]) { left: 0 !important; right: 0; top: auto !important; bottom: var(--card-foot); width: auto; box-sizing: border-box; max-height: 46dvh; overflow-y: auto; border-radius: 16px 16px 0 0; border-inline: 0; touch-action: pan-y; }

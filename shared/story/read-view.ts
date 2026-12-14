@@ -132,10 +132,19 @@ export function readView({ place, step, changed, audio, look, force }: Options) 
   };
   const showTime = () => {
     const d = sound.duration, t = sound.currentTime, pc = d ? (t / d) * 100 : 0;
-    track.querySelector('i')!.style.width = `${pc}%`;
+    track.querySelector('i')!.style.transform = `scaleX(${pc / 100})`;
     track.setAttribute('aria-valuenow', String(Math.round(pc)));
-    clock.textContent = d ? `${time(t)} / ${time(d)}` : time(t);
+    const now = d ? `${time(t)} / ${time(d)}` : time(t);
+    if (clock.textContent !== now) clock.textContent = now;
   };
+  // timeupdate comes only a few times a second, and the line steps: while a
+  // clip plays it's drawn every frame instead.
+  let frame = 0;
+  const follow = () => {
+    showTime();
+    if (!sound.paused) frame = requestAnimationFrame(follow);
+  };
+  sound.addEventListener('playing', () => (cancelAnimationFrame(frame), follow()));
   sound.addEventListener('timeupdate', showTime);
   sound.addEventListener('loadedmetadata', showTime);
   sound.addEventListener('play', () => {
