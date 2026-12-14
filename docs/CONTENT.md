@@ -379,6 +379,15 @@ present: The valley is mostly forest.
                                   words, which go to the presenter's notes.
                                   Any card, closer look or pinned card; left
                                   out, the title alone)
+audio: land.mp3                  (narration, read in the Read view: a small
+                                  player along the top of the bar under the
+                                  card, with Auto, on by default, going on
+                                  to the next card when it ends and playing
+                                  its narration too, and an AI voice note.
+                                  A file named alone is in the story's
+                                  folder, as a photo is; .mp3, .m4a, .ogg,
+                                  .opus or .wav. A part, chapter or
+                                  section, not a closer look)
 
 Two or three short sentences. **bold**, *italic* and [links](https://…) work
 (web, `mailto:` and `tel:` links, or a path on the site; any other kind shows
@@ -491,6 +500,26 @@ address bar follows the reader, so copying it links to the card they're on;
 back at the top it's the story's own address again. It's replaced as they
 go, not added to, so the browser's Back leaves the story instead of stepping
 back through its cards.
+
+#### The closing
+
+A story ends on a screen that hands the reader on. Write your own as a last
+part named `{#END}`: its heading, a line or two, then a list of links, each
+a card (the first edged in gold; its icon from where it goes: the map, the
+stories, another site, or a book for anything else):
+
+```markdown
+# Where to next? {#END}
+
+You've seen how the land, the life on it and the way it moves fit together.
+
+- [Discover more stories](/ecotour/) Explore the region through EcoTours.
+- [Find your own corner](/map/) Every map in this story, and many more.
+```
+
+It isn't a part: it's left out of the overview, the story bar and the count.
+Without one, the story ends on its name, a line about the Map, and the other
+stories. The Story Director doesn't show it yet.
 
 #### Read and Explore
 

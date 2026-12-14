@@ -2897,6 +2897,8 @@ function startTour(at = current, back = at) {
 // while the story's being filmed for phones.
 const storyView = previewing || new URLSearchParams(location.search).has('render') ? null : readView({
   step,
+  // The card's narration (audio:), not while on a story arc.
+  audio: () => (detour || current < 0 || current >= cfg.steps.length ? null : beatOf(cardOf(current))?.dataset.audio ?? null),
   place: () => {
     const at = detour ? detour.from : current;
     if (at < 0 || at >= cfg.steps.length) return null;

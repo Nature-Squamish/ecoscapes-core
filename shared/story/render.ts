@@ -57,6 +57,8 @@ export function storyModel(steps: Step[]) {
 export type StoryModel = ReturnType<typeof storyModel>;
 
 const attr = (s: string | number) => esc(String(s));
+/** A card's narration (audio:), for the Read view's player to find. */
+const audioAttr = (s: Step) => (s.audio ? ` data-audio="${attr(s.audio)}"` : '');
 
 /** The part titles and cards, one beat each, in order. Closer looks aren't
  *  beats: they're rows in their section's or chapter's card. */
@@ -131,7 +133,7 @@ export function renderBeats(m: StoryModel, x: Extras = {}) {
       if (s.kind === 'act') {
         const icon = x.icon?.(s);
         return (
-          `<article class="beat act" id="${attr(s.id)}" data-i="${i}" style="--c:${c}"><div class="act-words">` +
+          `<article class="beat act" id="${attr(s.id)}" data-i="${i}"${audioAttr(s)} style="--c:${c}"><div class="act-words">` +
           (icon ? `<img class="act-icon" src="${attr(icon)}" alt="" width="120" height="120">` : '') +
           (s.node !== 'ROOT' ? `<span class="act-n">Part ${m.parts.indexOf(s) + 1}</span>` : '') +
           `<h2>${esc(s.name)}</h2>${presentLine(s)}${paras(s.text)}` +
@@ -144,7 +146,7 @@ export function renderBeats(m: StoryModel, x: Extras = {}) {
       if (s.kind === 'chapter') {
         const secs = steps.filter((y) => y.kind === 'section' && y.chapter === i);
         return (
-          `<article class="beat chapter" id="${attr(s.id)}" data-i="${i}" style="--c:${c}"><div class="stack"><div class="card">` +
+          `<article class="beat chapter" id="${attr(s.id)}" data-i="${i}"${audioAttr(s)} style="--c:${c}"><div class="stack"><div class="card">` +
           tabsOf(s) +
           where() +
           `<h2>${esc(s.name)}</h2>${presentLine(s)}${paras(s.text)}${interpretBox(s)}` +
@@ -162,7 +164,7 @@ export function renderBeats(m: StoryModel, x: Extras = {}) {
       }
       if (s.kind === 'section') {
         return (
-          `<article class="beat section" id="${attr(s.id)}" data-i="${i}" data-node="${attr(s.node)}" style="--c:${c}"><div class="stack"><div class="card">` +
+          `<article class="beat section" id="${attr(s.id)}" data-i="${i}" data-node="${attr(s.node)}"${audioAttr(s)} style="--c:${c}"><div class="stack"><div class="card">` +
           tabsOf(s) +
           where() +
           `<h3><span class="crumb">${esc(steps[s.chapter]?.name ?? '')}</span><span class="leaf">${esc(s.name)}</span></h3>${presentLine(s)}${paras(s.text)}${interpretBox(s)}` +

@@ -147,6 +147,8 @@ export type Step = View & Walked & {
   /** What the screen shows of it in Present mode (present:), one line in
    *  place of its words, as HTML; left out, just its heading. */
   present?: string;
+  /** Its narration (audio:), a sound file's address, played in the Read view. */
+  audio?: string;
   /** The documentation heading it tells, when the story names one (doc:). */
   doc?: string;
   /** The documentation's own words for it (not for a stop). */
@@ -236,6 +238,41 @@ export function mediaOf(p: string, base = ''): string | null {
   }
   return null;
 }
+/** The story's closing: a last part named {#END} (# Thanks for exploring
+ *  {#END}), the screen at its end that hands the reader on. Its heading, its
+ *  paragraphs, and a list of links, each a card: - [Title](link) words. */
+export type Closing = { title: string; text: string[]; ways: { title: string; link: string; text: string }[] };
+const END = /^#\s+(.+?)\s*\{#END\}\s*$/;
+export function readClosing(text: string): Closing | null {
+  text = text.replace(/\r\n?/g, '\n').replace(/<!--[\s\S]*?-->/g, '');
+  const lines = text.split('\n');
+  const at = lines.findIndex((l) => END.test(l));
+  if (at < 0) return null;
+  const rest = lines.slice(at + 1);
+  const end = rest.findIndex((l) => /^#{1,5}\s/.test(l));
+  const body = (end < 0 ? rest : rest.slice(0, end)).join('\n');
+  const ways: Closing['ways'] = [];
+  const text2: string[] = [];
+  for (const p of body.split(/\n\s*\n/)) {
+    const items = p.split('\n').filter((l) => l.trim());
+    if (!items.length) continue;
+    if (items.every((l) => /^[-*]\s/.test(l.trim()))) {
+      for (const l of items) {
+        const m = l.trim().match(/^[-*]\s+\[([^\]]+)\]\(([^)\s]+)\)\s*(.*)$/);
+        if (m && safeHref(m[2])) ways.push({ title: m[1], link: m[2], text: m[3] });
+      }
+    } else text2.push(inline(items.join(' ').replace(/\s+/g, ' ').trim()));
+  }
+  return { title: lines[at].match(END)![1], text: text2, ways };
+}
+/** The closing's lines blanked (line count kept), so it isn't read as a part. */
+function unclosed(text: string): string {
+  const lines = text.split('\n');
+  const at = lines.findIndex((l) => END.test(l));
+  if (at < 0) return text;
+  for (let k = at; k < lines.length && (k === at || !/^#{1,5}\s/.test(lines[k])); k++) lines[k] = '';
+  return lines.join('\n');
+}
 /** The cards that say display: false, and all under them, left out: their
  *  lines blanked (the line count kept, so problems give the line in the
  *  file), as if they weren't written. Kept in the file to come back to. */
@@ -278,7 +315,7 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
   // The notes in <!-- --> left out, but their lines kept, so problems give
   // the line in the file.
   text = text.replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, ''));
-  text = undisplayed(text);
+  text = unclosed(undisplayed(text));
   const steps: Step[] = [];
   const problems: Problem[] = [];
   const used = new Set<string>();
@@ -378,7 +415,7 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
       continue;
     }
     const s = steps.at(-1);
-    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|label|label-at|label-style|display|pano|present):\s*(.*)$/);
+    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|label|label-at|label-style|display|pano|present|audio):\s*(.*)$/);
     if (set && pinned) {
       const [, key, v] = set;
       const pin = v.split(',').map(Number);
@@ -406,6 +443,13 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
       if (key === 'present') {
         if (!v.trim()) problem(PRESENT_WANTS);
         else s.present = inline(v.trim());
+      } else if (key === 'audio') {
+        // A sound file read in the Read view (shared/story/read-view.ts): one
+        // named alone is in the story's folder, as a photo is.
+        const f = v.trim();
+        if (s.kind === 'stop') problem('"audio:" goes on a part, chapter or section, not a closer look');
+        else if (!/\.(mp3|m4a|aac|ogg|oga|opus|wav)([?#]|$)/i.test(f)) problem('"audio:" wants a sound file: .mp3, .m4a, .ogg, .opus or .wav');
+        else s.audio = /^(https?:)?\/\//.test(f) || f.startsWith('/') ? f : `${opts.media ?? ''}${f}`;
       } else if (key === 'display') {
         // Shown (true, as when left out); display: false was left out above.
         if (!['true', 'false', 'yes', 'no', 'on', 'off'].includes(v.trim().toLowerCase())) problem('"display:" wants true or false');

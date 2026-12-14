@@ -27,7 +27,7 @@ import { topLinks, menuSections, sectionNav } from './lib/nav';
 import { GALLERIES, SITES, orgHeader } from './lib/org-header';
 import SiteHeader from './SiteHeader.astro';
 import { AWAY, renderBeats, renderRail, storyModel, type Extras } from '../shared/story/render';
-import { DRAFT_MARK, paras as storyParas, parseStory, plainText, storyDraft } from '../shared/story/parse';
+import { DRAFT_MARK, paras as storyParas, parseStory, plainText, readClosing, storyDraft } from '../shared/story/parse';
 import { listStories, type StoryFile } from '../shared/story/files';
 import { mapProblems, shownOf, storyConfig, viewOf } from '../shared/story/views';
 import '../shared/story/story.css';
@@ -168,6 +168,11 @@ const opening = welcome ? steps[0].text.map(plainText).filter((t) => t.trim()) :
  *  welcome then leads with it (as the slide would), its opening's words under
  *  it, one button in, and the parts as a quiet row; the longer welcome without. */
 const claim = titled && steps[0].present ? steps[0].present : '';
+/** The story's own closing ({#END}): its words and the cards that hand the
+ *  reader on, in place of the default end. */
+const closing = own ? readClosing(own.text) : null;
+/** A closing card's icon, from where it goes. */
+const wayIcon = (link: string) => (/\/map\b/.test(link) ? 'map' : /\/ecotour\b/.test(link) ? 'compass' : /^https?:/.test(link) ? 'library' : 'book');
 /** About how long the story takes, read along its main line (not its closer looks). */
 const minutes = Math.max(1, Math.round(steps.filter((s) => s.kind !== 'stop').flatMap((s) => s.text).map(plainText).join(' ').split(/\s+/).length / 200));
 /** Its overview there: each part with a line on what's in it, its chapters'
@@ -809,7 +814,26 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
     <div class="steps">
       <Fragment set:html={renderBeats(model, extras)} />
       <article class="beat outro" id="s-end" data-i={steps.length}>
-        {own ? (
+        {closing ? (
+          <div class="act-words outro-closing">
+            <h2>{closing.title}</h2>
+            {closing.text.map((t) => <p set:html={t} />)}
+            {closing.ways.length > 0 && (
+              <ul class="home-ways outro-ways">
+                {closing.ways.map((c, i) => (
+                  <li><a class={i ? undefined : 'main'} href={c.link.startsWith('/') ? asset(c.link) : c.link}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true" set:html={WAY_ICONS[wayIcon(c.link)]} />
+                    <strong>{c.title}</strong>
+                    {c.text && <span>{c.text}</span>}
+                  </a></li>
+                ))}
+              </ul>
+            )}
+            <div class="outro-actions">
+              <a class="button blue" href={welcome ? '#welcome' : `#${steps[0].id}`}>Back to the Start</a>
+            </div>
+          </div>
+        ) : own ? (
           <div class="act-words">
             <h2>{own.name}</h2>
             <p>That's the end of the story. Every map in it, and many more, can be explored in the EcoScapes Map.</p>
