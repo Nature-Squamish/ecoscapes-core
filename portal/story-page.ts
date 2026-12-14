@@ -54,7 +54,7 @@ type Shown = Area & { kind: 'act' | 'chapter' | 'section' | 'stop'; id: string; 
 /** Where the map looks for a thing told: its layer, place and tilt. */
 type View = Area & { map: string | null; at?: [number, number, number]; pitch: number; bearing: number; pin?: [number, number]; orbit?: boolean; orbitDir?: -1; centre?: boolean; years?: string | null };
 type Told = View & { name: string; html: string; anchor: string };
-type Look = View & { name: string; html: string; present?: string; story?: false; lightbox?: true; tuck?: true; pins?: (Area & { name: string; html: string; present?: string; pin?: [number, number]; map?: string | null; tuck?: true })[] };
+type Look = View & { name: string; html: string; present?: string; audio?: string; narration?: string; cues?: number[]; story?: false; lightbox?: true; tuck?: true; pins?: (Area & { name: string; html: string; present?: string; pin?: [number, number]; map?: string | null; tuck?: true })[] };
 type Config = {
   /** Each layer's documentation Metadata table(s) and References, as safe HTML. */
   meta?: Record<string, { name: string; methods?: string[]; tables: [string, string][][]; refs: string[]; license?: [string, string][] }>;
@@ -2159,9 +2159,6 @@ const walkedLooks = (i: number) => {
   const s = cfg.steps[i];
   return s?.kind === 'section' || s?.kind === 'chapter' ? (cfg.looks[s.node] ?? []).flatMap((l, k) => (l.story === false ? [] : [k])) : [];
 };
-/** On a phone in Read the story is heard and watched: its closer looks are
- *  left in the card, not walked. */
-const lookWalk = (i: number) => (narrow() && storyView?.reading() ? [] : walkedLooks(i));
 /** A closer look's row in its card. */
 const lookButton = (i: number, k: number) => [...document.querySelectorAll<HTMLElement>(`.beat[data-i="${i}"] [data-look="${k}"]`)].find((b) => b.offsetParent) ?? null;
 /** Closer look k of card i open, at its own words, or coming back to it, its last pinned card. */
@@ -2190,7 +2187,7 @@ function walk(dir: 1 | -1) {
   if (lightStep(dir)) return;
   // On a card with closer looks: through them in turn before moving on,
   // and back through them to the card itself.
-  const ks = current >= 0 ? lookWalk(current) : [];
+  const ks = current >= 0 ? walkedLooks(current) : [];
   if (ks.length) {
     const node = cfg.steps[current].node;
     const at = lookPicked.startsWith(`${node}#`) ? Number(lookPicked.split('#')[1]) : -1;
@@ -2205,7 +2202,7 @@ function walk(dir: 1 | -1) {
   const to = Math.max(0, Math.min(stops.length - 1, from + dir));
   if (to === from) return;
   const into = Number(stops[to].dataset.i ?? -1);
-  lastLookOf = dir < 0 && lookWalk(into).length ? into : -1;
+  lastLookOf = dir < 0 && walkedLooks(into).length ? into : -1;
   moving = true;
   addEventListener('scrollend', arrive);
   // Where scrollend isn't told, or the page is already there.
@@ -2538,6 +2535,15 @@ addEventListener('resize', drawBranch);
 // button or Escape, and the card's own map is back. On a small screen the
 // words open by the card instead (popAt).
 let lookPicked = '';
+/** Tells the Read view a closer look opened, moved or closed (once the step
+ *  it's part of has settled). */
+const lookChanged = () => queueMicrotask(() => dispatchEvent(new Event('story:look')));
+/** The closer look open on the card showing, and its pinned card if one is. */
+const lookOpen = () => {
+  const [node, k] = lookPicked.split('#');
+  const l = lookPicked && current >= 0 && cfg.steps[current]?.node === node ? cfg.looks[node]?.[Number(k)] : undefined;
+  return l ? { look: l, pin: l.pins?.[lookPin] } : null;
+};
 const lookPanel = document.getElementById('look-panel')!;
 const leader = document.getElementById('leader')!;
 let lookFrom: HTMLElement | null = null, lookAt: [number, number] | null = null;
@@ -2620,6 +2626,7 @@ function showPin(j: number) {
   const l = cfg.looks[node]?.[k];
   if (!l || j < -1 || j >= (l.pins?.length ?? 0)) return;
   lookPin = j;
+  lookChanged();
   pinMapOn(l, j);
   lookArea(l, j, pop.hidden ? lookPanel.style.getPropertyValue('--c') : pop.style.getPropertyValue('--c'));
   const row = rowOf(k, j);
@@ -2641,6 +2648,7 @@ function pickLook(node: string, k: number, from: HTMLElement, j = -1) {
   if (lookPicked === `${node}#${k}` && (!lookPanel.hidden || !pop.hidden)) return showPin(j);
   lookPicked = `${node}#${k}`;
   lookPin = j;
+  lookChanged();
   lookFrom = from;
   lightRow(rowOf(k, j));
   const tone = getComputedStyle(from).getPropertyValue('--c') || 'var(--accent)';
@@ -2851,7 +2859,7 @@ function closePop(restore = true) {
   tuckLook(false);
   lookFrom = lookAt = null;
   lookPin = -1;
-  if (was) stopSpin();
+  if (was) (stopSpin(), lookChanged());
   document.querySelectorAll('[data-look].on').forEach((b) => (b.classList.remove('on'), b.setAttribute('aria-pressed', 'false')));
   if (restore && was) {
     shownKey = '';
@@ -2949,8 +2957,20 @@ function startTour(at = current, back = at) {
 // while the story's being filmed for phones.
 const storyView = previewing || new URLSearchParams(location.search).has('render') ? null : readView({
   step,
-  // The card's narration (audio:), not while on a story arc.
-  audio: () => (detour || current < 0 || current >= cfg.steps.length ? null : beatOf(cardOf(current))?.dataset.audio ?? null),
+  // The narration (audio:) of what's showing: the closer look open, else the
+  // card. Not while on a story arc.
+  audio: () => {
+    if (detour || current < 0 || current >= cfg.steps.length) return null;
+    const open = lookOpen();
+    return open ? (open.pin ? null : open.look.audio ?? null) : beatOf(cardOf(current))?.dataset.audio ?? null;
+  },
+  // A closer look's words, for the captions.
+  look: () => {
+    const open = detour ? null : lookOpen();
+    if (!open) return null;
+    const { look, pin } = open, x = pin ?? look;
+    return { title: x.name, html: x.html, narration: pin ? undefined : look.narration, cues: pin ? undefined : look.cues };
+  },
   place: () => {
     const at = detour ? detour.from : current;
     if (at < 0 || at >= cfg.steps.length) return null;

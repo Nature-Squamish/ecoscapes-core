@@ -26,8 +26,10 @@ type Options = {
   /** Told after the view changes, so the page can tidy what Read can't show
    *  and lay itself out again. */
   changed: (reading: boolean) => void;
-  /** The narration of the card showing (audio:), if it has one. */
+  /** The narration of the card or closer look showing (audio:), if it has one. */
   audio?: () => string | null;
+  /** The closer look open, if one is: its words, for the captions. */
+  look?: () => { title: string; html: string; narration?: string; cues?: number[] } | null;
   /** The view this story always opens in, whatever was chosen before (the
    *  home story's Read). */
   force?: 'read' | 'explore';
@@ -45,7 +47,7 @@ const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="14" y="4" wi
 const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 const time = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00');
 
-export function readView({ place, step, changed, audio, force }: Options) {
+export function readView({ place, step, changed, audio, look, force }: Options) {
   const bar = document.createElement('nav');
   bar.className = 'read-bar';
   bar.setAttribute('aria-label', 'Move through the story');
@@ -245,14 +247,17 @@ export function readView({ place, step, changed, audio, force }: Options) {
   const captionCard = () => {
     const beat = place() ? document.querySelector('.beat.now') : null;
     const body = beat?.querySelector('.stack > .card, :scope > .act-words');
-    const title = body?.querySelector(':scope > h2, :scope > h3 .leaf, :scope > h3')?.textContent?.trim() ?? '';
-    // What's said: the card's narration (narration:), else its own words.
-    const script = (beat as HTMLElement | null)?.dataset.narration;
-    lines = (script ? [script] : [...(body?.querySelectorAll(':scope > p:not(.present-line)') ?? [])].map((p) => p.textContent ?? ''))
+    // A closer look open speaks for itself, in the card's place.
+    const open = beat ? look?.() ?? null : null;
+    const words = open ? Object.assign(document.createElement('div'), { innerHTML: open.html }) : body;
+    const title = open?.title ?? body?.querySelector(':scope > h2, :scope > h3 .leaf, :scope > h3')?.textContent?.trim() ?? '';
+    // What's said: its narration (narration:), else its own words.
+    const script = open ? open.narration : (beat as HTMLElement | null)?.dataset.narration;
+    lines = (script ? [script] : [...(words?.querySelectorAll(':scope > p:not(.present-line)') ?? [])].map((p) => p.textContent ?? ''))
       .flatMap((p) => p.trim().split(/(?<=[.!?])\s+/)).filter(Boolean);
     // The card's title is read first, unless the script is its own.
     lead = script ? 0 : title.length;
-    cues = ((beat as HTMLElement | null)?.dataset.cues ?? '').split(' ').filter(Boolean).map(Number);
+    cues = open ? open.cues ?? [] : ((beat as HTMLElement | null)?.dataset.cues ?? '').split(' ').filter(Boolean).map(Number);
     if (cues.length !== lines.length) cues = [];
     said = -2;
     capTitle.textContent = title;
@@ -315,6 +320,7 @@ export function readView({ place, step, changed, audio, force }: Options) {
     bar.style.setProperty('--c', p.colour);
   };
   addEventListener('story:at', () => narrate());
+  addEventListener('story:look', () => (narrate(), captionCard()));
   /** `remember` false for a change the reader didn't ask for. */
   function set(want: boolean, remember = true) {
     reading = want;

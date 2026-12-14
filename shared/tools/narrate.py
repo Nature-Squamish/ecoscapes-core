@@ -182,7 +182,7 @@ def main() -> int:
     lines = story.read_text().split('\n')
     todo, stale = [], []
     for c in cards(lines):
-        if c['level'] == 4 or c['id'] in ('ROOT', 'END'):
+        if c['id'] in ('ROOT', 'END'):
             continue
         text = script(c)
         key = slug(c['title'])
@@ -216,7 +216,7 @@ def main() -> int:
     # Every clip timed, the ones put there by hand too: the file is read
     # again, its lines having moved.
     for c in sorted(cards(lines), key=lambda c: -c['line']):
-        if c['audio'] is None or c['level'] == 4:
+        if c['audio'] is None:
             continue
         clip = folder / lines[c['audio']].split(':', 1)[1].strip()
         times = cue_times(clip, *parts(c)) if clip.exists() else None

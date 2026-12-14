@@ -396,14 +396,15 @@ audio: land.mp3                  (narration: a small player on the card,
                                   note beside it. A file named alone is in
                                   the story's folder, as a photo is; .mp3,
                                   .m4a, .ogg, .opus or .wav. A part,
-                                  chapter or section, not a closer look.
+                                  chapter, section or closer look.
                                   npm run narrate makes them, below)
 narration: Look for the green.   (what the voice says, where it isn't the
                                   card's own words: plain text, all on one
                                   line. The captions on a phone follow it,
                                   and npm run narrate reads it, without the
-                                  title. Parts, chapters and sections; the
-                                  Director's Narration tab)
+                                  title. Parts, chapters, sections and
+                                  closer looks; the Director's Narration
+                                  tab)
 cues: 0.3 4.2                    (when each caption sentence starts in the
                                   clip, seconds. npm run narrate writes it;
                                   left out, it's guessed from their lengths)
@@ -550,8 +551,8 @@ stories. The Story Director doesn't show it yet.
 #### Narration
 
 `npm run narrate -- ecotour/<story>/<story>.md` makes a clip for each part,
-chapter and section from its `narration:`, or its title and words (not the
-welcome, the closing or closer looks), puts it in the story's folder as `narration-<card>.m4a`, and
+chapter, section and closer look from its `narration:`, or its title and words
+(not the welcome or the closing), puts it in the story's folder as `narration-<card>.m4a`, and
 adds the card's `audio:` line. `narration.json` beside it keeps a fingerprint
 of the words each clip was made from: run it again after editing and only the
 changed cards are made afresh; `--check` lists them without making any. The
@@ -590,7 +591,9 @@ and under them one row: Back, play, replay, more and Next. More (or a tap on
 the words) brings up the card itself, with Auto, the AI voice note, Back to
 welcome page and Read with more detail. A swipe goes on or back; a line of
 parts runs across the top, and Colour key opens the card's legend. Closer
-looks aren't walked through here: they're opened from the card.
+looks are walked through in turn, as on a computer, each with its caption and
+clip; their pop-up stays away until the card is brought up, unless it has a
+picture or video.
 
 #### Presenting a story
 

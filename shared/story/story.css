@@ -1753,7 +1753,11 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
   }
   .read-cap b { display: block; margin-bottom: 2px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--c, var(--gold)); }
   .read-cap p { margin: 0; font-size: 13.5px; line-height: 1.45; }
-  body.reading:has(.arc-pop:not([hidden])) .read-cap { display: none !important; }
+  /* A closer look too is its map and caption: its words come up with the
+     card (and straight away where it has a picture). */
+  body.reading:not(.presenting):not(.sheet-up) .arc-pop:not(:has(img, video, iframe)) { display: none; }
+  body.reading:has(.arc-pop:not([hidden]) :is(img, video, iframe)) .read-cap,
+  body.reading.sheet-up:has(.arc-pop:not([hidden])) .read-cap { display: none !important; }
   body.reading:not(.presenting) .arc-pop :is(p, li) { font-size: 13.5px; line-height: 1.45; }
   body.reading:not(.presenting) .arc-pop h3 { font-size: 16px; }
 

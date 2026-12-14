@@ -195,9 +195,9 @@ export function createForm(el: HTMLElement, x: FormCtx) {
   const TEXT_AS = 'ecoscapes-director-text-as';
   let textAs = store.get<'main' | 'present' | 'narration'>(TEXT_AS, 'main');
   function words(c: B.Card) {
-    // Narration is for the cards that are read aloud: not a closer look, nor
-    // the opening and closing cards.
-    const spoken = c.kind !== 'look' && c.kind !== 'pinned' && !/#(ROOT|END)\b/.test(c.num);
+    // Narration is for what's read aloud: not a pinned card, nor the opening
+    // and closing cards.
+    const spoken = c.kind !== 'pinned' && !/#(ROOT|END)\b/.test(c.num);
     const seg = '<div class="seg" role="group" aria-label="Which text">' +
       `<button type="button" data-act="text-main" aria-pressed="${textAs === 'main' || (textAs === 'narration' && !spoken)}">Main text</button>` +
       `<button type="button" data-act="text-present" aria-pressed="${textAs === 'present'}">Presentation text${c.set.present ? ' <i class="has" title="This card has one"></i>' : ''}</button>` +

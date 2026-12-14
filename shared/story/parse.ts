@@ -455,12 +455,10 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
         // A sound file read in the Read view (shared/story/read-view.ts): one
         // named alone is in the story's folder, as a photo is.
         const f = v.trim();
-        if (s.kind === 'stop') problem('"audio:" goes on a part, chapter or section, not a closer look');
-        else if (!/\.(mp3|m4a|aac|ogg|oga|opus|wav)([?#]|$)/i.test(f)) problem('"audio:" wants a sound file: .mp3, .m4a, .ogg, .opus or .wav');
+        if (!/\.(mp3|m4a|aac|ogg|oga|opus|wav)([?#]|$)/i.test(f)) problem('"audio:" wants a sound file: .mp3, .m4a, .ogg, .opus or .wav');
         else s.audio = /^(https?:)?\/\//.test(f) || f.startsWith('/') ? f : `${opts.media ?? ''}${f}`;
       } else if (key === 'narration' || key === 'cues') {
-        if (s.kind === 'stop') problem(`"${key}:" goes on a part, chapter or section, not a closer look`);
-        else if (!v.trim()) problem(`"${key}:" is empty: leave the line out instead`);
+        if (!v.trim()) problem(`"${key}:" is empty: leave the line out instead`);
         else if (key === 'narration') s.narration = v.trim().replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/<([^<>]+)>/g, '$1').replace(/[*_`]/g, '');
         else {
           const cues = v.trim().split(/[\s,]+/).map(Number);
