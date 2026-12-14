@@ -458,8 +458,11 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
         if (!/\.(mp3|m4a|aac|ogg|oga|opus|wav)([?#]|$)/i.test(f)) problem('"audio:" wants a sound file: .mp3, .m4a, .ogg, .opus or .wav');
         else s.audio = /^(https?:)?\/\//.test(f) || f.startsWith('/') ? f : `${opts.media ?? ''}${f}`;
       } else if (key === 'narration' || key === 'cues') {
-        if (!v.trim()) problem(`"${key}:" is empty: leave the line out instead`);
-        else if (key === 'narration') s.narration = v.trim().replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/<([^<>]+)>/g, '$1').replace(/[*_`]/g, '');
+        // A blank narration: is one still to be written: the card's own words
+        // are read, as with no line at all.
+        if (!v.trim()) {
+          if (key === 'cues') problem('"cues:" is empty: leave the line out instead');
+        } else if (key === 'narration') s.narration = v.trim().replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/<([^<>]+)>/g, '$1').replace(/[*_`]/g, '');
         else {
           const cues = v.trim().split(/[\s,]+/).map(Number);
           if (cues.some((c) => !Number.isFinite(c) || c < 0)) problem('"cues:" wants seconds, as npm run narrate writes them');
