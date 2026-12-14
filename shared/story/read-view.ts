@@ -36,6 +36,9 @@ type Options = {
 const AUTO = 'ecoscapes:narration-auto';
 /** Lucide "play" and "pause" (ISC licence: README.md, Licence). */
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>';
+/** Lucide "rotate-ccw" and "ellipsis" (ISC licence: README.md, Licence). */
+const REPLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
+const MORE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></svg>';
 /** A moment of silence, played from the reader's press to start the story so
  *  the browser lets the narration that follows play too (Safari asks this). */
@@ -49,6 +52,7 @@ export function readView({ place, step, changed, audio, force }: Options) {
   bar.innerHTML =
     '<div class="read-audio" hidden>' +
     `<button type="button" class="ra-play" aria-label="Listen to this card">${PLAY}</button>` +
+    `<button type="button" class="ra-replay" aria-label="Play this card again">${REPLAY}</button>` +
     '<div class="ra-track" role="slider" tabindex="0" aria-label="How far through" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>' +
     '<span class="ra-time">0:00</span>' +
     '<button type="button" class="ra-auto" aria-pressed="true" title="When a card\'s narration ends, go on to the next">Auto</button>' +
@@ -58,6 +62,7 @@ export function readView({ place, step, changed, audio, force }: Options) {
     '<button type="button" class="read-back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Back</button>' +
     '<p class="read-where"><span></span><i aria-hidden="true"><b></b></i></p>' +
     '<button type="button" class="read-next">Next<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>' +
+    `<button type="button" class="ra-more" aria-label="The card and more controls" aria-expanded="false">${MORE}</button>` +
     '<div class="read-row"></div>';
   const toggle = document.createElement('button');
   toggle.type = 'button';
@@ -81,7 +86,11 @@ export function readView({ place, step, changed, audio, force }: Options) {
   chip.type = 'button';
   chip.className = 'key-chip';
   chip.textContent = 'Colour key';
-  document.body.append(segs, chip);
+  // And, in the card's place, its words a sentence or so at a time, small.
+  const cap = document.createElement('div');
+  cap.className = 'read-cap';
+  cap.innerHTML = '<b></b><p></p>';
+  document.body.append(segs, chip, cap);
   const words = bar.querySelector<HTMLElement>('.read-where span')!;
   const fill = bar.querySelector<HTMLElement>('.read-where b')!;
 
@@ -92,6 +101,7 @@ export function readView({ place, step, changed, audio, force }: Options) {
   const clock = box.querySelector<HTMLElement>('.ra-time')!;
   const autoB = box.querySelector<HTMLButtonElement>('.ra-auto')!;
   const ai = box.querySelector<HTMLButtonElement>('.ra-ai')!;
+  const again = box.querySelector<HTMLButtonElement>('.ra-replay')!;
   const pop = box.querySelector<HTMLElement>('.ra-pop')!;
   // Explore's place for the player: by the map's buttons.
   const float = document.createElement('div');
@@ -136,6 +146,12 @@ export function readView({ place, step, changed, audio, force }: Options) {
     clearTimeout(nextTimer);
     if (sound.paused) (listening = true), (hushed = false), void sound.play().catch(() => {});
     else (listening = false), (hushed = true), sound.pause();
+  });
+  again.addEventListener('click', () => {
+    clearTimeout(nextTimer);
+    (listening = true), (hushed = false);
+    sound.currentTime = 0;
+    void sound.play().catch(() => {});
   });
   autoB.addEventListener('click', () => {
     auto = !auto;
@@ -194,11 +210,51 @@ export function readView({ place, step, changed, audio, force }: Options) {
   // Short until it's pulled up (or tapped): then all of it, and the rest of the
   // controls. A swipe across it goes on or back.
   const phone = matchMedia('(max-width: 760px)');
+  const more = bar.querySelector<HTMLButtonElement>('.ra-more')!;
   const sheet = (up: boolean) => {
     document.body.classList.toggle('sheet-up', up);
+    more.setAttribute('aria-expanded', String(up));
     if (up) clearTimeout(nextTimer);
     else if (phone.matches) nowCard()?.scrollTo({ top: 0 });
   };
+  more.addEventListener('click', () => sheet(!document.body.classList.contains('sheet-up')));
+
+  // ---- Captions ----------------------------------------------------------------------
+  // The card's words. While its narration plays, only the sentence being
+  // said (placed by how far through the clip is, as near as its length
+  // tells); silent, all of them.
+  let lines: string[] = [], lead = 0, said = -1;
+  const [capTitle, capWords] = [cap.querySelector('b')!, cap.querySelector('p')!];
+  const caption = () => {
+    if (!lines.length) return;
+    const playing = listening && !hushed && !!src;
+    let k = -1;
+    if (playing) {
+      const total = lead + lines.reduce((n, l) => n + l.length, 0);
+      let at = sound.duration ? (sound.currentTime / sound.duration) * total - lead : 0;
+      for (k = 0; k < lines.length - 1 && at > lines[k].length; k++) at -= lines[k].length;
+    }
+    if (k === said) return;
+    said = k;
+    cap.classList.toggle('all', k < 0);
+    capWords.textContent = k < 0 ? lines.join(' ') : lines[k].trim();
+    cap.scrollTop = 0;
+  };
+  const captionCard = () => {
+    const beat = place() ? document.querySelector('.beat.now') : null;
+    const body = beat?.querySelector('.stack > .card, :scope > .act-words');
+    const title = body?.querySelector(':scope > h2, :scope > h3 .leaf, :scope > h3')?.textContent?.trim() ?? '';
+    lines = [...(body?.querySelectorAll(':scope > p:not(.present-line)') ?? [])].flatMap((p) => (p.textContent ?? '').trim().split(/(?<=[.!?])\s+/)).filter(Boolean);
+    lead = title.length;
+    said = -2;
+    capTitle.textContent = title;
+    cap.hidden = !lines.length;
+    caption();
+  };
+  sound.addEventListener('timeupdate', caption);
+  sound.addEventListener('pause', caption);
+  sound.addEventListener('play', caption);
+
   const nowCard = () => document.querySelector<HTMLElement>('.beat.now .stack > .card');
   const keyTab = () => nowCard()?.querySelector<HTMLButtonElement>('.card-tabs [data-tab="legend"]');
   const showChip = () => (chip.hidden = !place() || !keyTab() || keyTab()!.disabled);
@@ -208,7 +264,7 @@ export function readView({ place, step, changed, audio, force }: Options) {
   });
   let from: { x: number; y: number; top: number; card: HTMLElement } | null = null;
   addEventListener('touchstart', (e) => {
-    const card = (e.target as Element).closest<HTMLElement>('.beat .stack > .card, .beat.act > .act-words, .arc-pop');
+    const card = (e.target as Element).closest<HTMLElement>('.beat .stack > .card, .beat.act > .act-words, .arc-pop, .beat, .read-cap');
     const t = e.touches[0];
     from = card && reading && phone.matches && e.touches.length === 1 ? { x: t.clientX, y: t.clientY, top: card.scrollTop, card } : null;
   }, { passive: true });
@@ -224,9 +280,10 @@ export function readView({ place, step, changed, audio, force }: Options) {
   }, { passive: true });
   addEventListener('click', (e) => {
     const el = e.target as Element;
-    const card = el.closest<HTMLElement>('.beat.now .stack > .card');
-    if (!card || !reading || !phone.matches || el.closest('a, button, input, summary, [role="button"]')) return;
-    sheet(!document.body.classList.contains('sheet-up'));
+    if (!reading || !phone.matches || el.closest('a, button, input, summary, [role="button"], .arc-pop, .read-bar')) return;
+    // The caption opens the card; a tap off the card puts it away.
+    if (el.closest('.read-cap')) sheet(true);
+    else if (document.body.classList.contains('sheet-up') && !el.closest('.card')) sheet(false);
   });
 
   let reading = true;
@@ -235,6 +292,7 @@ export function readView({ place, step, changed, audio, force }: Options) {
     // Neither shows on the welcome or past the end, where there's no map to read.
     bar.hidden = toggle.hidden = !p;
     segs.hidden = !p;
+    if (!p) cap.hidden = true;
     showChip();
     if (!p) return;
     const starts = p.starts?.length ? p.starts : [0];
@@ -275,6 +333,7 @@ export function readView({ place, step, changed, audio, force }: Options) {
   addEventListener('story:at', () => {
     sheet(false);
     draw();
+    captionCard();
     // The card's own tabs are set up just after it comes up.
     setTimeout(showChip, 300);
   });

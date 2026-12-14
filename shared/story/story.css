@@ -1678,6 +1678,8 @@ body.present-idle, body.present-idle * { cursor: none !important; }
   .read-audio:not([hidden]) { position: relative; display: flex; flex: 1 0 100%; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
   .read-audio .ra-play { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; background: var(--gold); border-color: var(--gold); color: var(--brand-on-accent); }
   .ra-play svg { width: 14px; height: 14px; fill: currentColor; stroke: none; }
+  .ra-replay svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .read-audio .ra-replay, .ra-float .ra-replay { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 50%; }
   .ra-track { flex: 1; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.15); cursor: pointer; overflow: hidden; }
   .ra-track i { display: block; height: 100%; width: 0; background: var(--c, var(--gold)); }
   .ra-track:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -1734,12 +1736,26 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
    rest of the controls come up with the sheet. A line of parts runs across the
    top (read-view.ts). The map centres on what the sheet leaves (story-page.ts,
    padding). */
-.read-segs, .key-chip { display: none; }
+.read-segs, .key-chip, .read-cap, .ra-more { display: none; }
 @media (max-width: 760px) {
   html body.reading.reading:not(.presenting) { --read-h: 50px; --card-foot: calc(var(--read-h) + env(safe-area-inset-bottom, 0px)); }
   html body.reading.read-narrated:not(.presenting) { --read-h: 50px; }
   html body.reading.sheet-up.sheet-up:not(.presenting) { --read-h: 134px; }
   body.reading:not(.presenting) .beat { align-items: flex-end; padding: 0 0 var(--card-foot); }
+
+  /* In the card's place, only its words, small; the map has the screen. The
+     card itself comes up from the … (or a tap on the words). */
+  body.reading:not(.presenting):not(.sheet-up) .beat .stack, body.reading:not(.presenting):not(.sheet-up) .beat.act > .act-words { visibility: hidden !important; }
+  body.reading:not(.presenting) .shade { background: none; }
+  body.in-story.reading:not(.presenting):not(.sheet-up) .read-cap:not([hidden]) {
+    display: block; position: fixed; z-index: 29; left: 10px; right: 10px; bottom: calc(var(--card-foot) + 8px); max-height: 22dvh; overflow-y: auto; overscroll-behavior: contain;
+    box-sizing: border-box; padding: 8px 12px; border-radius: 10px; background: rgba(6, 15, 24, 0.78); text-align: center; font-family: var(--brand-font); color: #eef3f6; cursor: pointer;
+  }
+  .read-cap b { display: block; margin-bottom: 2px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--c, var(--gold)); }
+  .read-cap p { margin: 0; font-size: 13.5px; line-height: 1.45; }
+  body.reading:has(.arc-pop:not([hidden])) .read-cap { display: none !important; }
+  body.reading:not(.presenting) .arc-pop :is(p, li) { font-size: 13.5px; line-height: 1.45; }
+  body.reading:not(.presenting) .arc-pop h3 { font-size: 16px; }
 
   /* The sheet. */
   body.reading:not(.presenting) .beat:is(.chapter, .section) > .stack { width: 100%; height: auto; max-height: none; }
@@ -1774,6 +1790,9 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
   .read-bar svg { width: 14px; height: 14px; }
   .read-bar .read-back { order: 1; }
   .read-bar .read-next { order: 3; }
+  .read-bar .ra-replay, .read-bar .ra-more { order: 2; display: inline-flex; justify-content: center; width: 36px; height: 36px; min-height: 36px; padding: 0; }
+  .read-bar .ra-play { margin: 0 -2px; }
+  .read-bar .ra-replay svg, .read-bar .ra-more svg { width: 17px; height: 17px; }
   .read-bar .read-where { display: none; }
   .read-bar .read-audio:not([hidden]) { display: contents; }
   .read-bar .read-audio .ra-play { order: 2; width: 36px; height: 36px; min-height: 36px; padding: 0; }

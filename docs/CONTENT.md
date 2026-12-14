@@ -386,7 +386,8 @@ present: The valley is mostly forest.
                                   words, which go to the presenter's notes.
                                   Any card, closer look or pinned card; left
                                   out, the title alone)
-audio: land.mp3                  (narration: a small player on the card.
+audio: land.mp3                  (narration: a small player on the card,
+                                  with replay.
                                   In Read it plays by itself from the press
                                   that starts the story, card after card
                                   (Auto, on by default) until the reader
@@ -568,13 +569,14 @@ the story bar, the overview and What's here, the map's tools, story arcs,
 Connections, and the Methods and Metadata tabs. **Simple view**, bottom right,
 swaps back.
 The choice is remembered in the browser; `?view=explore` or `?view=read` in an
-address picks one (the home story always opens in Read). On a phone the story runs in full, in Read, under a slim header: the map
-fills the screen, the card is a short sheet along the bottom, and under it is
-one row, Back, play and Next. Pulling the sheet up (or tapping it) shows all
-of the card, Auto, the AI voice note, Back to welcome page and Read with more
-detail. A swipe across it goes on or back; a line of parts runs across the
-top, and Colour key on the map opens the card's legend. A closer look takes
-the sheet's place.
+address picks one (the home story always opens in Read). On a phone the story is heard and watched, in Read, under a slim header: the
+map has the screen, with the card's words in small type over its foot (the
+sentence being said while its narration plays, all of them when it's quiet)
+and under them one row: Back, play, replay, more and Next. More (or a tap on
+the words) brings up the card itself, with Auto, the AI voice note, Back to
+welcome page and Read with more detail. A swipe goes on or back; a line of
+parts runs across the top, and Colour key opens the card's legend. Closer
+looks aren't walked through here: they're opened from the card.
 
 #### Presenting a story
 

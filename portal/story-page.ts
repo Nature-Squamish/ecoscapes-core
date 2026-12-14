@@ -198,7 +198,7 @@ const fine = matchMedia('(pointer: fine)').matches;
  *  card and its closer looks (their words float over the map, not moving
  *  it), so steps that share a view frame it identically. */
 const padding = (centred = false) =>
-  narrow() ? { top: 120, bottom: innerHeight * 0.45, left: 20, right: 20 }
+  narrow() ? { top: 100, bottom: innerHeight * (document.body.classList.contains('reading') ? 0.24 : 0.45), left: 20, right: 20 }
   : centred ? { top: 120, bottom: 120, left: 120, right: 120 }
   : { top: 90, bottom: 70, left: Math.min(500, innerWidth * 0.38), right: 40 + side.offsetWidth };
 // In dev, the map to hand from the console and the tests.
@@ -2159,6 +2159,9 @@ const walkedLooks = (i: number) => {
   const s = cfg.steps[i];
   return s?.kind === 'section' || s?.kind === 'chapter' ? (cfg.looks[s.node] ?? []).flatMap((l, k) => (l.story === false ? [] : [k])) : [];
 };
+/** On a phone in Read the story is heard and watched: its closer looks are
+ *  left in the card, not walked. */
+const lookWalk = (i: number) => (narrow() && storyView?.reading() ? [] : walkedLooks(i));
 /** A closer look's row in its card. */
 const lookButton = (i: number, k: number) => [...document.querySelectorAll<HTMLElement>(`.beat[data-i="${i}"] [data-look="${k}"]`)].find((b) => b.offsetParent) ?? null;
 /** Closer look k of card i open, at its own words, or coming back to it, its last pinned card. */
@@ -2187,7 +2190,7 @@ function walk(dir: 1 | -1) {
   if (lightStep(dir)) return;
   // On a card with closer looks: through them in turn before moving on,
   // and back through them to the card itself.
-  const ks = current >= 0 ? walkedLooks(current) : [];
+  const ks = current >= 0 ? lookWalk(current) : [];
   if (ks.length) {
     const node = cfg.steps[current].node;
     const at = lookPicked.startsWith(`${node}#`) ? Number(lookPicked.split('#')[1]) : -1;
@@ -2202,7 +2205,7 @@ function walk(dir: 1 | -1) {
   const to = Math.max(0, Math.min(stops.length - 1, from + dir));
   if (to === from) return;
   const into = Number(stops[to].dataset.i ?? -1);
-  lastLookOf = dir < 0 && walkedLooks(into).length ? into : -1;
+  lastLookOf = dir < 0 && lookWalk(into).length ? into : -1;
   moving = true;
   addEventListener('scrollend', arrive);
   // Where scrollend isn't told, or the page is already there.
