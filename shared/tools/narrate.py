@@ -23,6 +23,10 @@ The default voice is macOS `say`, good enough for drafts. --cmd runs any
 other voice: {text} is the words, {text_file} a file holding them, {out}
 the clip to write.
 
+A recording made elsewhere can come with its captions: a WebVTT file of the
+same name beside it (intro.mp3, intro.vtt), a sentence an entry. Its words and
+times become the card's narration: and cues: lines, and no clip is made for it.
+
 --tour reads a help tour's stops instead: each stop's title, then its `say`
 (or its words). Its clips go in public/media/help/ as <kind>-<n>.m4a, n the
 stop's place in the tour from 1.
@@ -31,6 +35,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import html
 import json
 import re
 import shlex
@@ -135,6 +140,64 @@ def cue_times(clip: Path, lead: str, said: list[str]) -> list[float] | None:
     return cues
 
 
+STAMP = r'(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{1,3})'
+TIMING = re.compile(rf'\s*{STAMP}\s*-->\s*{STAMP}')
+
+
+def read_vtt(path: Path) -> tuple[list[str], list[float]]:
+    """A subtitle file's words as the page shows them, a sentence a caption, and
+    when each starts. An entry may hold part of a sentence, or several."""
+    entries = []
+    for block in re.split(r'\n[ \t]*\n', path.read_text(encoding='utf-8-sig').replace('\r\n', '\n')):
+        rows = block.strip().split('\n')
+        for i, row in enumerate(rows):
+            m = TIMING.match(row)
+            if not m:
+                continue
+            start, end = (int(m[k] or 0) * 3600 + int(m[k + 1]) * 60 + int(m[k + 2]) + float('0.' + m[k + 3]) for k in (1, 5))
+            text = spoken(html.unescape(re.sub(r'</?[^<>]+>', '', ' '.join(rows[i + 1:]))))
+            if text:
+                entries.append((start, end, text))
+            break
+    said: list[str] = []
+    starts: list[float] = []
+    held, since = '', 0.0
+    for n, (start, end, text) in enumerate(entries):
+        if not held:
+            since = start
+        held = f'{held} {text}'.strip()
+        if held[-1] not in '.!?' and n < len(entries) - 1:
+            continue
+        # Several sentences in one: its time shared out by their lengths.
+        found = sentences(held)
+        total, at = sum(map(len, found)), 0
+        for one in found:
+            said.append(one)
+            starts.append(round(since + (end - since) * at / total, 2))
+            at += len(one)
+        held = ''
+    return said, starts
+
+
+def vtt_beside(card: dict, lines: list[str], folder: Path) -> Path | None:
+    """The subtitle file named as the card's clip is, where there is one."""
+    if card['audio'] is None:
+        return None
+    path = (folder / lines[card['audio']].split(':', 1)[1].strip()).with_suffix('.vtt')
+    return path if path.is_file() else None
+
+
+def set_key(lines: list[str], card: dict, key: str, value: str) -> None:
+    """A card's `key:` line, rewritten, or put under its audio: line."""
+    for i in range(card['line'] + 1, len(lines)):
+        if HEADING.match(lines[i]):
+            break
+        if lines[i].startswith(f'{key}:'):
+            lines[i] = f'{key}: {value}'
+            return
+    lines.insert(card['audio'] + 1, f'{key}: {value}')
+
+
 def script(card: dict) -> str:
     if card['narration']:
         return spoken(card['narration'])
@@ -184,8 +247,31 @@ def main() -> int:
 
     lines = story.read_text().split('\n')
     todo, stale = [], []
+    # A recording with a subtitle file beside it (the same name, .vtt) has its
+    # words and timings from there. From the bottom up, so line numbers hold.
+    subtitled = set()
+    for c in reversed(cards(lines)):
+        path = vtt_beside(c, lines, folder)
+        if not path:
+            continue
+        said, starts = read_vtt(path)
+        if not said:
+            print(f'  {c["title"]}: no captions found in {path.name}')
+            continue
+        before = lines[:]
+        set_key(lines, c, 'cues', ' '.join(f'{t:g}' for t in starts))
+        set_key(lines, c, 'narration', ' '.join(said))
+        key = slug(c['title'])
+        subtitled.add(key)
+        record['cards'][key] = {'file': path.with_suffix(Path(lines[c['audio']].split(':', 1)[1].strip()).suffix).name,
+                                'words': hashlib.sha1(spoken(' '.join(said)).encode()).hexdigest()[:12], 'voice': 'made by hand'}
+        if lines != before:
+            if args.check:
+                stale.append((c['title'], f'{path.name} not taken in yet'))
+            else:
+                print(f'  {c["title"]}: captions from {path.name}')
     for c in cards(lines):
-        if c['id'] in ('ROOT', 'END'):
+        if c['id'] in ('ROOT', 'END') or slug(c['title']) in subtitled:
             continue
         text = script(c)
         key = slug(c['title'])
@@ -219,7 +305,7 @@ def main() -> int:
     # Every clip timed, the ones put there by hand too: the file is read
     # again, its lines having moved.
     for c in sorted(cards(lines), key=lambda c: -c['line']):
-        if c['audio'] is None:
+        if c['audio'] is None or slug(c['title']) in subtitled:
             continue
         clip = folder / lines[c['audio']].split(':', 1)[1].strip()
         times = cue_times(clip, *parts(c)) if clip.exists() else None

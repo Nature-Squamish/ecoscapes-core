@@ -567,6 +567,14 @@ card's `cues:` line. For clips recorded or made by hand, put each card's
 `audio:` line in and run it with `--cues`, which times them and makes none;
 without it, a clip with no record in `narration.json` is made over.
 
+A recording tool that knows the words and their times can give both: save a
+WebVTT file under the clip's name beside it (`intro.mp3`, `intro.vtt`) and run
+`npm run narrate` as usual. Its entries become the card's `narration:` and
+`cues:` lines, exactly timed, and no clip is made for that card. One sentence
+an entry is best (longer ones are shared out, parts of one joined), the times
+counted from the start of the finished file, the words spelt as they should be
+read on screen.
+
 `npm run narrate -- --tour map` does the same for the Map's audio tour, from
 its stops (`shared/lib/help-stops.mjs`, each stop's `say:` or its words),
 into `public/media/help/`. A first visit to the Map asks whether to take it;
