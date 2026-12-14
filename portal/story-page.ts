@@ -2087,9 +2087,13 @@ function toWelcome() {
   scrollTo({ top: welcome ? welcome.getBoundingClientRect().top + scrollY : 0, behavior: 'instant' });
 }
 document.addEventListener('click', (e) => {
-  if (!welcome || !(e.target as Element | null)?.closest?.('a[href="#welcome"]')) return;
+  const a = (e.target as Element | null)?.closest?.('a[href="#welcome"]');
+  if (!welcome || !a) return;
   e.preventDefault();
-  toWelcome();
+  // From the hero it's the next screen down, so it slides there. From further
+  // on it's a jump back, past everything between.
+  if (a.closest('#home-hero')) welcome.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+  else toWelcome();
 });
 // The story's own links to its cards (the parts' Start here, the menu's
 // parts, the rail's stations, Back to the Start): the same glide, rather
