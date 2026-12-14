@@ -164,6 +164,12 @@ const start = steps[titled ? 1 : 0].id;
 const others = welcome ? listStories().filter((s) => s.listed && s.slug !== given.slug) : [];
 /** And under the story's name, the words of its first card. */
 const opening = welcome ? steps[0].text.map(plainText).filter((t) => t.trim()) : [];
+/** The story's one claim, where its opening card has a present: line: the
+ *  welcome then leads with it (as the slide would), its opening's words under
+ *  it, one button in, and the parts as a quiet row; the longer welcome without. */
+const claim = titled && steps[0].present ? steps[0].present : '';
+/** About how long the story takes, read along its main line (not its closer looks). */
+const minutes = Math.max(1, Math.round(steps.filter((s) => s.kind !== 'stop').flatMap((s) => s.text).map(plainText).join(' ').split(/\s+/).length / 200));
 /** Its overview there: each part with a line on what's in it, its chapters'
  *  names, or with no chapters its own first sentence. */
 const overview = welcome
@@ -609,6 +615,27 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
           <source src={asset(`/media/home/${backName}.mp4`)} type="video/mp4" />
         </video>
       )}
+      {claim ? (
+        <div class="welcome-in welcome-claim">
+          <p class="welcome-kicker">{given.name}</p>
+          <h1 id="welcome-title" set:html={claim} />
+          {opening.map((t) => <p class="welcome-lead">{t}</p>)}
+          <div class="welcome-actions">
+            <a class="button gold welcome-go" href={`#${start}`}>Show me</a>
+            <span class="welcome-time">About {minutes} {minutes === 1 ? 'minute' : 'minutes'}</span>
+          </div>
+          {overview.length > 1 && (
+            <nav class="welcome-parts" aria-label="The story's parts">
+              {overview.map((part) => <a href={`#${part.id}`} style={`--c:${part.colour}`}>{part.name}</a>)}
+            </nav>
+          )}
+          <p class="welcome-ways">
+            <a href={asset('/map/')}>Explore the map</a>
+            {on('ecotour') && <a href={moduleHref('ecotour')}>More stories</a>}
+          </p>
+          <p class="welcome-about">An <strong>ecoscape</strong> is a place where people and nature shape each other. EcoScapes tells their stories on maps.</p>
+        </div>
+      ) : (
       <div class={`welcome-in${overview.length ? ' has-overview' : ''}`}>
         <div class="welcome-words">
           {/* Under the hero the greeting has been said already. */}
@@ -645,6 +672,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
           </nav>
         )}
       </div>
+      )}
     </section>
   )}
 

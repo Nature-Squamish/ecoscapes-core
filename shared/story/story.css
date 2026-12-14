@@ -1395,6 +1395,26 @@ body.story-page.site-nav .wp-nav { display: block; }
   .welcome-story { font-size: 20px; }
   .welcome-actions { margin-top: 16px; }
 }
+/* Led by the story's one claim (its opening's present: line): one idea, one
+   button in, the parts a quiet row under it, the way to the rest quieter still. */
+.welcome-claim { width: min(100%, 760px); text-align: center; }
+.welcome-claim .welcome-kicker { margin: 0 0 14px; color: var(--gold); }
+.welcome-claim h1 { margin: 0 0 20px; font-size: clamp(34px, 4.6vw, 64px); line-height: 1.08; text-wrap: balance; }
+.welcome-claim .welcome-lead { max-width: 600px; font-size: clamp(16px, 1.5vw, 20px); text-wrap: pretty; }
+.welcome-claim .welcome-lead + .welcome-lead { margin-top: 10px; }
+.welcome-claim .welcome-actions { flex-direction: column; gap: 10px; margin-top: 34px; }
+.welcome-claim .welcome-go { padding: 16px 44px; font-size: 17px; background: var(--gold); border-color: var(--gold); color: var(--brand-on-accent); }
+.welcome-claim .welcome-go:hover { filter: brightness(1.08); }
+.welcome-time { font-size: 13px; color: var(--ink-dim); }
+.welcome-parts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; margin-top: 34px; }
+.welcome-parts a { display: inline-flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 14px; font-weight: 600; color: #dde7ec; text-decoration: none; }
+.welcome-parts a::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.welcome-parts a:hover { color: #fff; text-decoration: underline; }
+.welcome-ways { display: flex; justify-content: center; gap: 22px; margin: 18px 0 0; font-size: 14px; }
+.welcome-ways a { color: var(--ink-dim); text-decoration: underline; text-underline-offset: 3px; }
+.welcome-ways a:hover { color: #fff; }
+.welcome-about { margin: 40px auto 0; max-width: 460px; font-size: 12.5px; line-height: 1.5; color: var(--ink-dim); }
+@media (max-height: 700px) { .welcome-claim .welcome-actions, .welcome-parts { margin-top: 22px; } .welcome-about { margin-top: 22px; } }
 body.story-page:has(#welcome) .beat[data-i='0'] .howto { display: none; }
 body.story-page:has(#welcome[data-replaces]) .beat[data-i='0'] { display: none; }
 /* Back to the welcome, beside the story's name, once in the story. */

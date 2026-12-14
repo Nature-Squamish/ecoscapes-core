@@ -141,6 +141,12 @@ notes, for the writer to add.
   `home/film.mp4` or `home/backdrop.mp4`, where it has one. A link to the
   first card opens on it, a link to any later card goes straight there, and
   Home, the director's preview and phones don't show it.
+  Give the opening card a `present:` line and the welcome leads with it
+  instead: that one line as the headline (the story's name small above it),
+  the opening card's words under it, a Show me button with about how long the
+  story takes, the parts as a row of links, then Explore the map and More
+  stories. Keep the line to one claim a newcomer should care about, and the
+  words under it to two or three short sentences.
   A portal can give the story in `ecotour/home/` a landing screen ahead of
   its welcome, in `home/landing.md`: `title:`, `text:` and up to a few
   `cards:` (each `title:`, `text:`, `link:`, and `icon:` of book, map,
