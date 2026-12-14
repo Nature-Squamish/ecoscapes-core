@@ -127,7 +127,7 @@ def main() -> int:
         ap.error('name a story, or --tour')
     story: Path = args.story.resolve()
     folder = story.parent
-    voice = args.cmd or f'say {args.voice}'.strip()
+    voice = 'custom' if args.cmd else f'say {args.voice}'.strip()  # never the command: it may hold a home path
     record_path = folder / 'narration.json'
     record = json.loads(record_path.read_text()) if record_path.exists() else {'cards': {}}
 
@@ -183,7 +183,7 @@ def tour(args, ext: str) -> int:
     folder.mkdir(parents=True, exist_ok=True)
     record_path = folder / 'narration.json'
     record = json.loads(record_path.read_text()) if record_path.exists() else {'cards': {}}
-    voice = args.cmd or f'say {args.voice}'.strip()
+    voice = 'custom' if args.cmd else f'say {args.voice}'.strip()  # never the command: it may hold a home path
     made = stale = 0
     for n, s in enumerate(stops, 1):
         words = s.get('say') or re.sub(r'<[^>]+>', ' ', s['words'])
