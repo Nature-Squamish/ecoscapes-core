@@ -257,6 +257,10 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
   // The chart is lent to the panel (so it's counted and picked from as
   // ever), and put back after.
   let lent: { figure: HTMLElement; home: HTMLElement } | null = null;
+  // The cards whose pictures or chart have been opened: the button stops
+  // asking to be tapped on those.
+  const opened = new Set<string>();
+  const cardNow = () => document.querySelector<HTMLElement>('.beat.now')?.dataset.i ?? '';
   const takeBack = () => {
     if (lent) lent.home.append(lent.figure);
     lent = null;
@@ -303,7 +307,11 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
   }
   more.addEventListener('click', () => show(open === 'menu' ? '' : 'menu'));
   chip.addEventListener('click', () => show(open === 'key' ? '' : 'key'));
-  seen.addEventListener('click', () => show(open === 'media' ? '' : 'media'));
+  seen.addEventListener('click', () => {
+    opened.add(cardNow());
+    seen.classList.remove('unseen');
+    show(open === 'media' ? '' : 'media');
+  });
   panel.addEventListener('click', (e) => {
     const act = (e.target as Element).closest<HTMLElement>('[data-act]')?.dataset.act;
     if (act === 'auto') (box.querySelector<HTMLButtonElement>('.ra-auto')!.click(), fillPanel());
@@ -379,6 +387,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force 
     // Lit when the card has something to see.
     const { pictures, figure } = mediaOf();
     seen.disabled = !pictures.length && !figure;
+    seen.classList.toggle('unseen', !seen.disabled && !opened.has(cardNow()));
     seen.innerHTML = figure && !pictures.length ? CHART_ICON : PHOTO_ICON;
     if (open === 'key') fillPanel();
   };

@@ -1783,7 +1783,33 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
   .read-bar .ra-replay svg, .read-bar .ra-more svg, .read-bar .key-chip svg, .read-bar .ra-media svg { width: 17px; height: 17px; }
   .read-bar .key-chip svg, .read-bar .ra-media svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .read-bar .key-chip:disabled, .read-bar .ra-media:disabled { opacity: 0.35; }
-  .read-bar .ra-media:not(:disabled) { border-color: var(--gold); color: var(--gold); }
+  .read-bar .ra-media:not(:disabled) { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); color: var(--gold); }
+  /* Not opened yet: in place of the solid ring, a comet round it and sparks
+     the other way, to say there's something to tap. */
+  .read-bar .ra-media.unseen { position: relative; border-color: color-mix(in srgb, var(--gold) 30%, transparent); box-shadow: 0 0 12px color-mix(in srgb, var(--gold) 35%, transparent); }
+  .ra-media.unseen::before, .ra-media.unseen::after { content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
+  .ra-media.unseen::before {
+    inset: -2px; background: conic-gradient(transparent 0 35%, color-mix(in srgb, var(--gold) 60%, transparent) 75%, var(--gold) 92%, #fff 100%);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+    animation: ra-orbit 1.6s linear infinite;
+  }
+  .ra-media.unseen::after {
+    inset: -7px; animation: ra-orbit 3.2s linear infinite reverse, ra-twinkle 0.9s ease-in-out infinite alternate;
+    background:
+      radial-gradient(circle at 50% 4%, #fff 0 1px, var(--gold) 1.6px, transparent 2.6px),
+      radial-gradient(circle at 89% 27%, var(--gold) 0 1px, transparent 2px),
+      radial-gradient(circle at 92% 71%, #fff 0 0.6px, var(--gold) 1px, transparent 1.8px),
+      radial-gradient(circle at 47% 96%, var(--gold) 0 1.2px, transparent 2.4px),
+      radial-gradient(circle at 10% 74%, var(--gold) 0 0.8px, transparent 1.6px),
+      radial-gradient(circle at 7% 31%, #fff 0 0.8px, var(--gold) 1.2px, transparent 2.2px);
+  }
+  @keyframes ra-orbit { to { transform: rotate(1turn); } }
+  @keyframes ra-twinkle { from { opacity: 0.35; } to { opacity: 1; } }
+  /* Motion off: a broken ring, still. */
+  @media (prefers-reduced-motion: reduce) {
+    .read-bar .ra-media.unseen { border-style: dashed; border-color: var(--gold); }
+    .ra-media.unseen::before, .ra-media.unseen::after { display: none; }
+  }
   /* Back is its arrow alone, to keep the seven to one line. */
   .read-bar .read-back { font-size: 0; min-width: 36px; }
   .read-bar .read-where { display: none; }
