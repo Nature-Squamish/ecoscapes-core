@@ -2,6 +2,10 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.15.3 (2026-12-13)
+
+- **Your own tab icon.** Put a square `favicon.png` (512px) in your portal's `media/` and every page wears it, in the browser tab and on a saved page on an iPhone. Without it the pages keep EcoScapes's mark. See docs/CONTENT.md.
+
 ## v2.15.2 (2026-12-13)
 
 - **Leave parts out of an embedded map.** Add `&hide=` after `?embed`, naming any of `legend`, `zoom`, `link` (**Open full map**) and `markers` (pins, dots and place names), with commas between. The credits always show. No change needed in a portal.
