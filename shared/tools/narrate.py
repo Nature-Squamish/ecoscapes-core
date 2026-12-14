@@ -166,8 +166,13 @@ def read_vtt(path: Path) -> tuple[list[str], list[float]]:
         if not held:
             since = start
         held = f'{held} {text}'.strip()
-        if held[-1] not in '.!?' and n < len(entries) - 1:
-            continue
+        if held[-1] not in '.!?':
+            # Part of a sentence runs on; a line of its own (a heading), with
+            # a pause and then a capital, is given its full stop.
+            after = entries[n + 1] if n < len(entries) - 1 else None
+            if after and (after[0] - end <= 0.4 or after[2][0].islower()):
+                continue
+            held += '.'
         # Several sentences in one: its time shared out by their lengths.
         found = sentences(held)
         total, at = sum(map(len, found)), 0

@@ -568,14 +568,13 @@ card's `cues:` line. For clips recorded or made by hand, put each card's
 without it, a clip with no record in `narration.json` is made over.
 
 A recording tool that knows the words and their times can give both: save a
-WebVTT file under the clip's name beside it (`intro.mp3`, `intro.vtt`) and run
-`npm run narrate` with `--cues` (which makes no clips of its own). With no
-`audio:` line yet, a clip named `narration-<card>.mp3` is found and given one.
-Its entries become the card's `narration:` and
-`cues:` lines, exactly timed, and no clip is made for that card. One sentence
-an entry is best (longer ones are shared out, parts of one joined), the times
-counted from the start of the finished file, the words spelt as they should be
-read on screen.
+WebVTT file under the clip's name beside it (`intro.mp3`, `intro.vtt`). That's
+all: each page reads it as it's made, over whatever `narration:` and `cues:`
+say, and a clip named `narration-<card>.mp3` is found with no `audio:` line.
+(`npm run narrate -- <story.md> --cues` writes the same into the story file,
+for keeping it there.) One sentence an entry is best (longer ones are shared
+out, parts of one joined), the times counted from the start of the finished
+file, the words spelt as they should be read on screen.
 
 `npm run narrate -- --tour map` does the same for the Map's audio tour, from
 its stops (`shared/lib/help-stops.mjs`, each stop's `say:` or its words),
@@ -597,7 +596,8 @@ at the foot of the open map there, with **Simple view** in it to swap back. The
 choice is remembered in the browser; `?view=explore` or `?view=read` in an
 address picks one (the home story always opens in Read). A reader who moves the
 map stays on that card: its narration plays out, auto play doesn't go on, and
-Next pulses.
+Next pulses. While a card is narrated, the sentence being said shows at the
+foot of the map.
 
 **Before Part 1.** A portal's `home/intro.md` is a few spoken words on how the
 story works, heard once in each browser, the first time someone presses Start

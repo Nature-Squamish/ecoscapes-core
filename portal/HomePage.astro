@@ -7,7 +7,7 @@
 import WhoChooser from './WhoChooser.astro';
 import { readFileSync } from 'node:fs';
 import { parse as parseYaml } from 'yaml';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { getCollection, getEntry, type CollectionEntry } from 'astro:content';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import Shell from '../shared/layouts/Shell.astro';
@@ -21,7 +21,7 @@ import bodyClass from '@portal/header/wp-body-class.txt?raw';
 import { readOntology, readStory, STORY_FILE, type Step } from './lib/story';
 import { docsFor } from './lib/docs';
 import { HAS_HOME, SEARCHABLE } from '../shared/lib/portal';
-import { LOGO, moduleHref, on, OWN_LOGO, portalHas, portalText } from '../shared/lib/portal';
+import { LOGO, moduleHref, on, OWN_LOGO, portalHas, portalRel, portalText } from '../shared/lib/portal';
 import { inline, paras as mdParas, partColour, slug as slugOf } from '../shared/story/parse';
 import { mapStack } from '../shared/story/map-stack';
 import { topLinks, menuSections, sectionNav } from './lib/nav';
@@ -30,6 +30,7 @@ import SiteHeader from './SiteHeader.astro';
 import { AWAY, renderBeats, renderRail, storyModel, type Extras } from '../shared/story/render';
 import { DRAFT_MARK, paras as storyParas, parseStory, plainText, readClosing, storyDraft } from '../shared/story/parse';
 import { listStories, type StoryFile } from '../shared/story/files';
+import { captionsBeside, clipName } from '../shared/story/captions';
 import { mapProblems, shownOf, storyConfig, viewOf } from '../shared/story/views';
 import '../shared/story/story.css';
 // rail lab: the story bar's styles (shared/story/rail-lab.ts).
@@ -67,6 +68,14 @@ const unlisted = preview || (own ? !own.listed : false);
  *  Home's <portal>/home/ (at /media/home/). */
 const media = asset(own ? `/media/stories/${own.slug}/` : '/media/home/');
 const steps = own ? ownStory(own) : readStory(ont, media);
+// A recording dropped in beside the story with its .vtt brings its own
+// captions, over whatever the card's narration: and cues: say.
+const storyDir = dirname(resolve(file));
+for (const s of preview ? [] : steps) {
+  const clip = s.audio ? decodeURIComponent(s.audio.split('/').pop()!) : clipName(s.name);
+  const found = captionsBeside(storyDir, clip);
+  if (found) Object.assign(s, found, { audio: s.audio ?? `${media}${clip}` });
+}
 const byId = new Map(ont.nodes.map((n) => [n.id, n]));
 /** A story file's steps; anything wrong with it stops the build, saying where. */
 function ownStory(f: StoryFile) {
@@ -140,11 +149,13 @@ const landed: Landing | null = !preview && portalHas('home/landing.md')
 // portal's; npm run narrate makes its clip): the script, its clip and timings.
 const introText = !preview && portalHas('home/intro.md') ? portalText('home/intro.md') : '';
 const introKey = (k: string) => introText.match(new RegExp(`^${k}:[ \\t]*(.+)$`, 'm'))?.[1].trim();
-const intro = (introKey('narration') || introKey('audio')) && {
+const introClip = introKey('audio');
+const introVtt = introClip ? captionsBeside(dirname(resolve(portalRel('home/intro.md'))), introClip) : null;
+const intro = (introKey('narration') || introClip) && {
   title: introText.match(/^# (.+)$/m)?.[1].replace(/\s*\{#.*\}\s*$/, '').trim() ?? '',
-  narration: introKey('narration'),
-  audio: introKey('audio') ? asset(`/media/home/${introKey('audio')}`) : undefined,
-  cues: introKey('cues'),
+  narration: introVtt?.narration ?? introKey('narration'),
+  audio: introClip ? asset(`/media/home/${introClip}`) : undefined,
+  cues: introVtt?.cues.join(' ') ?? introKey('cues'),
 };
 const landing = welcome && given!.slug === 'home' && (portalHas('home/film.mp4') || portalHas('home/backdrop.mp4')) ? landed : null;
 /** The stories behind the header's three menus (landing.md's menus:), which
