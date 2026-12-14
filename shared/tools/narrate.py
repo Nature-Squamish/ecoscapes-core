@@ -179,12 +179,18 @@ def read_vtt(path: Path) -> tuple[list[str], list[float]]:
     return said, starts
 
 
-def vtt_beside(card: dict, lines: list[str], folder: Path) -> Path | None:
-    """The subtitle file named as the card's clip is, where there is one."""
-    if card['audio'] is None:
-        return None
-    path = (folder / lines[card['audio']].split(':', 1)[1].strip()).with_suffix('.vtt')
-    return path if path.is_file() else None
+def vtt_beside(card: dict, lines: list[str], folder: Path) -> tuple[str, Path] | None:
+    """The card's clip and the subtitle file of the same name, where there are
+    both: the clip its audio: line names, or else one named for the card."""
+    if card['audio'] is not None:
+        names = [lines[card['audio']].split(':', 1)[1].strip()]
+    else:
+        names = [f'narration-{slug(card["title"])}{e}' for e in ('.mp3', '.m4a', '.ogg', '.opus', '.wav')]
+    for name in names:
+        path = (folder / name).with_suffix('.vtt')
+        if path.is_file() and (folder / name).is_file():
+            return name, path
+    return None
 
 
 def set_key(lines: list[str], card: dict, key: str, value: str) -> None:
@@ -251,19 +257,23 @@ def main() -> int:
     # words and timings from there. From the bottom up, so line numbers hold.
     subtitled = set()
     for c in reversed(cards(lines)):
-        path = vtt_beside(c, lines, folder)
-        if not path:
+        found = vtt_beside(c, lines, folder)
+        if not found or c['id'] in ('ROOT', 'END'):
             continue
+        clip, path = found
         said, starts = read_vtt(path)
         if not said:
             print(f'  {c["title"]}: no captions found in {path.name}')
             continue
         before = lines[:]
+        if c['audio'] is None:
+            lines.insert(c['line'] + 1, f'audio: {clip}')
+            c['audio'] = c['line'] + 1
         set_key(lines, c, 'cues', ' '.join(f'{t:g}' for t in starts))
         set_key(lines, c, 'narration', ' '.join(said))
         key = slug(c['title'])
         subtitled.add(key)
-        record['cards'][key] = {'file': path.with_suffix(Path(lines[c['audio']].split(':', 1)[1].strip()).suffix).name,
+        record['cards'][key] = {'file': clip,
                                 'words': hashlib.sha1(spoken(' '.join(said)).encode()).hexdigest()[:12], 'voice': 'made by hand'}
         if lines != before:
             if args.check:

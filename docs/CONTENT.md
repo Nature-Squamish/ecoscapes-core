@@ -569,7 +569,9 @@ without it, a clip with no record in `narration.json` is made over.
 
 A recording tool that knows the words and their times can give both: save a
 WebVTT file under the clip's name beside it (`intro.mp3`, `intro.vtt`) and run
-`npm run narrate` as usual. Its entries become the card's `narration:` and
+`npm run narrate` with `--cues` (which makes no clips of its own). With no
+`audio:` line yet, a clip named `narration-<card>.mp3` is found and given one.
+Its entries become the card's `narration:` and
 `cues:` lines, exactly timed, and no clip is made for that card. One sentence
 an entry is best (longer ones are shared out, parts of one joined), the times
 counted from the start of the finished file, the words spelt as they should be
