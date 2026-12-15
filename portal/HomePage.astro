@@ -584,12 +584,6 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
           {hello && <WelcomePlayer src={hello} second={!!steps[0].cues2} two={twoVoices} />}
           <StoryCredits writer={writer} narrators={narrators} minutes={minutes} />
           <WhoChooser start={start} map={asset("/map/")} data={dataLink} />
-          {overview.length > 1 && (
-            <nav class="welcome-parts" aria-label="The story's parts">
-              {overview.map((part) => <a href={`#${part.id}`} style={`--c:${part.colour}`}>{part.name}</a>)}
-            </nav>
-          )}
-          <p class="welcome-about">An <strong>ecoscape</strong> is a place where people and nature shape each other. EcoScapes tells their stories on maps.</p>
         </div>
       ) : (
       <div class={`welcome-in${overview.length ? ' has-overview' : ''}`}>
@@ -859,10 +853,10 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
   <!-- The story's cards slid away (each card's handle): a handle by the line
        to bring them back. -->
   <button type="button" class="step story-back" id="story-back" title="Bring the story back" aria-label="Unhide: bring the story back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M9 4.5v15M13 10l2.5 2-2.5 2" /></svg><span class="way-label" aria-hidden="true">Unhide</span></button>
-  <!-- Under the story's cards, bottom left: the overview, where the map is
-       looking, its buttons in it, and beside it what's where the map was
-       clicked (on a small screen, the map's key). -->
-  <div class="dock" id="dock">
+  <!-- Top right of the open map (on a computer): the overview, where the map is
+       looking, its buttons in it. A click on the map swaps it for what's where
+       it was clicked, with a way back (and it goes back by itself). -->
+  <div class="topright" id="topright">
     <div class="minimap" id="minimap">
       <div class="mm-map" id="mm-map" aria-hidden="true"></div>
       <svg class="mm-view" aria-hidden="true"><g class="mm-eye"><path class="mm-cone" /><circle r="4.5" /><path class="mm-arrow" d="M0 -9 L7 8 L0 4 L-7 8 Z" /></g></svg>
@@ -875,10 +869,14 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
         <button type="button" class="mm-on" id="mm-on" role="switch" aria-checked="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z" /><circle cx="12" cy="13" r="3.2" /></svg></button>
       </div>
     </div>
-    <aside class="map-key" id="map-key" hidden></aside>
     <!-- What the map holds where it was last clicked (a marker there). -->
     <aside class="probe" id="probe" aria-live="polite"><strong>What's here</strong><p class="probe-hint">Click anywhere on the map to see what's there.</p></aside>
-    <!-- Under both: search the Map's layers, or open the Map as the story's map is now. -->
+    <button type="button" class="probe-back" id="probe-back">Back to map</button>
+  </div>
+  <!-- Under the story's cards, bottom left: the search for a map (on a small screen, the map's key). -->
+  <div class="dock" id="dock">
+    <aside class="map-key" id="map-key" hidden></aside>
+    <!-- Search the Map's layers, or open the Map as the story's map is now. -->
     <div class="dock-find">
       <input id="dock-find" type="search" placeholder="Search for any dataset in the catalogue" autocomplete="off" spellcheck="false" aria-label="Search for any dataset in the catalogue" aria-controls="dock-results" />
       <ul class="dock-results" id="dock-results" role="listbox" aria-label="Maps" hidden></ul>

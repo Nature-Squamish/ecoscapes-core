@@ -20,7 +20,7 @@ import { helpSeen, resumeHelp, startHelp } from '../shared/lib/help-tour';
 import { keepAwake } from '../shared/lib/keep-awake';
 import { chooseVoice, inVoice, voiceChosen } from '../shared/story/voice';
 import { keptNames, showNames } from '../shared/lib/map-names';
-import { GOTO_ICON, gotoPanelHtml, wireGoto } from '../shared/lib/goto';
+import { GOTO_ICON } from '../shared/lib/goto';
 import { slideTips } from '../shared/lib/slide-tips';
 import { contours } from '../shared/lib/contours';
 import { putSatellite, satelliteShade, viewPanelHtml, wireViewPanel } from '../shared/lib/map-view';
@@ -399,11 +399,11 @@ tools.innerHTML =
   '<button type="button" class="step" id="tool-3d" aria-pressed="true" aria-label="3D view" title="3D view: the cards\' views tilted over the ground, or flat from above"><span class="step-text">3D</span></button>' +
   '<div class="tool-view-wrap" id="view-wrap">' +
   `<div class="view-menu" id="view-menu" role="group" aria-label="Map view" hidden>${viewPanelHtml(cfg.hasNames)}</div>` +
-  `<button type="button" class="step" id="view-btn" aria-expanded="false" aria-controls="view-menu" aria-label="Map view" title="Map view: the base map and the names on it (M for more base maps)">${ICONS.layers}</button>` +
+  `<button type="button" class="step" id="view-btn" aria-expanded="false" aria-controls="view-menu" aria-label="Map view" title="Map view: the base map and the names on it (M for more base maps)">${ICONS.map}</button>` +
   '</div>' +
   '<div class="tool-view-wrap" id="goto-wrap">' +
-  `<div class="view-menu" id="goto-menu" role="group" aria-label="Locate" hidden>${gotoPanelHtml}</div>` +
-  `<button type="button" class="step" id="goto-btn" aria-expanded="false" aria-controls="goto-menu" aria-label="Locate" title="Locate: your position, or coordinates">${GOTO_ICON}</button>` +
+  `<div class="view-menu" id="goto-menu" role="status" aria-live="polite" hidden></div>` +
+  `<button type="button" class="step" id="goto-btn" aria-label="Locate me" title="Locate me">${GOTO_ICON}</button>` +
   '</div>' +
   '<div class="tool-save-wrap">' +
   '<div class="tool-menu" id="tool-save-menu" hidden>' +
@@ -441,8 +441,13 @@ const locateMe = (zoom = 13) =>
         if (!meMarker) {
           const dot = document.createElement('div');
           dot.className = 'me-pin';
-          dot.title = 'You are here';
-          meMarker = new maplibregl.Marker({ element: dot });
+          dot.innerHTML =
+            `<span class="me-tag">You are here</span>` +
+            `<svg viewBox="0 0 24 32" aria-hidden="true"><path d="M12 31C12 31 2 19.5 2 12a10 10 0 0 1 20 0c0 7.5-10 19-10 19z" /><circle cx="12" cy="12" r="4" /></svg>` +
+            `<i class="me-pulse"></i>`;
+          dot.setAttribute('role', 'img');
+          dot.setAttribute('aria-label', 'You are here');
+          meMarker = new maplibregl.Marker({ element: dot, anchor: 'bottom' });
         }
         meMarker.setLngLat(at).addTo(map);
         stopSpin();
@@ -453,18 +458,30 @@ const locateMe = (zoom = 13) =>
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 },
     );
   });
-wireGoto({
-  button: tools.querySelector<HTMLElement>('#goto-btn')!,
-  panel: tools.querySelector<HTMLElement>('#goto-menu')!,
-  wrap: tools.querySelector<HTMLElement>('#goto-wrap')!,
-  limit: cfg.limit,
-  go: (at) => {
-    stopSpin();
-    map.flyTo({ center: at, zoom: Math.max(map.getZoom(), 12), duration: reduce ? 0 : 1600 });
-    probe(at);
-  },
-  locate: () => locateMe(),
-});
+// The button itself locates; the card is only for saying why it couldn't.
+{
+  const btn = tools.querySelector<HTMLButtonElement>('#goto-btn')!, card = tools.querySelector<HTMLElement>('#goto-menu')!;
+  let hide = 0;
+  const say = (why: string | void) => {
+    clearTimeout(hide);
+    card.hidden = !why;
+    if (why) {
+      card.textContent = '';
+      const p = document.createElement('p');
+      p.className = 'view-note';
+      p.textContent = why;
+      card.append(p);
+      hide = window.setTimeout(() => (card.hidden = true), 7000);
+    }
+  };
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    say();
+    say(await locateMe());
+    btn.disabled = false;
+  });
+  document.addEventListener('click', (e) => !card.hidden && !(e.target as Node).isSameNode(btn) && (card.hidden = true));
+}
 
 // 3D: the cards' views as they're written, tilted over the raised ground;
 // off, every view flat from straight above (flyTo's pitch, below), until
@@ -1117,6 +1134,8 @@ map.on('error', (ev) => {
 /** The key in full, for a card's Legend tab; and its layers alone, no
  *  links, for the presenter's notes (Present mode), '' when there's no map. */
 let fullKey = '', keyBody = '', metaBody = '', methodsBody = '';
+/** A key whose entries are ranges in order (< 300 m, 300 – 900 m, > 1,800 m): shown as one bar, each part a colour to pick. */
+const ordered = (legend: { label: string }[]) => legend.length >= 3 && legend.length <= 9 && legend.every((k) => /^\s*[<>≤≥]?\s*[\d,.]+/.test(k.label));
 function showKeyOf(spec: string | null) {
   const stack = mapStack(spec).filter((x) => cfg.layers[x.id]);
   keyEl.hidden = !stack.length;
@@ -1140,7 +1159,7 @@ function showKeyOf(spec: string | null) {
       ? (rampOf(look) ?? [toHex(themeColour(l.kind, specOf(l), look, 0, 1))])
       : ((l.colours ?? []) as [number, string][]).map(([, c]) => c);
     const key = legend.length
-      ? `<ul>${legend.slice(0, most).map((k, i) => `<li${l.stream || l.imagery ? '' : ' class="pickable" role="button" tabindex="0" aria-pressed="false"'} data-layer="${esc(id)}" data-k="${i}"><i style="--k:${k.colour}"></i>${esc(k.label)}</li>`).join('')}${legend.length > most ? `<li>and ${legend.length - most} more</li>` : ''}</ul>`
+      ? `<ul class="${ordered(legend) ? 'seg' : 'chips'}">${legend.slice(0, most).map((k, i) => `<li${l.stream || l.imagery ? '' : ' class="pickable" role="button" tabindex="0" aria-pressed="false"'} data-layer="${esc(id)}" data-k="${i}"><i style="--k:${k.colour}"></i>${esc(k.label)}</li>`).join('')}${legend.length > most ? `<li>and ${legend.length - most} more</li>` : ''}</ul>`
       : ramp.length ? `<div class="ramp" style="background:linear-gradient(to right, ${ramp.join(', ')})"></div><div class="ends"><span>Less</span><span>More</span></div>` : '';
     // A streamed layer's makers, and what they ask to be said with it.
     const note = l.stream?.note || l.stream?.link
@@ -1264,6 +1283,20 @@ async function probe(at: LngLat) {
     `<p class="probe-at">${Math.abs(lat).toFixed(3)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lng).toFixed(3)}° ${lng >= 0 ? 'E' : 'W'}</p>` +
     (lines && keyOpen ? `<a class="probe-open" href="${keyOpen}">Open in the Map</a>` : '');
 }
+// On a computer the overview and What's here share the open map's top right:
+// a click on the map shows What's here, and it goes back to the overview after
+// 15 seconds with nothing touched (another click, or a touch of the box itself,
+// starts them again), or by its Back to map button.
+const topRight = document.getElementById('topright')!;
+let askTimer = 0;
+const askOver = () => (clearTimeout(askTimer), topRight.classList.remove('asking'));
+function askProbe() {
+  topRight.classList.add('asking');
+  clearTimeout(askTimer);
+  askTimer = window.setTimeout(askOver, 15000);
+}
+document.getElementById('probe-back')!.addEventListener('click', askOver);
+for (const ev of ['pointerdown', 'wheel', 'scroll'] as const) probeEl.addEventListener(ev, () => topRight.classList.contains('asking') && askProbe(), { passive: true });
 /** The map changed under the marker: what's there now. */
 const probeAgain = () => probeAt && probe(probeAt);
 
@@ -1732,7 +1765,7 @@ function enter(i: number) {
   // The card's colour read once, before any is set: read between the sets,
   // each read made the page work out its styles again.
   const colour = getComputedStyle(beatOf(i) ?? story).getPropertyValue('--c') || '#fff';
-  for (const el of [side, railEl, document.getElementById('dock')!, probeDot, document.getElementById('lightbox')!]) el.style.setProperty('--c', colour);
+  for (const el of [side, railEl, document.getElementById('dock')!, document.getElementById('topright')!, probeDot, document.getElementById('lightbox')!]) el.style.setProperty('--c', colour);
   closePop(false);
   cardArea();
   // Down to a panorama over the bare land: its own map goes on once the
@@ -3255,6 +3288,8 @@ const storyView = (previewing && !asks.has('read')) || asks.has('render') ? null
   },
   // The key to what's on the map, for the phone's panel.
   key: () => (keyEl.hidden ? null : { html: keyBody, href: keyEl.querySelector<HTMLAnchorElement>('.key-open')?.href }),
+  // The card's references, under More.
+  refs: () => [...(beatOf(cardOf(current))?.querySelectorAll('.read-refs li') ?? [])].map((li) => li.innerHTML),
   // The card's chart, counted as the phone's panel asks to see it.
   chart: () => void (current >= 0 && drawChart(current, true)),
   // A closer look's words, for the captions.
@@ -3626,6 +3661,7 @@ map.on('click', (e) => {
   // Not in Read, which has no What's here box.
   if (directing || pinning || areas.drawing() || storyView?.reading()) return;
   probe([e.lngLat.lng, e.lngLat.lat]);
+  askProbe();
 });
 map.on('click', (e) => {
   if (!directing && !pinning) return;
@@ -3904,6 +3940,8 @@ railLab({
   },
   arcAt: (k) => detour && detourAt(k),
   endArc: endDetour,
+  credits: () => map.getContainer().querySelector('.maplibregl-ctrl-attrib-inner')?.innerHTML ?? '',
+  refs: (i) => [...(beatOf(i)?.querySelectorAll('.read-refs li') ?? [])].map((li) => li.innerHTML),
   help: () => startTour(),
 });
 // ---- Present mode (P) ---------------------------------------------------------------

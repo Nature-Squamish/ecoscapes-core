@@ -42,3 +42,5 @@
  *  19. phone.ts                   a phone's folded controls
  */
 import './phone';
+// Every part has started: the controls, drawn faded out until now, come in together (the style in MapPage.astro).
+document.querySelector('.map-page')?.classList.add('ready');

@@ -180,7 +180,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/lib/contour-lines.ts` | Turns a grid of heights into contour lines. |
 | `shared/lib/contours.ts` | Contour lines on the map, switched on in the Map view panel. |
 | `shared/lib/coords.ts` | Reads a typed or pasted latitude and longitude. |
-| `shared/lib/goto.ts` | The Locate button's card, on the Map and the stories: locate me, or coordinates. |
+| `shared/lib/goto.ts` | The Map's Locate button card: locate me, or coordinates (a story's button just locates). |
 | `shared/lib/grey.ts` | Reads a map file's picture back as the values it holds, a byte a pixel, and checks they're the values that were built. |
 | `shared/lib/held-clock.js` | A clock that can be stopped, for filming a page a frame at a time. |
 | `shared/lib/help-stops.mjs` | The help tours' stops, for stories and /map: what each part of the screen is, and where. |

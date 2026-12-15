@@ -125,17 +125,19 @@ legendBody.addEventListener('click', (e) => {
 // A long list of categories (a layer of tree species has dozens) is cut to
 // its first few, and a button shows the rest; any picked to show alone stay
 // in it either way. The panel scrolls as well, for when the list is opened.
-const LONG = 12;
-const SHORT = 8;
+// On a phone the list is cut sooner: with less room, fewer at first.
+const small = matchMedia('(max-width: 47.99rem)');
+const LONG = () => (small.matches ? 10 : 12);
+const SHORT = () => (small.matches ? 6 : 8);
 const allShown = new Set<string>();
 type Key = { label: string; colour: string };
 function shortList<K extends Key>(id: string, key: K[]): K[] {
-  if (key.length <= LONG || allShown.has(id)) return key;
+  if (key.length <= LONG() || allShown.has(id)) return key;
   const picked = only.get(id);
-  return key.filter((k, i) => i < SHORT || picked?.has(k.label));
+  return key.filter((k, i) => i < SHORT() || picked?.has(k.label));
 }
 const moreButton = (id: string, n: number) =>
-  n <= LONG
+  n <= LONG()
     ? ''
     : `<button class="lg-fewer lg-more" type="button" data-more="${esc(id)}" aria-expanded="${allShown.has(id)}">${allShown.has(id) ? 'Show fewer' : `Show all ${n}`}</button>`;
 /** The layers the legend keys, top of the map first: a year's name, words
@@ -152,6 +154,8 @@ export function legendLayers() {
     // The lens's layer first: it is drawn over everything, where it is.
     .sort((a, b) => Number(b.id === lensId) - Number(a.id === lensId));
 }
+/** A key whose entries are ranges in order (< 300 m, 300 - 900 m, > 1,800 m), few enough for one bar in the panel. */
+const ordered = (key: Key[]) => key.length >= 3 && key.length <= 6 && key.every((k) => /^\s*[<>≤≥]?\s*[\d,.]+/.test(k.label));
 const docIds = new Set(config.docs.ids);
 export function renderLegend() {
   // Whenever what is on changes, so does whether there are two to compare.
@@ -175,8 +179,17 @@ export function renderLegend() {
       const body =
         l.kind === 'imagery'
           ? ''
-          : l.kind === 'categories'
-          ? (l.stream?.together ? '' : '<p class="lg-hint">✨ Click any category to filter the map.</p>') + `<div class="lg-cats">${shortList(l.id, key)
+          : (l.kind === 'categories' || l.kind === 'classes') && !l.stream?.together && ordered(key)
+          ? // Ranges in order: one bar, each part a colour to pick, its range under it.
+            `<p class="lg-hint">Click a colour to see it on the map.</p><div class="lg-seg">${key
+              .map((k) => {
+                const picked = only.get(l.id);
+                const dim = picked && !picked.has(k.label);
+                return `<button class="lg-sg${dim ? ' lg-dim' : ''}" type="button" data-only="${esc(l.id)}" data-label="${esc(k.label)}" aria-pressed="${!!picked && !dim}" title="${picked ? (dim ? 'Show this too' : 'Hide this') : 'Show only this'}"><i style="background:${esc(k.colour)}"></i><span>${esc(k.label.replace(/_/g, ' '))}</span></button>`;
+              })
+              .join('')}</div>` + (only.has(l.id) ? `<button class="lg-fewer" type="button" data-only-all="${esc(l.id)}">Show all</button>` : '')
+          : l.kind === 'categories' || (l.kind === 'classes' && key.length > 1 && !l.stream?.together)
+          ? (l.stream?.together ? '' : '<p class="lg-hint">Click a colour to see it on the map.</p>') + `<div class="lg-cats">${shortList(l.id, key)
               .map((k) => {
                 // A streamed layer that says its parts show together (together: true; Native Land's territories overlap, and one alone would read as the whole): plain rows, nothing to pick.
                 if (l.stream?.together) return `<div class="lg-one"><i style="background:${esc(k.colour)}"></i>${esc(k.label)}</div>`;
@@ -186,7 +199,7 @@ export function renderLegend() {
                 return `<button class="lg-one lg-pick${dim ? ' lg-dim' : ''}" type="button" data-only="${esc(l.id)}" data-label="${esc(k.label)}" aria-pressed="${!!picked && !dim}" title="${picked ? (dim ? 'Show this too' : 'Hide this') : 'Show only this'}"><i style="background:${esc(k.colour)}"></i>${esc(k.label)}</button>`;
               })
               .join('')}</div>` + moreButton(l.id, key.length) + (only.has(l.id) ? `<button class="lg-fewer" type="button" data-only-all="${esc(l.id)}">Show all categories</button>` : '')
-          : key.length > 1
+          : l.kind === 'continuous' && key.length > 1
             ? `<div class="lg-ramp">${key.map((k) => `<i style="background:${esc(k.colour)}" title="${esc(k.label)}"></i>`).join('')}</div>` +
               `<div class="lg-ends"><span>${esc(key[0].label)}</span><span>${esc(key.at(-1)!.label)}</span></div>`
             : `<div class="lg-one"><i style="background:${esc(key[0].colour)}"></i>${esc(key[0].label)}</div>`;
@@ -230,7 +243,7 @@ export function renderLegend() {
       const few = groupsOf(l.id)
         ? `<button class="lg-fewer" type="button" data-fewer="${esc(l.id)}" aria-pressed="${fewer.has(l.id)}">${fewer.has(l.id) ? 'Show every class' : 'Fewer colours'}</button>`
         : '';
-      return `<div>${lensOnly ? '<span class="lg-where">In the lens</span>' : ''}${name}` + (l.about ? `<p>${esc(l.about)}</p>` : '') + body + few + look + fade + streamNote(l) + `</div>`;
+      return `<div class="lg-card">${lensOnly ? '<span class="lg-where">In the lens</span>' : ''}${name}` + (l.about ? `<p>${esc(l.about)}</p>` : '') + body + few + look + fade + streamNote(l) + `</div>`;
     })
     .join('');
   legendBody.scrollTop = scrolled;
@@ -252,13 +265,70 @@ function placeLegend() {
   const want = legendToggle.offsetHeight + (legendBody.hidden ? 0 : legendBody.scrollHeight);
   legendEl.classList.toggle('tucked', room < Math.min(want, 160));
 }
+const phoneBar = matchMedia('(max-width: 47.99rem)');
+// The tab bar's width and left edge, for what hangs from it (the legend, the view options).
+const tabsEl = document.getElementById('view-tabs');
+if (tabsEl) {
+  const place = () => {
+    const r = tabsEl.getBoundingClientRect();
+    const root = tabsEl.parentElement!;
+    root.style.setProperty('--tabs-w', `${Math.round(r.width)}px`);
+    root.style.setProperty('--tabs-l', `${Math.round(r.left)}px`);
+  };
+  new ResizeObserver(place).observe(tabsEl);
+  addEventListener('resize', place);
+  place();
+}
+/** Only one of them hangs open at a time: each says when it opens, and the other shuts. */
+export const dropOpened = (who: string) => document.dispatchEvent(new CustomEvent('drop-opened', { detail: who }));
+document.addEventListener('drop-opened', (e) => {
+  if ((e as CustomEvent).detail !== 'legend' && legendToggle.getAttribute('aria-expanded') === 'true' && phoneBar.matches) foldLegend(false);
+});
 const foldLegend = (open: boolean, place = true) => {
   legendToggle.setAttribute('aria-expanded', String(open));
+  // A phone: as wide as the tab bar it hangs from, and drawn back up into it.
+  if (open && phoneBar.matches) dropOpened('legend');
+  if (!open && phoneBar.matches && !legendBody.hidden) {
+    legendBody.classList.add('lifting');
+    setTimeout(() => {
+      legendBody.classList.remove('lifting');
+      if (legendToggle.getAttribute('aria-expanded') !== 'true') legendBody.hidden = true;
+    }, 220);
+    return;
+  }
   legendBody.hidden = !open;
   // Taller or shorter, it may now fit below the sheet or not.
   if (place && !sheet.hidden) placeLegend();
 };
 legendToggle.addEventListener('click', () => foldLegend(legendToggle.getAttribute('aria-expanded') !== 'true'));
+// A phone: a tap anywhere off the key and its tab shuts it.
+// Listened for in the capture phase, on touch as well, so the map's own touch handling can't swallow it.
+for (const type of ['pointerdown', 'touchstart', 'click'])
+  addEventListener(
+    type,
+    (e) => {
+      if (!phoneBar.matches || legendToggle.getAttribute('aria-expanded') !== 'true') return;
+      if ((e.target as Element).closest?.('#legend, #view-tabs, #sheet, #info, #cmp-bar')) return;
+      foldLegend(false);
+    },
+    { capture: true, passive: true },
+  );
+// A phone: the legend is a tab at the top left, there while there is a legend.
+const legendTab = document.querySelector<HTMLElement>('#view-tabs [data-tab="legend"]');
+if (legendTab) {
+  const syncTab = () => {
+    legendTab.hidden = legendEl.hidden;
+    legendTab.setAttribute('aria-selected', String(legendToggle.getAttribute('aria-expanded') === 'true'));
+  };
+  new MutationObserver(syncTab).observe(legendEl, { attributes: true, attributeFilter: ['hidden'] });
+  new MutationObserver(syncTab).observe(legendToggle, { attributes: true, attributeFilter: ['aria-expanded'] });
+  legendTab.addEventListener('click', () => legendToggle.click());
+  // The Map tab, or any other, takes you off the legend: back to the map.
+  document.querySelectorAll<HTMLElement>('#view-tabs [data-tab]:not([data-tab="legend"])').forEach((t) =>
+    t.addEventListener('click', () => legendToggle.getAttribute('aria-expanded') === 'true' && foldLegend(false)),
+  );
+  syncTab();
+}
 // Open on a wide screen; folded to its title on a phone.
 // Not placed yet: at this point the sheet is further down the script, and
 // shut in any case.
@@ -275,7 +345,27 @@ export const setOpacity = (id: string, opacity: number) => {
   // for a change, and a fade's first frame is what stayed there.
   if (map.getLayer(id)) snapOpacity(map, id, shownOpacity(id));
   years.opacity(id);
+  // Every slider for it (the legend's, the opacity card's) follows, unless
+  // it is the one under the finger.
+  for (const r of document.querySelectorAll<HTMLInputElement>(`input[data-fade="${CSS.escape(id)}"]`)) if (r !== document.activeElement) r.value = String(opacity);
   saveAddress();
+};
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+let gliding = 0;
+/** Opacities eased to their new values (`to`, by id) over a third of a
+ *  second, not jumped: the map and every slider glide together. */
+export const glide = (to: Map<string, number>, done?: () => void) => {
+  cancelAnimationFrame(gliding);
+  const from = new Map([...to.keys()].map((id) => [id, state.get(id)!.opacity]));
+  const t0 = performance.now();
+  const step = (now: number) => {
+    const k = reduced.matches ? 1 : Math.min((now - t0) / 350, 1);
+    const e = k * (2 - k);
+    for (const [id, v] of to) setOpacity(id, from.get(id)! + (v - from.get(id)!) * e);
+    if (k < 1) gliding = requestAnimationFrame(step);
+    else done?.();
+  };
+  gliding = requestAnimationFrame(step);
 };
 map.on('moveend', saveAddress);
 
@@ -376,7 +466,7 @@ function docsHtml(name: string, d: LayerDoc, hosting: string) {
     `<div class="doc-tabs" role="tablist">${tabs.map(([, label], i) => `<button type="button" role="tab" data-doc-tab="${i}" aria-selected="${i === 0}">${esc(label)}</button>`).join('')}</div>` +
     tabs.map(([, , html], i) => `<div class="doc-panel" role="tabpanel" data-doc-panel="${i}"${i ? ' hidden' : ''}>${html}</div>`).join('');
 }
-async function showDocs(id: string, name: string) {
+export async function showDocs(id: string, name: string) {
   const key = `doc:${id}`;
   openInfo(key, `<h2>${esc(name)}</h2><p>Loading…</p>`);
   if (infoFor !== key) return;
@@ -406,6 +496,8 @@ function streamNote(l: Layer) {
     ? `<p class="lg-note">${l.stream.note ? esc(l.stream.note) + ' ' : ''}${l.stream.link ? `<a href="${esc(l.stream.link)}" target="_blank" rel="noopener">${esc(l.source || l.stream.link)}</a>` : ''}</p>`
     : '';
 }
+// A phone: the credits button is put away; the small "Credits" after the version line (in the page's HTML) opens the same card.
+document.getElementById('credits-link')?.addEventListener('click', () => document.getElementById('credits-btn')!.click());
 document.getElementById('credits-btn')!.addEventListener('click', () => {
   const on = config.layers.filter((l) => state.get(l.id)!.on);
   const under = [

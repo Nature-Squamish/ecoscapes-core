@@ -377,6 +377,11 @@ place.
 
 ### Preset map views: `MAP_THEMES.md`
 
+Each card can show a picture of its view: a 16:9 screenshot saved as
+`media/map-views/<id>.jpg`, where `<id>` is the title in lower case with dashes
+("What covers the ground" is `what-covers-the-ground.jpg`). With none, the card
+shows its layers' colours instead.
+
 Optional, in the portal's root. Each `## Title` becomes a card under the map's
 search ("Or start from a view"); clicking it puts the map's layers on, in
 order, and takes the reader to a place. The `map:` lines are a story's
@@ -470,8 +475,9 @@ What is sent (`shared/lib/track.ts`), most once a visit:
 | `map_layer_first` | `layer` | The first layer a visit puts on |
 | `map_tool` | `tool`: search, web, lens, satellite, inspect, measure, follow, area, 3d, light | The first use of each tool |
 | `map_report_made` | | An area's report opened |
-| `map_summary` | | The Map's Summary opened |
-| `map_tour` | `how`: audio or words | The first visit's tour, taken with sound or skipped to words |
+| `map_summary` | | The Map's Summary dashboard opened |
+| `map_dashboard_export` | | The Map dashboard's charts saved as PNG pictures |
+| `map_tour` | `how`: audio, words or skip | The first visit's offer: the audio tour, the self tour (words), or skipped (offered again next visit) |
 | `map_share` | `how`: link or picture | The first copy of the link, or save of a picture |
 | `map_device` | `kind`: phone or desktop | Once a visit, on the Map |
 | `story_depth` | `story`, `card` (the furthest reached), `of` | As the reader leaves a story |

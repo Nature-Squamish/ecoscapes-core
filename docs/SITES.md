@@ -174,7 +174,7 @@ It is Node throughout (sharp + js-yaml), so CI needs no Python. About 0.4s for a
 - **The 360° photo** — Photo Sphere Viewer, loaded as the page opens. Drag
   always; the gyroscope behind a button, because iOS will not grant motion
   access outside a user gesture.
-- **The story** — the live map, as on any story. **Lighter map**, under More,
+- **The story** — the live map, as on any story. **Reduce map detail**, under More,
   turns off the 3D ground and the slow turns for a slower phone; it comes on by
   itself where the map draws slowly.
 - **The photograph** — `<input capture="environment">` opens the camera. With

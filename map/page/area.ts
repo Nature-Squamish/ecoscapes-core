@@ -8,16 +8,24 @@
 import { mapPage, showSave } from './save';
 import { quietly, track } from '../../shared/lib/track';
 import * as maplibregl from 'maplibre-gl';
-import { decodeShape, encodeShape, areaTool } from '../lib/area';
+import { decodeShape, areaTool } from '../lib/area';
 import { config } from './setup';
 import { areaClose, areaName, areaParam, saveAddress, setAreaClose, setAreaName, setAreaParam } from './colours';
 import { map } from './address';
 import { onOrder, state } from './layers';
 import { setLayer } from './lens';
-import { setOpacity } from './legend';
+import { setOpacity, showDocs } from './legend';
 import { search } from './landing';
 import { say } from './here';
 import { inspect, inspecting, ruler } from './tools';
+import { ground } from '../../shared/story/chart';
+import { exportCharts } from '../lib/dashboard-png';
+import { chooserHtml, dashboardHtml, type DashArea, type DashLayer, type DashView } from '../lib/dashboard';
+import { countAll, type Shape, type Source } from '../../shared/lib/area-count';
+import { forgetReader, readerFor } from '../../shared/lib/pmtiles';
+import { abs } from '../../shared/lib/save';
+import { only, shownKey, specOf, toggleOnly } from './colours';
+import { protocol, type Layer } from './setup';
 
 // ---- Analysing an area ------------------------------------------------------
 // Plain version: Make the report docks the analysis at the right of the
@@ -35,11 +43,8 @@ let reportTargets = '';
 let beforeReport: string[] | null = null;
 let reportShown: string[] = [];
 let reportOpacity = new Map<string, number>();
-/** The Summary (the Summary button): the report's short form, for what's on
- *  screen, counted again as the map moves. */
-let summary = false;
 const reportSrc = (area: string, name: string) =>
-  `${config.report}#area=${encodeURIComponent(area)}${name ? `&name=${encodeURIComponent(name)}` : ''}${reportTargets ? `&t=${encodeURIComponent(reportTargets)}` : ''}&embed=1${summary ? '&brief=1' : ''}`;
+  `${config.report}#area=${encodeURIComponent(area)}${name ? `&name=${encodeURIComponent(name)}` : ''}${reportTargets ? `&t=${encodeURIComponent(reportTargets)}` : ''}&embed=1`;
 /** The map's frame round the area, in the room the panel leaves. */
 function fitArea(area: string) {
   const pts = decodeShape(area).flatMap((p) => p[0]);
@@ -62,40 +67,250 @@ function openReport(area: string, name: string) {
     mapPage.classList.add('analysing');
     map.resize();
   }
-  // The Summary is of the view: the map stays where the reader put it.
-  if (!summary) fitArea(area);
+  fitArea(area);
   reportFrame.focus();
 }
-/** What's on screen, as an area: the map's bounds (on a tilted map, the
- *  ground it shows, to the horizon). */
-const viewArea = () => {
-  const b = map.getBounds();
-  const w = b.getWest(), e = b.getEast(), s = b.getSouth(), n = b.getNorth();
-  return encodeShape([[[[w, s], [e, s], [e, n], [w, n], [w, s]]]]);
+// ---- The dashboard ---------------------------------------------------------------
+// The Summary button: a small box of figures for what's on screen -- the
+// ground in view and, for the maps on, their biggest classes -- counted from
+// the layers' area samples (as a story's chart is), again as the map moves
+// or the maps change. Not the report: that is for a drawn area.
+const dash = document.getElementById('dash');
+const dashBtn = document.getElementById('summary-btn');
+const dashSources = new Map<string, Source>();
+const dashSource = (l: Layer): Source => {
+  let s = dashSources.get(l.id);
+  if (!s) {
+    const pm = readerFor(protocol, abs(l.src));
+    const made: Source = {
+      sample: (l as unknown as { sample: Source['sample'] }).sample,
+      tile: async (x, y) => {
+        try {
+          return (await pm.getZxy(12, x, y))?.data ?? null;
+        } catch (err) {
+          if (dashSources.get(l.id) === made) dashSources.delete(l.id);
+          forgetReader(protocol, pm);
+          throw err;
+        }
+      },
+    };
+    dashSources.set(l.id, (s = made));
+  }
+  return s;
 };
-let viewRecount = 0;
-function openSummary() {
-  summary = true;
-  document.getElementById('summary-btn')?.setAttribute('aria-pressed', 'true');
-  reportFor = '';
-  openReport(viewArea(), 'This view');
-  track('map_summary');
+/** What's on screen, as a shape: the map's edges on the ground. */
+const onScreen = (): Shape => {
+  const c = map.getCanvas(), w = c.clientWidth, h = c.clientHeight;
+  const pts = [[0, 0], [w / 2, 0], [w, 0], [w, h / 2], [w, h], [w / 2, h], [0, h], [0, h / 2]].map(([x, y]) => map.unproject([x, y]).toArray() as [number, number]);
+  return [[[...pts, pts[0]]]];
+};
+let dashOpen = false;
+let dashAsk = 0;
+let dashWas = '';
+let dashChoosing = false;
+/** What the dashboard last counted, for Export as PNG. */
+let dashNow: { layers: DashLayer[]; area: number } = { layers: [], area: 0 };
+/** Bars or a pie, as the reader last had it. */
+let dashView: DashView = (() => { try { return localStorage.getItem('ecoscapes:dashboard-view') === 'pie' ? 'pie' : 'bars'; } catch { return 'bars'; } })();
+const DASH = 'ecoscapes:dashboard';
+const MOST = 6;
+/** Indicators the reader chose, kept; none chosen yet, the maps that are on. */
+let dashChosen: string[] | null = (() => {
+  try { return JSON.parse(localStorage.getItem(DASH) ?? 'null'); } catch { return null; }
+})();
+const countable = (l: Layer) => (l.kind === 'classes' || l.kind === 'categories') && !!(l as unknown as { sample?: unknown }).sample && !l.stream;
+const dashLayers = () => {
+  const ids = dashChosen ?? onOrder.filter((id) => state.get(id)?.on).slice(-3).reverse();
+  return ids.map((id) => config.layers.find((l) => l.id === id)!).filter((l) => l && countable(l));
+};
+/** The area: this view, a preset boundary, or the one drawn. */
+let dashAt = 'view';
+const areaOptions = (): DashArea[] => [
+  { value: 'view', label: 'This view' },
+  ...config.boundaries.map((b) => ({ value: `b:${b.id}`, label: b.name })),
+  ...(areaParam() ? [{ value: 'drawn', label: areaName() || 'Area I drew' }] : []),
+  { value: 'draw', label: 'Draw an area…' },
+];
+const dashShape = (): Shape => {
+  if (dashAt === 'drawn' && areaParam()) return decodeShape(areaParam());
+  const b = config.boundaries.find((x) => `b:${x.id}` === dashAt);
+  return b ? b.shape : onScreen();
+};
+/** The area outlined on the map while it isn't the view. */
+const OUTLINE = 'dash-area';
+function outline(shape: Shape | null) {
+  const data = { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: shape ?? [] } } as GeoJSON.Feature;
+  const src = map.getSource(OUTLINE) as maplibregl.GeoJSONSource | undefined;
+  if (src) return src.setData(data);
+  if (!shape) return;
+  map.addSource(OUTLINE, { type: 'geojson', data });
+  map.addLayer({ id: OUTLINE, type: 'line', source: OUTLINE, paint: { 'line-color': '#fdd205', 'line-width': 2.5, 'line-dasharray': [2, 1.5] } });
 }
+async function drawDash() {
+  if (!dash || !dashOpen || dashChoosing) return;
+  const ask = ++dashAsk;
+  const ls = dashLayers();
+  dashWas = dashSig();
+  const shape = dashShape();
+  try {
+    const within = [config.study, shape];
+    const done: DashLayer[] = [];
+    let area = 0;
+    for (const l of ls) {
+      const counts = await countAll([dashSource(l)], within);
+      area = counts.area;
+      done.push({ id: l.id, layer: { ...specOf(l.id, false), name: l.name, kind: l.kind, source: l.source }, key: shownKey(l.id, l.legend), counts, picked: only.get(l.id) ?? new Set(), doc: config.docs.ids.includes(l.id) });
+    }
+    if (!ls.length) area = (await countAll([], within)).area;
+    if (ask !== dashAsk) return;
+    dashNow = { layers: done, area };
+    dash.innerHTML = dashboardHtml(areaOptions(), dashAt, area, done, dashChosen ? 'None of those can be counted here.' : 'Choose some indicators to measure.', dashView);
+  } catch (err) {
+    console.warn('Dashboard not counted:', err);
+    if (ask === dashAsk) dash.innerHTML = dashboardHtml(areaOptions(), dashAt, 0, [], "Couldn't count this just now.", dashView);
+  }
+}
+/** What the dashboard was counted from, to see when it should count again. */
+const dashSig = () => `${dashAt}|${areaParam()}|` + dashLayers().map((l) => `${l.id}:${shownKey(l.id, l.legend).map((k) => k.colour).join('')}`).join('|');
+/** A phone: the dashboard is a page under a Map | Dashboard tab. */
+const phone = matchMedia('(max-width: 47.99rem)');
+const viewTabs = document.getElementById('view-tabs');
+const setDash = (on: boolean) => {
+  dashOpen = on;
+  viewTabs?.querySelectorAll<HTMLElement>('[data-tab="map"], [data-tab="dash"]').forEach((t) => t.setAttribute('aria-selected', String((t.dataset.tab === 'dash') === on)));
+  if (!on) document.querySelector<HTMLElement>('.dash-tip')!.hidden = true;
+  dashChoosing = false;
+  if (dash) dash.hidden = !on;
+  dashBtn?.setAttribute('aria-pressed', String(on));
+  if (!on) outline(null);
+  if (on) {
+    track('map_summary');
+    dash!.innerHTML = dashboardHtml(areaOptions(), dashAt, 0, [], 'Counting…', dashView);
+    drawDash();
+  }
+};
+/** The area chosen: the map framed on a boundary, outlined; Draw opens the area tool. */
+function chooseArea(v: string) {
+  if (v === 'draw') {
+    // A phone: back to the map to draw on it.
+    if (phone.matches) setDash(false);
+    document.getElementById('area-btn')?.click();
+    return void drawDash();
+  }
+  dashAt = v;
+  const shape = v === 'view' ? null : dashShape();
+  outline(shape);
+  if (shape) {
+    const pts = shape.flatMap((p) => p[0]);
+    const b = new maplibregl.LngLatBounds(pts[0], pts[0]);
+    for (const p of pts) b.extend(p);
+    map.fitBounds(b, { padding: { top: 80, bottom: 80, left: 90, right: 380 }, duration: 700 });
+  }
+  drawDash();
+}
+function openChooser() {
+  dashChoosing = true;
+  const chosen = new Set(dashChosen ?? dashLayers().map((l) => l.id));
+  const name = (id: string) => config.themes.find((t) => t.id === id)?.name ?? 'Other';
+  dash!.innerHTML = chooserHtml(
+    config.layers.filter(countable).map((l) => ({ id: l.id, name: l.name, group: name(l.theme) })),
+    chosen,
+    MOST,
+  );
+}
+let dashTimer = 0;
 map.on('moveend', () => {
-  if (!summary || analysis.hidden) return;
-  clearTimeout(viewRecount);
-  viewRecount = window.setTimeout(() => {
-    const now = viewArea();
-    if (now === reportFor) return;
-    reportFor = now;
-    reportFrame.src = reportSrc(now, 'This view');
-  }, 700);
+  if (!dashOpen) return;
+  clearTimeout(dashTimer);
+  dashTimer = window.setTimeout(drawDash, 300);
 });
-document.getElementById('summary-btn')?.addEventListener('click', () => (summary && !analysis.hidden ? closeReport() : openSummary()));
+// The maps on changed (no event for it): looked for now and then while it's open.
+setInterval(() => dashOpen && dashSig() !== dashWas && drawDash(), 800);
+dashBtn?.addEventListener('click', () => setDash(!dashOpen));
+viewTabs?.addEventListener('click', (e) => {
+  const t = (e.target as Element).closest<HTMLElement>('[data-tab]');
+  // Learn is landing.ts's; the dashboard page only steps aside for it.
+  if (t) setDash(t.dataset.tab === 'dash');
+});
+dash?.addEventListener('click', (e) => {
+  const t = e.target as Element;
+  if (t.closest('[data-dash-x]')) return setDash(false);
+  const gone = t.closest<HTMLElement>('[data-dash-remove]');
+  if (gone) {
+    // Off the dashboard only: the map itself stays as it is.
+    dashChosen = (dashChosen ?? dashLayers().map((l) => l.id)).filter((id) => id !== gone.dataset.dashRemove);
+    try { localStorage.setItem(DASH, JSON.stringify(dashChosen)); } catch { /* private mode */ }
+    return void drawDash();
+  }
+  const out = t.closest<HTMLButtonElement>('[data-dash-export]');
+  if (out && dashNow.layers.length) {
+    out.disabled = true;
+    const was = out.textContent;
+    out.textContent = 'Saving…';
+    const where = areaOptions().find((a) => a.value === dashAt)?.label ?? 'This view';
+    const bg = `rgb(${getComputedStyle(dash!).getPropertyValue('--glass').trim() || '8, 18, 28'})`;
+    exportCharts(dashNow.layers, { where, size: `${ground(dashNow.area)} of ground`, view: dashView, logo: config.logo, bg })
+      .catch((err) => console.warn('Dashboard not exported:', err))
+      .finally(() => ((out.disabled = false), (out.textContent = was)));
+    track('map_dashboard_export');
+    return;
+  }
+  const about = t.closest<HTMLElement>('[data-doc]');
+  if (about) return void showDocs(about.dataset.doc!, about.dataset.name ?? '');
+  const v = t.closest<HTMLElement>('[data-dash-view]');
+  if (v) {
+    dashView = v.dataset.dashView === 'pie' ? 'pie' : 'bars';
+    try { localStorage.setItem('ecoscapes:dashboard-view', dashView); } catch { /* private mode */ }
+    return void drawDash();
+  }
+  if (t.closest('[data-dash-choose]')) return openChooser();
+  if (t.closest('[data-dash-done]')) {
+    dashChoosing = false;
+    return void drawDash();
+  }
+  // A bar: that class picked out on the map (its map put on if it isn't).
+  const bar = t.closest<HTMLElement>('button.dash-bar, path.dash-arc[data-label]');
+  if (bar) {
+    const id = bar.closest<HTMLElement>('[data-layer]')!.dataset.layer!;
+    if (!state.get(id)?.on) setLayer(id, true);
+    toggleOnly(id, bar.dataset.label!);
+    const picked = only.get(id);
+    bar.closest('.dash-map')!.classList.toggle('has-pick', !!picked?.size);
+    bar.blur();
+    bar.closest('.dash-map')!.querySelectorAll<HTMLElement>('button.dash-bar, path.dash-arc[data-label]').forEach((b) => b.setAttribute('aria-pressed', String(!!picked?.has(b.dataset.label!))));
+  }
+});
+// A pie slice named when it's pointed at: a small tip by the pointer.
+const tip = document.createElement('div');
+tip.className = 'dash-tip';
+tip.hidden = true;
+document.body.append(tip);
+dash?.addEventListener('pointermove', (e) => {
+  const arc = (e.target as Element).closest<SVGElement>('.dash-arc');
+  tip.hidden = !arc;
+  if (!arc) return;
+  tip.textContent = arc.getAttribute('data-tell') ?? '';
+  tip.style.left = `${Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8)}px`;
+  tip.style.top = `${e.clientY + 16}px`;
+});
+dash?.addEventListener('pointerleave', () => (tip.hidden = true));
+dash?.addEventListener('change', (e) => {
+  const t = e.target as HTMLInputElement;
+  if (t.matches('[data-dash-area]')) return chooseArea((t as unknown as HTMLSelectElement).value);
+  if (!t.matches('.dash-pick input')) return;
+  const now = new Set(dashChosen ?? dashLayers().map((l) => l.id));
+  if (t.checked) now.add(t.value);
+  else now.delete(t.value);
+  if (now.size > MOST) {
+    t.checked = false;
+    now.delete(t.value);
+  }
+  dashChosen = [...now];
+  try { localStorage.setItem(DASH, JSON.stringify(dashChosen)); } catch { /* private mode */ }
+});
+addEventListener('keydown', (e: KeyboardEvent) => e.key === 'Escape' && dashOpen && !(e.target as Element).closest?.('input, textarea, [contenteditable]') && setDash(false));
 function closeReport() {
   if (analysis.hidden) return;
-  summary = false;
-  document.getElementById('summary-btn')?.setAttribute('aria-pressed', 'false');
   analysis.hidden = true;
   mapPage.classList.remove('analysing');
   map.resize();
@@ -140,8 +355,6 @@ addEventListener('message', (e) => {
   if (e.origin !== location.origin || e.source !== reportFrame.contentWindow || !e.data?.ecoscapesReport) return;
   const d = e.data;
   if (d.close) closeReport();
-  // Full report, from the Summary: the area stays the view, framed no more.
-  if (d.brief === false) summary = false;
   if (d.show) showForReport(d.show);
   if (typeof d.targets === 'string') reportTargets = d.targets;
 });

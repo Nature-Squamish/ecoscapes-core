@@ -131,8 +131,12 @@ export function explore(opts: {
   onWeb: () => void;
   /** Preset views (MAP_THEMES.md), as cards under the search; one picked,
    *  the map set to it and the landing giving way. */
-  themes: { id: string; title: string; about: string; colours: string[] }[];
+  themes: { id: string; title: string; about: string; colours: string[]; preview?: string }[];
   onTheme: (id: string) => void;
+  /** A map's (i) in the all-maps list: its documentation. */
+  onInfo?: (id: string, name: string) => void;
+  /** The maps that connect with one (the web's links). */
+  related?: (id: string) => string[];
 }) {
   const { root } = opts;
   const index = opts.layers.map((l) => {
@@ -243,7 +247,10 @@ export function explore(opts: {
           .map(
             (t) =>
               `<li><button class="ex-theme" type="button" data-theme="${esc(t.id)}">` +
-              `<span class="ex-theme-dots" aria-hidden="true">${t.colours.map((c) => `<i style="background:${esc(c)}"></i>`).join('')}</span>` +
+              // A picture of the map as it opens (media/map-views/<id>.jpg), else its colours alone.
+              `<span class="ex-theme-shot" aria-hidden="true" style="--g:${esc(t.colours.length > 1 ? t.colours.join(', ') : `${t.colours[0] ?? '#3a5a78'}, #0b1620`)}">` +
+              (t.preview ? `<img src="${esc(t.preview)}" alt="" loading="lazy" decoding="async" />` : '') +
+              `<span class="ex-theme-dots">${t.colours.map((c) => `<i style="background:${esc(c)}"></i>`).join('')}</span></span>` +
               `<b>${esc(t.title)}</b>` +
               (t.about ? `<span class="ex-theme-about">${esc(t.about)}</span>` : '') +
               `</button></li>`,
@@ -297,7 +304,8 @@ export function explore(opts: {
   // A dialog over the card (shared/lib/layer-picker.ts) listing each map under its chapter and
   // section. Those already on are ticked and fixed; "Add to map" puts the rest on and goes in.
   let picker: ReturnType<typeof openLayerPicker> | null = null;
-  root.querySelector('.ex-all')!.addEventListener('click', () => {
+  /** The list opened: on the search card, or (from the tools' bar) over the map alone. */
+  const openAll = (fromCard: boolean) => {
     if (picker?.isOpen()) return;
     picker = openLayerPicker({
       layers: opts.layers.map((l) => {
@@ -306,14 +314,17 @@ export function explore(opts: {
       }),
       on: new Set(opts.current()),
       colourOf: opts.colourOf,
-      host: root,
-      returnFocus: root.querySelector<HTMLElement>('.ex-all'),
+      host: fromCard ? root : undefined,
+      onInfo: opts.onInfo,
+      related: opts.related,
+      returnFocus: fromCard ? root.querySelector<HTMLElement>('.ex-all') : (document.getElementById('all-btn') as HTMLElement | null),
       onAdd: (ids) => {
         for (const id of ids) opts.onPick(id);
-        close();
+        if (fromCard) close();
       },
     });
-  });
+  };
+  root.querySelector('.ex-all')!.addEventListener('click', () => openAll(true));
   root.querySelector('.ex-skip')!.addEventListener('click', () => close());
 
   // ---- The question's first word, turning -----------------------------------
@@ -576,6 +587,8 @@ export function explore(opts: {
   return {
     open,
     close,
+    /** Every map, to tick and add: the list alone, over the map. */
+    all: () => openAll(false),
     isOpen: () => !root.hidden,
   };
 }

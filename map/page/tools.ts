@@ -186,7 +186,8 @@ const tourSetup = async () => {
   updateHere();
   // The chip, once it's there, opened.
   for (let i = 0; i < 40 && !document.querySelector('.here-tag'); i++) await new Promise((r) => setTimeout(r, 100));
-  openTag(true);
+  // Open for the stop on it, the maps left as they are (not one looked at alone).
+  openTag(true, false);
   await new Promise((r) => setTimeout(r, 400));
   return map;
 };
@@ -220,9 +221,9 @@ const startTour = (keep = false, narrate = false) => {
     if (!keep) quietly(() => ids.forEach((id) => state.get(id)!.on && setLayer(id, false)));
   }, narrate);
 };
-/** A first visit: asked whether they'd like the audio tour, which says what
- *  EcoScapes is as it shows the page round. Skip still shows the page round,
- *  in words alone. */
+/** A first visit: asked how they'd like the tour of the page: narrated (Audio
+ *  Tour), or in words alone at their own pace (Self Tour). Skip closes this
+ *  and starts nothing, so it is offered again next visit. */
 const offerTour = () => {
   if (document.querySelector('.help-tour, .tour-offer')) return;
   const box = document.createElement('div');
@@ -230,10 +231,11 @@ const offerTour = () => {
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-labelledby', 'tour-offer-title');
   box.innerHTML =
+    '<span class="help-n">Quick Start Guide</span>' +
     '<h2 id="tour-offer-title">New to EcoScapes?</h2>' +
-    '<p>Learn what EcoScapes is with a short audio tour of the map and its interface.</p>' +
-    '<div class="tour-offer-go"><button type="button" class="button gold" data-go="audio">Start the audio tour</button><button type="button" class="button blue" data-go="words">Skip</button></div>' +
-    '<p class="tour-offer-time">About 2 minutes, narrated</p>';
+    '<p>Take a short tour of the map and its controls, narrated or at your own pace.</p>' +
+    '<p class="tour-offer-time">The audio tour takes about 2 minutes</p>' +
+    '<div class="tour-offer-go"><button type="button" class="tour-start" data-go="audio">Audio Tour</button><button type="button" class="tour-self" data-go="words">Self Tour</button><span class="help-grow"></span><button type="button" class="tour-skip" data-go="skip">Skip</button></div>';
   document.body.append(box);
   // The card takes the focus, so no button's ringed till the keyboard is used.
   box.tabIndex = -1;
@@ -243,7 +245,8 @@ const offerTour = () => {
     if (!go) return;
     box.remove();
     track('map_tour', { how: go });
-    startTour(false, go === 'audio');
+    // Skip leaves the tour unseen: it is offered again next time.
+    if (go !== 'skip') startTour(false, go === 'audio');
   });
 };
 document.getElementById('tour-btn')!.addEventListener('click', () => startTour());

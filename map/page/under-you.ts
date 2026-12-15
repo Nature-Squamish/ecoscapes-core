@@ -16,9 +16,9 @@ import { config, type Layer, type LngLat, protocol } from './setup';
 import { archives, fewer, groupedClass, only, shownKey, specOf } from './colours';
 import { partsHere } from '../../shared/lib/streams';
 import { map } from './address';
-import { byStack, state } from './layers';
+import { byStack, heldOpacity, state } from './layers';
 import { decoded, lensUi } from './lens';
-import { years } from './legend';
+import { dropOpened, glide, years } from './legend';
 import { mode, setMode } from './follow';
 import { cmpMulti, SLICES } from './compare';
 import { here, inside, me, say, spoofing } from './here';
@@ -192,10 +192,8 @@ export async function updateHere() {
         .filter((l) => (state.get(l.id)!.on || l.id === lensId) && l.legend.length)
         .map((l) => (through?.series.layer === l.id ? { ...l, legend: through.series.legend } : l)),
     )
-      .sort((a, b) => Number(b.id === lensId) - Number(a.id === lensId))
-      // Three or more compared: each of them, in the compare's order --
-      // home, then the rest as they were put on -- as the slices are.
-      .sort((a, b) => (cmpMulti ? cmpMulti.indexOf(a.id) - cmpMulti.indexOf(b.id) : 0));
+      // The legend's order, top of the map first, whatever is compared.
+      .sort((a, b) => Number(b.id === lensId) - Number(a.id === lensId));
     if (on.length) {
       const reads = await Promise.all(on.map((l) => pixel(l, at).catch(() => undefined)));
       // A streamed layer's shapes can overlap (territories do): every part here is named, top first.
@@ -260,6 +258,15 @@ export async function updateHere() {
     el.setAttribute('aria-expanded', 'false');
     el.addEventListener('click', (e) => {
       e.stopPropagation();
+      // Open, a layer in the list shows its words; anywhere else closes it.
+      const row = (e.target as Element).closest<HTMLElement>('.ht-row');
+      if (row && el.classList.contains('open')) {
+        const id = row.dataset.layer!;
+        pickRow(el, id);
+        // And that map alone: the others at 0% while the card is open.
+        if (state.get(id)?.on) alone(id);
+        return;
+      }
       openTag(!el.classList.contains('open'));
     });
     // Just above the dot, not over it -- the dot is what you are -- and
@@ -274,14 +281,20 @@ export async function updateHere() {
   if (changed || !el.childElementCount || el.classList.contains('at-pin') !== forPin) {
     el.classList.toggle('at-pin', forPin);
     const words = (h: Here) => (h.value ? (h.bare ? h.value : `${shortName(h.layer)}: ${h.value}`) : h.layer.here!.label);
+    // Closed, a small "What's here" button; opened, what is under you, a row
+    // a layer, then each one's words (the list grew too big to sit open).
     el.innerHTML =
+      `<span class="ht-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg>What's here</span>` +
+      `<span class="ht-rows">` +
       inLayers
-      .map((h) => `<span class="ht-row"><i style="background:${esc(h.colour)}"></i>${h.value ? `<span>${h.bare ? '' : `${esc(shortName(h.layer))}: `}<b>${esc(h.value)}</b></span>` : esc(h.layer.here!.label)}</span>`)
-      .join('<span class="sep">·</span>') +
+      .map((h) => `<span class="ht-row" data-layer="${esc(h.layer.id)}"><i style="background:${esc(h.colour)}"></i>${h.value ? `<span>${h.bare ? '' : `${esc(shortName(h.layer))}: `}<b>${esc(h.value)}</b></span>` : esc(h.layer.here!.label)}</span>`)
+      .join('') +
+      `</span>` +
       more();
+    pickRow(el, el.dataset.sel);
     // More than two: a short list, a row each, not one long line.
     el.classList.toggle('many', inLayers.length > 2);
-    el.setAttribute('aria-label', `${forPin ? 'At the pin' : 'Where you are'}: ${inLayers.map(words).join('; ')}`);
+    el.setAttribute('aria-label', `What's here ${forPin ? 'at the pin' : 'where you are'}: ${inLayers.map(words).join('; ')}`);
   }
   tag.setLngLat(at);
   if (!tagShown) {
@@ -306,19 +319,45 @@ export const hereAgain = () => {
  *  about itself, and where its data is from. No key: a layer of many
  *  classes made the old card a wall of them. Its name over its words where
  *  the tag names more than one. */
+// What each map's opacity was before one was looked at alone, put back when the card closes.
+let before: Map<string, number> | null = null;
+const alone = (id: string) => {
+  const on = config.layers.filter((l) => state.get(l.id)!.on);
+  before ??= new Map(on.map((l) => [l.id, state.get(l.id)!.opacity]));
+  for (const [k, v] of before) heldOpacity.set(k, v);
+  glide(new Map(on.map((l) => [l.id, l.id === id ? before!.get(l.id) || 1 : 0])));
+};
+const putBack = () => {
+  if (!before) return;
+  const was = before;
+  before = null;
+  heldOpacity.clear();
+  glide(new Map([...was].filter(([id]) => state.get(id)?.on)));
+};
+/** The layer whose words show beside the list: the one picked, else the first. */
+const pickRow = (el: HTMLElement, id?: string) => {
+  const ids = [...el.querySelectorAll<HTMLElement>('.ht-row')].map((r) => r.dataset.layer!);
+  const sel = id && ids.includes(id) ? id : ids[0];
+  el.dataset.sel = sel;
+  el.querySelectorAll<HTMLElement>('.ht-row, .ht-sec').forEach((n) => n.classList.toggle('sel', n.dataset.layer === sel));
+};
 const more = () => {
   // A layer once, though several of its parts are named.
   const layers = inLayers.filter((h, i, a) => a.findIndex((x) => x.layer.id === h.layer.id) === i);
-  const many = layers.length > 1;
   const parts = layers
     .map(({ layer: l }) => {
       const words = [l.about, l.here?.body].filter(Boolean) as string[];
-      if (!words.length && !l.source) return '';
+      // What it is at this point, in full (the list's row can be cut short).
+      const mine = inLayers.filter((h) => h.layer.id === l.id);
+      const at = mine
+        .map((h) => `<span class="ht-val"><i style="background:${esc(h.colour)}"></i>${esc(h.value ?? h.layer.here?.label ?? '')}</span>`)
+        .join('');
       return (
-        `<span class="ht-sec">` +
-        (many ? `<span class="ht-name">${esc(l.name)}</span>` : '') +
+        `<span class="ht-sec" data-layer="${esc(l.id)}">` +
+        `<span class="ht-name">${esc(l.name)}</span>` +
         words.map((w) => `<span class="ht-about">${esc(w)}</span>`).join('') +
         (l.source ? `<span class="ht-src">Data: ${esc(l.source)}</span>` : '') +
+        (at ? `<span class="ht-at"><span class="ht-at-lab">Here</span>${at}</span>` : '') +
         `</span>`
       );
     })
@@ -331,7 +370,9 @@ const more = () => {
  *  pin; where that would run off the top of the map, the
  *  map moves down to make room. */
 const still = matchMedia('(prefers-reduced-motion: reduce)');
-export const openTag = (on: boolean) => {
+/** A phone: the card hangs from the tab bar (the style in MapPage.astro), with the control column folded away. */
+const onPhone = matchMedia('(max-width: 47.99rem)');
+export const openTag = (on: boolean, look = true) => {
   if (!tag) return;
   const el = tag.getElement();
   if (el.classList.contains('open') === on) return;
@@ -341,17 +382,36 @@ export const openTag = (on: boolean) => {
   el.getAnimations().forEach((a) => a.cancel());
   el.classList.toggle('open', on);
   el.setAttribute('aria-expanded', String(on));
+  if (onPhone.matches) {
+    if (on) dropOpened('here');
+    document.dispatchEvent(new CustomEvent('side-fold', { detail: on }));
+  }
+  if (!on) putBack();
+  // Opened: the top layer (the first row) shows alone, until another is picked.
+  else {
+    pickRow(el);
+    const sel = el.dataset.sel;
+    if (look && sel && state.get(sel)?.on) alone(sel);
+  }
   const to = el.getBoundingClientRect();
-  if (!still.matches) {
+  if (!still.matches && !onPhone.matches) {
     const size = (r: DOMRect, open: boolean) => ({ width: `${r.width}px`, height: `${r.height}px`, borderRadius: open ? '12px' : `${r.height / 2}px` });
     el.animate([size(from, !on), size(to, on)], { duration: 300, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' });
   }
-  if (!on) return;
+  if (!on || onPhone.matches) return;
   // Clear of the Legend's bar along the top, as well as the map's edge.
   const room = to.top - map.getContainer().getBoundingClientRect().top - 72;
-  if (room < 0) map.panBy([0, room], { duration: 300 });
+  // And clear of the legend on its left and the controls on its right.
+  const legend = document.querySelector<HTMLElement>('.legend');
+  const lr = legend && !legend.hidden && innerWidth >= 768 ? legend.getBoundingClientRect().right + 12 : 12;
+  const rr = innerWidth - 76;
+  const dx = to.left < lr ? lr - to.left : to.right > rr ? rr - to.right : 0;
+  if (room < 0 || dx) map.panBy([-dx, Math.min(room, 0)], { duration: 300 });
 };
 map.on('click', () => openTag(false));
+// A phone: another of the bar's drop-downs, or any tab, puts the card away.
+document.addEventListener('drop-opened', (e) => (e as CustomEvent).detail !== 'here' && openTag(false));
+document.querySelectorAll('#view-tabs [data-tab]').forEach((t) => t.addEventListener('click', () => openTag(false)));
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') openTag(false);
 });

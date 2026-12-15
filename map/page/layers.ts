@@ -38,6 +38,9 @@ export const state = new Map(
 );
 /** Compared through a filter or a swipe, the maps show whole: each layer at
  *  full strength, its own opacity kept for when the cut is put away. */
+/** Opacities set aside while something is looked at alone (the What's here
+ *  card), so the address and a link keep the maps' own. */
+export const heldOpacity = new Map<string, number>();
 export let cutOn = false;
 export const shownOpacity = (id: string) => (cutOn ? 1 : state.get(id)!.opacity);
 /** The layers that are on, in the order they were put on: the last on top

@@ -34,6 +34,10 @@ export type LabHost = {
   go: (i: number) => void;
   arcAt: (k: number) => void;
   endArc: () => void;
+  /** The references of the card at step `i` (reference:), as HTML, a line each. */
+  refs: (i: number) => string[];
+  /** The map's credits (its attribution), as HTML. */
+  credits: () => string;
   /** Quick Start Guide: the page's help tour (shared/lib/help-tour.ts). */
   help: () => void;
 };
@@ -101,6 +105,25 @@ export function railLab(host: LabHost) {
   // read-view.ts). All chapters lists every card by name, indented by level.
   /** The list of chapters open. */
   let listOpen = false;
+  /** The card's references open (in the same place, so one or the other). */
+  let refsOpen = false;
+  /** The credits open (the same place again). */
+  let creditsOpen = false;
+  function creditsList(at: number) {
+    return (
+      `<div class="lab-list lab-refs lab-panel" id="lab-credits" role="group" aria-label="Credits" style="--c:${S[Math.max(0, at)].colour}">` +
+      `<strong>Credits</strong><small>The map and its data</small><p>${host.credits() || 'Nature Squamish'}</p></div>`
+    );
+  }
+  function refsList(at: number) {
+    const here = S[Math.max(0, at)], found = host.refs(here.i);
+    return (
+      `<div class="lab-list lab-refs lab-panel" id="lab-refs" role="group" aria-label="References" style="--c:${here.colour}">` +
+      `<strong>References</strong><small>${esc(here.name)}</small>` +
+      (found.length ? `<ul>${found.map((r) => `<li>${r}</li>`).join('')}</ul>` : '<p>This card has none.</p>') +
+      '</div>'
+    );
+  }
   function chapterList(at: number) {
     return (
       `<div class="lab-list lab-panel" id="lab-list" role="group" aria-label="All chapters" style="--c:${S[Math.max(0, at)].colour}">` +
@@ -132,9 +155,15 @@ export function railLab(host: LabHost) {
         ? `<div class="lab-sarc lab-panel"><span class="sa-title">Story arc · ${esc(arc.name)}<b>${esc(arc.pts[arc.k].kind === 'back' ? `Back to ${arc.name}` : arc.pts[arc.k].name)}</b></span><div class="sa-dots" role="group" aria-label="This story arc">${dots('root', 'The idea')}${dots('press', 'Threats')}${dots('help', 'Protections')}${dots('back', 'Back')}</div><button type="button" class="lab-end" title="Back to the story" aria-label="Back to the story">×</button><i class="sa-stem" aria-hidden="true"></i></div>`
         : '') +
       (listOpen ? chapterList(at) : '') +
+      (refsOpen ? refsList(at) : '') +
+      (creditsOpen ? creditsList(at) : '') +
       `<nav class="lab-sboard lab-panel${arc ? ' on-arc' : ''}" style="--c:${here.colour}" aria-label="The story, card by card">` +
       `<div class="sb-top"><p class="sb-title"><b>${esc(here.name)}</b><span>· ${now + 1} of ${n}</span></p>` +
+      `<button type="button" class="sb-credit" aria-expanded="${creditsOpen}" aria-controls="lab-credits" aria-label="Credits" title="Credits"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>` +
       `<button type="button" class="sb-all" aria-expanded="${listOpen}" aria-controls="lab-list">All chapters</button>` +
+      `<button type="button" class="sb-refs" aria-expanded="${refsOpen}" aria-controls="lab-refs">References${(() => { const c = host.refs(here.i).length; return c ? ` <b>${c}</b>` : ''; })()}</button>` +
+      // The way back to the welcome, where the story has one (the page's own link hides while this is up).
+      (document.querySelector('.story-welcome') ? '<a class="sb-home" href="#welcome">Back to welcome page</a>' : '') +
       '<button type="button" class="sb-help" title="A short tour of the screen" aria-haspopup="dialog">Quick Start Guide</button></div>' +
       '<div class="sb-parts">' +
       parts
@@ -192,8 +221,10 @@ export function railLab(host: LabHost) {
     const arcK = t.closest<HTMLElement>('[data-arc-k]');
     if (arcK) return host.arcAt(Number(arcK.dataset.arcK));
     if (t.closest('.lab-end')) return host.endArc();
-    if (t.closest('.sb-help')) return (showFlag(null), showList(false), host.help());
-    if (t.closest('.sb-all')) return showList(!listOpen);
+    if (t.closest('.sb-help')) return (showFlag(null), showList(false), showRefs(false), showCredits(false), host.help());
+    if (t.closest('.sb-all')) return (showRefs(false), showCredits(false), showList(!listOpen));
+    if (t.closest('.sb-refs')) return (showList(false), showCredits(false), showRefs(!refsOpen));
+    if (t.closest('.sb-credit')) return (showList(false), showRefs(false), showCredits(!creditsOpen));
     const a = t.closest<HTMLElement>('a[data-k]');
     if (a) {
       e.preventDefault();
@@ -210,9 +241,25 @@ export function railLab(host: LabHost) {
     view.querySelector<HTMLElement>(open ? '.lab-list .now, .lab-list a' : '.sb-all')?.focus({ preventScroll: open });
     if (open) view.querySelector('.lab-list .now')?.scrollIntoView({ block: 'nearest' });
   }
+  function showRefs(open: boolean) {
+    if (refsOpen === open) return;
+    refsOpen = open;
+    showFlag(null);
+    render();
+    view.querySelector<HTMLElement>(open ? '.lab-refs a, .lab-refs' : '.sb-refs')?.focus({ preventScroll: true });
+  }
+  function showCredits(open: boolean) {
+    if (creditsOpen === open) return;
+    creditsOpen = open;
+    showFlag(null);
+    render();
+    view.querySelector<HTMLElement>(open ? '.lab-refs' : '.sb-credit')?.focus({ preventScroll: true });
+  }
   // Put away by Escape (before the story hears it) or a press elsewhere.
-  addEventListener('keydown', (e) => listOpen && e.key === 'Escape' && (e.stopImmediatePropagation(), showList(false)), true);
-  addEventListener('pointerdown', (e) => listOpen && !(e.target as Element).closest('.lab-list, .sb-all') && showList(false));
+  addEventListener('keydown', (e) => (listOpen || refsOpen || creditsOpen) && e.key === 'Escape' && (e.stopImmediatePropagation(), showList(false), showRefs(false), showCredits(false)), true);
+  addEventListener('pointerdown', (e) => {
+    if ((listOpen || refsOpen || creditsOpen) && !(e.target as Element).closest('.lab-list, .sb-all, .sb-refs, .sb-credit')) (showList(false), showRefs(false), showCredits(false));
+  });
   root.addEventListener('pointermove', (e) => bar && showFlag((e.target as Element).closest<HTMLElement>('.sb-cell')));
   root.addEventListener('pointerleave', () => showFlag(null));
   root.addEventListener('focusin', (e) => bar && showFlag((e.target as Element).closest<HTMLElement>('.sb-cell')));
@@ -243,7 +290,7 @@ export function railLab(host: LabHost) {
     set(Number(e.key));
   });
   // The page says when the card or the arc's stop has changed.
-  addEventListener('story:at', () => ((listOpen = false), render()));
+  addEventListener('story:at', () => ((listOpen = false), (refsOpen = false), (creditsOpen = false), render()));
   let resizeTimer = 0;
   addEventListener('resize', () => {
     clearTimeout(resizeTimer);

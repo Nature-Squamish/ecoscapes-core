@@ -65,6 +65,8 @@ type Config = {
   themes: Theme[];
   /** The preset views on the search page (MAP_THEMES.md). */
   mapThemes: MapTheme[];
+  /** A picture for each preset view's card, by its id, where it has one. */
+  themePreviews: Record<string, string>;
   lensGroups: { id: string; name: string; layers: string[] }[];
   network: WebNet;
   searchWords: Record<string, string[]>;

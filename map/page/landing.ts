@@ -15,7 +15,7 @@ import { layersAsked, state, swatch } from './layers';
 import { layerHooks, setLayer } from './lens';
 import { only, relook, setLook, shownKey } from './colours';
 import { tagKey, wireTags, type TagLayer } from '../../shared/story/tags';
-import { closeSheet, openSheet, setOpacity, sheet, sheetClosed, sheetFor, years } from './legend';
+import { closeSheet, openSheet, showDocs, setOpacity, sheet, sheetClosed, sheetFor, years } from './legend';
 import { setFollowing } from './follow';
 import { closeWeb, lensBtn, openWeb, roleColour, whereOf } from './start';
 import { gpx, ruler } from './tools';
@@ -107,6 +107,20 @@ sheetClosed.push(unpick);
 // A layer's tags are `<Name>` or `<layer:Name>` in the words, made into boxes (the same as a story's).
 const withTags = (p: string) =>
   esc(p).replace(/&lt;([A-Za-z](?:(?:(?!&[lg]t;)[^\n<]){0,58}[^\s<])?)&gt;/g, '<span class="lg-tag" data-tag="$1">$1</span>');
+// A phone: Learn about this map is a tab at the top left, there while the button would be.
+const learnTab = document.querySelector<HTMLElement>('#view-tabs [data-tab="learn"]');
+const syncLearnTab = () => {
+  if (!learnTab) return;
+  learnTab.hidden = learn.hidden;
+  learnTab.setAttribute('aria-selected', String(!sheet.hidden && sheetFor === 'theme'));
+};
+new MutationObserver(syncLearnTab).observe(learn, { attributes: true, attributeFilter: ['hidden'] });
+sheetClosed.push(syncLearnTab);
+learnTab?.addEventListener('click', () => {
+  learn.click();
+  syncLearnTab();
+});
+syncLearnTab();
 learn.addEventListener('click', () => {
   if (!theme) return;
   if (sheetFor === 'theme') return closeSheet();
@@ -150,14 +164,29 @@ export const search = explore({
     id: t.id,
     title: t.title,
     about: t.about,
+    preview: config.themePreviews[t.id],
     colours: t.layers.slice(0, 4).map((l) => roleColour.get(l.id) ?? swatch(config.layers.find((x) => x.id === l.id)!)),
   })),
   onTheme: applyTheme,
+  onInfo: showDocs,
+  related: (() => {
+    // The web's links, both ways: a map's own and the maps that name it.
+    const near = new Map<string, Set<string>>();
+    const add = (a: string, b: string) => (near.get(a) ?? near.set(a, new Set()).get(a)!).add(b);
+    for (const [id, by] of Object.entries(config.network.links))
+      for (const to of Object.values(by).flat()) (add(id, to), add(to, id));
+    return (id: string) => [...(near.get(id) ?? [])];
+  })(),
 });
 document.getElementById('search-btn')!.addEventListener('click', () => {
   if (!sheet.hidden) closeSheet();
   wmCollapse();
   search.open(false);
+});
+document.getElementById('all-btn')!.addEventListener('click', () => {
+  if (!sheet.hidden) closeSheet();
+  wmCollapse();
+  search.all();
 });
 // "/" to search, as on most sites with a search box.
 document.addEventListener('keydown', (e) => {

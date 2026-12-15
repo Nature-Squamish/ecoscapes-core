@@ -118,6 +118,8 @@ if (!g.__brandWarned) {
       {releaseUrl
         ? <a class="version-text" href={releaseUrl} target="_blank" rel="noopener" title={`What's new in version ${release.version}, on GitHub`}>{versionLine}</a>
         : <span class="version-text" aria-hidden="true">{versionLine}</span>}
+      {/* A page's own small link after the line (the Map's Credits, on a phone). */}
+      <slot name="version-extra" />
     </div>
     <!-- Only the outermost page shows it: a page framed inside another (the
          Director's preview) would otherwise draw a second line over the first. -->

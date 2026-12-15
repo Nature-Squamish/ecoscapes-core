@@ -14,9 +14,9 @@ import { esc, abs } from '../../shared/lib/save';
 import { config } from './setup';
 import { tileUrl } from './colours';
 import { map } from './address';
-import { cutOn, lowestOf, setCutOn, shownOpacity, state, styled } from './layers';
+import { byStack, cmpSoon, cutOn, onOrder, raise, lowestOf, setCutOn, shownOpacity, state, styled } from './layers';
 import { base, lightChanged, setLightChanged } from './light';
-import { legendBody, setOpacity, years } from './legend';
+import { dropOpened, glide, legendBody, renderLegend, setOpacity, years } from './legend';
 import { say } from './here';
 import { hereAgain } from './under-you';
 import { addStream, setStrength } from '../../shared/lib/streams';
@@ -40,11 +40,40 @@ import { addStream, setStrength } from '../../shared/lib/streams';
 // has no sense for more than two.
 const cmpRoot = document.getElementById('cmp')!;
 const cmpBar = document.getElementById('cmp-bar')!;
+// A phone: the view options hang from the tab bar, opened and shut by its View tab.
+const viewTab = document.querySelector<HTMLElement>('#view-tabs [data-tab="view"]');
+const onPhone = matchMedia('(max-width: 47.99rem)');
+function viewDrop(open: boolean) {
+  if (open === cmpBar.classList.contains('drop')) return;
+  viewTab?.setAttribute('aria-selected', String(open));
+  if (open) {
+    dropOpened('view');
+    cmpBar.classList.remove('lifting');
+    cmpBar.classList.add('drop');
+    return;
+  }
+  cmpBar.classList.remove('drop');
+  if (!onPhone.matches) return;
+  cmpBar.classList.add('lifting');
+  setTimeout(() => cmpBar.classList.remove('lifting'), 220);
+}
+viewTab?.addEventListener('click', () => viewDrop(!cmpBar.classList.contains('drop')));
+document.querySelectorAll<HTMLElement>('#view-tabs [data-tab]:not([data-tab="view"])').forEach((t) => t.addEventListener('click', () => viewDrop(false)));
+document.addEventListener('drop-opened', (e) => (e as CustomEvent).detail !== 'view' && viewDrop(false));
+for (const type of ['pointerdown', 'touchstart', 'click'])
+  addEventListener(
+    type,
+    (e) => {
+      if (!onPhone.matches || !cmpBar.classList.contains('drop')) return;
+      if ((e.target as Element).closest?.('#cmp-bar, #view-tabs, #legend, #sheet, #info')) return;
+      viewDrop(false);
+    },
+    { capture: true, passive: true },
+  );
 const cmpMapEl = cmpRoot.querySelector<HTMLElement>('.cmp-map')!;
 const cmpHub = cmpRoot.querySelector<SVGCircleElement>('.cmp-hub')!;
 const cmpSlices = cmpRoot.querySelector<HTMLElement>('.cmp-slices')!;
 const cmpNames = cmpBar.querySelector<HTMLElement>('.cmp-names')!;
-const cmpOpacityBtn = cmpBar.querySelector<HTMLElement>('[data-mode="opacity"]')!;
 const cmpCircle = cmpRoot.querySelector<HTMLElement>('.cmp-circle')!;
 const cmpSize = cmpRoot.querySelector<HTMLElement>('.cmp-size')!;
 const cmpKnob = cmpRoot.querySelector<HTMLElement>('.cmp-knob')!;
@@ -53,8 +82,8 @@ const cmpHit = cmpRoot.querySelector<SVGPathElement>('.cmp-hit')!;
 const cmpNodes = cmpRoot.querySelector<SVGGElement>('.cmp-nodes')!;
 const cmpBend = cmpBar.querySelector<HTMLElement>('.cmp-bend')!;
 const cmpHint = cmpBar.querySelector<HTMLElement>('.cmp-hint')!;
-const cmpOpacity = cmpBar.querySelector<HTMLInputElement>('.cmp-opacity')!;
-let cmpMode: 'filter' | 'swipe' | 'opacity' = 'opacity';
+const cmpOpa = cmpBar.querySelector<HTMLElement>('.cmp-opa')!;
+let cmpMode: 'none' | 'filter' | 'swipe' | 'opacity' = 'none';
 /** [focus, connection], or null when not exactly two are on. */
 let cmpPair: [string, string] | null = null;
 /** Three or more on: home first, then the rest in the order put on. */
@@ -84,6 +113,21 @@ let swEnds: [Pt, Pt] = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
 /** Far enough past any screen's edge to be the line's ends. */
 const FAR = 8000;
 const nameOf = (id: string) => config.layers.find((l) => l.id === id)!.name;
+const colourOf = (id: string) => roleColour.get(id) ?? 'var(--ink-dim)';
+const cmpTagName = cmpRoot.querySelector<HTMLElement>('.cmp-circle-name')!;
+/** The pictures the handles have on the map (Lucide "move",
+ *  "move-diagonal-2", "rotate-ccw", "arrow-left-right"), for the bar's line
+ *  on how to use them. */
+const ICON = {
+  move: '<path d="M12 2v20M2 12h20M15 19l-3 3-3-3M19 9l3 3-3 3M5 9l-3 3 3 3M9 5l3-3 3 3" />',
+  size: '<path d="M19 13v6h-6" /><path d="M5 11V5h6" /><path d="m5 5 14 14" />',
+  turn: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" />',
+  slide: '<path d="M8 3 4 7l4 4" /><path d="M4 7h16" /><path d="m16 21 4-4-4-4" /><path d="M20 17H4" />',
+};
+const how = (icon: keyof typeof ICON, words: string) =>
+  `<span class="cmp-how"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[icon]}</svg>${words}</span>`;
+/** A handle used once: its name beside it goes (the bar still says how). */
+const used = (what: 'move' | 'size' | 'turn') => cmpRoot.classList.add(`used-${what}`);
 
 export function cmpUpdate() {
   const on = config.layers.filter((l) => state.get(l.id)!.on).map((l) => l.id);
@@ -106,13 +150,14 @@ export function cmpUpdate() {
     cmpPair = at(a) > at(b) && at(b) >= 0 ? [b, a] : [a, b];
   }
   cmpBar.hidden = !cmpPair && !cmpMulti;
-  const dot = (id: string) => `<i style="background:${roleColour.get(id) ?? 'var(--ink-dim)'}"></i>`;
+  viewTab && (viewTab.hidden = cmpBar.hidden);
+  if (cmpBar.hidden) viewDrop(false);
+  const dot = (id: string) => `<i style="background:${colourOf(id)}"></i>`;
   if (cmpPair) {
     const [f, c] = cmpPair;
     cmpNames.innerHTML = `${dot(f)}<span>${esc(nameOf(f))}</span><span class="cmp-and">under</span>${dot(c)}<span>${esc(nameOf(c))}</span>`;
-    if (document.activeElement !== cmpOpacity) cmpOpacity.value = String(state.get(c)!.opacity);
-    cmpRoot.querySelector('.cmp-tag-l')!.textContent = nameOf(f);
-    cmpRoot.querySelector('.cmp-tag-r')!.textContent = nameOf(c);
+    cmpRoot.querySelector('.cmp-tag-l')!.innerHTML = `${dot(f)}${esc(nameOf(f))}`;
+    cmpRoot.querySelector('.cmp-tag-r')!.innerHTML = `${dot(c)}${esc(nameOf(c))}`;
   }
   if (cmpMulti) {
     const [home, ...rest] = cmpMulti;
@@ -129,30 +174,34 @@ let paneDropTimer: ReturnType<typeof setTimeout> | undefined;
 let wantCount = 0;
 function cmpRender() {
   cmpBar.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === cmpMode)));
-  // Three or more: no slider, and the first choice is None (every map showing as it is); the rest cut through.
-  cmpOpacity.hidden = cmpMode !== 'opacity' || !!cmpMulti;
-  cmpOpacityBtn.textContent = cmpMulti ? 'None' : 'Opacity';
-  // Three or more, the swipe is a pizza, and called one.
-  cmpBar.querySelector('[data-mode="swipe"]')!.textContent = cmpMulti ? 'Pizza' : 'Swipe';
+  // Three or more, the swipe is a pizza, and called one (and pictured so).
+  cmpBar.querySelector('[data-mode="swipe"] span')!.textContent = cmpMulti ? 'Pizza' : 'Swipe';
   cmpRoot.classList.toggle('cmp-multi', !!cmpMulti);
+  cmpBar.classList.toggle('multi', !!cmpMulti);
   cmpBend.hidden = cmpMode !== 'swipe' || !!cmpMulti;
   // A few words on how, or the slider: the bar the same height in each.
-  cmpHint.hidden = cmpMode === 'opacity';
+  cmpHint.hidden = false;
   cmpBend.setAttribute('aria-pressed', String(!!swNodes));
   cmpBend.setAttribute('aria-label', swNodes ? 'Straighten the line again' : 'Bend the line');
   cmpBend.title = swNodes ? 'Reset: straighten the line again' : 'Bend the line: points to drag it by';
   cmpRoot.classList.toggle('cmp-bent', !!swNodes);
-  cmpHint.textContent = cmpMulti
+  // What each handle does, with the picture it has on the map.
+  cmpHint.innerHTML = cmpMode === 'none'
+    ? 'Select a view option'
+    : cmpMode === 'opacity'
+    ? 'Change the opacity of each layer. Click and drag to reorder.'
+    : cmpMulti
     ? cmpMode === 'swipe'
-      ? 'Drag the middle to size the slices'
-      : 'Turn the rim for the next map'
+      ? how('move', 'Drag the middle to size the slices')
+      : how('move', 'Drag to move') + how('size', 'Resize') + how('turn', 'Next map')
     : cmpMode === 'filter'
-      ? 'Drag the circle to move it · its handle to resize'
+      ? how('move', 'Drag to move') + how('size', 'Drag the handle to resize')
       : swNodes
-      ? 'Drag a point · tap the line to add one · double-click to remove'
-      : 'Drag to slide · turn it from either end';
-  const cut = (!!cmpPair || !!cmpMulti) && cmpMode !== 'opacity';
+        ? 'Drag a point to bend the line. Tap the line to add one, or double-click a point to take it away.'
+        : how('slide', 'Drag to slide') + how('turn', 'Drag near an end to turn');
+  const cut = (!!cmpPair || !!cmpMulti) && cmpMode !== 'none' && cmpMode !== 'opacity';
   cmpRoot.hidden = !cut;
+  opaDraw();
   // Cut through, or not any more: every layer's strength again.
   if (cut !== cutOn) {
     setCutOn(cut);
@@ -188,11 +237,14 @@ function cmpRender() {
   if (!cut) return;
   want.forEach((id, i) => paneShow(i, id));
   cmpPlace();
+  // The circle's name: its map's colour dot and name, and three or more on,
+  // which of how many (home is 1, so the circle starts at 2).
+  const tagFor = (id: string, of = '') => `<i style="background:${colourOf(id)}"></i><b>${esc(nameOf(id))}</b>${of && `<small>${of}</small>`}`;
   if (cmpMulti && cmpMode === 'filter') {
     const n = cmpMulti.length;
-    cmpRoot.querySelector('.cmp-circle-tag')!.textContent = `${nameOf(cmpMulti[1 + ringIdx])} · ${ringIdx + 2} of ${n}`;
+    cmpTagName.innerHTML = tagFor(cmpMulti[1 + ringIdx], `${ringIdx + 2} of ${n}`);
     dialDraw();
-  } else if (cmpPair) cmpRoot.querySelector('.cmp-circle-tag')!.textContent = nameOf(cmpPair[0]);
+  } else if (cmpPair) cmpTagName.innerHTML = tagFor(cmpPair[0]);
 }
 
 /** The page's map with only `home` showing of the layers on (null: all of
@@ -349,6 +401,9 @@ function paneLoad(p: Pane) {
     return;
   }
   const old = p.shown;
+  // A different map into the pane (the filter circle turned to the next):
+  // faded through, the old out as the new comes in, not jumped to.
+  const fadeTo = !!old && old.split('@')[0] !== l.id && !!m.getLayer(old) && !m.getLayer(id);
   if (m.getLayer(id)) {
     // Still on, waiting to be let go (turned away and straight back): taken
     // up again where it is rather than added twice, which MapLibre refuses.
@@ -358,11 +413,30 @@ function paneLoad(p: Pane) {
     if (m.getSource(id)) m.removeSource(id);
     m.addSource(id, { type: 'raster', url: tileUrl(l.id, src, !!year), tileSize: 256 });
     m.addLayer(
-      { id, type: 'raster', source: id, paint: { 'raster-opacity': shownOpacity(l.id), 'raster-resampling': resampling, 'raster-fade-duration': 150 } },
+      { id, type: 'raster', source: id, paint: { 'raster-opacity': fadeTo ? 0 : shownOpacity(l.id), 'raster-resampling': resampling, 'raster-fade-duration': 150 } },
       m.getLayer('light') ? 'light' : p.road,
     );
   }
   p.shown = id;
+  if (fadeTo) {
+    const from = Number(m.getPaintProperty(old!, 'raster-opacity')) || 0;
+    const t0 = performance.now();
+    const step = (now: number) => {
+      if (p.map !== m || p.shown !== id || !m.getLayer(id) || !m.getLayer(old!)) {
+        // Turned on again before it finished: the old one let go, the new one's own.
+        if (p.map === m && m.getLayer(old!) && p.shown !== old) (m.removeLayer(old!), m.removeSource(old!));
+        if (p.map === m && m.getLayer(id) && p.shown === id) m.setPaintProperty(id, 'raster-opacity', shownOpacity(l.id));
+        return;
+      }
+      const k = Math.min((now - t0) / FADE_MS, 1);
+      m.setPaintProperty(id, 'raster-opacity', shownOpacity(l.id) * k);
+      m.setPaintProperty(old!, 'raster-opacity', from * (1 - k));
+      if (k < 1) requestAnimationFrame(step);
+      else (m.removeLayer(old!), m.removeSource(old!));
+    };
+    requestAnimationFrame(step);
+    return;
+  }
   // The one before let go once the new one is drawn over it, so a year
   // moving on doesn't flash the ground between them.
   if (old && m.getLayer(old))
@@ -372,6 +446,9 @@ function paneLoad(p: Pane) {
       m.removeSource(old);
     });
 }
+
+/** How long a map takes to fade into the next in the filter circle. */
+const FADE_MS = 400;
 
 function cmpPlace() {
   const { clientWidth: w, clientHeight: h } = map.getContainer();
@@ -386,6 +463,9 @@ function cmpPlace() {
   cmpRoot.style.setProperty('--x', `${cmpX}px`);
   cmpRoot.style.setProperty('--y', `${cmpY}px`);
   cmpRoot.style.setProperty('--r', `${cmpR}px`);
+  if (cmpMulti && cmpMode === 'filter') dialName();
+  // Small, the handles' names would crowd it: the bar has them.
+  cmpRoot.classList.toggle('cmp-small', cmpR < 130);
   if (cmpMulti && cmpMode === 'swipe') pizzaPlace(w, h);
   else {
     for (const p of panes.slice(1)) p.el.style.clipPath = '';
@@ -471,16 +551,16 @@ cmpHub.addEventListener('pointerdown', (e) => {
 // ---- The filter's dial: three or more on ----------------------------------
 // Plain version: The dial for stepping between maps in the filter when there
 // are three or more.
-// Down the left third of the rim: a notch for each map after home, evenly,
-// the first at the top, and a node dragged along between them that
+// Over the top of the rim: a notch for each map after home, evenly, the
+// first at the left, and a node dragged along between them that
 // settles in the nearest.
 const dialTicks = cmpRoot.querySelector<HTMLElement>('.cmp-dial-ticks')!;
 const dialNode = cmpRoot.querySelector<HTMLElement>('.cmp-dial-node')!;
-const ARC = 120;
+const ARC = 116;
 /** Notch k of m, in degrees clockwise from the right (left is 180): from
  *  the upper left down to the lower left. */
-const TOP = 180 + ARC / 2;
-const notch = (k: number, m: number) => TOP - (m > 1 ? (ARC * k) / (m - 1) : ARC / 2);
+const START = 270 - ARC / 2;
+const notch = (k: number, m: number) => START + (m > 1 ? (ARC * k) / (m - 1) : ARC / 2);
 const placeAt = (el: HTMLElement, deg: number) => {
   el.style.setProperty('--c', String(Math.cos((deg * Math.PI) / 180)));
   el.style.setProperty('--s', String(Math.sin((deg * Math.PI) / 180)));
@@ -495,21 +575,53 @@ function dialDraw() {
   [...dialTicks.children].forEach((t, k) => {
     const el = t as HTMLElement;
     placeAt(el, notch(k, m));
+    // Each dot in its map's colour, as in the bar, and named to a pointer.
+    el.style.setProperty('--dot', colourOf(others[k]));
     el.title = nameOf(others[k]);
     el.classList.toggle('on', k === ringIdx);
   });
   if (!dialDragging) placeAt(dialNode, notch(ringIdx, m));
+  dialName();
+}
+/** The showing map's name curved along the outside of the pill, as big as fits. */
+const dialText = cmpRoot.querySelector<SVGTextElement>('.cmp-dial-name')!;
+const dialPath = dialText.querySelector('textPath')!;
+export function dialName() {
+  if (!cmpMulti || !cmpR) return;
+  dialPath.textContent = nameOf(cmpMulti[1 + ringIdx]);
+  // In the circle's own units (its radius is 1): 13 px a line, 17 px out from the pill's middle.
+  let size = 13 / cmpR;
+  dialText.setAttribute('font-size', String(size));
+  dialText.setAttribute('dy', String(-24 / cmpR));
+  // The outline's width in the same units (non-scaling strokes do not work on text everywhere).
+  dialText.setAttribute('stroke-width', String(3.5 / cmpR));
+  const room = ((ARC * Math.PI) / 180) * 0.9;
+  const len = dialText.getComputedTextLength();
+  if (len > room) dialText.setAttribute('font-size', String((size *= room / len)));
 }
 const dialTo = (k: number) => {
+  used('turn');
   if (k === ringIdx) return;
   ringIdx = k;
   cmpRender();
+};
+/** On by `d` (1 the next, -1 the one before), round the end. */
+const dialStep = (d: number) => {
+  if (!cmpMulti) return;
+  const n = cmpMulti.length - 1;
+  dialTo((((ringIdx + d) % n) + n) % n);
 };
 dialTicks.addEventListener('pointerdown', (e) => e.stopPropagation(), true);
 dialTicks.addEventListener('click', (e) => {
   const t = (e.target as Element).closest<HTMLElement>('[data-k]');
   if (t) dialTo(Number(t.dataset.k));
 });
+// The arrows either side of the circle's name: a tap, not the start of a
+// move.
+for (const b of cmpRoot.querySelectorAll<HTMLElement>('.cmp-step')) {
+  b.addEventListener('pointerdown', (e) => e.stopPropagation());
+  b.addEventListener('click', () => dialStep(Number(b.dataset.step)));
+}
 dialNode.addEventListener('pointerdown', (e) => {
   if (!cmpMulti || e.button !== 0) return;
   e.preventDefault();
@@ -518,19 +630,27 @@ dialNode.addEventListener('pointerdown', (e) => {
   const b = cmpRoot.getBoundingClientRect();
   dialDragging = true;
   dialNode.classList.add('dragging');
+  // Let go where it was taken up: a tap, on to the next map.
+  let moved = false;
+  const x0 = e.clientX;
+  const y0 = e.clientY;
   const move = (ev: PointerEvent) => {
-    // Round from the right, 0 to 360, so the left side is all one run:
-    // held to the arc, the right half going to whichever end is nearer.
+    if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
+    moved = true;
+    // Round from the right, 0 to 360, the arc over the top one run (215 to
+    // 325): held to it, below the circle going to whichever end is nearer.
     let deg = (Math.atan2(ev.clientY - b.top - cmpY, ev.clientX - b.left - cmpX) * 180) / Math.PI;
     if (deg < 0) deg += 360;
-    deg = Math.min(TOP, Math.max(TOP - ARC, deg));
+    if (deg < 90) deg += 360;
+    deg = Math.min(START + ARC, Math.max(START, deg));
     placeAt(dialNode, deg);
-    const k = Math.round(((TOP - deg) / ARC) * (m - 1));
+    const k = Math.round(((deg - START) / ARC) * (m - 1));
     dialTo(Math.min(m - 1, Math.max(0, k)));
   };
   const up = () => {
     dialDragging = false;
     dialNode.classList.remove('dragging');
+    if (!moved) dialStep(1);
     placeAt(dialNode, notch(ringIdx, m));
     removeEventListener('pointermove', move);
     removeEventListener('pointerup', up);
@@ -553,11 +673,15 @@ const onRim = (e: PointerEvent) => {
   const b = cmpRoot.getBoundingClientRect();
   return Math.hypot(e.clientX - b.left - cmpX, e.clientY - b.top - cmpY) > cmpR - RIM;
 };
-cmpCircle.addEventListener('pointermove', (e) => cmpCircle.classList.toggle('turn', !!cmpMulti && onRim(e)));
+/** The handles on the ring, which are theirs to drag, not the rim's. */
+const ON_RIM = '.cmp-size, .cmp-dial-node, .cmp-tick, .cmp-circle-tag, .cmp-move';
+cmpCircle.addEventListener('pointermove', (e) =>
+  cmpCircle.classList.toggle('turn', !!cmpMulti && onRim(e) && !(e.target as Element).closest(ON_RIM)),
+);
 cmpCircle.addEventListener(
   'pointerdown',
   (e) => {
-    if (!cmpMulti || e.button !== 0 || !onRim(e) || (e.target as Element).closest('.cmp-size, .cmp-dial-node, .cmp-tick')) return;
+    if (!cmpMulti || e.button !== 0 || !onRim(e) || (e.target as Element).closest(ON_RIM)) return;
     // Handled here: not on to the circle's own move.
     e.stopImmediatePropagation();
     e.preventDefault();
@@ -566,6 +690,7 @@ cmpCircle.addEventListener(
     let last = ang(e);
     let turned = 0;
     const start = ringIdx;
+    used('turn');
     cmpCircle.classList.add('turning');
     const move = (ev: PointerEvent) => {
       const a = ang(ev);
@@ -876,11 +1001,12 @@ cmpBend.addEventListener('click', () => {
 });
 
 /** A pointer dragged on `el`, `move` told where it is on the map. */
-const cmpDrag = (el: HTMLElement, move: (x: number, y: number, start: { x: number; y: number; cx: number; cy: number }) => void) => {
+const cmpDrag = (el: HTMLElement, what: 'move' | 'size', move: (x: number, y: number, start: { x: number; y: number; cx: number; cy: number }) => void) => {
   el.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
+    used(what);
     const b = cmpRoot.getBoundingClientRect();
     const start = { x: e.clientX - b.left, y: e.clientY - b.top, cx: cmpX, cy: cmpY };
     el.setPointerCapture(e.pointerId);
@@ -900,11 +1026,11 @@ const cmpDrag = (el: HTMLElement, move: (x: number, y: number, start: { x: numbe
     el.addEventListener('pointercancel', onUp);
   });
 };
-cmpDrag(cmpCircle, (x, y, s) => {
+cmpDrag(cmpCircle, 'move', (x, y, s) => {
   cmpX = s.cx + x - s.x;
   cmpY = s.cy + y - s.y;
 });
-cmpDrag(cmpSize, (x, y) => {
+cmpDrag(cmpSize, 'size', (x, y) => {
   cmpR = Math.max(50, Math.round(Math.hypot(x - cmpX, y - cmpY)));
 });
 
@@ -914,12 +1040,89 @@ cmpBar.addEventListener('click', (e) => {
   cmpMode = b.dataset.mode as typeof cmpMode;
   cmpRender();
 });
-cmpOpacity.addEventListener('input', () => {
-  if (!cmpPair) return;
-  const c = cmpPair[1];
-  const v = Number(cmpOpacity.value);
+// ---- Opacity: a card with a slider for each map on ---------------------------
+// Opacity is a view of its own (its button among the modes): a small card over the bar, a slider a map (the
+// top one first), so any number of maps can be let through to the base map
+// or to each other. Not redrawn while a slider is held.
+let opaHeld = false;
+function opaDraw() {
+  const on = byStack(config.layers.filter((l) => state.get(l.id)?.on));
+  // Its own view: the card is open while Opacity is the mode picked.
+  const open = cmpMode === 'opacity' && !cmpBar.hidden && on.length > 0;
+  cmpOpa.hidden = !open;
+  if (!open || opaHeld) return;
+  cmpOpa.innerHTML = on
+    .map((l) => `<label class="cmp-opa-row" data-id="${esc(l.id)}"><button type="button" class="cmp-opa-grip" aria-label="Drag to reorder ${esc(l.name)}" title="Drag to reorder"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></button><i style="background:${colourOf(l.id)}"></i><span>${esc(l.name)}</span><input type="range" min="0" max="1" step="0.05" value="${state.get(l.id)!.opacity}" data-fade="${esc(l.id)}" aria-label="${esc(l.name)} opacity" /></label>`)
+    .join('') + `<div class="cmp-opa-foot"><button type="button" class="cmp-opa-reset">Reset to 100%</button></div>`;
+}
+cmpOpa.addEventListener('click', (e) => {
+  if (!(e.target as Element).closest('.cmp-opa-reset')) return;
   sweep(0);
-  setOpacity(c, v);
+  glide(new Map([...cmpOpa.querySelectorAll<HTMLInputElement>('[data-fade]')].map((r) => [r.dataset.fade!, 1])), cmpSoon);
+});
+// A grip dragged up or down: the rows follow it, and on letting go the map's
+// stack takes that order (the top row on top).
+cmpOpa.addEventListener('pointerdown', (e) => {
+  const grip = (e.target as Element).closest<HTMLElement>('.cmp-opa-grip');
+  const row = grip?.closest<HTMLElement>('.cmp-opa-row');
+  if (!grip || !row) return;
+  e.preventDefault();
+  opaHeld = true;
+  row.classList.add('lifted');
+  cmpOpa.classList.add('dragging');
+  // The row follows the pointer; the others make room by changing places.
+  const grab = e.clientY - row.getBoundingClientRect().top;
+  const follow = (y: number) => {
+    row.style.transform = '';
+    row.style.transform = `translateY(${Math.round(y - grab - row.getBoundingClientRect().top)}px)`;
+  };
+  const move = (ev: PointerEvent) => {
+    const rows = [...cmpOpa.querySelectorAll<HTMLElement>('.cmp-opa-row')].filter((r) => r !== row);
+    const next = rows.find((r) => ev.clientY < r.getBoundingClientRect().top + r.offsetHeight / 2);
+    if (next) next.before(row);
+    else cmpOpa.append(row);
+    follow(ev.clientY);
+  };
+  const up = () => {
+    removeEventListener('pointermove', move);
+    removeEventListener('pointerup', up);
+    removeEventListener('pointercancel', up);
+    row.classList.remove('lifted');
+    row.style.transform = '';
+    cmpOpa.classList.remove('dragging');
+    opaHeld = false;
+    const top = [...cmpOpa.querySelectorAll<HTMLElement>('.cmp-opa-row')].map((r) => r.dataset.id!);
+    const bottomUp = [...top].reverse();
+    if (bottomUp.join() === onOrder.filter((id) => bottomUp.includes(id)).join()) return;
+    // The stack as the card shows it: the others keep their places.
+    const rest = onOrder.filter((id) => !bottomUp.includes(id));
+    onOrder.splice(0, onOrder.length, ...rest, ...bottomUp);
+    for (const id of bottomUp) raise(id);
+    renderLegend();
+    cmpUpdate();
+    opaDraw();
+  };
+  addEventListener('pointermove', move);
+  addEventListener('pointerup', up);
+  addEventListener('pointercancel', up);
+});
+cmpOpa.addEventListener('pointerdown', (e) => {
+  if (!(e.target as Element).closest('[data-fade]')) return;
+  opaHeld = true;
+  const up = () => {
+    opaHeld = false;
+    removeEventListener('pointerup', up);
+    removeEventListener('pointercancel', up);
+  };
+  addEventListener('pointerup', up);
+  addEventListener('pointercancel', up);
+});
+cmpOpa.addEventListener('input', (e) => {
+  const r = (e.target as HTMLElement).closest<HTMLInputElement>('[data-fade]');
+  if (!r) return;
+  sweep(0);
+  setOpacity(r.dataset.fade!, Number(r.value));
+  cmpSoon();
 });
 
 // ---- P: the opacity swept, for demos ---------------------------------------
@@ -969,7 +1172,8 @@ function sweepStep(now: number) {
   const v = Math.round((0.5 - 0.5 * Math.cos(sweepPhase)) * 1000) / 1000;
   setOpacity(id, v);
   // The sliders follow it.
-  if (cmpPair?.[1] === id) cmpOpacity.value = String(v);
+  const rc = cmpOpa.querySelector<HTMLInputElement>(`[data-fade="${CSS.escape(id)}"]`);
+  if (rc) rc.value = String(v);
   const r = legendBody.querySelector<HTMLInputElement>(`[data-fade="${CSS.escape(id)}"]`);
   if (r) r.value = String(v);
   sweepFrame = requestAnimationFrame(sweepStep);

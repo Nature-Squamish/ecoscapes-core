@@ -361,10 +361,10 @@ body.charts-off .chart-toggle { position: static; }
    14px under the logo (it ends 11px short of the header's foot), as the
    other gaps round the card are; the room given to the card. */
 :root { --card-top: 24px; }
-@media (min-width: 761px) { :root { --card-top: 3px; } }
+@media (min-width: 761px) { :root { --card-top: 16px; } }
 @media (min-width: 761px) {
   /* Clear of the dock under them too (its height and a gap). */
-  .beat:is(.chapter, .section) > .stack, div.detour > .stack { height: calc(100dvh - var(--nav-h, 0px) - var(--card-top) - var(--card-foot) - var(--dock-h) - 14px); }
+  .beat:is(.chapter, .section) > .stack, div.detour > .stack { height: calc(100dvh - var(--nav-h, 0px) - var(--card-top) - var(--card-foot) - var(--dock-h) - 16px); }
   .stack > .card { flex: 1 1 auto; min-height: 0 !important; max-height: none !important; }
   /* A card's chart is shown in the dock instead. */
   .stack > .chart { display: none; }
@@ -386,7 +386,7 @@ body.charts-off .chart-toggle { position: static; }
   .stack.swap > .card > :not(.card-head) { animation: card-words-in 0.38s ease-out both; }
   .stack.arrive { animation: stack-in 0.45s ease-out both; }
   .stack.depart { visibility: visible; animation: stack-out 0.4s ease-in both; }
-  body.on-part.in-story :is(.dock, div.animal-pills.story-animals) { opacity: 0; visibility: hidden; transform: translateX(-60px); }
+  body.on-part.in-story :is(.dock, .topright, div.animal-pills.story-animals) { opacity: 0; visibility: hidden; transform: translateX(-60px); }
   /* Only the card showing has its Scroll pill (they'd all sit in one place). */
   .beat:not(.now) .card-more { visibility: hidden !important; opacity: 0 !important; }
   /* A part's title pinned in the middle too, the page not seen to scroll:
@@ -409,6 +409,7 @@ body.charts-off .chart-toggle { position: static; }
   /* The overview and key: their own fades in and out (a part's title) kept. */
   :is(.dock, div.animal-pills.story-animals) { transition: translate var(--hide-t) var(--hide-ease), opacity 0.4s, visibility 0.4s, transform 0.4s ease-out; }
   body.story-hidden :is(.steps .beat > *, div.detour > .stack, .dock, div.animal-pills.story-animals) { translate: var(--hide-x) 0; }
+  body.story-hidden .topright { opacity: 0; visibility: hidden; }
 }
 /* Settling top down: in from a little above. */
 @keyframes words-settle { from { opacity: 0; transform: translateY(-18px); } }
@@ -788,10 +789,14 @@ body div.animal { z-index: 80; }
 /* The marker where the map was clicked: a small ring in the part's colour. */
 .probe-dot { width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 3px solid var(--c, #fff); background: rgba(6, 15, 24, 0.6); box-shadow: 0 0 0 1.5px rgba(6, 15, 24, 0.8), 0 2px 6px rgba(0, 0, 0, 0.5); pointer-events: none; }
 /* The reader's own place (Locate me): the Map's blue dot. */
-.me-pin { width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; border: 3px solid #fff; background: #4fa3ff; box-shadow: 0 0 0 1px rgba(6, 15, 24, 0.5), 0 2px 8px rgba(0, 0, 0, 0.5); pointer-events: none; }
-.me-pin::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid #4fa3ff; animation: me-pin 2s ease-out infinite; }
-@keyframes me-pin { to { transform: scale(2.6); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .me-pin::after { animation: none; opacity: 0; } }
+.me-pin { position: relative; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.me-tag { margin-bottom: 3px; padding: 4px 10px; border-radius: 999px; background: rgba(var(--glass, 8, 18, 28), 0.95); border: 1px solid var(--brand-accent, #f6c445); color: var(--ink, #fff); font: 700 12px/1 var(--brand-font, inherit); white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45); }
+.me-pin svg { width: 28px; height: 37px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5)); }
+.me-pin svg path { fill: #4fa3ff; stroke: #fff; stroke-width: 2; stroke-linejoin: round; }
+.me-pin svg circle { fill: #fff; }
+.me-pulse { position: absolute; left: 50%; bottom: -3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; border: 2px solid #4fa3ff; animation: me-pin 2s ease-out infinite; }
+@keyframes me-pin { from { transform: scale(0.4); opacity: 1; } to { transform: scale(3); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .me-pulse { animation: none; opacity: 0; } }
 /* The key: its own card, scrolling its entries if they run long. */
 .dock > .map-key { transition: border-color 0.4s; height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 14px 16px; font-size: 13px; }
 .dock > .map-key[hidden] { display: block; visibility: hidden; }
@@ -1275,7 +1280,7 @@ body.overlay-open .map .maplibregl-ctrl-bottom-right { visibility: hidden; }
   .chart-figure b { font-size: 36px; }
   .look-panel, .leader { display: none !important; }
   /* A closer look's words open where the key sits: the key stands aside. */
-  body:has(.arc-pop:not([hidden])) :is(.side, .dock, div.animal-pills.story-animals) { visibility: hidden; }
+  body:has(.arc-pop:not([hidden])) :is(.side, .dock, .topright, div.animal-pills.story-animals) { visibility: hidden; }
   /* The rail slimmer, without the parts' names. */
   .progress { left: 4px; width: 18px; gap: 4px; }
   .progress::before { display: none; }
@@ -1417,15 +1422,10 @@ body.story-page.site-nav .wp-nav { display: block; }
 .welcome-claim .welcome-actions { flex-direction: column; gap: 10px; margin-top: 34px; }
 .welcome-claim .welcome-go { padding: 16px 44px; font-size: 17px; background: var(--gold); border-color: var(--gold); color: var(--brand-on-accent); }
 .welcome-claim .welcome-go:hover { filter: brightness(1.08); }
-.welcome-parts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; margin-top: 34px; }
-.welcome-parts a { display: inline-flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 14px; font-weight: 600; color: #dde7ec; text-decoration: none; }
-.welcome-parts a::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
-.welcome-parts a:hover { color: #fff; text-decoration: underline; }
 .welcome-ways { display: flex; justify-content: center; gap: 22px; margin: 18px 0 0; font-size: 14px; }
 .welcome-ways a { color: var(--ink-dim); text-decoration: underline; text-underline-offset: 3px; }
 .welcome-ways a:hover { color: #fff; }
-.welcome-about { margin: 40px auto 0; max-width: 460px; font-size: 12.5px; line-height: 1.5; color: var(--ink-dim); }
-@media (max-height: 700px) { .welcome-claim .welcome-actions, .welcome-parts { margin-top: 22px; } .welcome-about { margin-top: 22px; } }
+@media (max-height: 700px) { .welcome-claim .welcome-actions { margin-top: 22px; } }
 body.story-page:has(#welcome) .beat[data-i='0'] .howto { display: none; }
 body.story-page:has(#welcome[data-replaces]) .beat[data-i='0'] { display: none; }
 /* Back to the welcome, beside the story's name, once in the story. */
@@ -1471,7 +1471,7 @@ body:is(.story-preview, .story-page) .loop:not([data-copy="1"]) { visibility: hi
    card with no present: line shows its title alone. */
 .present-line { display: none; }
 body.presenting :is(.wp-nav, .story-top, .rail-lab, .progress, .story-back, .map-tools, .map .maplibregl-control-container, .minimap, .probe,
-  .dock, .animal-pills, .map-key, .card-head, .card .actions, .card .toc, .card details.doc, .card .explore-arc, .card .howto, .stack > .chart,
+  .dock, .topright, .animal-pills, .map-key, .card-head, .card .actions, .card .toc, .card details.doc, .card .explore-arc, .card .howto, .stack > .chart,
   .look-panel .pin-nav, .look-panel .x, .d-explain, .d-words, .d-from, .d-hint, .version-line) { display: none !important; }
 body.presenting :is(.card, .act-words, .look-panel) > p:not(.present-line) { display: none; }
 /* A card's closer-look rows out of sight but kept in the page: the story
@@ -1554,7 +1554,8 @@ body.present-idle, body.present-idle * { cursor: none !important; }
    computer wraps it where it would run onto the card. */
 .draft-mark { position: fixed; z-index: 39; left: 50%; top: calc(var(--nav-h, 0px) + 12px); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); margin: 0; color: rgba(255, 255, 255, 0.78); font: 800 15px/1.35 var(--brand-font); letter-spacing: 0.16em; text-align: center; text-transform: uppercase; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.7); pointer-events: none; }
 /* On a computer, centred over the map, clear of the card and its buttons. */
-@media (min-width: 761px) { .draft-mark { left: calc((var(--rail-x, 0px) + var(--rail-w, 0px) + 476px + 100%) / 2); max-width: min(520px, calc(100vw - var(--rail-x, 0px) - var(--rail-w, 0px) - 560px)); } }
+/* In the middle of the screen, kept off the card at its left (and the overview at its right) when the screen is narrow. */
+@media (min-width: 761px) { .draft-mark { left: 50%; max-width: min(520px, max(240px, calc(100vw - 2 * (var(--rail-x, 0px) + var(--rail-w, 0px) + 476px)))); text-align: center; } }
 .draft-mark[hidden], body:not(.in-story) .draft-mark { display: none; }
 
 /* The Map view menu opens up the right side: what's stamped at the top stands
@@ -1569,14 +1570,14 @@ body:has(#view-menu:not([hidden])) :is(.story-welcome.on-nav, .draft-mark) { vis
   /* Nothing down the side or under the card: the room the line, the story bar
      and the overview took is the card's. */
   html body.reading.reading:not(.presenting) { --rail-w: 0px; --rail-x: 0px; --lab-foot: 0px; --dock-h: 0px; --read-h: 62px; --card-foot: calc(16px + var(--read-h)); --tour-foot: var(--card-foot); }
-  body.reading:not(.presenting) :is(.rail-lab, .progress, .dock, .side, .story-back, div.animal-pills.story-animals, .map-tools > :not(.years)),
+  body.reading:not(.presenting) :is(.rail-lab, .progress, .dock, .topright, .side, .story-back, div.animal-pills.story-animals, .map-tools > :not(.years)),
   body.reading:not(.presenting) :is(.card-away, .card-tabs [data-tab="methods"], .card-tabs [data-tab="meta"], .explore-arc, .open-graph, .howto) { display: none !important; }
   /* Where the Methods and Metadata tabs were: an i at the far end. */
   body.reading:not(.presenting) .card-tabs { flex: 1; }
   body.reading:not(.presenting) .card-tabs .card-about:not([hidden]) { display: inline-flex; }
   /* No strip of tabs: the story is simply the card, with a pill or two in its
      top corner. */
-  body.reading:not(.presenting) .card-tabs :is([data-tab="story"], [data-tab="legend"]) { display: none; }
+  body.reading:not(.presenting) .card-tabs [data-tab="story"] { display: none; }
   body.reading:not(.presenting) .card-head { position: relative; top: 0; justify-content: flex-end; margin: -14px -16px -14px 0; padding: 0; border: 0; background: none; pointer-events: none; }
   body.reading:not(.presenting) .card-tabs { justify-content: flex-end; gap: 8px; }
   body.reading:not(.presenting) .card-tabs button { padding: 7px 12px; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px; background: color-mix(in srgb, var(--deep, #0a1824) 94%, transparent); font-size: 11.5px; letter-spacing: 0; pointer-events: auto; }
@@ -1923,9 +1924,9 @@ body.presenting .story-action { display: none; }
   html body:not(.reading) .read-bar button.read-back { font-size: 0; }
   html body:not(.reading) .read-bar svg { width: 14px; height: 14px; }
   html body:not(.reading) .read-bar .read-where { min-width: 0; padding: 0 4px; font-size: 11.5px; }
-  body.in-story:not(.reading):not(.presenting) .read-panel:not([hidden]) { left: calc(var(--rail-x) + var(--rail-w) + 16px + 460px + 14px); transform: none; bottom: calc(var(--card-foot, 14px) + 55px); }
+  body.in-story:not(.reading):not(.presenting) .read-panel:not([hidden]) { left: calc(var(--rail-x) + var(--rail-w) + 16px + 460px + 14px); transform: none; bottom: calc(var(--card-foot, 14px) + 60px); }
   body.in-story:is(.read-narrated, .read-intro):not(.reading):not(.presenting) .read-cap:not([hidden]) {
-    display: block; position: fixed; z-index: 29; transform: none; text-align: left; left: calc(var(--rail-x) + var(--rail-w) + 16px + 460px + 14px); bottom: calc(var(--card-foot, 14px) + 55px);
+    display: block; position: fixed; z-index: 29; transform: none; text-align: left; left: calc(var(--rail-x) + var(--rail-w) + 16px + 460px + 14px); bottom: calc(var(--card-foot, 14px) + 60px);
     width: clamp(420px, calc(100vw - var(--rail-x) - var(--rail-w) - 506px), 470px); max-height: 26dvh; overflow-y: auto; box-sizing: border-box; padding: 10px 14px;
     border-radius: 12px; background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent);
     font-family: var(--brand-font); color: var(--ink);
@@ -2014,15 +2015,11 @@ body.presenting .narration-seconds { display: none; }
 .welcome-player .wp-voices button:hover { color: #fff; }
 .welcome-player .wp-voices button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.18); color: #fff; }
 
-/* A phone's welcome is long enough with who's reading: no row of parts. */
-@media (max-width: 760px) { .welcome-claim .welcome-parts { display: none; } }
 
 /* The welcome with its chooser, kept to one screen. */
 .welcome-claim h1 { margin-bottom: 14px; font-size: clamp(28px, 3.4vw, 46px); }
 .welcome-claim .welcome-lead { max-width: 640px; font-size: clamp(14px, 1.2vw, 17px); line-height: 1.5; }
 .welcome-claim .welcome-who { margin-top: 18px; }
-.welcome-claim .welcome-parts { margin-top: 18px; }
-.welcome-claim .welcome-about { margin-top: 18px; max-width: 560px; }
 @media (max-width: 760px) {
   .welcome:has(.welcome-claim) { padding: 68px 16px 24px; }
   .welcome-claim .welcome-kicker { margin-bottom: 8px; }
@@ -2030,7 +2027,6 @@ body.presenting .narration-seconds { display: none; }
   .welcome-claim .welcome-lead { font-size: 13.5px; line-height: 1.45; }
   .welcome-claim .welcome-who { margin-top: 14px; }
   .welcome-claim .who-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .welcome-claim .welcome-about { display: none; }
   .welcome-claim .who-go .button { padding-inline: 8px; font-size: 13px; }
 }
 
@@ -2044,7 +2040,7 @@ body.presenting .narration-seconds { display: none; }
 
 /* Explore's intro: its words sit above the bar, which is along the foot there. */
 @media (min-width: 761px) {
-  body.in-story.read-intro:not(.reading):not(.presenting) .read-cap:not([hidden]) { bottom: calc(var(--card-foot) + 55px); max-width: 520px; }
+  body.in-story.read-intro:not(.reading):not(.presenting) .read-cap:not([hidden]) { bottom: calc(var(--card-foot) + 60px); max-width: 520px; }
 }
 
 /* Narration off (Explore): no captions, and the player is just the way back. */
@@ -2059,3 +2055,134 @@ body.narration-off .read-audio .ra-off { flex: 1; white-space: nowrap; }
 body.narration-off.read-narrated .read-bar .read-audio { flex: 1; }
 html body.narration-off.read-narrated:not(.reading) .read-bar > :is(.read-back, .ra-more, .read-next, .read-where) { display: none; }
 body.narration-off .read-cap { display: none !important; }
+
+/* Who wrote and narrated it, over the caption's words. */
+.read-cap .cap-credit { display: block; margin-bottom: 4px; font-style: normal; font-size: 11px; font-weight: 700; color: var(--ink-dim); }
+.read-cap .cap-credit:empty { display: none; }
+
+/* A card's references (reference:) are kept hidden in its beat: the story bar's References and Read's More menu show them. */
+.read-refs { display: none; }
+
+/* ---- Explore on a computer: the overview top right, the key under the card ----------
+   The overview sits in the open map's top right, sized by the screen; a click
+   on the map swaps it for What's here (same place, same size), with a small
+   way back, and it goes back by itself (story-page.ts). The card runs down to
+   the search, the key under it in the same panel as in Read, so the card has
+   no Legend tab. The Legend tab stays on a phone, which has no room for it. */
+@media (min-width: 761px) {
+  :root { --dock-h: 41px; }
+  /* The search alone in it: no empty row above it pushing it up into the card. */
+  .dock { grid-template-rows: auto; row-gap: 0; }
+  .topright {
+    --mm-w: clamp(150px, 10vw, 190px);
+    position: fixed; z-index: 29; top: calc(var(--nav-h, 0px) + var(--card-top)); right: 16px; width: var(--mm-w); display: grid;
+    opacity: 0; visibility: hidden; transform: translateY(-24px); transition: opacity 0.4s, visibility 0.4s, transform 0.4s ease-out;
+  }
+  body.in-story .topright { opacity: 1; visibility: visible; transform: none; }
+  body.overlay-open .topright { opacity: 0; visibility: hidden; }
+  /* What's here takes the overview's place and size, its words made to fit
+     (scrolling only if a card has several layers). */
+  .topright > .minimap, .topright > .probe { grid-area: 1 / 1; width: 100%; transition: opacity 0.25s, visibility 0.25s, border-color 0.4s; }
+  .topright > .probe { padding: 9px 11px; font-size: 11px; line-height: 1.3; opacity: 0; visibility: hidden; }
+  .topright.asking > .probe { opacity: 1; visibility: visible; }
+  .topright.asking > .minimap { opacity: 0; visibility: hidden; }
+  .probe strong { margin-bottom: 5px; font-size: 10px; }
+  .probe ul { gap: 6px; }
+  .probe li { gap: 7px; }
+  .probe li i { width: 11px; height: 11px; margin-top: 2px; }
+  .probe li b { font-size: 12.5px; }
+  .probe li small { font-size: 10.5px; }
+  .probe-at { margin-top: 6px; font-size: 10px; }
+  .probe-open { margin-top: 3px; font-size: 11px; }
+  /* The way back sits above the card, at its left. */
+  .probe-back {
+    grid-area: 1 / 1; justify-self: start; align-self: start; margin: 0; transform: translateY(calc(-100% - 6px)); padding: 4px 11px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+    font: 700 11.5px/1.2 var(--brand-font); color: var(--ink); background: rgb(6, 15, 24); border: 1px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); opacity: 0; visibility: hidden;
+  }
+  .probe-back:hover { border-color: #fff; }
+  .topright.asking > .probe-back { opacity: 1; visibility: visible; }
+  .card-tabs [data-tab="legend"] { display: none; }
+  body:not(.reading):not(.presenting) .stack:has(> .read-legend:not([hidden])) { gap: 0; }
+  body:not(.reading):not(.presenting) .stack:has(> .read-legend:not([hidden])) > .card { border-radius: 12px 12px 0 0; border-bottom: 0; box-shadow: none; }
+  body:not(.reading):not(.presenting) .stack > .read-legend:not([hidden]) {
+    display: block; flex: none; max-height: 34%; overflow-y: auto; overscroll-behavior: contain; margin: 0; box-sizing: border-box; padding: 12px 22px 14px; border-radius: 0 0 12px 12px;
+    background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); border-top: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--ink); font-size: 13px; line-height: 1.35;
+  }
+}
+
+/* ---- Read's More menu, in the site's own style ----------------------------------------
+   Flat navy, the part's colour on its edge, a small caps heading, each way a
+   pill as the bar's buttons are, a switch's state a small pill on its right. */
+body.in-story:not(.presenting) .read-panel[data-kind="menu"]:not([hidden]), body.in-story:not(.presenting) .read-panel[data-kind="refs"]:not([hidden]) {
+  padding: 10px 12px 12px; border-radius: 12px; background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+.read-panel[data-kind="menu"]:not([hidden]) { display: grid !important; gap: 6px; }
+.read-panel[data-kind="menu"]::before { content: 'More'; margin: 0 2px 2px; font: 800 10.5px/1 var(--brand-font); letter-spacing: 0.09em; text-transform: uppercase; color: var(--c, var(--gold)); }
+body.in-story .read-panel[data-kind="menu"] button {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 0; padding: 6px 12px; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px; background: transparent;
+  font: 700 12.5px/1.2 var(--brand-font); color: var(--ink); text-align: left; cursor: pointer;
+}
+body.in-story .read-panel[data-kind="menu"] button + button { border-top: 1px solid rgba(255, 255, 255, 0.3); }
+body.in-story .read-panel[data-kind="menu"] button:hover { color: var(--ink); border-color: #fff; }
+body.in-story .read-panel[data-kind="menu"] button b { padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; color: var(--gold); border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); }
+body.in-story .read-panel[data-kind="menu"] > p { margin: 2px 2px 0; padding: 0; border: 0; font-size: 10.5px; line-height: 1.4; color: var(--ink-dim); }
+/* References, in the panel: a way back, then the small print. */
+.read-panel[data-kind="refs"] strong { display: block; margin: 10px 2px 8px; font: 800 11.5px/1 var(--brand-font); letter-spacing: 0.09em; text-transform: uppercase; color: var(--c, var(--gold)); }
+.read-panel[data-kind="refs"] ul { margin: 0; padding: 0 2px; list-style: none; display: grid; gap: 7px; font-size: 12px; line-height: 1.4; }
+.read-panel[data-kind="refs"] li { overflow-wrap: anywhere; }
+.read-panel[data-kind="refs"] p { margin: 0 2px; font-size: 12px; color: var(--ink-dim); }
+.read-panel[data-kind="refs"] a { color: var(--accent, #9fd0ff); text-decoration: underline; text-underline-offset: 2px; }
+.read-panel .rp-back { display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px 5px 8px; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px; background: transparent; cursor: pointer; font: 700 12px/1 var(--brand-font); color: var(--ink); }
+.read-panel .rp-back svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.read-panel .rp-back:hover { border-color: #fff; }
+body.in-story .read-panel[data-kind="refs"]:not([hidden]) { max-height: 46dvh; overflow-y: auto; overscroll-behavior: contain; }
+
+/* In Read the menu is only as wide as its words, over the bar's More button at its right, not the card's width. */
+@media (min-width: 761px) {
+  body.in-story.reading:not(.presenting) .read-panel[data-kind="menu"]:not([hidden]), body.in-story.reading:not(.presenting) .read-panel[data-kind="refs"]:not([hidden]) {
+    width: 260px; left: calc(16px + min(460px, 100vw - 32px) - 260px);
+  }
+}
+
+/* A line of small print under a menu row. */
+body.in-story .read-panel[data-kind="menu"] .row-hint { margin: -3px 14px 2px; font-size: 10.5px; line-height: 1.3; color: var(--ink-dim); }
+
+/* Explore on a computer has no More menu: the story bar has References and the way back to the welcome. */
+@media (min-width: 761px) {
+  body:not(.reading) .read-bar .ra-more { display: none !important; }
+  body:not(.reading) .read-panel[data-kind="menu"] { display: none !important; }
+}
+
+/* The key under the card, made compact: a layer's name and its hint on one
+   line; ranges in order as one bar with its labels under, other entries as
+   small dots running along and wrapping. Every part still picks its colour. */
+@media (min-width: 761px) {
+  .read-legend .key-layer { display: grid; grid-template-columns: 1fr auto; align-items: baseline; column-gap: 12px; }
+  .read-legend .key-layer > * { grid-column: 1 / -1; }
+  .read-legend .key-layer > strong { grid-column: 1; grid-row: 1; margin-bottom: 6px; }
+  .read-legend .key-layer > .key-hint { grid-column: 2; grid-row: 1; margin: 0 0 6px; font-size: 11px; color: var(--ink-dim); text-align: right; }
+  .read-legend .key-layer:not(:first-child):not(.picking) > .key-hint { display: none; }
+  .read-legend .key-layer + .key-layer { margin-top: 10px; padding-top: 8px; }
+  .read-legend ul.chips { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .read-legend ul.chips li { font-size: 12px; }
+  .read-legend ul.seg { display: flex; gap: 2px; }
+  /* The highlight is the whole segment, bar and label, even all round (no sideways shift). */
+  .read-legend ul.seg li { flex: 1 1 0; min-width: 0; flex-direction: column; align-items: stretch; gap: 5px; margin: 0 !important; padding: 4px 3px 5px; font-size: 10.5px; line-height: 1.2; color: var(--ink-dim); text-align: center; text-wrap: balance; }
+  .read-legend ul.seg li i { width: 100%; height: 10px; border-radius: 2px; }
+  .read-legend ul.seg li:first-child i { border-radius: 5px 2px 2px 5px; }
+  .read-legend ul.seg li:last-child i { border-radius: 2px 5px 5px 2px; }
+  .read-legend ul.seg li[aria-pressed="true"] { color: var(--ink); }
+  .read-legend ul.seg li.pickable:hover { color: var(--ink); }
+  body.reading:not(.presenting) .stack > .read-legend:not([hidden]), body:not(.reading):not(.presenting) .stack > .read-legend:not([hidden]) { padding: 10px 18px 12px; }
+}
+
+/* Read on a computer: Back to welcome page is a round house button at the left of the bar, with the other controls. The time takes less room to make it. */
+.read-bar .ra-home { display: none; }
+@media (min-width: 761px) {
+  body.reading .read-bar .ra-home { display: inline-flex; flex: none; justify-content: center; align-items: center; order: 0; width: 40px; height: 40px; padding: 0; border-radius: 50%; }
+  body.reading .read-bar .ra-home svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+  body.reading .read-bar { gap: 10px 8px; }
+  body.reading .read-bar .read-where { font-size: 11.5px; white-space: normal; text-wrap: balance; line-height: 1.2; }
+}

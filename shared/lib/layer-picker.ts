@@ -2,15 +2,20 @@
 /** Used by the Map's search page (map/lib/explore.ts) and by a story's search under the overview
  *  (portal/story-page.ts). It brings its own styles, so it looks the same on both. */
 
+/** The little (i) beside a map's name, if the page can say more about it. */
+export type PickInfo = (id: string, name: string) => void;
 export type PickLayer = { id: string; name: string; chapter: string; section: string; /** More words to find it by. */ extra?: string };
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 /** Lower-case words, for matching what is typed against the start of each. */
 const bits = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 
+/** The "Works well with" bar of pills, built but held back for now: the stars in the list say it. */
+const SHOW_WITH = false;
+
 const STYLE = `
 .lp { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(0, 0, 0, 0.55); font-family: inherit; }
-.lp-card { display: flex; flex-direction: column; width: min(74rem, 100%); max-height: min(46rem, 100%); min-height: 0; border: 1px solid var(--line, rgba(255,255,255,.2)); border-radius: 1.2rem; background: rgba(var(--glass, 5, 12, 18), 0.98); color: var(--ink, #fff); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
+.lp-card { display: flex; flex-direction: column; width: min(92rem, 100%); max-height: min(46rem, 100%); min-height: 0; border: 1px solid var(--line, rgba(255,255,255,.2)); border-radius: 1.2rem; background: rgba(var(--glass, 5, 12, 18), 0.98); color: var(--ink, #fff); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
 .lp-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.1rem 0.6rem; }
 .lp-head h3 { margin: 0; font-size: 1.15rem; }
 .lp-find { flex: 1; max-width: 22rem; margin-left: auto; padding: 0.45rem 0.9rem; border: 1px solid var(--line, rgba(255,255,255,.2)); border-radius: 999px; background: rgba(255, 255, 255, 0.05); color: inherit; font: inherit; font-size: 0.9rem; }
@@ -18,7 +23,7 @@ const STYLE = `
 .lp-x { appearance: none; display: grid; place-items: center; width: 2rem; height: 2rem; border: 0; border-radius: 50%; background: none; color: var(--ink-dim, #aab); cursor: pointer; }
 .lp-x:hover { color: var(--ink, #fff); background: rgba(255, 255, 255, 0.08); }
 .lp-x svg { width: 16px; height: 16px; }
-.lp-body { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); align-items: start; gap: 0 1.6rem; padding: 0 1.1rem 0.6rem; }
+.lp-body { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); align-items: start; gap: 0 1.6rem; padding: 0 1.1rem 0.6rem; }
 .lp-none { grid-column: 1 / -1; margin: 1rem 0; color: var(--ink-dim, #aab); }
 .lp-body h4 { margin: 0.9rem 0 0.2rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--line, rgba(255,255,255,.2)); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent, #fc3); }
 .lp-body h5 { margin: 0.7rem 0 0.15rem; font-size: 0.72rem; font-weight: 600; color: var(--ink-dim, #aab); }
@@ -27,13 +32,48 @@ const STYLE = `
 .lp-pick:hover { background: rgba(255, 255, 255, 0.06); }
 .lp-pick.is-on { opacity: 0.55; cursor: default; }
 .lp-pick input { flex: none; width: 1.05rem; height: 1.05rem; accent-color: var(--accent, #fc3); }
+.lp-pick { position: relative; }
+.lp-pick > span { flex: 1; min-width: 0; }
+.lp-info { appearance: none; flex: none; display: grid; place-items: center; width: 1.35rem; height: 1.35rem; margin-left: auto; padding: 0; border: 1px solid var(--line, rgba(255,255,255,.3)); border-radius: 50%; background: none; color: var(--ink-dim, #aab); font: italic 700 0.72rem/1 Georgia, serif; cursor: pointer; }
+.lp-info:hover, .lp-info:focus-visible { color: var(--ink, #fff); border-color: var(--accent, #fc3); outline: none; }
 .lp-pick i { flex: none; width: 0.65rem; height: 0.65rem; border-radius: 50%; }
+.lp-pick.is-rel > span::after { content: '★'; margin-left: 0.4rem; color: var(--gold, #fdd205); font-size: 0.85em; }
+.lp-with { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 1.1rem; border-top: 1px solid var(--line, rgba(255,255,255,.2)); }
+.lp-with[hidden] { display: none; }
+.lp-with > span { flex: none; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-dim, #aab); }
+.lp-with ul { display: flex; gap: 0.4rem; margin: 0; padding: 0 0 2px; list-style: none; overflow-x: auto; scrollbar-width: thin; }
+.lp-with button { appearance: none; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.75rem; border: 1px solid var(--line, rgba(255,255,255,.3)); border-radius: 999px; background: none; color: var(--ink, #fff); font: inherit; font-size: 0.82rem; white-space: nowrap; cursor: pointer; }
+.lp-with button:hover, .lp-with button:focus-visible { border-color: var(--accent, #fc3); outline: none; }
+.lp-with button i { width: 0.55rem; height: 0.55rem; border-radius: 50%; }
+.lp-with button::before { content: '+'; color: var(--accent, #fc3); font-weight: 700; }
 .lp-foot { display: flex; align-items: center; justify-content: flex-end; gap: 0.7rem; padding: 0.7rem 1.1rem; border-top: 1px solid var(--line, rgba(255,255,255,.2)); }
 .lp-count { margin-right: auto; font-size: 0.85rem; color: var(--ink-dim, #aab); }
 .lp-cancel { appearance: none; padding: 0.5rem 1rem; border: 0; background: none; color: var(--ink-dim, #aab); font: inherit; font-size: 0.9rem; cursor: pointer; }
 .lp-cancel:hover { color: var(--ink, #fff); }
 .lp-add { appearance: none; flex: none; padding: 0.5rem 1.3rem; border: 0; border-radius: 999px; background: var(--accent, #fc3); color: var(--bg, #0b1620); font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
 .lp-add:disabled { opacity: 0.4; cursor: default; }
+/* A phone: a card of its own, smaller. The title and the close on one line, the search under them across the width; the rows lighter, each name on one line. */
+@media (max-width: 47.99rem) {
+  .lp { padding: 0.5rem; }
+  .lp-card { border-radius: 1rem; max-height: 100%; }
+  .lp-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem 0.5rem; padding: 0.7rem 0.8rem 0.4rem; }
+  .lp-head h3 { font-size: 1rem; white-space: nowrap; }
+  .lp-find { grid-column: 1 / -1; grid-row: 2; max-width: none; margin: 0; padding: 0.4rem 0.8rem; font-size: 0.85rem; }
+  .lp-x { grid-column: 2; grid-row: 1; width: 1.8rem; height: 1.8rem; }
+  .lp-x svg { width: 14px; height: 14px; }
+  .lp-body { padding: 0 0.8rem 0.4rem; }
+  .lp-body h4 { margin: 0.6rem 0 0.15rem; padding-bottom: 0.3rem; font-size: 0.7rem; }
+  .lp-body h5 { margin: 0.45rem 0 0.1rem; font-size: 0.66rem; }
+  .lp-pick { gap: 0.5rem; padding: 0.22rem 0.3rem; font-size: 0.82rem; }
+  .lp-pick input { width: 0.9rem; height: 0.9rem; }
+  .lp-pick i { width: 0.5rem; height: 0.5rem; }
+  .lp-pick > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lp-info { width: 1.15rem; height: 1.15rem; font-size: 0.7rem; }
+  .lp-foot { gap: 0.5rem; padding: 0.5rem 0.8rem; }
+  .lp-count { font-size: 0.75rem; }
+  .lp-cancel { padding: 0.4rem 0.7rem; font-size: 0.82rem; }
+  .lp-add { padding: 0.42rem 1rem; font-size: 0.82rem; }
+}
 `;
 
 /** The list up over the page (`host`, or the body): ticks added with the button, `onAdd` told which. Layers in `on` are ticked and fixed. */
@@ -47,6 +87,10 @@ export function openLayerPicker(o: {
   /** Whatever had the page's focus before, to give it back. */
   returnFocus?: HTMLElement | null;
   host?: HTMLElement;
+  /** Given, each map gets an (i) that calls it (to open the map's documentation). */
+  onInfo?: PickInfo;
+  /** The maps that connect with one (the web's links): those of the maps picked are offered in a "Works well with" bar. */
+  related?: (id: string) => string[];
 }) {
   if (!document.getElementById('lp-style')) {
     const st = document.createElement('style');
@@ -83,7 +127,7 @@ export function openLayerPicker(o: {
                   .map(
                     (l) =>
                       `<label class="lp-pick${o.on.has(l.id) ? ' is-on' : ''}" data-find="${esc(bits(`${l.name} ${l.extra ?? ''} ${sec} ${chapter}`).join(' '))}"><input type="checkbox" value="${esc(l.id)}"${o.on.has(l.id) ? ' checked disabled' : ''} />` +
-                      `<i style="background:${esc(o.colourOf?.(l.id) ?? 'var(--ink-dim, #aab)')}"></i><span>${esc(l.name)}</span></label>`,
+                      `<i style="background:${esc(o.colourOf?.(l.id) ?? 'var(--ink-dim, #aab)')}"></i><span>${esc(l.name)}</span>${o.onInfo ? `<button type="button" class="lp-info" data-info="${esc(l.id)}" aria-label="About ${esc(l.name)}" title="About this map">i</button>` : ''}</label>`,
                   )
                   .join('') +
                 `</div>`,
@@ -93,6 +137,7 @@ export function openLayerPicker(o: {
       )
       .join('') +
     `<p class="lp-none" hidden>No maps match.</p></div>` +
+    (o.related && SHOW_WITH ? `<div class="lp-with" hidden><span>Works well with</span><ul></ul></div>` : '') +
     `<div class="lp-foot"><span class="lp-count" aria-live="polite"></span><button type="button" class="lp-cancel" data-x>Cancel</button>` +
     `<button type="button" class="lp-add" disabled>${esc(o.addLabel ?? 'Add to map')}</button></div></div>`;
   (o.host ?? document.body).append(el);
@@ -101,9 +146,31 @@ export function openLayerPicker(o: {
   const sync = () => {
     const n = ticked().length;
     add.disabled = !n;
+    // A star by the maps that work well with the ones picked (or already on).
+    if (o.related) {
+      const near = new Set([...o.on, ...ticked()].flatMap((id) => o.related!(id)));
+      el.querySelectorAll<HTMLInputElement>('.lp-pick input').forEach((i) => {
+        const row = i.closest('.lp-pick')!, yes = near.has(i.value) && !i.checked && !i.disabled;
+        row.classList.toggle('is-rel', yes);
+        if (yes) row.setAttribute('title', '★ Works well with the maps you have picked or have on');
+        else row.removeAttribute('title');
+      });
+    }
+    // A bar of the maps that work well with the ones picked: each a pill that ticks it.
+    const bar = el.querySelector<HTMLElement>('.lp-with');
+    if (bar && o.related) {
+      const picks = ticked(), seen = new Set<string>();
+      const names = new Map(o.layers.map((l) => [l.id, l.name]));
+      for (const id of picks) for (const r of o.related(id)) if (names.has(r) && !picks.includes(r) && !o.on.has(r)) seen.add(r);
+      bar.hidden = !seen.size;
+      bar.querySelector('ul')!.innerHTML = [...seen]
+        .map((id) => `<li><button type="button" data-with="${esc(id)}"><i style="background:${esc(o.colourOf?.(id) ?? 'var(--ink-dim, #aab)')}"></i>${esc(names.get(id)!)}</button></li>`)
+        .join('');
+    }
     count.textContent = n ? `${n} selected` : '';
   };
   el.addEventListener('change', sync);
+  sync();
   // The search narrows the list: a map stays when every word typed is the start of a word of its own.
   const find = el.querySelector<HTMLInputElement>('.lp-find')!, none = el.querySelector<HTMLElement>('.lp-none')!;
   find.addEventListener('input', () => {
@@ -122,13 +189,29 @@ export function openLayerPicker(o: {
     o.returnFocus?.focus({ preventScroll: true });
   };
   const onKey = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
     e.stopPropagation();
     close();
   };
   addEventListener('keydown', onKey, true);
   el.addEventListener('click', (e) => {
     const t = e.target as Element;
+    const w = t.closest<HTMLElement>('[data-with]');
+    if (w) {
+      const box = [...el.querySelectorAll<HTMLInputElement>('.lp-pick input')].find((x) => x.value === w.dataset.with);
+      if (box && !box.disabled) {
+        box.checked = true;
+        box.closest('.lp-pick')?.scrollIntoView({ block: 'nearest' });
+        sync();
+      }
+      return;
+    }
+    const i = t.closest<HTMLElement>('[data-info]');
+    if (i) {
+      e.preventDefault();
+      o.onInfo?.(i.dataset.info!, o.layers.find((x) => x.id === i.dataset.info)?.name ?? '');
+      return;
+    }
     if (t === el || t.closest('[data-x]')) close();
   });
   add.addEventListener('click', () => {
@@ -136,6 +219,7 @@ export function openLayerPicker(o: {
     close();
     o.onAdd(ids);
   });
-  find.focus({ preventScroll: true });
+  // Not on a touch screen: the search taking the focus would bring the keyboard up over the list.
+  if (!matchMedia('(pointer: coarse)').matches) find.focus({ preventScroll: true });
   return { close, isOpen: () => el.isConnected };
 }

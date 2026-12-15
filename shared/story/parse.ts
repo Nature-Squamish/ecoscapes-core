@@ -152,6 +152,9 @@ export type Step = View & Walked & {
   /** What its narration says (narration:), where that isn't the card's own
    *  words: plain text, the captions follow it. */
   narration?: string;
+  /** What it draws on (reference:, a line for each), as HTML; the page's
+   *  Director box takes them a line apiece. */
+  references?: string[];
   /** When each caption sentence starts in the clip, seconds (cues:, written
    *  by npm run narrate). */
   cues?: number[];
@@ -433,7 +436,7 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
       continue;
     }
     const s = steps.at(-1);
-    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years-at|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|label|label-at|label-style|display|pano|present|audio|action|narration|cues|legend):\s*(.*)$/);
+    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years-at|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|label|label-at|label-style|display|pano|present|audio|action|narration|reference|cues|legend):\s*(.*)$/);
     if (set && pinned) {
       const [, key, v] = set;
       const pin = v.split(',').map(Number);
@@ -478,6 +481,10 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
           if (cues.some((c) => !Number.isFinite(c) || c < 0)) problem('"cues:" wants seconds, as npm run narrate writes them');
           else s.cues = cues;
         }
+      } else if (key === 'reference') {
+        // One source a line, the line repeated for more; shown where the story's page chooses.
+        if (!v.trim()) problem('"reference:" is empty: leave the line out instead');
+        else (s.references ??= []).push(inline(v.trim().replace(/(^|\s)(https?:\/\/[^\s)]+?)([.,;]?)(?=\s|$)/g, '$1[$2]($2)$3'))); // a bare address is a link too
       } else if (key === 'legend') {
         // "Moderate 3-8, High 8-12": each entry, from and to, in whole seconds
         // (commas if wanted; a plain hyphen between the seconds).

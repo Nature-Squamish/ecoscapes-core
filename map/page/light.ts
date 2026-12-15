@@ -315,7 +315,7 @@ document.addEventListener('keydown', (e) => {
       { key: 'foot', label: 'Keys and credits buttons', sel: '.map-page > .foot-left' },
       { key: 'legend', label: 'Legend', sel: '.map-page > .legend' },
       { key: 'bars', label: 'Timeline, light and compare bars', sel: '.map-page > :is(.ts-bar, .sun-bar, .cmp-bar)' },
-      { key: 'cmp', label: 'Compare handles', sel: '.cmp-circle-tag, .cmp-size, .cmp-dial, .cmp-nodes, .cmp-slices, .cmp-knob, .cmp-tag' },
+      { key: 'cmp', label: 'Compare handles', sel: '.cmp-circle-tag, .cmp-move, .cmp-size, .cmp-dial, .cmp-nodes, .cmp-slices, .cmp-knob, .cmp-tag' },
       { key: 'toast', label: 'Messages', sel: '.map-page > .toast' },
       { key: 'panels', label: 'Other panels (sheets, network, web…)', sel: `.map-page > :not(${named})` },
       // T's switch: the tick and the key stay in step.
@@ -557,6 +557,23 @@ function putBase() {
 }
 
 // ---- Map view ---------------------------------------------------------------
+// A phone: the 3D button is put away, and 3D is a tick under Terrain in the Map
+// view panel instead, which presses the button for it and follows it.
+{
+  const three = document.getElementById('three-d')!;
+  const box = document.createElement('label');
+  box.className = 'view-name view-3d';
+  box.innerHTML = '<input type="checkbox" />3D terrain';
+  const tick = box.querySelector('input')!;
+  const sync = () => (tick.checked = three.getAttribute('aria-pressed') === 'true');
+  tick.addEventListener('change', () => {
+    three.click();
+    sync();
+  });
+  new MutationObserver(sync).observe(three, { attributes: true, attributeFilter: ['aria-pressed'] });
+  document.getElementById('view-menu')!.querySelector('[data-contours]')?.closest('label')?.before(box);
+  sync();
+}
 // Plain version: The panel that opens beside its button: the ground (dark,
 // light or satellite) and which names are written on it.
 wireViewPanel({

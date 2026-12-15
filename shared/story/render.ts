@@ -97,6 +97,13 @@ export function renderBeats(m: StoryModel, x: Extras = {}) {
     (steps[i].chartDesc ? `<p class="chart-desc">${inline(steps[i].chartDesc!)}</p>` : '') +
     '<button type="button" class="chart-toggle" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16V9M12 16V5M17 16v-4"></path></svg><span>Hide</span></button>' +
     '<div class="chart-body"><p class="chart-wait">Counting…</p></div></figure>';
+  /** A card's references (reference:), one to a line, in the panel the page
+   *  raises over the card's foot from the References pill in Read on a
+   *  computer (portal/story-page.ts); links open in a new tab. */
+  const refsOf = (i: number) =>
+    steps[i].references?.length
+      ? `<div class="read-refs" data-n="${steps[i].references!.length}" hidden><strong>References</strong><ul>${steps[i].references!.map((r) => `<li>${r.replace(/<a /g, '<a target="_blank" rel="noopener" ')}</li>`).join('')}</ul></div>`
+      : '';
   /** Card i's closer looks, as rows that fly the map to each. */
   const looksHtml = (s: Step, i: number) => {
     const looks = m.looksOf(i);
@@ -135,7 +142,7 @@ export function renderBeats(m: StoryModel, x: Extras = {}) {
       if (s.kind === 'act') {
         const icon = x.icon?.(s);
         return (
-          `<article class="beat act" id="${attr(s.id)}" data-i="${i}"${audioAttr(s)} style="--c:${c}"><div class="act-words">` +
+          `<article class="beat act" id="${attr(s.id)}" data-i="${i}"${audioAttr(s)} style="--c:${c}">${refsOf(i)}<div class="act-words">` +
           (icon ? `<img class="act-icon" src="${attr(icon)}" alt="" width="120" height="120">` : '') +
           (s.node !== 'ROOT' ? `<span class="act-n">Part ${m.parts.indexOf(s) + 1}</span>` : '') +
           `<h2>${esc(s.name)}</h2>${presentLine(s)}${paras(s.text)}` +
@@ -160,7 +167,7 @@ export function renderBeats(m: StoryModel, x: Extras = {}) {
           chartTab(s, i) +
           METHODS +
           META +
-          `</div>${s.chart ? chartBox(i) : ''}</div>` +
+          `</div>${s.chart ? chartBox(i) : ''}${refsOf(i)}</div>` +
           '</article>'
         );
       }
@@ -177,7 +184,7 @@ export function renderBeats(m: StoryModel, x: Extras = {}) {
           chartTab(s, i) +
           METHODS +
           META +
-          `</div>${s.chart ? chartBox(i) : ''}</div></article>`
+          `</div>${s.chart ? chartBox(i) : ''}${refsOf(i)}</div></article>`
         );
       }
       return '';

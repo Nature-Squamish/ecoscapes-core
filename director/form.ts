@@ -53,6 +53,7 @@ const HELP = {
   area: 'Outline a place on the map for this card, like a park, a watershed or a boundary. You can add a label too.',
   arc: 'What the ontology says threatens this card’s concept, and what protects it: the stops of its story arc, which readers follow with Explore Its Arc. Each one this story has a card for is a link to it. They come from the ontology, so they’re changed there, not here.',
   pano: 'Show a post’s 360° photo in place of the map. The camera flies down to where it was taken and fades into the photo, which readers can drag to look around. A slider lets them fade the card’s map back in over it.\nLeave the height blank to use the drone’s own, from the post.',
+  references: 'Optional. The sources this card draws on: a report, a dataset, a person. Put each on a line of its own. Leave it blank and nothing is added.',
   interpret: 'Optional. A line or two that explains how to read this card’s map: what the colours mean, and what to look for. It shows under the main text with the heading “Interpret this layer”. Leave it blank and nothing is added.\nType < to name a colour from the map’s legend, like <Freshwater>. It shows as a small box in that colour, and readers can click it to see just that colour on the map.',
   more: 'The things you’ll only need now and then: a chart of the map’s numbers, a slow turn of the map, how photos show, and hiding a card.',
 };
@@ -232,6 +233,15 @@ export function createForm(el: HTMLElement, x: FormCtx) {
       '<li><b>Photo</b> adds a photo or video from your computer, or drop one on the text. It’s kept in this browser and goes in the zip when you download. Written out, it’s a line of its own: <code>![what it shows](file.jpg "credit")</code>.</li>' +
       '<li>A caption on the line after it: <code>((the caption))</code></li>' +
       '<li>Notes to yourself in <code>&lt;!-- --&gt;</code>: kept, never shown.</li></ul></details>');
+  }
+  /** References: what the card draws on, a line for each (reference: lines). */
+  function referencesSec(c: B.Card) {
+    if (c.kind === 'pinned') return '';
+    const v = c.set.reference ?? '', n = v ? v.split('\n').length : 0;
+    return sec('references', 'References', HELP.references,
+      `<textarea class="words present" data-f="reference" spellcheck="true" rows="4" aria-label="The card's references, a line each" placeholder="One reference a line. Leave blank to add none.">${esc(v)}</textarea>` +
+      `<div class="wc"><span>One reference on each line.</span><b data-wc>${n}</b></div>`,
+      { sum: n ? `${n} added` : '' });
   }
   /** "Interpret this layer": how to read the card's map, one line under its words (chapters and sections). */
   function interpretSec(c: B.Card) {
@@ -442,7 +452,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     if (!c) return void (el.innerHTML = '<p class="empty">Pick a card on the left, or add one.</p>');
     const top = el.scrollTop;
     openNow = !openOne || secsOf(c).includes(openOne) ? openOne : 'words';
-    el.innerHTML = head(c) + `<div class="f-title-row"><input type="text" class="f-title" data-f="name" value="${esc(c.name)}" aria-label="Its title" spellcheck="true" /></div>` + notes(c) + words(c) + interpretSec(c) + panoSec(c) + mapSec(c) + viewSec(c) + placeSec(c) + arcSec(c) + moreSec(c) +
+    el.innerHTML = head(c) + `<div class="f-title-row"><input type="text" class="f-title" data-f="name" value="${esc(c.name)}" aria-label="Its title" spellcheck="true" /></div>` + notes(c) + words(c) + interpretSec(c) + referencesSec(c) + panoSec(c) + mapSec(c) + viewSec(c) + placeSec(c) + arcSec(c) + moreSec(c) +
       `<label class="switch one-open"><input type="checkbox" data-pref="one"${one ? ' checked' : ''} /> One section open at a time</label>`;
     el.scrollTop = top;
   }
@@ -477,6 +487,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     const ls = layersOf(c);
     if (f === 'name') return x.make(B.rename(c, v));
     if (f === 'words') return x.make(B.setWords(c, v));
+    if (f === 'reference') return void x.make(B.setSetting(lines, c, 'reference', v.split('\n').map((r) => r.trim()).filter(Boolean).join('\n') || null));
     if (f === 'present' || f === 'interpret' || f === 'label' || f === 'narration') {
       x.make(B.setSetting(lines, c, f, v.trim() || null));
       if (f === 'label' && areaN === c.n) drawing(areaN, areaHow);
@@ -551,7 +562,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     const t = e.target as HTMLInputElement;
     // The presentation text is one line: a line break pasted in is a space.
     if (['present', 'interpret', 'narration'].includes(t.dataset.f!) && /\n/.test(t.value)) t.value = t.value.replace(/\s*\n\s*/g, ' ');
-    if (t.matches('textarea.words')) t.parentElement!.querySelector('[data-wc]')!.textContent = countWords(t.value);
+    if (t.matches('textarea.words')) t.parentElement!.querySelector('[data-wc]')!.textContent = t.dataset.f === 'reference' ? String(t.value.split('\n').filter((r) => r.trim()).length) : countWords(t.value);
     if (t.dataset.f === 'layer-op') return void (t.parentElement!.querySelector('.op')!.textContent = `${Math.round(Number(t.value) * 100)}%`);
     if (t.type !== 'text' && t.tagName !== 'TEXTAREA') return;
     clearTimeout(typeSoon);

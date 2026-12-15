@@ -368,6 +368,13 @@ interpret: Darker means denser   (a line or two on how to read this card's map,
                                   "Interpret this layer"; left out, nothing
                                   is added. Chapters and sections. Legend
                                   tags work in it too)
+reference: The data's authors, 2024   (a source the card draws on. One line for
+                                  each, the line repeated for more. Director's
+                                  References box writes them a line apiece.
+                                  The story bar's References button opens
+                                  them in a card (Explore); in Read they're
+                                  under More. Links live. Parts, chapters
+                                  and sections)
 years: yes                       (its map played through its layers' years,
                                   1985 to 2022 for the satellite pictures; or
                                   name them: years: 1985, 2005, 2022. Not on
@@ -699,8 +706,10 @@ foot (a sentence at a time: the one being said while its narration plays; with
 no voice, a tap on the words shows the next), and under them one row that stays
 as it is: Back, play, replay, the colour key, photos and chart, More and Next.
 The key, photos and chart, and More each open a small panel over the row: the
-key to what's on the map, with Open in the Map; and Auto play, Back to welcome
-page and a note that the voice is AI-generated. A swipe goes on or back, and a
+key to what's on the map; and Explore view (a computer), Auto play, References,
+Reduce map detail, and on a phone Back to welcome page, with a note that the voice
+is AI-generated. On a computer a round house button at the left of the row is the way back
+to the welcome page. A swipe goes on or back, and a
 line of parts runs across the top. The camera sits further back than a card's
 saved view, so the narrower screen still takes it in. Closer looks are walked through in turn, as
 on a computer, each with its caption and clip; one with a picture or video

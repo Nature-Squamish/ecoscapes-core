@@ -36,6 +36,8 @@ type Options = {
   key?: () => { html: string; href?: string } | null;
   /** The lighter map (flat ground, no turning): on or off, under More. */
   lighter?: { on: () => boolean; set: (on: boolean) => void };
+  /** The showing card's references (reference:), as HTML, a line each: a row under More. */
+  refs?: () => string[];
   /** Counts and draws the showing card's chart. */
   chart?: () => void;
   /** The view this story always opens in, whatever was chosen before (the
@@ -68,7 +70,7 @@ const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="14" y="4" wi
 const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 const time = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00');
 
-export function readView({ place, step, changed, audio, look, key, chart, force, preview, lighter }: Options) {
+export function readView({ place, step, changed, audio, look, key, refs, chart, force, preview, lighter }: Options) {
   // ---- Before Part 1, once -------------------------------------------------------
   // A first-time visitor's Start the story: the portal's own few words on how
   // it works (#read-intro in Story view, #explore-intro in Explore;
@@ -107,6 +109,15 @@ export function readView({ place, step, changed, audio, look, key, chart, force,
     link.classList.remove('story-welcome', 'on-nav');
     link.classList.add('read-home');
     row.append(link);
+    // On a computer its own round button, a house, at the bar's left with the rest of the controls.
+    const house = document.createElement('button');
+    house.type = 'button';
+    house.className = 'ra-home';
+    house.title = 'Back to welcome page';
+    house.setAttribute('aria-label', 'Back to welcome page');
+    house.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+    house.addEventListener('click', () => link.click());
+    bar.prepend(house);
   }
   document.body.append(bar);
   // On a phone: a line across the top, a piece for each part, and the colour
@@ -142,7 +153,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force,
   const footWatch = new ResizeObserver(foot);
   [cap, bar].forEach((el) => footWatch.observe(el));
   addEventListener('resize', foot);
-  cap.innerHTML = '<b></b><p></p><small></small>';
+  cap.innerHTML = '<i class="cap-credit"></i><b></b><p></p><small></small>';
   // What the colour key, photos and chart, and More bring up, over the bar, which stays as it is.
   const panel = document.createElement('div');
   panel.className = 'read-panel';
@@ -366,7 +377,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force,
   // and More each have a small panel over the bar. A swipe across the words goes on or back.
   const phone = matchMedia('(max-width: 760px)');
   const more = bar.querySelector<HTMLButtonElement>('.ra-more')!;
-  let open: '' | 'key' | 'media' | 'menu' = '';
+  let open: '' | 'key' | 'media' | 'menu' | 'refs' = '';
   // The showing card's photos, videos and chart. (A closer look's pictures
   // show in its own pop-up.)
   const mediaOf = () => {
@@ -411,15 +422,22 @@ export function readView({ place, step, changed, audio, look, key, chart, force,
     const k = open === 'key' ? key?.() ?? null : null;
     if (open === 'key' && !k) return show('');
     panel.dataset.kind = open;
+    if (open === 'refs') {
+      const found = refs?.() ?? [];
+      panel.innerHTML = '<button type="button" class="rp-back" data-act="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>More</button><strong>References</strong>' +
+        (found.length ? `<ul>${found.map((r) => `<li>${r}</li>`).join('')}</ul>` : '<p>This card has none.</p>');
+      return;
+    }
     panel.innerHTML = k
       ? k.html
-      : (box.hidden ? '' : row_('auto', 'Auto play', auto ? 'On' : 'Off')) +
-        (box.hidden || !voices ? '' : row_('voice', 'Voice', String(voiceChosen()))) +
-        (key?.()?.href ? row_('map', 'Open in the Map') : '') +
-        (bar.querySelector('.read-home') ? row_('home', 'Back to welcome page') : '') +
-        (lighter ? row_('lighter', 'Lighter map', lighter.on() ? 'On' : 'Off') : '') +
-        // A computer has the detailed view besides.
+      : // A computer has the detailed view first.
         (phone.matches || !reading ? '' : row_('detail', 'Explore view')) +
+        (box.hidden ? '' : row_('auto', 'Auto play', auto ? 'On' : 'Off')) +
+        (box.hidden || !voices ? '' : row_('voice', 'Voice', String(voiceChosen()))) +
+        (refs ? row_('refs', 'References', String(refs().length || 'None')) : '') +
+        // A computer has the welcome page on a button of its own.
+        (phone.matches && bar.querySelector('.read-home') ? row_('home', 'Back to welcome page') : '') +
+        (lighter ? row_('lighter', 'Reduce map detail', lighter.on() ? 'On' : 'Off') + '<small class="row-hint">Enable if the map is loading slowly.</small>' : '') +
         (box.hidden ? '' : '<p>The voice is AI-generated, reading the story\'s own words.</p>');
   };
   function show(want: typeof open) {
@@ -427,7 +445,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force,
     open = want;
     panel.hidden = !open;
     document.body.classList.toggle('panel-open', !!open);
-    more.setAttribute('aria-expanded', String(open === 'menu'));
+    more.setAttribute('aria-expanded', String(open === 'menu' || open === 'refs'));
     chip.setAttribute('aria-expanded', String(open === 'key'));
     seen.setAttribute('aria-expanded', String(open === 'media'));
     if (!open) return;
@@ -445,9 +463,10 @@ export function readView({ place, step, changed, audio, look, key, chart, force,
     const act = (e.target as Element).closest<HTMLElement>('[data-act]')?.dataset.act;
     if (act === 'auto') (box.querySelector<HTMLButtonElement>('.ra-auto')!.click(), fillPanel());
     else if (act === 'home') (show(''), bar.querySelector<HTMLElement>('.read-home')!.click());
+    else if (act === 'refs') show('refs');
+    else if (act === 'menu') show('menu');
     else if (act === 'detail') (show(''), toggle.click());
     else if (act === 'voice') (chooseVoice(voiceChosen() === 1 ? 2 : 1), fillPanel());
-    else if (act === 'map') location.href = key!()!.href!;
     else if (act === 'lighter') (lighter!.set(!lighter!.on()), fillPanel());
     // The button pressed is gone once the panel is redrawn: not a tap off it.
     if (act) e.stopPropagation();
@@ -460,6 +479,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force,
   // not let to play), a tap on the words shows the next.
   let lines: string[] = [], cues: number[] = [], lead = 0, said = -1, tapped = -1;
   const [capTitle, capWords, capStep] = [cap.querySelector('b')!, cap.querySelector('p')!, cap.querySelector('small')!];
+  const capCredit = cap.querySelector('.cap-credit')!;
   const speaking = () => listening && !hushed && !!src && !sound.paused;
   /** The sentence the clip is at. */
   const heard = () => {
@@ -513,6 +533,12 @@ export function readView({ place, step, changed, audio, look, key, chart, force,
     if (cues.length !== lines.length) cues = [];
     (said = -2), (tapped = -1);
     capTitle.textContent = intro && beat ? introEl!.dataset.title! : title;
+    // Who wrote and narrated it, from the welcome's credits (the voice picked).
+    capCredit.textContent = [...document.querySelectorAll('.welcome-credit > div')].map((row) => {
+      const what = row.querySelector('dt')?.textContent ?? '';
+      const who = [...row.querySelectorAll('dd > span:not([hidden]), dd:not(:has(span))')].map((d) => d.textContent).join('');
+      return /^(Written|Narrated) by$/.test(what) && who ? `${what}: ${who}` : '';
+    }).filter(Boolean).join(' · ');
     cap.hidden = !lines.length;
     caption();
   };

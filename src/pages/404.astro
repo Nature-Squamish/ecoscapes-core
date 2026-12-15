@@ -9,9 +9,19 @@ import { asset } from '../../shared/lib/paths';
 
 <Shell title="Page not found" noindex>
   <main class="lost">
-    <h1>This page isn't here</h1>
-    <p>It may have moved, or the address may be mistyped.</p>
-    <p><a href={asset('/')}>Go to the home page</a> · <a href={asset('/map/')}>Open the map</a></p>
+    <img
+      class="goat"
+      src="https://ecoscapes.naturesquamish.ca/wp-content/uploads/2025/09/lost-mountain-goat-404-630x1024.png"
+      alt="A mountain goat which has become lost. It is stood atop a convenience store called '404 Store'"
+      width="315"
+      height="512"
+    />
+    <h1>Uhh, you shouldn't be here...</h1>
+    <p>
+      We're sorry, the link you followed seems to be broken. Don't worry, this is not your fault, it's ours.
+      In the meantime, why not head back to the home page, or open the map?
+    </p>
+    <p class="ways"><a class="button gold" href={asset('/')}>Go to the home page</a> <a class="button blue" href={asset('/map/')}>Open the map</a></p>
   </main>
 </Shell>
 
@@ -19,16 +29,32 @@ import { asset } from '../../shared/lib/paths';
   .lost {
     min-height: 70dvh;
     display: grid;
-    place-content: center;
-    gap: 0.6rem;
-    padding: 2rem 1rem;
+    justify-items: center;
+    align-content: center;
+    gap: 1rem;
+    padding: 3.5rem 1rem;
     text-align: center;
+  }
+  .goat {
+    display: block;
+    width: min(60vw, 280px);
+    height: auto;
   }
   .lost h1 {
     margin: 0;
-    font-size: 1.5rem;
+    font-size: clamp(1.6rem, 4vw, 2.2rem);
+    font-weight: 800;
   }
   .lost p {
+    max-width: 34rem;
     margin: 0;
+    line-height: 1.6;
+  }
+  .ways {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
   }
 </style>

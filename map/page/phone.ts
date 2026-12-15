@@ -25,3 +25,31 @@ const setFolded = (folded: boolean) => {
 sideFold.addEventListener('click', () => setFolded(!mapSide.classList.contains('folded')));
 // Folded from the start with ?fold -- as a post's last panel opens it.
 if (new URLSearchParams(location.search).has('fold')) setFolded(true);
+// The legend open, the column folds away to leave it room, and opens again when the legend shuts
+// (unless a hand has changed the column meanwhile).
+{
+  const legendHead = document.getElementById('legend-toggle')!;
+  const phoneWidth = matchMedia('(max-width: 47.99rem)');
+  let foldedForLegend = false;
+  sideFold.addEventListener('click', () => (foldedForLegend = false));
+  // The What's here card says the same (page/under-you.ts).
+  let foldedForHere = false;
+  sideFold.addEventListener('click', () => (foldedForHere = false));
+  document.addEventListener('side-fold', (e) => {
+    if ((e as CustomEvent).detail) {
+      if (!mapSide.classList.contains('folded')) (setFolded(true), (foldedForHere = true));
+    } else if (foldedForHere) {
+      foldedForHere = false;
+      setFolded(false);
+    }
+  });
+  new MutationObserver(() => {
+    if (!phoneWidth.matches) return;
+    if (legendHead.getAttribute('aria-expanded') === 'true') {
+      if (!mapSide.classList.contains('folded')) (setFolded(true), (foldedForLegend = true));
+    } else if (foldedForLegend) {
+      foldedForLegend = false;
+      setFolded(false);
+    }
+  }).observe(legendHead, { attributes: true, attributeFilter: ['aria-expanded'] });
+}

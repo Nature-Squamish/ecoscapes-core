@@ -13,7 +13,7 @@ import { PALETTES, COLOUR_SETS, splitLook } from '../../shared/lib/palettes';
 import { type Smoothing, smoothingOf } from '../../shared/lib/smooth';
 import { type Key, type Spec as ValueSpec, rgba as hexRgba, rampAt, toHex, ownColour, entryOf, valueProtocol } from '../../shared/lib/value-tiles';
 import { map } from './address';
-import { onOrder, state } from './layers';
+import { heldOpacity, onOrder, state } from './layers';
 import { renderLegend } from './legend';
 import { panes } from './compare';
 import { hereAgain } from './under-you';
@@ -255,13 +255,14 @@ export function saveAddress() {
 export function writeAddress() {
   clearTimeout(addressTimer);
   const on = onOrder.filter((id) => state.get(id)?.on).map((id) => ({ id }));
-  const moved = config.layers.filter((l) => state.get(l.id)!.opacity !== l.opacity);
+  const strength = (id: string) => heldOpacity.get(id) ?? state.get(id)!.opacity;
+  const moved = config.layers.filter((l) => strength(l.id) !== l.opacity);
   const c = map.getCenter();
   const view = [c.lng.toFixed(5), c.lat.toFixed(5), map.getZoom().toFixed(2)];
   if (map.getBearing() || map.getPitch()) view.push(map.getBearing().toFixed(1), map.getPitch().toFixed(1));
   const parts = [
     on.length ? `layers=${on.map((l) => l.id).join(',')}` : '',
-    moved.length ? `opacity=${moved.map((l) => `${l.id}:${+state.get(l.id)!.opacity.toFixed(2)}`).join(',')}` : '',
+    moved.length ? `opacity=${moved.map((l) => `${l.id}:${+strength(l.id).toFixed(2)}`).join(',')}` : '',
     fewer.size ? `fewer=${[...fewer].join(',')}` : '',
     only.size ? `only=${encodeURIComponent([...only].map(([id, ls]) => `${id}:${[...ls].map(encodeURIComponent).join('|')}`).join(','))}` : '',
     looks.size ? `look=${[...looks].map(([id, theme]) => `${id}:${theme}`).join(',')}` : '',

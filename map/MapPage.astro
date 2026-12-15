@@ -88,6 +88,10 @@ const layers = allLayers.map((l) => ({
   // A streamed layer's shapes come from the site itself, never the tile host.
   src: l.stream && l.stream.format !== 'pmtiles' ? l.src : tile(l.src),
 }));
+// A picture of each preset view for its card, where there is one in the portal's media/map-views/
+// (a screenshot of the view, 16:9); the card shows its colours alone where there isn't.
+const themePreviewsOf = (ids: string[]) =>
+  Object.fromEntries(ids.flatMap((id) => (existsSync(mediaFile(`/media/map-views/${id}.jpg`)) ? [[id, asset(`/media/map-views/${id}.jpg`)]] : [])));
 // The preset views on the search page (MAP_THEMES.md), each layer one the map has.
 const mapThemes = parseMapThemes(
   portalText('MAP_THEMES.md'),
@@ -98,6 +102,7 @@ const mapThemes = parseMapThemes(
     return l && { name: l.name, labels: [...l.legend.map((k) => k.label), ...(fewerColours[id] ?? []).map((g) => g.label)] };
   },
 );
+const themePreviews = themePreviewsOf(mapThemes.map((t) => t.id));
 // And the headings they are listed under (themes.json).
 const themes = allThemes;
 
@@ -198,6 +203,7 @@ const config = {
   docs: { url: asset('/map-docs.json'), ids: Object.keys(docsFor(LAYERS.filter((e) => e.map))) },
   themes,
   mapThemes,
+  themePreviews,
   lensGroups,
   network: connections,
   searchWords,
@@ -236,6 +242,8 @@ const header = orgHeader();
   <!-- Framed in another site (?embed): the styles at the foot leave just the map, and this goes to
        the same view on the whole site. -->
   <a class="embed-open" id="embed-open" target="_blank" rel="noopener">Open full map</a>
+  <!-- A phone: the credits, small after the version line at the foot (page/legend.ts opens them). -->
+  <button slot="version-extra" class="credits-link" id="credits-link" type="button">Credits</button>
   <script is:inline>
     (() => {
       const q = new URLSearchParams(location.search);
@@ -309,16 +317,61 @@ const header = orgHeader();
          cut to the filter's circle or to the left of the swipe's line. -->
     <div class="cmp" id="cmp" hidden>
       <div class="cmp-map"></div>
+      <!-- The filter: a yellow ring round the lower map, and its three
+           controls on the ring, each a handle that says what it does until
+           it has been used once (compare.ts adds used-move, used-size,
+           used-turn): drag inside or the foot's handle to move it, the
+           handle lower right to size it, and with three or more on, the
+           dial on the left (or the arrows on its name, or the ridged edge)
+           for the next map. -->
       <div class="cmp-circle" aria-hidden="true">
-        <span class="cmp-circle-tag"></span>
-        <button class="cmp-size" type="button" tabindex="-1" aria-label="Filter size"></button>
-        <!-- Three or more on: a dial down the left third of the rim, a notch
-             for each map after home and a node to turn between them. -->
+        <!-- Its name, on a tab over the top of the ring: the map it shows,
+             with its colour from the bar; three or more on, "2 of 4" and an
+             arrow either side. -->
+        <span class="cmp-circle-tag">
+          <button class="cmp-step" type="button" tabindex="-1" data-step="-1" aria-label="The map before" title="The map before">
+            <!-- Lucide "chevron-left" (ISC licence: README.md, Licence) -->
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+          </button>
+          <span class="cmp-circle-name"></span>
+          <button class="cmp-step" type="button" tabindex="-1" data-step="1" aria-label="The next map" title="The next map">
+            <!-- Lucide "chevron-right" -->
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+          </button>
+        </span>
+        <!-- Move: the whole inside drags; the handle on the foot of the ring
+             says so. Lucide "move" -->
+        <span class="cmp-move" title="Drag to move">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M2 12h20M15 19l-3 3-3-3M19 9l3 3-3 3M5 9l-3 3 3 3M9 5l3-3 3 3" /></svg>
+          <span class="cmp-label">Drag to move</span>
+        </span>
+        <!-- Size: on the ring, lower right. Lucide "move-diagonal-2" -->
+        <button class="cmp-size" type="button" tabindex="-1" aria-label="Resize the circle" title="Drag to resize">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 13v6h-6" /><path d="M5 11V5h6" /><path d="m5 5 14 14" /></svg>
+          <span class="cmp-label">Resize</span>
+        </button>
+        <!-- Three or more on: a dial down the left of the ring, a dot in each
+             map's colour for each map after home, and the yellow handle on
+             the one showing, dragged between them or tapped for the next. -->
         <span class="cmp-dial">
-          <svg class="cmp-dial-track" viewBox="-1 -1 2 2"><path d="M-0.5 -0.866 A1 1 0 0 0 -0.5 0.866" /></svg>
+          <svg class="cmp-dial-track" viewBox="-1 -1 2 2">
+            <defs>
+              <clipPath id="cmp-in"><circle r="1" /></clipPath>
+              <!-- The yellow edge shows only round the pill, not through it. -->
+              <mask id="cmp-rim" maskUnits="userSpaceOnUse" x="-3" y="-3" width="6" height="6"><rect x="-3" y="-3" width="6" height="6" fill="#fff" /><path class="cmp-cut" d="M-0.848 -0.530 A1 1 0 0 1 0.848 -0.530" /></mask>
+            </defs>
+            <path class="cmp-dial-edge" d="M-0.848 -0.530 A1 1 0 0 1 0.848 -0.530" mask="url(#cmp-rim)" />
+            <path class="cmp-dial-body" d="M-0.848 -0.530 A1 1 0 0 1 0.848 -0.530" />
+            <path class="cmp-dial-solid" d="M-0.848 -0.530 A1 1 0 0 1 0.848 -0.530" clip-path="url(#cmp-in)" />
+            <!-- The name of the map showing, curved along the outside of the pill. -->
+            <path id="cmp-dial-arc" d="M-0.848 -0.530 A1 1 0 0 1 0.848 -0.530" fill="none" stroke="none" />
+            <text class="cmp-dial-name" dominant-baseline="central"><textPath href="#cmp-dial-arc" startOffset="50%" text-anchor="middle"></textPath></text>
+          </svg>
           <span class="cmp-dial-ticks"></span>
-          <button class="cmp-dial-node" type="button" tabindex="-1" aria-label="Turn to the next map">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95" /><path d="M17.5 3.5v4h-4" /></svg>
+          <button class="cmp-dial-node" type="button" tabindex="-1" aria-label="Next map" title="Drag along the dots, or tap, for the next map">
+            <!-- Lucide "rotate-ccw" -->
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></svg>
+            <span class="cmp-label">Next map</span>
           </button>
         </span>
       </div>
@@ -327,7 +380,7 @@ const header = orgHeader();
       <svg class="cmp-swipe" aria-hidden="true"><path class="cmp-path" /><path class="cmp-hit" /><g class="cmp-nodes"></g><circle class="cmp-hub" r="11" /></svg>
       <!-- Three or more on, the swipe's slices: a name in each. -->
       <div class="cmp-slices" aria-hidden="true"></div>
-      <button class="cmp-knob" type="button" tabindex="-1" aria-label="Move the line">
+      <button class="cmp-knob" type="button" tabindex="-1" aria-label="Move the line" title="Drag to slide">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5" /></svg>
       </button>
       <span class="cmp-tag cmp-tag-l"></span>
@@ -382,6 +435,22 @@ const header = orgHeader();
       </button>
     </div>
 
+    <!-- The dashboard (Summary button): figures for what's on screen
+         (page/area.ts, lib/dashboard.ts). -->
+    <aside class="dash" id="dash" aria-label="This view" aria-live="polite" hidden></aside>
+    <!-- A phone: the dashboard is a page of its own, and these tabs, top
+         left, go between it and the map (page/area.ts); a preset view's Learn
+         about this map is the third (page/landing.ts). -->
+    {config.report && config.grid && (
+      <div class="view-tabs" id="view-tabs" role="tablist" aria-label="Map or dashboard">
+        <button type="button" role="tab" aria-selected="true" data-tab="map">Map</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="legend" hidden>Legend</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="view" hidden>View</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="dash">Dashboard</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="learn" hidden>Learn</button>
+      </div>
+    )}
+
     <!-- What the layers that are on mean, for as long as they are on. Folded
          to its title on a phone, where the map is short of room. -->
     <aside class="legend" id="legend" aria-label="Legend" hidden>
@@ -435,11 +504,14 @@ const header = orgHeader();
       <p class="cmp-names"></p>
       <div class="cmp-row">
         <div class="cmp-modes">
-          <button type="button" data-mode="filter" aria-pressed="false">Filter</button>
-          <button type="button" data-mode="swipe" aria-pressed="false">Swipe</button>
-          <button type="button" data-mode="opacity" aria-pressed="true">Opacity</button>
+          <!-- Each with its picture (Lucide "circle", "columns-2" or "chart-pie"
+               for Pizza, "blend" or "layers" for None); the words are the
+               script's to change (compare.ts). -->
+          <button type="button" data-mode="none" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z" /><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65" /><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65" /></svg><span>None</span></button>
+          <button type="button" data-mode="filter" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /></svg><span>Filter</span></button>
+          <button type="button" data-mode="swipe" aria-pressed="false"><svg class="cmp-ico-two" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M12 3v18" /></svg><svg class="cmp-ico-multi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1z" /><path d="M21.21 15.89A10 10 0 1 1 8 2.83" /></svg><span>Swipe</span></button>
+          <button type="button" data-mode="opacity" aria-pressed="false" title="Opacity: how clear each map is"><svg class="cmp-ico-two" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="7" /><circle cx="15" cy="15" r="7" /></svg><span>Opacity</span></button>
         </div>
-        <input class="cmp-opacity" type="range" min="0" max="1" step="0.05" aria-label="How clear the map on top is" />
         <button class="cmp-bend" type="button" aria-pressed="false" aria-label="Bend the line" title="Bend the line: points to drag it by" hidden>
           <svg class="cmp-bend-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20c3-6 5-3 8-8s5-4 8-8" /><circle cx="4" cy="20" r="1.8" fill="currentColor" /><circle cx="12" cy="12" r="2.2" fill="currentColor" /><circle cx="20" cy="4" r="1.8" fill="currentColor" /></svg>
           <!-- Bent: back to straight, with a reset arrow to say so. -->
@@ -447,6 +519,8 @@ const header = orgHeader();
         </button>
         <span class="cmp-hint" hidden></span>
       </div>
+      <!-- Opacity: a slider for each map on (compare.ts). -->
+      <div class="cmp-opa" hidden></div>
     </div>
 
     <!-- The page's controls, in a column in the far corner as on the story
@@ -467,6 +541,11 @@ const header = orgHeader();
       <button class="step way" id="search-btn" data-track="map_tool" data-track-tool="search" type="button" aria-label="Search the maps">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
         <span class="way-label" aria-hidden="true">Search</span>
+      </button>
+      <!-- Every map to tick and add: the list the search page has (explore.ts). -->
+      <button class="step way" id="all-btn" data-track="map_tool" data-track-tool="all-layers" type="button" aria-haspopup="dialog" aria-label="All layers" title="All layers: tick the maps to add">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4" /><path d="m3 7 2 2 4-4" /><path d="M13 6h8" /><path d="M13 12h8" /><path d="M13 18h8" /></svg>
+        <span class="way-label" aria-hidden="true">All layers</span>
       </button>
       <!-- Flat, or tilted over the ground's own shape. The tilt slides out of
            the button while 3D is on: a mouse's way to it (a right-drag also
@@ -547,10 +626,10 @@ const header = orgHeader();
           <span class="way-label" aria-hidden="true">Clear</span>
         </button>
       </div>
-      <!-- Summary: the area report's short form, for what's on screen
-           (page/area.ts, and ecoprofile's brief=1). -->
+      <!-- Summary: a dashboard of figures for what's on screen
+           (page/area.ts, lib/dashboard.ts). -->
       {config.report && config.grid && (
-        <button class="step way" id="summary-btn" data-track="map_tool" data-track-tool="summary" type="button" aria-pressed="false" aria-label="Summary of this view" title="Summary: how this view measures up, target by target">
+        <button class="step way" id="summary-btn" data-track="map_tool" data-track-tool="summary" type="button" aria-pressed="false" aria-label="Summary of this view" title="Summary: the figures for what is on screen">
           <!-- Lucide "gauge" (ISC licence: README.md, Licence) -->
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4" /><path d="M3.34 19a10 10 0 1 1 17.32 0" /></svg>
           <span class="way-label" aria-hidden="true">Summary</span>
@@ -578,8 +657,8 @@ const header = orgHeader();
         </div>
         <button class="step way" id="view-btn" type="button" aria-expanded="false" aria-controls="view-menu" aria-label="Map view" title="Map view: the base map and the names on it">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <!-- Lucide "layers" (ISC licence: README.md, Licence) -->
-            <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" />
+            <!-- Lucide "map" (ISC licence: README.md, Licence) -->
+            <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /><path d="M15 5.764v15" /><path d="M9 3.236v15" />
           </svg>
           <span class="way-label" aria-hidden="true">Map view</span>
         </button>
@@ -1062,15 +1141,18 @@ const header = orgHeader();
   .explore :global(.ex-card:has(.ex-results:not([hidden])) .ex-themes),
   .explore :global(.ex-card:has(.ex-row[data-wide]) .ex-themes) { display: none; }
   .explore :global(.ex-themes-head) { margin: 0; text-align: center; font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); }
-  .explore :global(.ex-theme-list) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(13.5rem, 100%), 1fr)); gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+  .explore :global(.ex-theme-list) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+  @media (max-width: 900px) { .explore :global(.ex-theme-list) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .explore :global(.ex-theme) {
     appearance: none;
     display: grid;
+    grid-template-rows: auto auto 1fr;
     align-content: start;
     gap: 0.3rem;
     width: 100%;
     height: 100%;
-    padding: 0.75rem 0.85rem 0.8rem;
+    padding: 0 0 0.8rem;
+    overflow: hidden;
     border: 1px solid var(--line);
     border-radius: 14px;
     background: rgba(var(--glass), 0.9);
@@ -1081,10 +1163,22 @@ const header = orgHeader();
     transition: border-color 0.15s, transform 0.15s;
   }
   .explore :global(.ex-theme:hover), .explore :global(.ex-theme:focus-visible) { border-color: var(--accent); transform: translateY(-2px); }
-  .explore :global(.ex-theme-dots) { display: flex; gap: 0.25rem; }
-  .explore :global(.ex-theme-dots i) { width: 9px; height: 9px; border-radius: 50%; }
-  .explore :global(.ex-theme b) { font-size: 0.95rem; line-height: 1.25; }
-  .explore :global(.ex-theme-about) { font-size: 0.8rem; line-height: 1.4; color: var(--ink-dim); }
+  /* The preview: the map as it opens, or its colours, edge to edge over the title and words. */
+  .explore :global(.ex-theme-shot) {
+    position: relative;
+    display: block;
+    aspect-ratio: 16 / 9;
+    margin-bottom: 0.35rem;
+    overflow: hidden;
+    background: linear-gradient(135deg, var(--g));
+  }
+  .explore :global(.ex-theme-shot img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s ease; }
+  .explore :global(.ex-theme:hover .ex-theme-shot img) { transform: scale(1.04); }
+  .explore :global(.ex-theme-shot)::after { content: ''; position: absolute; inset: auto 0 0 0; height: 45%; background: linear-gradient(to top, rgba(5, 10, 14, 0.7), transparent); pointer-events: none; }
+  .explore :global(.ex-theme-dots) { position: absolute; left: 0.7rem; bottom: 0.55rem; z-index: 1; display: flex; gap: 0.25rem; }
+  .explore :global(.ex-theme-dots i) { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(5, 10, 14, 0.7); }
+  .explore :global(.ex-theme b) { padding: 0 0.85rem; font-size: 0.95rem; line-height: 1.25; }
+  .explore :global(.ex-theme-about) { padding: 0 0.85rem; font-size: 0.8rem; line-height: 1.4; color: var(--ink-dim); }
   /* "Learn about this map": middle, at the foot, its yellow edge breathing. */
   .learn-map {
     position: absolute;
@@ -1496,6 +1590,9 @@ const header = orgHeader();
   .cmp :global(.cmp-map[hidden]) { display: none; }
   .cmp[data-mode='filter'] :global(.cmp-map) { clip-path: circle(var(--r) at var(--x) var(--y)); }
   .cmp-circle, .cmp-tag { display: none; }
+  /* The filter's ring: yellow, as the site's active things are, between two
+     thin dark lines so it holds over a yellow or red map as well as over the
+     dark base map. Flat: no glow. */
   .cmp-circle {
     position: absolute;
     left: calc(var(--x) - var(--r));
@@ -1503,30 +1600,86 @@ const header = orgHeader();
     width: calc(2 * var(--r));
     height: calc(2 * var(--r));
     border-radius: 50%;
-    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 4px 18px rgba(0, 0, 0, 0.45);
+    box-shadow: inset 0 0 0 1px rgba(5, 10, 14, 0.55), 0 0 0 3px var(--accent), 0 0 0 4.5px rgba(5, 10, 14, 0.6);
     pointer-events: auto;
     touch-action: none;
     cursor: grab;
   }
   .cmp-circle.dragging { cursor: grabbing; }
   .cmp[data-mode='filter'] .cmp-circle { display: block; }
-  /* Three or more on: the rim turns to the next map, marked by a dashed band
-     that goes round with it. */
-  .cmp-multi .cmp-circle::after {
-    content: '';
+  /* Three or more on: the edge turns to the next map too (the cursor says so), with nothing drawn on it. */
+
+  /* The handles on the ring, all alike: a dark disc with a yellow edge and a
+     thin dark line round that, yellow all over under the pointer. */
+  .cmp-size, .cmp-move, .cmp-dial-node {
     position: absolute;
-    inset: -7px;
-    border-radius: 50%;
-    border: 3px dashed rgba(255, 255, 255, 0.55);
-    transform: rotate(var(--rot, 0deg));
+    z-index: 2;
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border-radius: 999px;
+    border: 2px solid var(--accent);
+    background: var(--bg);
+    color: var(--ink);
+    box-shadow: 0 0 0 1px rgba(5, 10, 14, 0.6), 0 1px 4px rgba(0, 0, 0, 0.35);
+    font: inherit;
+    touch-action: none;
+  }
+  .cmp-size svg, .cmp-move svg, .cmp-dial-node svg { width: 17px; height: 17px; flex: none; }
+  /* A handle's name beside it until it has been used once (and not on a
+     small circle, where they would crowd it). */
+  .cmp-label {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.92);
+    color: var(--ink);
+    font-size: 0.72rem;
+    font-weight: 600;
+    white-space: nowrap;
     pointer-events: none;
   }
-  /* The dial: a track down the left third of the rim, a notch a map, and the
-     node, placed at an angle by --c and --s (its cosine and sine). */
+  .cmp.used-move .cmp-move .cmp-label, .cmp.used-size .cmp-size .cmp-label, .cmp.used-turn .cmp-dial-node .cmp-label, .cmp.cmp-small .cmp-label { display: none; }
+
+  /* Move, on the foot of the ring: a pill that says so, then just its arrows. */
+  .cmp-move { left: 50%; top: 100%; transform: translate(-50%, -50%); gap: 0.35rem; min-width: 34px; padding: 0 0.5rem; cursor: grab; }
+  .cmp-circle.dragging .cmp-move { cursor: grabbing; }
+  .cmp-move .cmp-label { position: static; transform: none; padding: 0 0.15rem 0 0; border: 0; background: none; }
+  .cmp-move:hover, .cmp-circle.dragging .cmp-move { background: var(--accent); color: var(--bg); }
+  .cmp-move:hover .cmp-label, .cmp-circle.dragging .cmp-move .cmp-label { color: var(--bg); }
+
+  /* Size, on the ring down to the right, its name outside it. */
+  .cmp-size {
+    left: calc(50% + 0.7071 * var(--r));
+    top: calc(50% + 0.7071 * var(--r));
+    transform: translate(-50%, -50%);
+    width: 34px;
+    cursor: nwse-resize;
+  }
+  .cmp-size .cmp-label { left: calc(100% + 6px); }
+  .cmp-size:hover, .cmp-size.dragging { background: var(--accent); color: var(--bg); }
+
+  /* The dial: a dark track down the left of the ring, a dot in each map's
+     own colour (the bar's), placed at an angle by --c and --s (its cosine
+     and sine), and the yellow handle on the one showing. */
   .cmp-dial { display: none; position: absolute; inset: 0; pointer-events: none; }
   .cmp-multi[data-mode='filter'] .cmp-dial { display: block; }
   .cmp-dial-track { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-  .cmp-dial-track path { fill: none; stroke: rgba(255, 255, 255, 0.35); stroke-width: 6px; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+  /* The stops as a curved pill down the left of the edge: dark, edged in yellow, the dots and the handle inside it. */
+  .cmp-dial-track path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+  .cmp-dial-track .cmp-dial-edge { stroke: var(--accent); stroke-width: 28px; }
+  .cmp-dial-track .cmp-cut { stroke: #000; stroke-width: 24px; }
+  /* Solid, so nothing shows through it (the ring edge and the map under it made it look two-toned). */
+  .cmp-dial-track .cmp-dial-body { stroke: rgb(var(--glass)); stroke-width: 24px; }
+  .cmp-dial-track .cmp-dial-solid { stroke: rgb(var(--glass)); stroke-width: 24px; }
+  .cmp-dial-track .cmp-dial-name { fill: #fff; stroke: rgba(5, 10, 14, 0.85); paint-order: stroke; stroke-linejoin: round; font-weight: 700; font-family: inherit; pointer-events: none; user-select: none; }
+  /* The name is curved outside the pill, so the tab over the ring is not needed. */
+  .cmp-multi[data-mode='filter'] .cmp-circle-tag { display: none; }
   .cmp-dial :global(.cmp-tick), .cmp-dial-node {
     position: absolute;
     left: calc(50% + var(--r) * var(--c));
@@ -1534,84 +1687,110 @@ const header = orgHeader();
     transform: translate(-50%, -50%);
     pointer-events: auto;
   }
+  /* A dot to see, in a ring big enough to tap. */
   .cmp-dial :global(.cmp-tick) {
-    width: 12px;
-    height: 12px;
-    padding: 0;
-    border-radius: 50%;
-    border: 2px solid rgba(var(--glass), 0.9);
-    background: rgba(255, 255, 255, 0.75);
-    cursor: pointer;
-  }
-  .cmp-dial :global(.cmp-tick.on) { background: var(--accent); }
-  .cmp-dial-node {
-    width: 28px;
-    height: 28px;
+    width: 22px;
+    height: 22px;
     display: grid;
     place-items: center;
     padding: 0;
+    border: 0;
     border-radius: 50%;
-    border: 2px solid rgba(255, 255, 255, 0.95);
-    background: var(--bg);
-    color: var(--ink);
-    touch-action: none;
+    background: none;
+    cursor: pointer;
+  }
+  .cmp-dial :global(.cmp-tick)::before {
+    content: '';
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--dot, var(--ink));
+    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85);
+  }
+  .cmp-dial :global(.cmp-tick:hover)::before { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent); }
+  .cmp-dial-node {
+    width: 20px;
+    height: 20px;
+    background: var(--accent);
+    border-color: var(--bg);
+    color: var(--bg);
     cursor: grab;
     transition: left 0.18s ease-out, top 0.18s ease-out;
   }
+  .cmp-dial-node svg { width: 12px; height: 12px; }
+  .cmp-dial-node .cmp-label { right: calc(100% + 6px); }
+  .cmp-dial-node:hover, .cmp-dial-node.dragging { box-shadow: 0 0 0 1px rgba(5, 10, 14, 0.6), 0 0 0 3px var(--accent); }
   .cmp-dial-node.dragging { cursor: grabbing; transition: none; }
   /* The circle being resized: the node rides its edge, not easing after it
      (the easing is for settling on a notch). */
   .cmp-circle:has(.cmp-size.dragging) .cmp-dial-node { transition: none; }
-  .cmp-dial-node svg { width: 14px; height: 14px; }
   .cmp-circle.turn, .cmp-circle.turning {
     cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='%23000' stroke-width='4.5' opacity='.55'%3E%3Cpath d='M19 12a7 7 0 1 1-2.05-4.95'/%3E%3Cpath d='M17.5 3.5v4h-4'/%3E%3C/g%3E%3Cg stroke='%23fff' stroke-width='2'%3E%3Cpath d='M19 12a7 7 0 1 1-2.05-4.95'/%3E%3Cpath d='M17.5 3.5v4h-4'/%3E%3C/g%3E%3C/svg%3E") 14 14, alias;
   }
-  /* The map in the circle, named on a solid chip over the rim (and over the
-     dashed band, which would otherwise cross it). */
+
+  /* The circle's name: a tab over the top of the ring, in the ring's yellow,
+     with the map's colour dot as the bar has it; three or more on, which of
+     how many, and an arrow either side to step through them. */
+  /* On a wider screen, centred between the legend column and the controls,
+     so it does not run under either. */
+  @media (min-width: 48rem) and (min-height: 30.01rem) {
+    .map-page .cmp-bar { left: 21rem; right: 5rem; width: auto; max-width: 26rem; margin-inline: auto; transform: none; }
+  }
   .cmp-circle-tag {
     position: absolute;
-    z-index: 2;
+    z-index: 3;
     left: 50%;
-    bottom: -0.9rem;
-    transform: translateX(-50%);
-    max-width: 16rem;
-    padding: 0.3rem 0.75rem;
+    top: 0;
+    transform: translate(-50%, -50%);
+    max-width: min(18rem, calc(100vw - 2rem));
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0 0.85rem;
     border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.22);
+    border: 2px solid var(--accent);
     background: var(--bg);
     color: var(--ink);
-    font-size: 0.74rem;
-    font-weight: 600;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 0 0 1px rgba(5, 10, 14, 0.6), 0 1px 4px rgba(0, 0, 0, 0.35);
+    font-size: 0.8rem;
+    font-weight: 700;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
-  .cmp-size {
-    position: absolute;
-    /* On the rim, down and to the right. */
-    left: calc(50% + 0.7071 * var(--r) - 11px);
-    top: calc(50% + 0.7071 * var(--r) - 11px);
-    width: 22px;
-    height: 22px;
+  .cmp-multi .cmp-circle-tag { padding: 0 0.15rem; }
+  .cmp-circle-name { display: inline-flex; align-items: center; gap: 0.4rem; min-width: 0; padding: 0 0.2rem; }
+  .cmp-circle-name :global(i) { width: 9px; height: 9px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35); }
+  .cmp-circle-name :global(b) { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+  .cmp-circle-name :global(small) { flex: none; color: var(--ink-dim); font-size: 0.72rem; font-weight: 500; }
+  .cmp-step {
+    display: none;
+    flex: none;
+    width: 26px;
+    height: 26px;
+    place-items: center;
     padding: 0;
+    border: 0;
     border-radius: 50%;
-    border: 2px solid rgba(255, 255, 255, 0.9);
-    background: var(--bg);
-    cursor: nwse-resize;
-    touch-action: none;
+    background: none;
+    color: var(--ink);
+    cursor: pointer;
   }
+  .cmp-multi .cmp-step { display: grid; }
+  .cmp-step svg { width: 16px; height: 16px; }
+  .cmp-step:hover { background: var(--accent); color: var(--bg); }
   /* The swipe's line, drawn over the whole map: a wide clear stroke over it
      takes the pointer. Its outer thirds turn it (the cursor says so), its
      middle and the knob move it; bent, a tap on it adds a point. */
   .cmp-swipe { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-  .cmp-path { fill: none; stroke: rgba(255, 255, 255, 0.92); stroke-width: 2; stroke-linejoin: round; filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.6)); }
+  /* The line in the filter ring's yellow, a thin dark line along it so it
+     holds over a yellow map too. */
+  .cmp-path { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; filter: drop-shadow(0 0 1px rgba(5, 10, 14, 0.9)); }
   .cmp-hit { fill: none; stroke: transparent; stroke-width: 28; stroke-linejoin: round; pointer-events: stroke; touch-action: none; cursor: grab; }
   .cmp-hit.turn {
     cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='%23000' stroke-width='4.5' opacity='.55'%3E%3Cpath d='M19 12a7 7 0 1 1-2.05-4.95'/%3E%3Cpath d='M17.5 3.5v4h-4'/%3E%3C/g%3E%3Cg stroke='%23fff' stroke-width='2'%3E%3Cpath d='M19 12a7 7 0 1 1-2.05-4.95'/%3E%3Cpath d='M17.5 3.5v4h-4'/%3E%3C/g%3E%3C/svg%3E") 14 14, alias;
   }
   .cmp-bent .cmp-hit { cursor: copy; }
-  .cmp-nodes :global(circle) { fill: var(--bg); stroke: rgba(255, 255, 255, 0.95); stroke-width: 2; pointer-events: all; touch-action: none; cursor: move; }
+  .cmp-nodes :global(circle) { fill: var(--bg); stroke: var(--accent); stroke-width: 2.5; pointer-events: all; touch-action: none; cursor: move; }
   .cmp-nodes :global(circle:hover) { fill: var(--accent); }
   .cmp-knob {
     position: absolute;
@@ -1624,13 +1803,16 @@ const header = orgHeader();
     display: grid;
     place-items: center;
     border-radius: 50%;
-    border: 2px solid rgba(255, 255, 255, 0.9);
-    background: rgba(var(--glass), 0.9);
+    /* As the filter's handles. */
+    border: 2px solid var(--accent);
+    background: var(--bg);
     color: var(--ink);
+    box-shadow: 0 0 0 1px rgba(5, 10, 14, 0.6), 0 1px 4px rgba(0, 0, 0, 0.35);
     pointer-events: auto;
     touch-action: none;
     cursor: grab;
   }
+  .cmp-knob:hover { background: var(--accent); color: var(--bg); }
   /* The arrows across the line, whichever way it has been turned. */
   .cmp-knob svg { width: 18px; height: 18px; transform: rotate(var(--ka)); }
   .cmp-swipe, .cmp-knob { display: none; }
@@ -1638,7 +1820,7 @@ const header = orgHeader();
   .cmp[data-mode='swipe'] .cmp-knob { display: grid; }
   .cmp.cmp-bent .cmp-knob { display: none; }
   /* Three or more on, the swipe is a pizza: spokes from a hub, dragged. */
-  .cmp-hub { display: none; fill: var(--bg); stroke: rgba(255, 255, 255, 0.95); stroke-width: 2.5; pointer-events: all; touch-action: none; cursor: move; }
+  .cmp-hub { display: none; fill: var(--bg); stroke: var(--accent); stroke-width: 3; pointer-events: all; touch-action: none; cursor: move; }
   .cmp-hub:hover { fill: var(--accent); }
   .cmp-multi[data-mode='swipe'] .cmp-hub { display: block; }
   .cmp-multi[data-mode='swipe'] .cmp-knob, .cmp-multi[data-mode='swipe'] .cmp-tag, .cmp-multi .cmp-hit { display: none; }
@@ -1647,16 +1829,18 @@ const header = orgHeader();
   .cmp-slices :global(span) {
     position: absolute;
     transform: translate(-50%, -50%);
-    max-width: 11rem;
+    max-width: 15rem;
     padding: 0.25rem 0.65rem;
     border-radius: 999px;
-    background: rgba(var(--glass), 0.9);
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.92);
     font-size: 0.72rem;
+    font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .cmp-slices :global(i) { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 0.35rem; }
+  .cmp-slices :global(i), .cmp-tag :global(i) { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 0.35rem; }
   /* Each map's name on its own side of the line, along the top where the
      line crosses it (placed by swPlace); beside the knob when it doesn't. */
   .cmp-tag {
@@ -1666,8 +1850,10 @@ const header = orgHeader();
     max-width: 14rem;
     padding: 0.25rem 0.65rem;
     border-radius: 999px;
-    background: rgba(var(--glass), 0.9);
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.92);
     font-size: 0.72rem;
+    font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1692,11 +1878,45 @@ const header = orgHeader();
   .cmp-bar[hidden] { display: none; }
   /* Over the years bar, when a layer is going through time too. */
   .ts-bar:not([hidden]) ~ .cmp-bar { bottom: calc(1rem + var(--foot) + 4.4rem); }
-  .cmp-names { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.74rem; color: var(--ink-dim); min-width: 0; }
+  /* The names of the maps being compared are in the legend: not repeated here. */
+  .cmp-names { display: none !important; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.74rem; color: var(--ink-dim); min-width: 0; }
   .cmp-names :global(i) { width: 8px; height: 8px; border-radius: 50%; flex: none; }
   .cmp-names :global(span:not(.cmp-and)) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
   .cmp-names :global(.cmp-and) { flex: none; }
-  .cmp-row { display: flex; align-items: center; gap: 0.6rem; }
+  /* The opacity card: a slider for each map on, over the bar. */
+  .cmp-opa { position: absolute; left: 0; right: 0; bottom: calc(100% + 0.5rem); display: grid; gap: 0.5rem; padding: 0.7rem 0.8rem; border-radius: 14px; border: 1px solid var(--line); background: rgba(var(--glass), 0.97); }
+  .cmp-opa[hidden] { display: none; }
+  .cmp-opa :global(.cmp-opa-row) { display: grid; grid-template-columns: auto auto minmax(0, 1fr) 7rem; align-items: center; gap: 0.5rem; font-size: 0.76rem; color: var(--ink); }
+  .cmp-opa :global(.cmp-opa-note) { margin: 0; flex: 1; font-size: 0.68rem; line-height: 1.3; color: var(--ink-dim); }
+  .cmp-opa :global(.cmp-opa-foot) { display: flex; justify-content: flex-end; margin-top: 0.15rem; }
+  .cmp-opa :global(.cmp-opa-reset) { appearance: none; flex: none; font: inherit; font-size: 0.72rem; padding: 0.28rem 0.75rem; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--ink); cursor: pointer; }
+  .cmp-opa :global(.cmp-opa-reset:hover) { background: rgba(255, 255, 255, 0.09); }
+  .cmp-opa :global(.cmp-opa-grip) { appearance: none; display: grid; place-items: center; width: 18px; height: 24px; margin: 0 -0.15rem 0 -0.25rem; padding: 0; border: 0; background: none; color: var(--ink-dim); cursor: grab; touch-action: none; }
+  .cmp-opa :global(.cmp-opa-grip svg) { width: 14px; height: 14px; }
+  .cmp-opa :global(.cmp-opa-grip:hover) { color: var(--ink); }
+  .cmp-opa :global(.cmp-opa-row) { transition: opacity 0.15s; }
+  .cmp-opa.dragging :global(.cmp-opa-row:not(.lifted)) { opacity: 0.55; }
+  .cmp-opa :global(.cmp-opa-row.lifted) {
+    position: relative;
+    z-index: 2;
+    margin: 0 -0.4rem;
+    padding: 0.3rem 0.4rem;
+    border-radius: 10px;
+    border: 1px solid var(--accent);
+    background: rgb(var(--glass));
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+    scale: 1.03;
+    pointer-events: none;
+  }
+  .cmp-opa :global(.cmp-opa-row.lifted .cmp-opa-grip) { cursor: grabbing; }
+  @media (max-width: 47.99rem) {
+    .cmp-opa :global(.cmp-opa-row) { grid-template-columns: auto auto minmax(0, 1fr); row-gap: 0.1rem; }
+    .cmp-opa :global(.cmp-opa-row input) { grid-column: 2 / -1; }
+  }
+  .cmp-opa :global(.cmp-opa-row i) { width: 9px; height: 9px; border-radius: 50%; }
+  .cmp-opa :global(.cmp-opa-row span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cmp-opa :global(.cmp-opa-row input) { width: 100%; margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .cmp-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem 0.6rem; }
   .cmp-modes { display: flex; flex: none; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
   .cmp-modes button {
     appearance: none;
@@ -1706,13 +1926,19 @@ const header = orgHeader();
     color: var(--ink-dim);
     font: inherit;
     font-size: 0.78rem;
-    padding: 0.35rem 0.75rem;
+    padding: 0.35rem 0.75rem 0.35rem 0.6rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
     cursor: pointer;
   }
+  .cmp-modes svg { width: 14px; height: 14px; flex: none; }
+  /* Pizza and None have pictures of their own. */
+  .cmp-modes .cmp-ico-multi, .cmp-bar.multi .cmp-ico-two { display: none; }
+  .cmp-bar.multi .cmp-ico-multi { display: block; }
+
   .cmp-modes button:hover { color: var(--ink); }
   .cmp-modes button[aria-pressed='true'] { background: var(--accent); color: var(--bg); font-weight: 600; }
-  .cmp-opacity { flex: 1; min-width: 0; margin: 0; accent-color: var(--accent); }
-  .cmp-opacity[hidden] { display: none; }
   .cmp-bend {
     appearance: none;
     flex: none;
@@ -1732,8 +1958,10 @@ const header = orgHeader();
   .cmp-bend[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
   .cmp-bend[hidden], .cmp-hint[hidden] { display: none; }
   /* Two lines' room whichever shows, so the bar keeps its height. */
-  .cmp-hint { flex: 1; min-width: 0; min-height: calc(2 * 1.3 * 0.72rem); display: flex; align-items: center; font-size: 0.72rem; line-height: 1.3; color: var(--ink-dim); }
-  .cmp-opacity { height: calc(2 * 1.3 * 0.72rem); }
+  .cmp-hint { flex: 1 1 100%; min-width: 0; min-height: calc(1.3 * 0.72rem); display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; text-align: center; gap: 0.1rem 0.7rem; font-size: 0.72rem; line-height: 1.3; color: var(--ink-dim); }
+  /* Each thing to do with the picture its handle has on the map. */
+  .cmp-hint :global(.cmp-how) { display: inline-flex; align-items: center; gap: 0.3rem; }
+  .cmp-hint :global(svg) { width: 13px; height: 13px; flex: none; color: var(--accent); }
   /* A phone: between the Legend and Bear pills and the control column, as
      the years bar is; too narrow for the modes and the slider side by side,
      so the slider goes under them. */
@@ -1741,7 +1969,9 @@ const header = orgHeader();
     .cmp-row { flex-wrap: wrap; justify-content: center; row-gap: 0.45rem; gap: 0.45rem; }
     /* Slim enough for Swipe's bend button to sit beside them. */
     .cmp-modes button { padding: 0.35rem 0.55rem; }
-    .cmp-opacity, .cmp-hint { flex-basis: 100%; }
+    .cmp-modes svg { display: none !important; }
+    .cmp-hint { flex-basis: 100%; }
+    .cmp-hint { justify-content: center; }
   }
   @media (max-width: 22.5rem) {
     .cmp-bar { padding-inline: 0.4rem; }
@@ -2025,6 +2255,12 @@ const header = orgHeader();
     .map-side { row-gap: 0.4rem; }
     .map-side .step { width: 44px; height: 44px; }
   }
+  /* A phone: the column's buttons a little smaller and closer, for more of the map. */
+  @media (max-width: 47.99rem) {
+    .map-page .map-side { --tool: 40px; gap: 0.5rem; }
+    .map-page .map-side .step { width: 40px; height: 40px; }
+    .map-page .map-side .step svg { width: 20px; height: 20px; }
+  }
   .side-fold svg { transition: transform 0.25s ease; }
   .side-fold[aria-expanded='false'] svg { transform: rotate(180deg); }
   @media (max-width: 47.99rem), (max-height: 30rem) {
@@ -2185,6 +2421,159 @@ const header = orgHeader();
   :global(.measure-tag span) { font-size: 0.68rem; color: var(--ink-dim, #9aa); }
 
   /* The legend: at the foot, between the Bear's pill and the controls. */
+  /* The dashboard: a small box in the top right corner, left of the tools. */
+  .dash {
+    position: absolute;
+    z-index: 5;
+    top: calc(var(--safe-t, 0px) + 1rem);
+    right: calc(0.9rem + 46px + 0.6rem);
+    width: min(24rem, calc(100% - 1.9rem - 46px - 0.6rem));
+    max-height: calc(100dvh - var(--safe-t, 0px) - 2rem - var(--foot, 0px));
+    display: flex;
+    flex-direction: column;
+    padding: 0.7rem 0.85rem 0.8rem;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.97);
+    color: var(--ink);
+  }
+  .dash[hidden] { display: none; }
+  /* A phone: no box in the corner. The dashboard is a page under two tabs
+     at the top left (Map | Dashboard), with the map put away behind it. */
+  .view-tabs { display: none; }
+  :global(.credits-link) { display: none; }
+  /* Until every part of the page has started, its controls wait, faded out, and
+     come in together, not one by one as the script reaches them. If the script
+     never runs, they show anyway after a few seconds. */
+  .map-page:not(.ready) :is(.map-side, .view-tabs, .foot-left, .legend, .cmp-bar, .learn-map) {
+    opacity: 0;
+    pointer-events: none;
+    animation: late-show 0s 6s forwards;
+  }
+  .map-page.ready :is(.map-side, .view-tabs, .foot-left, .legend, .cmp-bar) { animation: ready-in 0.35s ease-out; }
+  @keyframes ready-in { from { opacity: 0; } }
+  @keyframes late-show { to { opacity: 1; pointer-events: auto; } }
+  :global(.view-3d) { display: none; }
+  @media (max-width: 47.99rem) { :global(.view-3d) { display: flex; } }
+  @media (max-width: 47.99rem) {
+    .view-tabs {
+      display: flex;
+      position: absolute;
+      z-index: 6;
+      /* The header's height is measured by a script; until it has, 50px, so the tabs never sit on the logo while the page loads. */
+      top: calc(env(safe-area-inset-top, 0px) + var(--nav-h, 50px) + 0.6rem);
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 3px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(var(--glass), 0.94);
+    }
+    .view-tabs button {
+      appearance: none;
+      border: 0;
+      border-radius: 999px;
+      background: none;
+      color: var(--ink-dim);
+      font: inherit;
+      font-size: 0.8rem;
+      padding: 0.35rem 0.9rem;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .view-tabs button[aria-selected='true'] { background: var(--accent); color: var(--bg); font-weight: 600; }
+    #summary-btn, #learn-btn, .tilt-wrap, #credits-btn { display: none; }
+    /* The legend is a tab; its folded pill and the credits button are put away. */
+    .legend:has(#legend-toggle[aria-expanded='false']):not(:has(.lifting)) { display: none; }
+    .map-page { --left-foot: 0px; }
+    :global(.credits-link) { display: inline; pointer-events: auto; appearance: none; border: 0; background: none; padding: 0 0 0 0.6em; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+    .view-tabs button[hidden] { display: none; }
+    /* Map is lit only while no other tab is. */
+    .view-tabs:has(button:not([data-tab='map'])[aria-selected='true']) button[data-tab='map'] { background: none; color: var(--ink-dim); font-weight: 400; }
+    /* The legend's own folded pill is put away; its tab opens and shuts it. */
+    #legend-toggle { display: none; }
+    .dash {
+      top: var(--safe-t, 0px);
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: auto;
+      max-height: none;
+      border-radius: 0;
+      border-width: 1px 0 0;
+      background: rgb(var(--glass));
+      /* The solid page runs up under the tabs. */
+      padding: calc(0.6rem + 2.9rem + 0.3rem) 1rem calc(0.9rem + var(--foot, 0px));
+    }
+    .dash :global(.dash-x) { display: none; }
+    .map-page:has(#dash:not([hidden])) :is(.map-side, .legend, .cmp-bar, .foot-left, .learn-map, .here-tag) { visibility: hidden; }
+  }
+  /* The head and the foot button stay put; the figures or the list scroll between them. */
+  .dash :global(.dash-body) { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0.6rem -0.4rem 0 0; padding-right: 0.4rem; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.22) transparent; }
+  .dash :global(.dash-body::-webkit-scrollbar) { width: 6px; }
+  .dash :global(.dash-body::-webkit-scrollbar-track) { background: transparent; }
+  .dash :global(.dash-body::-webkit-scrollbar-thumb) { border-radius: 999px; background: rgba(255, 255, 255, 0.22); }
+  .dash :global(.dash-body::-webkit-scrollbar-thumb:hover) { background: rgba(255, 255, 255, 0.4); }
+  .dash :global(.dash-head), .dash :global(.dash-size), .dash :global(.dash-choose) { flex: none; }
+  .dash :global(.dash-head) { display: flex; align-items: center; gap: 0.5rem; }
+  .dash :global(.dash-title) { margin-right: auto; font-size: 0.95rem; }
+  .dash :global(.dash-area) { flex: 1; min-width: 0; padding: 0.35rem 0.6rem; border: 1px solid var(--line); border-radius: 999px; background: rgba(255, 255, 255, 0.05); color: var(--ink); font: inherit; font-size: 0.85rem; font-weight: 700; }
+  .dash :global(.dash-area option) { color: #111; }
+  .dash :global(.dash-sub) { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.4rem; }
+  .dash :global(.dash-size) { margin: 0; font-size: 0.8rem; color: var(--ink-dim); }
+  .dash :global(.dash-view) { display: flex; flex: none; padding: 2px; border: 1px solid var(--line); border-radius: 999px; }
+  .dash :global(.dash-view button) { appearance: none; padding: 0.2rem 0.65rem; border: 0; border-radius: 999px; background: none; color: var(--ink-dim); font: inherit; font-size: 0.72rem; cursor: pointer; }
+  .dash :global(.dash-view button[aria-pressed='true']) { background: var(--accent); color: var(--bg); font-weight: 700; }
+  /* The pie: a donut over the rows, whose dots stand where the bars were. */
+  .dash :global(.dash-donut) { display: block; width: 7.5rem; height: 7.5rem; margin: 0.2rem auto 0.4rem; overflow: visible; }
+ :global(.dash-tip) { position: fixed; z-index: 200; max-width: 16rem; padding: 0.35rem 0.65rem; border-radius: 9px; border: 1px solid var(--line, rgba(255, 255, 255, 0.2)); background: rgb(var(--glass, 8, 18, 28)); color: var(--ink, #fff); font-size: 0.78rem; font-weight: 600; pointer-events: none; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4); }
+  :global(.dash-tip[hidden]) { display: none; }
+  .dash :global(.dash-ring) { fill: none; stroke: rgba(255, 255, 255, 0.07); stroke-width: 0.3; }
+  .dash :global(.dash-arc) { fill: none; stroke-width: 0.3; cursor: pointer; transition: opacity 0.15s; }
+  .dash :global(.dash-arc:not([data-label])) { cursor: default; }
+  .dash :global(.dash-arc[aria-pressed='true']) { stroke-width: 0.36; }
+  .dash :global(.has-pick .dash-arc[aria-pressed='false']) { opacity: 0.4; }
+  .dash :global(.as-pie .dash-track) { display: none; }
+  .dash :global(.as-pie .dash-bar) { grid-template-columns: minmax(0, 1fr) 2.6rem 4rem; }
+  .dash :global(.dash-dot) { display: inline-block; width: 10px; height: 10px; margin-right: 0.45rem; border-radius: 50%; vertical-align: -1px; }
+  .dash :global(.dash-size b) { color: var(--ink); font-size: 0.95rem; }
+  .dash :global(.dash-bar) { appearance: none; display: grid; grid-template-columns: minmax(0, 1fr) 4rem 2.6rem 4rem; align-items: center; gap: 0.5rem; width: 100%; padding: 3px 6px; margin: 0; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; text-align: left; transition: background 0.15s, opacity 0.15s; }
+  .dash :global(button.dash-bar) { cursor: pointer; }
+  .dash :global(button.dash-bar:focus) { outline: none; }
+  .dash :global(button.dash-bar:focus-visible) { outline: 2px solid var(--accent); outline-offset: 0; }
+  @media (hover: hover) { .dash :global(button.dash-bar:hover) { background: rgba(255, 255, 255, 0.08); } }
+  /* A class picked: it stays lit, the rest of that map's rows dim back. */
+  .dash :global(.dash-bar[aria-pressed='true']) { background: rgba(255, 255, 255, 0.14); font-weight: 700; }
+  .dash :global(.has-pick .dash-bar[aria-pressed='false']) { opacity: 0.45; }
+  .dash :global(.dash-foot) { flex: none; display: flex; gap: 0.5rem; margin-top: 0.8rem; }
+  .dash :global(.dash-foot .dash-choose) { flex: 1 1 0; margin-top: 0; }
+  .dash :global(.dash-export) { color: var(--accent); border-color: var(--accent); }
+  .dash :global(.dash-export:disabled) { opacity: 0.6; cursor: default; }
+  .dash :global(.dash-choose) { appearance: none; display: block; width: 100%; margin-top: 0.8rem; padding: 0.45rem 0; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+  .dash :global(.dash-choose:hover) { border-color: var(--accent); }
+  .dash :global(.dash-body h5) { margin: 0.8rem 0 0.2rem; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-dim); }
+  .dash :global(.dash-pick) { display: flex; align-items: center; gap: 0.5rem; padding: 0.2rem 0; font-size: 0.82rem; cursor: pointer; }
+  .dash :global(.dash-pick input) { accent-color: var(--accent); }
+  .dash :global(.dash-x) { appearance: none; align-self: center; width: 1.6rem; height: 1.6rem; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-dim); font-size: 1.2rem; line-height: 1; cursor: pointer; }
+  .dash :global(.dash-x:hover) { color: var(--ink); background: rgba(255, 255, 255, 0.08); }
+  .dash :global(.dash-map) { margin-top: 0.55rem; padding: 0.6rem 0.65rem 0.55rem; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, 0.04); }
+  .dash :global(.dash-body > .dash-map:first-child) { margin-top: 0; }
+  .dash :global(.dash-map h4) { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; margin: 0 0 0.35rem; font-size: 0.85rem; line-height: 1.25; }
+  .dash :global(.dash-about) { appearance: none; flex: none; width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--ink-dim); cursor: pointer; }
+  .dash :global(.dash-about svg) { width: 12px; height: 12px; }
+  .dash :global(.dash-about:hover) { color: var(--ink); border-color: var(--ink-dim); }
+  .dash :global(.dash-about:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .dash :global(.dash-map h4 > span) { flex: 1; min-width: 0; margin-right: auto; }
+  .dash :global(.dash-remove:hover) { color: #ff8a80; border-color: #ff8a80; }
+  .dash :global(.dash-map small) { margin-left: 0.4rem; font-weight: 400; font-size: 0.72rem; color: var(--ink-dim); }
+  .dash :global(.dash-map ul) { display: grid; gap: 0.1rem; margin: 0; padding: 0; list-style: none; }
+  .dash :global(.dash-map li) { font-size: 0.78rem; }
+  .dash :global(.dash-name) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dash :global(.dash-track) { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+  .dash :global(.dash-track i) { display: block; height: 100%; min-width: 2px; border-radius: 4px; background: var(--k); }
+  .dash :global(.dash-map li b) { text-align: right; font-weight: 700; }
+  .dash :global(.dash-map li em) { text-align: right; font-style: normal; font-size: 0.72rem; color: var(--ink-dim); white-space: nowrap; }
+  .dash :global(.dash-none) { margin: 0.6rem 0 0; font-size: 0.82rem; line-height: 1.4; color: var(--ink-dim); }
   .legend {
     position: absolute;
     z-index: 4;
@@ -2193,7 +2582,7 @@ const header = orgHeader();
     width: min(17rem, calc(100% - 2 * (0.9rem + 46px + 0.6rem)));
     border-radius: 16px;
     border: 1px solid var(--line);
-    background: rgba(var(--glass), 0.9);
+    background: rgba(var(--glass), 0.97);
   }
   /* On a wider screen, top left, as wide as the layers panel, and moved down
      out from under whatever opens in that corner -- or faded out, when there
@@ -2220,6 +2609,34 @@ const header = orgHeader();
       overscroll-behavior: contain;
     }
     .legend.tucked { opacity: 0; pointer-events: none; }
+  }
+  /* On a wider screen the tour, the keys and the credits are a little toolbar
+     along the foot, as wide as the legend above it, which grows down to it. */
+  @media (min-width: 48rem) and (min-height: 30.01rem) {
+    .map-page { --left-foot: calc(52px + 0.6rem); }
+    .map-page .foot-left {
+      left: 1rem;
+      width: 19rem;
+      box-sizing: border-box;
+      flex-direction: row;
+      justify-content: space-around;
+      gap: 0;
+      padding: 0.3rem;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: rgba(var(--glass), 0.97);
+    }
+    .map-page .foot-left .step {
+      width: 40px;
+      height: 40px;
+      border: 0;
+      background: none;
+      box-shadow: none;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    .map-page .foot-left .step:hover { background: rgba(255, 255, 255, 0.08); }
+    .map-page .foot-left .step svg { width: 20px; height: 20px; }
   }
   /* On a phone: a pill of its own, stood on the Bear's -- the same shape, its
      name up the side and the colours of what is on under it -- and opened,
@@ -2267,7 +2684,8 @@ const header = orgHeader();
       animation: legend-out 0.22s ease-out;
       /* No taller than the room above the foot of the pill: a long key
          scrolls in it. */
-      max-height: calc(100dvh - var(--safe-t) - 2.6rem - var(--foot) - var(--left-foot) - var(--pill-h, 112px));
+      /* Clear of the Map | Dashboard tabs along the top. */
+      max-height: calc(100dvh - var(--safe-t) - 5.5rem - var(--foot) - var(--left-foot) - var(--pill-h, 112px));
       overflow-y: auto;
       overscroll-behavior: contain;
     }
@@ -2281,6 +2699,47 @@ const header = orgHeader();
     }
   }
   @keyframes legend-out { from { opacity: 0; transform: translateX(-12px); } }
+  /* A phone, the key hangs from the tab bar: as wide as it, dropped down from
+     under it, and drawn back up into it when it is shut (page/legend.ts). */
+  @media (max-width: 47.99rem) {
+    .legend {
+      top: calc(env(safe-area-inset-top, 0px) + var(--nav-h, 50px) + 0.6rem + 2.4rem + 0.3rem);
+      bottom: auto;
+      left: var(--tabs-l, 0.9rem);
+      width: var(--tabs-w, 15rem);
+    }
+    .legend .legend-body {
+      position: static;
+      width: auto;
+      max-height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--nav-h, 50px) - 4.5rem - var(--foot, 0px));
+      background: rgba(var(--glass), 0.97);
+      transform-origin: top;
+      animation: legend-drop 0.24s ease-out;
+    }
+    .legend .legend-body.lifting { animation: legend-lift 0.22s ease-in forwards; pointer-events: none; }
+  }
+  /* The view options hang from the tab bar the same way, shown by the View tab. */
+  @media (max-width: 47.99rem) {
+    .map-page .cmp-bar {
+      top: calc(env(safe-area-inset-top, 0px) + var(--nav-h, 50px) + 0.6rem + 2.4rem + 0.3rem);
+      bottom: auto;
+      left: var(--tabs-l, 0.9rem);
+      right: auto;
+      width: var(--tabs-w, 15rem);
+      max-width: none;
+      margin: 0;
+      transform: none;
+      background: rgba(var(--glass), 0.97);
+      transform-origin: top;
+      animation: legend-drop 0.24s ease-out;
+    }
+    .map-page .cmp-bar:not(.drop):not(.lifting) { display: none; }
+    .map-page .cmp-bar.lifting { animation: legend-lift 0.22s ease-in forwards; pointer-events: none; }
+    /* Its opacity card opens below it, not above. */
+    .map-page .cmp-bar .cmp-opa { bottom: auto; top: calc(100% + 0.5rem); }
+  }
+  @keyframes legend-drop { from { opacity: 0; transform: scaleY(0.4) translateY(-8px); } }
+  @keyframes legend-lift { to { opacity: 0; transform: scaleY(0.4) translateY(-8px); } }
   /* A phone, the key open: it has each layer's opacity, so the bars at the
      foot and the tag over your dot step aside for it till it is closed. */
   @media (max-width: 47.99rem), (max-height: 30rem) {
@@ -2314,16 +2773,22 @@ const header = orgHeader();
   .legend-dots { display: none; gap: 3px; }
   .legend-head[aria-expanded='false'] .legend-dots { display: flex; }
   .legend-dots :global(i) { width: 8px; height: 8px; border-radius: 2px; }
-  .legend-body { padding: 0 0.85rem 0.75rem; display: grid; gap: 0.75rem; }
+  .legend-body { padding: 0 0.3rem 0.75rem 0.85rem; margin-right: 0.25rem; display: grid; gap: 0.55rem; }
+  /* Each map in a small card, as the dashboard's indicators are. */
+  .legend-body :global(.lg-card) { padding: 0.6rem 0.65rem 0.55rem; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, 0.04); }
   .legend-body[hidden] { display: none; }
-  .legend-body { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .legend-body { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.22) transparent; }
+  .legend-body::-webkit-scrollbar { width: 6px; }
+  .legend-body::-webkit-scrollbar-track { background: transparent; }
+  .legend-body::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(255, 255, 255, 0.22); }
+  .legend-body::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.4); }
   /* Show all of a long list of categories, or only its first few. */
   .legend-body :global(.lg-more) { margin-right: 0.4rem; }
   .legend-body :global(b) { display: block; font-size: 0.82rem; font-weight: 600; }
   .legend-body :global(p) { margin: 0.15rem 0 0.4rem; font-size: 0.74rem; line-height: 1.4; color: var(--ink-dim); }
   /* Classes or a continuous surface, weakest to strongest: a ramp with its
      ends named. */
-  .legend-body :global(.lg-ramp) { display: flex; height: 9px; border-radius: 3px; overflow: hidden; }
+  .legend-body :global(.lg-ramp) { display: flex; height: 10px; border-radius: 5px; overflow: hidden; }
   .legend-body :global(.lg-ramp i) { flex: 1; }
   .legend-body :global(.lg-fade) { display: flex; align-items: center; gap: 0.55rem; margin-top: 0.45rem; font-size: 0.66rem; color: var(--ink-dim); }
   .legend-body :global(.lg-fade span) { flex: none; letter-spacing: 0.04em; }
@@ -2345,12 +2810,21 @@ const header = orgHeader();
   .legend-body :global(.lg-note) { margin: 0.4rem 0 0; font-size: 0.7rem; line-height: 1.35; color: var(--ink-dim); }
   .legend-body :global(.lg-note a) { color: inherit; }
   /* Categories: no order between them, so a swatch list rather than a ramp. */
-  .legend-body :global(.lg-cats) { display: grid; gap: 0.35rem; margin-top: 0.15rem; }
-  .legend-body :global(.lg-one) { display: flex; align-items: center; gap: 0.45rem; font-size: 0.74rem; }
-  .legend-body :global(.lg-one i) { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+  .legend-body :global(.lg-cats) { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; margin-top: 0.15rem; }
+  /* Ranges in order as one bar, its parts picked by clicking, each range under its colour. */
+  .legend-body :global(.lg-seg) { display: flex; gap: 2px; margin-top: 0.2rem; }
+  .legend-body :global(.lg-sg) { appearance: none; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 5px; margin: 0; padding: 4px 2px 5px; border: 0; border-radius: 6px; background: none; color: var(--ink-dim); font: inherit; font-size: 0.64rem; line-height: 1.2; text-align: center; text-wrap: balance; cursor: pointer; }
+  .legend-body :global(.lg-sg i) { display: block; width: 100%; height: 10px; border-radius: 2px; }
+  .legend-body :global(.lg-sg:first-child i) { border-radius: 5px 2px 2px 5px; }
+  .legend-body :global(.lg-sg:last-child i) { border-radius: 2px 5px 5px 2px; }
+  .legend-body :global(.lg-sg:hover), .legend-body :global(.lg-sg[aria-pressed='true']) { color: var(--ink); background: rgba(255, 255, 255, 0.07); }
+  .legend-body :global(.lg-sg:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .legend-body :global(.lg-one) { display: flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; }
+  .legend-body :global(.lg-one i) { width: 11px; height: 11px; border-radius: 50%; flex: none; }
   /* A category is a button: click to show it alone; the rest dimmed. */
-  .legend-body :global(.lg-pick) { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; text-align: left; cursor: pointer; }
-  .legend-body :global(.lg-pick:hover) { color: var(--accent); }
+  .legend-body :global(.lg-pick) { font: inherit; font-size: 0.75rem; color: inherit; background: none; border: 0; border-radius: 7px; padding: 2px 6px; margin: -2px -6px; text-align: left; cursor: pointer; }
+  .legend-body :global(.lg-pick:hover) { background: rgba(255, 255, 255, 0.09); }
+  .legend-body :global(.lg-pick[aria-pressed='true']) { background: rgba(255, 255, 255, 0.16); font-weight: 700; }
   .legend-body :global(.lg-pick:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
   .legend-body :global(.lg-dim) { opacity: 0.4; }
   .legend-body :global(.lg-dim i) { filter: grayscale(1); }
@@ -2361,8 +2835,8 @@ const header = orgHeader();
     appearance: none;
     flex: none;
     margin-left: auto;
-    width: 24px;
-    height: 24px;
+    width: 22px;
+    height: 22px;
     display: grid;
     place-items: center;
     padding: 0;
@@ -2373,13 +2847,12 @@ const header = orgHeader();
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
-  .legend-body :global(.lg-off svg) { width: 13px; height: 13px; }
-  .legend-body :global(.lg-about) { appearance: none; flex: none; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--ink-dim); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  .legend-body :global(.lg-about svg) { width: 13px; height: 13px; }
+  .legend-body :global(.lg-off svg) { width: 12px; height: 12px; }
+  .legend-body :global(.lg-off:hover) { color: #ff8a80; border-color: #ff8a80; }
+  .legend-body :global(.lg-about) { appearance: none; flex: none; width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--ink-dim); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .legend-body :global(.lg-about svg) { width: 12px; height: 12px; }
   .legend-body :global(.lg-about:hover) { color: var(--ink); border-color: var(--ink-dim); }
   .legend-body :global(.lg-about:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .legend-body :global(.lg-off) { margin-left: 0; color: #e5484d; border-color: color-mix(in srgb, #e5484d 55%, transparent); }
-  .legend-body :global(.lg-off:hover) { color: #fff; background: #e5484d; border-color: #e5484d; }
   /* On a phone: a bar over the key with the X that closes it; wide, the head is the fold. */
   .legend-body :global(.lg-bar) { display: none; }
   @media (max-width: 47.99rem), (max-height: 30rem) {
@@ -2404,6 +2877,44 @@ const header = orgHeader();
   .legend-body :global(.lg-fewer:hover) { color: var(--ink); border-color: var(--ink-dim); }
   .legend-body :global(.lg-fewer[aria-pressed='true']) { color: var(--accent); border-color: var(--accent); }
   .legend-body :global(.lg-fewer:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* A phone: the key trimmed to what is needed. Each layer's description and the
+     hint under its name are left out (they are in the (i) card), the colours in
+     two columns, and everything a little tighter. */
+  @media (max-width: 47.99rem) {
+    .legend-body { gap: 0.4rem; padding: 0.5rem 0.25rem 0.6rem 0.45rem; }
+    /* The tab already says "Legend", and shuts it: no title bar of its own. */
+    .legend-body :global(.lg-bar) { display: none; }
+    /* The (i) and the bin sit in the card's top corner, out of the flow, so they
+       add no height of their own. */
+    .legend-body :global(.lg-card) { position: relative; }
+    .legend-body :global(.lg-name) { padding-right: 3.1rem; }
+    .legend-body :global(.lg-name b) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .legend-body :global(.lg-about), .legend-body :global(.lg-off) { position: absolute; top: 0.3rem; width: 20px; height: 20px; }
+    .legend-body :global(.lg-off) { right: 0.4rem; }
+    .legend-body :global(.lg-about) { right: calc(0.4rem + 20px + 0.3rem); }
+    .legend-body :global(.lg-about svg), .legend-body :global(.lg-off svg) { width: 12px; height: 12px; }
+    /* Every label on one line, cut with an ellipsis if need be, so each row is the same height. */
+    .legend-body :global(.lg-one), .legend-body :global(.lg-ends span) { white-space: nowrap; }
+    .legend-body :global(.lg-one) { overflow: hidden; text-overflow: ellipsis; display: block; }
+    .legend-body :global(.lg-one i) { display: inline-block; vertical-align: -1px; margin-right: 0.25rem; }
+    .legend-body :global(.lg-ends span) { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .legend-body :global(.lg-card) { padding: 0.45rem 0.45rem 0.5rem; border-radius: 10px; }
+    .legend-body :global(.lg-card > p:not(.lg-note)) { display: none; }
+    .legend-body :global(.lg-name b) { font-size: 0.78rem; }
+    .legend-body :global(.lg-cats) { display: grid; grid-template-columns: 1fr 1fr; gap: 0.15rem 0.35rem; margin-top: 0.3rem; }
+    .legend-body :global(.lg-one) { font-size: 0.66rem; gap: 0.3rem; min-width: 0; line-height: 1.2; }
+    .legend-body :global(.lg-one i) { width: 9px; height: 9px; }
+    .legend-body :global(.lg-ramp) { height: 8px; }
+    /* The colours picker and the opacity slider share one row, their words left out
+       (the picker says "Original", the slider is plain to see). */
+    .legend-body :global(.lg-card) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 0.6rem; }
+    .legend-body :global(.lg-card > *) { grid-column: 1 / -1; }
+    .legend-body :global(.lg-card > .lg-look) { grid-column: 1; grid-row: auto; }
+    .legend-body :global(.lg-card > .lg-fade) { grid-column: 2; }
+    .legend-body :global(.lg-look > span), .legend-body :global(.lg-fade > span) { display: none; }
+    .legend-body :global(.lg-fade), .legend-body :global(.lg-look) { margin-top: 0.35rem; }
+    .legend-body :global(.lg-note) { margin-top: 0.3rem; font-size: 0.64rem; }
+  }
   .legend-body :global(.lg-where) { display: block; margin-bottom: 0.1rem; font-size: 0.6rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
 
   /* The years: along the foot of the map, clear of the columns either side. */
@@ -2648,8 +3159,20 @@ const header = orgHeader();
   :global(.here-tag i[style*='transparent']) { box-shadow: inset 0 0 0 1px var(--ink-dim); }
   :global(.here-tag .sep) { color: var(--ink-dim); font-weight: 400; }
   :global(.here-tag .ht-row) { display: inline-flex; align-items: center; gap: 0.4rem; }
-  :global(.here-tag.many) { flex-direction: column; align-items: flex-start; gap: 0.25rem; border-radius: 12px; padding: 0.4rem 0.7rem 0.4rem 0.55rem; }
-  :global(.here-tag.many .sep) { display: none; }
+  :global(.here-tag .ht-btn) { display: inline-flex; align-items: center; gap: 0.4rem; }
+  :global(.here-tag .ht-btn svg) { width: 14px; height: 14px; color: var(--accent); }
+  :global(.here-tag .ht-rows) { display: none; }
+  :global(.here-tag.open .ht-btn) { display: none; }
+  :global(.here-tag.open .ht-rows) { display: grid; gap: 0.15rem; align-content: start; }
+  :global(.here-tag.open .ht-row) { padding: 0.3rem 0.5rem; margin: 0 -0.5rem; border-radius: 8px; cursor: pointer; font-weight: 400; color: var(--ink-dim); }
+  :global(.here-tag.open .ht-row:hover) { background: rgba(255, 255, 255, 0.07); color: var(--ink); }
+  :global(.here-tag.open .ht-row.sel) { background: rgba(255, 255, 255, 0.12); color: var(--ink); }
+  :global(.here-tag .ht-sec:not(.sel)) { visibility: hidden; }
+  /* A phone: the list over the words, not beside them. */
+  @media (max-width: 47.99rem) {
+    :global(body .here-tag.open) { grid-template-columns: minmax(0, 1fr); }
+    :global(body .here-tag.open .ht-more) { padding: 0.5rem 0 0; margin-top: 0.4rem; border-left: 0; border-top: 1px solid rgba(255, 255, 255, 0.14); max-height: 10rem; }
+  }
   /* Opened: its names stay at the top, on one line, and its words slide out
      under them -- each layer's words and where its data is from -- the whole
      growing up over the dot or pin (under-you.ts openTag runs the box from
@@ -2657,16 +3180,18 @@ const header = orgHeader();
      than a comfortable line of words. */
   :global(.here-tag .ht-more) { display: none; }
   :global(.here-tag.open) {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.25rem;
-    min-width: min(18rem, calc(100vw - 32px));
-    max-width: calc(100vw - 32px);
+    display: grid;
+    grid-template-columns: minmax(9rem, auto) minmax(0, 1fr);
+    align-items: start;
+    gap: 0 0.9rem;
+    width: min(34rem, calc(100vw - 6rem));
+    max-width: calc(100vw - 6rem);
     padding: 0.32rem 0.7rem 0.4rem 0.55rem;
     border-radius: 12px;
     overflow: hidden;
     text-align: left;
     cursor: default;
+    background: rgba(var(--glass), 0.97);
   }
   :global(.here-tag.open .ht-row) { max-width: 100%; }
   :global(.here-tag.open .ht-row > span) { overflow: hidden; text-overflow: ellipsis; }
@@ -2674,21 +3199,61 @@ const header = orgHeader();
   /* No wider than the names: its words wrap inside the width they set. */
   :global(.here-tag.open .ht-more) {
     display: block;
-    width: 0;
-    min-width: 100%;
+    min-width: 0;
+    max-height: 16rem;
+    overflow-y: auto;
+    padding-left: 0.9rem;
+    border-left: 1px solid rgba(255, 255, 255, 0.14);
     white-space: normal;
     animation: ht-words 0.2s ease-out 0.16s backwards;
   }
   :global(.here-tag .ht-more-in) { display: grid; gap: 0.6rem; }
-  :global(.here-tag.open .ht-more-in) { padding: 0.5rem 0 0.2rem; margin-top: 0.2rem; border-top: 1px solid rgba(255, 255, 255, 0.14); }
+  :global(.here-tag.open .ht-more-in) { padding: 0.15rem 0; }
   /* The words come in once the box has nearly grown round them. */
   @keyframes ht-words { from { opacity: 0; } }
-  :global(.here-tag .ht-sec) { display: grid; gap: 0.3rem; }
+  /* Every layer's words in the one place, the others unseen: the box is as tall as the longest, and does not jump as one is picked. */
+  :global(.here-tag .ht-sec) { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 0.3rem; }
   :global(.here-tag .ht-name) { font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
   :global(.here-tag .ht-about) { font-weight: 400; font-size: 0.8rem; line-height: 1.45; color: var(--ink); }
+  :global(.here-tag .ht-at) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; margin-top: auto; padding-top: 0.5rem; border-top: 1px solid rgba(255, 255, 255, 0.14); font-size: 0.8rem; }
+  :global(.here-tag .ht-at-lab) { font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); }
+  :global(.here-tag .ht-val) { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 700; color: var(--ink); }
+  :global(.here-tag .ht-val i) { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+  :global(.here-tag .ht-val i[style*='transparent']) { box-shadow: inset 0 0 0 1px var(--ink-dim); }
   :global(.here-tag .ht-src) { font-weight: 400; font-size: 0.68rem; color: var(--ink-dim); }
   :global(.here-tag:focus) { outline: none; }
   :global(.here-tag:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* A phone: opened, the card hangs from the tab bar like the legend, as wide as
+     it, not stood over the dot. The map's own placing of the marker is set aside
+     for it. One row a layer on one line, the chosen layer's words (three lines at
+     most) and its source under them; the "Here" line is left out, as the row has the value. */
+  @media (max-width: 47.99rem) {
+    :global(body .here-tag.open) {
+      position: fixed !important;
+      transform: none !important;
+      inset: auto !important;
+      top: calc(env(safe-area-inset-top, 0px) + var(--nav-h, 50px) + 0.6rem + 2.4rem + 0.3rem) !important;
+      left: var(--tabs-l, 0.9rem) !important;
+      z-index: 6;
+      display: block;
+      width: var(--tabs-w, 15rem);
+      max-width: none;
+      padding: 0.5rem 0.55rem 0.55rem;
+      border-radius: 16px;
+      max-height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--nav-h, 50px) - 5.5rem - var(--foot, 0px));
+      overflow-y: auto;
+      transform-origin: top;
+      animation: legend-drop 0.24s ease-out;
+    }
+    :global(body .here-tag.open .ht-rows) { gap: 0.1rem; }
+    :global(body .here-tag.open .ht-row) { margin: 0; padding: 0.28rem 0.4rem; font-size: 0.72rem; }
+    :global(body .here-tag.open .ht-row > span) { white-space: nowrap; }
+    :global(body .here-tag.open .ht-more) { max-height: none; overflow: visible; margin-top: 0.35rem; padding: 0.4rem 0 0; border-left: 0; border-top: 1px solid rgba(255, 255, 255, 0.14); animation: none; }
+    :global(body .here-tag.open .ht-more-in) { padding: 0; }
+    :global(body .here-tag.open .ht-name), :global(body .here-tag.open .ht-at) { display: none; }
+    :global(body .here-tag.open .ht-about) { font-size: 0.74rem; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    :global(body .here-tag.open .ht-src) { font-size: 0.62rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  }
 
   .toast {
     position: absolute;

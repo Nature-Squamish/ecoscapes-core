@@ -68,7 +68,7 @@ body.rail-alt .progress { display: none; }
 body.rail-alt.rail-1 { --rail-w: 0px; --rail-x: 0px; --lab-foot: 86px; }
 /* The cards (and the overview under them) stop short of the storyboard's top,
    by the same 14px as between the card and the overview. */
-body.rail-alt.rail-1 { --card-foot: calc(12px + 70px + 14px); --tour-foot: calc(12px + 70px + 16px); }
+body.rail-alt.rail-1 { --card-foot: calc(12px + 70px + 16px); --tour-foot: calc(12px + 70px + 16px); }
 body.rail-1 .beat { padding-bottom: calc(40px + var(--lab-foot)); }
 body.rail-1 .map .maplibregl-ctrl-bottom-right { bottom: calc(14px + var(--lab-foot)) !important; }
 body.rail-1 .map-tools { bottom: calc(14px + var(--lab-foot)); }
@@ -82,9 +82,9 @@ body.rail-1 .d-track { display: none; }
 .sb-title { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; margin: 0; white-space: nowrap; }
 .sb-title b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 700; color: #fff; }
 .sb-title span { flex: none; font-size: 11px; color: var(--ink-dim); }
-.sb-all, .sb-help { flex: none; padding: 2px 11px; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 30px; background: none; font-size: 11px; font-weight: 600; line-height: 1.3; white-space: nowrap; color: var(--ink); }
-:is(.sb-all, .sb-help):hover, .sb-all[aria-expanded="true"] { border-color: rgba(255, 255, 255, 0.6); background: rgba(255, 255, 255, 0.08); }
-.rail-lab :is(.sb-all, .sb-help):focus-visible { border-radius: 30px; }
+.sb-all, .sb-refs, .sb-credit, .sb-home, .sb-help { flex: none; padding: 2px 11px; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 30px; background: none; font-size: 11px; font-weight: 600; line-height: 1.3; white-space: nowrap; color: var(--ink); }
+:is(.sb-all, .sb-refs, .sb-credit, .sb-home, .sb-help):hover, :is(.sb-all, .sb-refs, .sb-credit)[aria-expanded="true"] { border-color: rgba(255, 255, 255, 0.6); background: rgba(255, 255, 255, 0.08); }
+.rail-lab :is(.sb-all, .sb-refs, .sb-credit, .sb-home, .sb-help):focus-visible { border-radius: 30px; }
 /* A part: its cards' lines, its name under them in its colour. */
 .sb-parts { display: flex; gap: 10px; }
 .sb-part { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
@@ -148,3 +148,26 @@ body.rail-1 .d-track { display: none; }
 /* The Storyboard's arc sits where the map's buttons were: they move up over it. */
 body.rail-1.detour .map .maplibregl-ctrl-bottom-right { bottom: calc(80px + var(--lab-foot)) !important; }
 body.rail-1.detour .years { bottom: calc(126px + var(--lab-foot)); }
+
+/* References: the card's sources in the same place and panel as All chapters,
+   small print with live links. */
+.sb-refs b { font-weight: 600; color: var(--ink-dim); }
+.lab-refs { padding: 12px 14px; font-size: 12px; line-height: 1.4; }
+.lab-refs strong { display: block; font-size: 11.5px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--c, var(--ink)); }
+.lab-refs small { display: block; margin: 2px 0 8px; font-size: 11.5px; color: var(--ink-dim); }
+.lab-refs ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.lab-refs li { overflow-wrap: anywhere; }
+.lab-refs p { margin: 0; color: var(--ink-dim); }
+.rail-lab .lab-refs a { display: inline; padding: 0; color: var(--accent, #9fd0ff); text-decoration: underline; text-underline-offset: 2px; }
+.lab-refs a::before { content: none; }
+
+.sb-home { display: inline-block; text-decoration: none; }
+body.rail-alt .story-welcome { display: none; }
+
+/* Credits: the map's attribution, an i at the left of the buttons, opening in
+   the same card as References. The map's own i goes while the bar is up. */
+.sb-credit { display: grid; place-items: center; width: 22px; height: 22px; padding: 0 !important; border-radius: 50% !important; }
+.sb-credit svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sb-credit { margin-left: auto; }
+body.rail-1 .map .maplibregl-ctrl-attrib { display: none; }
+.lab-refs p a { color: var(--accent, #9fd0ff); }
