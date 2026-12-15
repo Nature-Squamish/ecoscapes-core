@@ -35,6 +35,8 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `map/MapPage.astro` | The whole /map/ page. |
 | `map/lib/area-file.ts` | Reads an area from a file someone uploads -- GeoJSON, KML or KMZ, or a zipped shapefile -- into the shape the area reports count inside, in longitude and latitude whatever projection it came in, thinned if it has more corners than a link can carry. |
 | `map/lib/area.ts` | Drawing an area on the map -- a site, a watershed, anywhere -- for a report on what EcoScapes knows about it; or uploading one from a file, or picking a boundary EcoScapes has (the whole study area, the biosphere region, the Squamish Estuary, the District of Squamish). |
+| `map/lib/dashboard-png.ts` | The dashboard's Export as PNG: a picture of each indicator's chart, with the EcoScapes logo and "Created with EcoScapes" at its foot. |
+| `map/lib/dashboard.ts` | The Map's dashboard: figures for an area of interest (the view, a preset boundary or one drawn), for indicators the reader picks. |
 | `map/lib/explore.ts` | The map's front door: one question and a forgiving search box, plus the two other ways in. |
 | `map/lib/gpx.ts` | A GPX file (a track, route or waypoints from a GPS app) drawn on the Map. |
 | `map/lib/lens.ts` | The old lens: a circle dragged over the map that shows another layer through it. |
@@ -77,9 +79,9 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `portal/PresenterPage.astro` | The presenter's notes for a story in Present mode: the words of what's on the projector, what's next, back and on, and a timer. |
 | `portal/SiteHeader.astro` | The organisation's own header (&lt;portal>/header/), as the landing page, its stories and the Stories page wear it. |
 | `portal/StoriesPage.astro` | The list of stories, a card each: /story/. |
-| `portal/StoryCredits.astro` | A small card on a story's welcome: who wrote it, who narrates it (in the voice the reader has picked), and how long it takes. |
+| `portal/StoryCredits.astro` | One line on a story's welcome: who wrote it, who narrates it (in the voice the reader has picked), and how long it takes. |
 | `portal/WelcomePlayer.astro` | The welcome's narration player: play or pause, start again, and how far through, and which of two voices where the story has two. |
-| `portal/WhoChooser.astro` | "Which sounds like you?" on a story's welcome, the home story's too. |
+| `portal/WhoChooser.astro` | "Which best describes you?" on a story's welcome, the home story's too. |
 | `portal/lib/docs.ts` | Reads the EcoScapes documentation (the markdown file in the project root) into the levels the home page shows: sections, their topics, each topic's parts, and the data layers under each part. |
 | `portal/lib/graph.ts` | The ontology as a living constellation: every concept a dot, laid out as a radial tree (the root in the middle, the three acts round it, their parts further out), drifting gently. |
 | `portal/lib/mega-menu.ts` | The header's full-width menus: each menu a portal's menu.md names drops as a panel, its intro on the left and the menu's own links beside it (cards, or columns under headings where the menu has sub-menus). |

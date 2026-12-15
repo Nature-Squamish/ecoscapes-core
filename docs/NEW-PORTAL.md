@@ -482,7 +482,7 @@ What is sent (`shared/lib/track.ts`), most once a visit:
 | `map_device` | `kind`: phone or desktop | Once a visit, on the Map |
 | `story_depth` | `story`, `card` (the furthest reached), `of` | As the reader leaves a story |
 | `story_finished` | `story` | The story's last card reached |
-| `story_who` | `story`, `who`: resident, manager, planner or scientist | Which sounds like you? on a story's welcome: the answer ended on, once a visit |
+| `story_who` | `story`, `who`: resident, manager, planner or scientist | Which best describes you? on a story's welcome: the answer ended on, once a visit |
 | `story_narration` | `view`: read or explore | The first narration played |
 | `story_action` | `story` | A card's action offered |
 | `story_detour` | `story`, `arc` | The first time each detour is taken |

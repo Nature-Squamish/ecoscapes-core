@@ -498,6 +498,8 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
   description={own ? (plainText(steps.find((x) => x.text.length)?.text[0] ?? '') || own.name) : 'Learn about how our wild places are changing, and what we must do to protect them for future generations.'}
   noindex={unlisted || !SEARCHABLE}
 >
+  {/* A phone: the credits, small after the version line at the foot, as on the Map. */}
+  <button slot="version-extra" class="credits-link" id="credits-link" type="button">Credits</button>
   {/* The director's preview filmed for phones (Export to Mobile): a clock
       that can be stopped, in place before any module runs (shared/lib/held-clock.js). */}
   {preview && <script is:inline set:html={heldClock} />}
@@ -550,7 +552,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
             they're after (and the menu above). */}
         {!!landing!.cards?.length && (
           <div class="hero-funnel">
-            <a class="button gold hero-go" href={landing!.cards[0].link.startsWith('/') ? asset(landing!.cards[0].link) : landing!.cards[0].link}>{landing!.cards[0].title}</a>
+            <a class="button gold hero-go" href={landing!.cards[0].link.startsWith('/') ? asset(landing!.cards[0].link) : landing!.cards[0].link}>{landing!.cards[0].title}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></svg></a>
             {landing!.cards[0].text && <p class="hero-go-note">{landing!.cards[0].text}</p>}
             {landing!.cards.length > 1 && (
               <p class="hero-links">
@@ -559,9 +561,6 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
             )}
           </div>
         )}
-        <a class="hero-down" href="#welcome" aria-label="Scroll down">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-        </a>
       </div>
     </section>
   )}
@@ -578,21 +577,20 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
       )}
       {claim ? (
         <div class="welcome-in welcome-claim">
-          <p class="welcome-kicker">{given.name}</p>
-          <h1 id="welcome-title" set:html={claim} />
-          {opening.map((t) => <p class="welcome-lead">{t}</p>)}
-          {hello && <WelcomePlayer src={hello} second={!!steps[0].cues2} two={twoVoices} />}
+          <p class="welcome-kicker">An EcoScapes Story</p>
+          <h1 id="welcome-title">{given.name}</h1>
+          {steps[0].text.filter((t) => plainText(t).trim()).map((t) => <p class="welcome-lead" set:html={t} />)}
           <StoryCredits writer={writer} narrators={narrators} minutes={minutes} />
+          {hello && <WelcomePlayer src={hello} second={!!steps[0].cues2} two={twoVoices} />}
           <WhoChooser start={start} map={asset("/map/")} data={dataLink} />
         </div>
       ) : (
       <div class={`welcome-in${overview.length ? ' has-overview' : ''}`}>
         <div class="welcome-words">
           {/* Under the hero the greeting has been said already. */}
-          <h1 id="welcome-title">EcoScapes</h1>
-          <p class="welcome-kicker">Intro</p>
-          <p class="welcome-lead">An <strong>ecoscape</strong> is a place where people and nature shape each other over time. This website, <strong>EcoScapes</strong>, is named after them. It tells stories on maps, showing how these places are changing and helping you make good decisions about looking after them.</p>
-          <p class="welcome-kicker">Story</p>
+          <h1 id="welcome-title">What is an ecoscape?</h1>
+          <p class="welcome-lead">An <strong>ecoscape</strong> is a place where people and nature shape each other over time. This website, <strong>EcoScapes</strong>, is named after them. It tells stories on maps, showing how our ecoscapes are changing and helping you make good decisions about looking after them.</p>
+          <p class="welcome-kicker">An EcoScapes Story</p>
           <h2 class="welcome-story">{given.name}</h2>
           <StoryCredits writer={writer} narrators={narrators} minutes={minutes} />
           {opening.map((t) => <p class="welcome-opening">{t}</p>)}
@@ -743,6 +741,9 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
       <!-- A closer look tucked into its place: just the dot left on the map,
            and the dot, clicked, brings the words back. -->
       <button type="button" class="look-dot" id="look-dot" aria-label="Show the closer look" title="Show the closer look" hidden></button>
+      <!-- A phone's closer look has only its ring on the map. Tapped, the ring swells into the portal's
+           logo mark and bursts like a balloon. Nobody needs to find it. -->
+      {(portalHas('media/logo-mark.png') || portalHas('media/favicon.png')) && <button type="button" class="look-egg" id="look-egg" tabindex="-1" aria-hidden="true" hidden><img src={asset(portalHas('media/logo-mark.png') ? '/media/logo-mark.png' : '/media/favicon.png')} alt="" draggable="false" /></button>}
       <!-- A closer look picked on a small screen: its words, by its card. -->
       <aside class="arc-pop" id="arc-pop" hidden aria-live="polite"></aside>
     </div>
@@ -790,7 +791,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
                   : on('stories') && <a class="button gold" data-for="resident" href={moduleHref('stories')} hidden>All Stories</a>}
                 <a class="button gold" data-for="manager planner" href={asset('/map/')} hidden>Open the Map</a>
                 {(docsLink ?? dataLink) && <a class="button blue" data-for="planner" href={docsLink ?? dataLink} target="_blank" rel="noopener" hidden>Documentation</a>}
-                {dataLink && <a class="button gold" data-for="scientist" href={dataLink} target="_blank" rel="noopener" hidden>Access our Data</a>}
+                {dataLink && <a class="button gold" data-for="scientist" href={dataLink} target="_blank" rel="noopener" hidden>Access our Data<svg class="ext-icon" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="sr-only"> (opens in a new tab)</span></a>}
                 {/* Without documentation, the methods are each layer's, on the Map. */}
                 <a class:list={['button', dataLink ? 'blue' : 'gold']} data-for="scientist" href={docsLink ?? asset('/map/')} hidden>{docsLink ? 'Documentation' : 'Methods and sources'}</a>
                 {site && photos && <a class="button blue" href={`${asset('/galleries/')}#g-${site.id}`}>See photos from here</a>}

@@ -26,6 +26,7 @@ below (`layers.json`, `home/home.md`) is in that folder.
 | The stories page (optional) | `<portal>/stories.md` | `/story/`: its themes, a row of stories each | By hand |
 | The list pages' photos (optional) | `<portal>/media/banners/<page>.jpg` | Across the top of `/story/` and `/galleries/` | By hand |
 | The tab icon (optional) | `<portal>/media/favicon.png` | Every page's browser tab, and a saved page on an iPhone; square, 512px. Without it, EcoScapes's mark | By hand |
+| A hidden extra (optional) | `<portal>/media/logo-mark.png` | The mark that swells and bursts like a balloon when a closer look's ring is tapped on a phone; square, transparent. Without it, the tab icon | By hand |
 | Sandbox (i) text | `<portal>/layer-descriptions.md` | Data Sandbox | By hand |
 | Study area and "you are here" words | `<portal>/portal.md` | Map, Sandbox, `layer.py` | By hand |
 | Field sites (optional) | `<portal>/story/<name>/site.md` and `pano.jpg` | That story's page, `/story/<name>/` | The Story Director's Site switch ([SITES.md](SITES.md)) |
@@ -147,13 +148,19 @@ notes, for the writer to add.
   the opening card's words under it, about how long the story takes (and
   "narrated" where its cards have `audio:`), the parts as a row of links,
   and More stories. Every story's welcome, the home story's too, asks **Which
-  sounds like you?**: new to maps and ecology (Read), knows them (Explore),
+  best describes you?**: new to maps and ecology (Read), knows them (Explore),
   uses maps to make decisions, or a researcher (the map and the data offered
   first, with the story still a press away). The answer is remembered and
   marked next time, and the story's end page offers what suits it: Resources
   and more stories; the Map and more stories; the Map and the documentation; or
   the data and the Map's methods. Keep the line to one claim a newcomer should care about, and the
   words under it to two or three short sentences.
+  A reader who scrolls past the welcome without pressing one of its ways in
+  (so the browser won't play sound) is asked, as they land in the story, if
+  they'd like it narrated: **Start audio tour**, or **I'll read it myself**.
+  After Part 1, if the narration is off (declined, or paused by hand), a small
+  note asks **Are you sure you don't want narration?** once a story. Only a
+  story with narration asks.
   A portal can give the story in `story/home/` a landing screen ahead of
   its welcome, in `home/landing.md`: `title:`, `text:` and up to a few
   `cards:` (each `title:`, `text:`, `link:`, and `icon:` of book, map,

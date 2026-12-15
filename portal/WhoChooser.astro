@@ -1,5 +1,5 @@
 ---
-// In short: "Which sounds like you?" on a story's welcome, the home story's
+// In short: "Which best describes you?" on a story's welcome, the home story's
 // too. Picking brings up the way on beneath: someone new to maps watches the
 // story in Story view (the story alone, narrated), someone who knows them in
 // Explore view (every map tool). Those who make decisions with maps, or research, can watch
@@ -8,27 +8,29 @@
 // (story-page.ts).
 interface Props { start: string; map: string; data?: string }
 const { start, map, data } = Astro.props;
+// The way in, as on the landing: gold, with an arrow (Lucide arrow-right, ISC).
+const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></svg>';
 ---
 <div class="welcome-who" role="group" aria-labelledby="who-title">
-  <p class="welcome-who-q" id="who-title">Which sounds like you?</p>
-  <p class="welcome-who-hint">Select the option which best describes you so that we can tailor your experience</p>
+  <p class="welcome-who-q" id="who-title">Which best describes you?</p>
+  <p class="welcome-who-hint">Tailor your experience. Change any time.</p>
   <div class="who-row">
-    <button type="button" class="who" data-who="resident" aria-pressed="false"><strong>I’m new to maps and ecology</strong><span>The story, narrated for you</span></button>
-    <button type="button" class="who" data-who="manager" aria-pressed="false"><strong>I know maps and ecology</strong><span>The story with every map tool</span></button>
-    <button type="button" class="who" data-who="planner" aria-pressed="false"><strong>I use maps to make decisions</strong><span>GIS, planning and policy</span></button>
-    <button type="button" class="who" data-who="scientist" aria-pressed="false"><strong>I’m a researcher</strong><span>The data and how it was made</span></button>
+    <button type="button" class="who" data-who="resident" aria-pressed="false"><strong>I’m new to maps &amp; ecological topics</strong></button>
+    <button type="button" class="who" data-who="manager" aria-pressed="false"><strong>I’m familiar with maps &amp; ecological topics</strong></button>
+    <button type="button" class="who" data-who="planner" aria-pressed="false"><strong>I use maps to make or inform decisions</strong></button>
+    <button type="button" class="who" data-who="scientist" aria-pressed="false"><strong>I’m an academic working in this field</strong></button>
   </div>
   {/* One place for all four, kept open so picking moves nothing. */}
   <div class="who-ways">
-    <div class="who-go" data-for="resident" hidden><a class="button gold" href={`#${start}`} data-view="read">Watch the story</a></div>
-    <div class="who-go" data-for="manager" hidden><a class="button gold" href={`#${start}`} data-view="explore">Watch the story</a></div>
+    <div class="who-go" data-for="resident" hidden><a class="button gold hero-go" href={`#${start}`} data-view="read"><span class="go-text">Start the story</span><Fragment set:html={arrow} /></a></div>
+    <div class="who-go" data-for="manager" hidden><a class="button gold hero-go" href={`#${start}`} data-view="explore"><span class="go-text">Start the story</span><Fragment set:html={arrow} /></a></div>
     <div class="who-go" data-for="planner" hidden>
-      <a class="button gold" href={`#${start}`} data-view="read">Watch the story</a>
+      <a class="button gold hero-go" href={`#${start}`} data-view="read"><span class="go-text">Start the story</span><Fragment set:html={arrow} /></a>
       <a class="button blue" href={map}>Explore Map</a>
     </div>
     <div class="who-go" data-for="scientist" hidden>
-      <a class="button gold" href={`#${start}`} data-view="read">Watch the story</a>
-      {data && <a class="button blue" href={data} target="_blank" rel="noopener">Access our Data</a>}
+      <a class="button gold hero-go" href={`#${start}`} data-view="read"><span class="go-text">Start the story</span><Fragment set:html={arrow} /></a>
+      {data && <a class="button blue" href={data} target="_blank" rel="noopener">Access our Data<svg class="ext-icon" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="sr-only"> (opens in a new tab)</span></a>}
     </div>
   </div>
 </div>

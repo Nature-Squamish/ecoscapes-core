@@ -1,5 +1,5 @@
 ---
-// In short: A small card on a story's welcome: who wrote it, who narrates it (in the voice the reader has picked), and how long it takes.
+// In short: One line on a story's welcome: who wrote it, who narrates it (in the voice the reader has picked), and how long it takes.
 /** A story's `written-by:` and `narrated-by:` lines (shared/story/files.ts),
  *  said on its welcome. With a second voice named, the line for whichever the
  *  reader has chosen shows (portal/story-page.ts swaps them). None for a line
@@ -25,6 +25,6 @@ const { writer, narrators, minutes } = Astro.props;
         </dd>
       </div>
     )}
-    {minutes && <div><dt>Duration</dt><dd>About {minutes} {minutes === 1 ? 'minute' : 'minutes'}</dd></div>}
+    {minutes && <div><dt>Duration</dt><dd>{minutes} min</dd></div>}
   </dl>
 )}

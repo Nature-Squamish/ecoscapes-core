@@ -282,6 +282,8 @@ if (fine) {
 map.on('movestart', (e) => (e as { originalEvent?: Event }).originalEvent && dispatchEvent(new Event('story:moved')));
 // The credits folded away behind their (i) until asked for, as on the other maps.
 map.once('load', () => map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
+// On a phone they're opened from the version strip's Credits (the (i) is put away).
+document.getElementById('credits-link')?.addEventListener('click', () => map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.toggle('maplibregl-compact-show'));
 // ---- The overview ----------------------------------------------------------------
 // A small map, north up, kept centred as a game's is, with an arrow (or the
 // camera's cone) the way the map looks; zoomed in and out by its own + and -. Centred on the place
@@ -2232,7 +2234,7 @@ if (welcome && player) {
   if (welcome && el && name) {
     for (const a of welcome.querySelectorAll<HTMLAnchorElement>('a[data-view]')) {
       a.setAttribute('href', `#${el.id}`);
-      a.textContent = `Watch from ${name}`;
+      a.querySelector('.go-text')!.textContent = `Start from ${name}`;
     }
   } else if (el && !welcome) location.hash = el.id;
 }
@@ -2275,6 +2277,8 @@ const io = new IntersectionObserver(
       e.target.classList.add('seen');
       if (!detour) markAddress(e.target as HTMLElement);
       enter(Number((e.target as HTMLElement).dataset.i));
+      offerWays(Number((e.target as HTMLElement).dataset.i));
+      nudgeToListen(Number((e.target as HTMLElement).dataset.i));
     }
   },
   { rootMargin: '-48% 0px -48% 0px' },
@@ -2329,8 +2333,16 @@ document.addEventListener('click', (e) => {
   e.preventDefault();
   // From the hero it's the next screen down, so it slides there. From further
   // on it's a jump back, past everything between.
-  if (a.closest('#home-hero')) welcome.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
-  else toWelcome();
+  if (a.closest('#home-hero')) {
+    // The hero's words ease away as the page glides down, then are back for the return.
+    const hero = document.getElementById('home-hero');
+    // The words go first (a quarter second), then the page follows.
+    if (hero && !reduce) {
+      hero.classList.add('leaving');
+      setTimeout(() => welcome.scrollIntoView({ behavior: 'smooth' }), 260);
+      setTimeout(() => hero.classList.remove('leaving'), 1800);
+    } else welcome.scrollIntoView({ behavior: 'auto' });
+  } else toWelcome();
 });
 // The story's own links to its cards (the parts' Start here, the menu's
 // parts, the rail's stations, Back to the Start): the same glide, rather
@@ -2845,6 +2857,7 @@ let lookPin = -1;
  *  closer look with a place has a dot to tuck into; one without keeps its
  *  close button. Escape still closes either. */
 const lookDot = document.getElementById('look-dot')!;
+const lookEgg = document.getElementById('look-egg') as HTMLButtonElement | null;
 let lookTucked = false;
 const lookTop = () => lookAt
   ? `<button type="button" class="x tuck" data-tuck aria-label="Tuck into its place on the map" title="Tuck into its place on the map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6l5 5 5-5" /><circle cx="12" cy="17.5" r="2.5" /></svg></button>`
@@ -2945,8 +2958,13 @@ function pickLook(node: string, k: number, from: HTMLElement, j = -1) {
   lookFrom = from;
   lookArea(l, j, getComputedStyle(from).getPropertyValue('--c'));
   if (narrow()) {
+    // No words over the place and no line, but its ring on the map (drawLeader).
+    lookAt = pinAt(l, j);
+    leader.style.setProperty('--c', tone);
     showOnMap({ ...l, map: mapOf(l, j) }, `look#${lookPicked}`);
     popAt(from.closest('.card') ?? from, from, tone, lookCard(node, k, j));
+    if (lookAt) map.once('moveend', () => drawLeader());
+    drawLeader();
     return;
   }
   // The ring on its pin where it has one, else the middle of its view.
@@ -3054,7 +3072,16 @@ function placeLookPanel() {
 let leaderFrame = 0;
 function drawLeader() {
   leaderFrame = 0;
-  if (!lookAt || lookPanel.hidden) return void (leader.hidden = lookDot.hidden = true);
+  if (!lookAt || (lookPanel.hidden && !narrow())) return void (leader.hidden = lookDot.hidden = true, lookEgg && (lookEgg.hidden = true));
+  // On a phone only the ring: no words card, line or tucked dot.
+  if (narrow()) {
+    const at = map.project(lookAt);
+    for (const c of leader.querySelectorAll('circle')) (c.setAttribute('cx', String(at.x)), c.setAttribute('cy', String(at.y)));
+    leader.hidden = false;
+    lookDot.hidden = true;
+    if (lookEgg) (lookEgg.style.left = `${at.x}px`, lookEgg.style.top = `${at.y}px`, (lookEgg.hidden = false));
+    return;
+  }
   // The room between the cards and the key down the right: a closer look
   // with a photo or video takes as much of it as it can (up to 560px), and
   // every closer look keeps inside it.
@@ -3079,6 +3106,50 @@ function drawLeader() {
 }
 map.on('move', () => lookAt && !leaderFrame && (leaderFrame = requestAnimationFrame(drawLeader)));
 addEventListener('resize', placeLookPanel);
+// The ring on a phone, tapped: the portal's logo mark (media/logo-mark.png, else its favicon) swells out of it like a balloon, then bursts.
+let eggBusy = false;
+lookEgg?.addEventListener('click', async () => {
+  const img = lookEgg.querySelector('img');
+  if (!img || eggBusy) return;
+  eggBusy = true;
+  const done = () => { img.getAnimations().forEach((a) => a.cancel()); img.style.opacity = '0'; leader.style.visibility = ''; eggBusy = false; };
+  // The ring is what swells, so it's out of the way while the animation plays.
+  leader.style.visibility = 'hidden';
+  img.style.opacity = '1';
+  if (reduce) {
+    await img.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }], { duration: 900 }).finished.catch(() => {});
+    return done();
+  }
+  // Swelling, wobbling a little as it tightens.
+  const swell = img.animate(
+    [
+      { transform: 'scale(0.5) rotate(0deg)', offset: 0 },
+      { transform: 'scale(1.5) rotate(-5deg)', offset: 0.3 },
+      { transform: 'scale(2.4) rotate(4deg)', offset: 0.62 },
+      { transform: 'scale(3.1) rotate(-3deg)', offset: 0.85 },
+      { transform: 'scale(3.3) rotate(3deg)', offset: 0.92 },
+      { transform: 'scale(3.4) rotate(-3deg)', offset: 1 },
+    ],
+    { duration: 2100, easing: 'ease-in', fill: 'forwards' },
+  );
+  await swell.finished.catch(() => {});
+  // The burst: the mark gone at once, in its colours flying outward.
+  img.style.opacity = '0';
+  const box = lookEgg.getBoundingClientRect(), cx = box.left + box.width / 2, cy = box.top + box.height / 2;
+  const colours = ['#fdd205', '#fcc334', '#8db03a', '#6a8a1f', '#2077a8', '#0f4a7c', '#88c1c9'];
+  for (let n = 0; n < 16; n++) {
+    const bit = document.createElement('i');
+    const size = 5 + Math.random() * 7;
+    bit.style.cssText = `position:fixed;z-index:60;left:${cx}px;top:${cy}px;width:${size}px;height:${size}px;margin:${-size / 2}px 0 0 ${-size / 2}px;border-radius:50%;background:${colours[n % colours.length]};pointer-events:none`;
+    document.body.append(bit);
+    const a = (n / 16) * Math.PI * 2 + Math.random() * 0.4, d = 70 + Math.random() * 70;
+    bit.animate(
+      [{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(0.2)`, opacity: 0 }],
+      { duration: 850, easing: 'cubic-bezier(0.1, 0.7, 0.3, 1)', fill: 'forwards' },
+    ).finished.then(() => bit.remove(), () => bit.remove());
+  }
+  done();
+});
 document.addEventListener('click', (e) => {
   const b = (e.target as Element).closest<HTMLElement>('[data-look]');
   if (!b) return;
@@ -3146,6 +3217,7 @@ function closePop(restore = true) {
   pauseVideos(beatOf(current));
   lookFlying = false;
   leader.hidden = true;
+  if (lookEgg) lookEgg.hidden = true;
   tuckLook(false);
   lookFrom = lookAt = null;
   lookPin = -1;
@@ -3379,6 +3451,9 @@ showCredit();
 addEventListener('story:voice', showCredit);
 const countWho = () => { if (reader) trackOnce('story_who', { story: pageId(), who: reader }, 'who'); };
 atLeave(countWho);
+/** Whether the reader has pressed one of the welcome's ways in: that press is
+ *  what lets the narration play. Scrolling in doesn't count (offerWays). */
+let begun = false;
 document.addEventListener('click', (e) => {
   const who = (e.target as Element).closest?.<HTMLElement>('#welcome .who')?.dataset.who;
   if (who) {
@@ -3387,7 +3462,7 @@ document.addEventListener('click', (e) => {
     return pickWho(who);
   }
   const way = (e.target as Element).closest?.<HTMLElement>('#welcome a[href^="#"]');
-  if (way) countWho();
+  if (way) (countWho(), (begun = true));
   // Straight to sharing a photo (a site): nothing to narrate.
   if (!way || !storyView || way.getAttribute('href') === '#s-end') return;
   if (way.dataset.view) storyView.set(way.dataset.view === 'read');
@@ -3395,6 +3470,79 @@ document.addEventListener('click', (e) => {
   // Start the story: a first-time visitor hears how it works before Part 1.
   storyView.intro(way.getAttribute('href')!.slice(1));
 }, true);
+
+/** Scrolled in from the welcome without pressing a way in, so the narration
+ *  can't start by itself (a browser won't play sound without a press): as
+ *  they land in the story, they're asked if they'd like it narrated, the
+ *  press being the answer. Once a visit. */
+let waysOffered = false;
+function offerWays(i: number) {
+  if (waysOffered || begun || !welcome || !storyView || previewing || rendering || detour || i < 1) return;
+  if (!document.querySelector('.beat[data-audio]') || !storyView.reading()) return;
+  waysOffered = true;
+  const gate = document.createElement('div');
+  gate.className = 'story-gate';
+  gate.setAttribute('role', 'dialog');
+  gate.setAttribute('aria-modal', 'true');
+  gate.setAttribute('aria-labelledby', 'gate-title');
+  gate.innerHTML = '<div class="gate-card"><h2 id="gate-title">Would you like this story narrated?</h2><p>Listen as you go, hands free. You can pause or switch whenever you like.</p><div class="gate-ways"><button type="button" class="button gold" data-way="audio">Start audio tour</button><button type="button" class="gate-link" data-way="read">I’ll read it myself</button></div></div>';
+  const stop = (e: Event) => e.preventDefault();
+  gate.addEventListener('wheel', stop, { passive: false });
+  gate.addEventListener('touchmove', stop, { passive: false });
+  const close = (audio: boolean) => {
+    begun = true;
+    gate.remove();
+    document.body.classList.remove('gated');
+    removeEventListener('keydown', onKey, true);
+    if (audio) {
+      storyView!.set(true);
+      storyView!.intro(beatOf(cardOf(current))?.id ?? '');
+      storyView!.listenNow();
+    } else storyView!.hush();
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    close(false);
+  };
+  gate.addEventListener('click', (e) => {
+    const way = (e.target as Element).closest<HTMLElement>('[data-way]')?.dataset.way;
+    if (way) close(way === 'audio');
+  });
+  addEventListener('keydown', onKey, true);
+  document.body.classList.add('gated');
+  document.body.append(gate);
+  gate.querySelector<HTMLElement>('[data-way="audio"]')!.focus({ focusVisible: false } as FocusOptions);
+}
+
+/** After Part 1: if the narration is off (put away at the first question, or
+ *  paused by hand and read on), a small, quiet question whether they're sure
+ *  they don't want it. Some find the reading too much and don't think to press
+ *  play. Asked once a story; ignored, it isn't asked again. */
+const NUDGED = `ecoscapes-nudged:${location.pathname}`;
+let nudged = false;
+function nudgeToListen(i: number) {
+  if (nudged || !storyView || previewing || rendering || detour || !welcome || !storyView.muted()) return;
+  if (!document.querySelector('.beat[data-audio]') || document.querySelector('.story-gate')) return;
+  const parts = cfg.steps.flatMap((x, j) => (x.kind === 'act' && j >= 1 ? [j] : []));
+  if (parts.length < 2 || cfg.steps[i]?.kind !== 'act' || i < parts[1]) return;
+  try { if (localStorage.getItem(NUDGED)) return; localStorage.setItem(NUDGED, '1'); } catch { /* private mode */ }
+  nudged = true;
+  const box = document.createElement('div');
+  box.className = 'story-nudge';
+  box.setAttribute('role', 'status');
+  box.innerHTML = '<span>Are you sure you don’t want narration?</span><button type="button" class="nudge-go" data-way="audio">Listen</button><button type="button" class="nudge-no" aria-label="Dismiss" data-way="no">×</button>';
+  const away = () => { clearTimeout(timer); box.classList.add('going'); setTimeout(() => box.remove(), 400); };
+  const timer = window.setTimeout(away, 12000);
+  box.addEventListener('click', (e) => {
+    const way = (e.target as Element).closest<HTMLElement>('[data-way]')?.dataset.way;
+    if (!way) return;
+    if (way === 'audio') storyView!.listenNow();
+    away();
+  });
+  document.body.append(box);
+}
 
 /** Once the tour's done (or skipped): back to the reader's own card, not
  *  left on the one the tour stood on. */

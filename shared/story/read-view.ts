@@ -153,7 +153,7 @@ export function readView({ place, step, changed, audio, look, key, refs, chart, 
   const footWatch = new ResizeObserver(foot);
   [cap, bar].forEach((el) => footWatch.observe(el));
   addEventListener('resize', foot);
-  cap.innerHTML = '<i class="cap-credit"></i><b></b><p></p><small></small>';
+  cap.innerHTML = '<b></b><p></p><small></small><i class="cap-credit"></i>';
   // What the colour key, photos and chart, and More bring up, over the bar, which stays as it is.
   const panel = document.createElement('div');
   panel.className = 'read-panel';
@@ -277,7 +277,7 @@ export function readView({ place, step, changed, audio, look, key, refs, chart, 
     if (intro) return void (nextTimer = window.setTimeout(finishIntro, 400));
     // A moment's quiet, then on, the next card's narration starting as it comes up.
     // Not from under a reader with the card pulled up.
-    if (auto && listening && panel.hidden && !moved) nextTimer = window.setTimeout(() => step(1), 2000);
+    if (auto && listening && panel.hidden && !moved) nextTimer = window.setTimeout(() => step(1), 1000);
     nudge();
   });
   // Where the card's narration has got to, for what's timed to it (the key's
@@ -500,13 +500,21 @@ export function readView({ place, step, changed, audio, look, key, refs, chart, 
     // The count asks for a tap, so only where the voice isn't carrying the words:
     // no recording, voice off, paused part way, or tapped through. Not as a
     // recording starts or ends, where it would only flash up.
-    const byHand = !src || hushed || !listening || tapped >= 0 || (sound.currentTime > 0 && !sound.ended);
-    const more = !playing && byHand && lines.length > 1 ? `${k + 1} of ${lines.length} ›` : '';
-    if (capStep.textContent !== more) capStep.textContent = more;
+    // No count under the words: Next carries on through them (nextWords).
+    if (capStep.textContent) capStep.textContent = '';
     if (k === said) return;
     said = k;
     capWords.textContent = lines[k].trim();
     cap.scrollTop = 0;
+  };
+  /** Next, where the voice isn't carrying the words (a phone's captions): on
+   *  to the card's next sentence, and only past the last to the next card.
+   *  True where it did. */
+  const nextWords = () => {
+    if (!reading || !phone.matches || intro || cap.hidden || speaking() || said < 0 || said >= lines.length - 1) return false;
+    tapped = said + 1;
+    caption();
+    return true;
   };
   cap.addEventListener('click', () => {
     if (speaking() || lines.length < 2) return;
@@ -716,7 +724,7 @@ export function readView({ place, step, changed, audio, look, key, refs, chart, 
 
   bar.querySelector('.read-back')!.addEventListener('click', () => (endIntro(), step(-1)));
   // Next, during the intro, is Skip: on to Part 1 itself.
-  bar.querySelector('.read-next')!.addEventListener('click', () => (intro ? finishIntro() : step(1)));
+  bar.querySelector('.read-next')!.addEventListener('click', () => (intro ? finishIntro() : nextWords() || step(1)));
   toggle.addEventListener('click', () => set(!reading));
   addEventListener('story:at', () => {
     show('');
@@ -730,8 +738,29 @@ export function readView({ place, step, changed, audio, look, key, refs, chart, 
   let asked = preview ? 'read' : new URLSearchParams(location.search).get('view') ?? force ?? null;
   if (!asked) try { asked = localStorage.getItem(STORE); } catch { /* private mode */ }
   set(asked !== 'explore', false);
+  // Narration only starts from a press that means it (Start the story, the audio
+  // tour, play): any click earlier on the page lets a browser play sound, but
+  // isn't asking for it.
+  listening = false;
   // A window narrowed to a phone's width, or a tablet turned.
   // A panel open across the change of width would have the other's rows.
   phone.addEventListener('change', () => (show(''), phone.matches && set(true, false)));
-  return { set, listen, intro: startIntro, reading: () => reading };
+  /** Read it themselves: the narration put away, quiet until they press play. */
+  function hush() {
+    clearTimeout(nextTimer);
+    (listening = false), (hushed = true);
+    sound.pause();
+    showPlay();
+  }
+/** From a press while a card is already up (the reader scrolled in, and its
+   *  narration was left waiting): play it now. */
+  function listenNow() {
+    (hushed = false), (listening = true);
+    narrate();
+    if (!intro && src && sound.paused && !silenced()) void sound.play().catch(() => { listening = false; showPlay(); showTime(); });
+    showPlay();
+  }
+  /** In Read, and the narration put away or never started. */
+  const muted = () => reading && (hushed || !listening);
+  return { set, listen, listenNow, hush, muted, intro: startIntro, reading: () => reading };
 }
