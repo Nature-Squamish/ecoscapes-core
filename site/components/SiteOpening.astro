@@ -12,6 +12,8 @@ interface Props {
   /** It is recorded in a second voice; some of the story is. */
   second?: boolean;
   two?: boolean;
+  /** Who narrates it, as the story names them (narrated-by:). */
+  narrators?: { first: string; second?: string };
   entry: CollectionEntry<'locations'>;
   /** The id of the story's first card. */
   start: string;
@@ -20,7 +22,7 @@ interface Props {
   /** The portal has its animals, so the photo can offer the Eagle. */
   animal: boolean;
 }
-const { entry, start, replaces, animal, hello, second, two } = Astro.props;
+const { entry, start, replaces, animal, hello, second, two, narrators } = Astro.props;
 const { data } = entry;
 const { Content } = await render(entry);
 ---
@@ -43,6 +45,13 @@ const { Content } = await render(entry);
       <p class="intro-lede">{data.intro}</p>
       <div class="intro-body"><Content /></div>
       {hello && <WelcomePlayer src={hello} second={second} two={two} />}
+      {narrators && (
+        <p class="welcome-credit">
+          {narrators.second
+            ? <><span data-voice="1">Narrated by {narrators.first}</span><span data-voice="2" hidden>Narrated by {narrators.second}</span></>
+            : <span>Narrated by {narrators.first}</span>}
+        </p>
+      )}
       <div class="intro-choose">
         <a class="intro-pick intro-story" href={`#${start}`} data-view="read">Start the story</a>
         <a class="intro-pick intro-photo" href="#s-end">Submit Photo</a>

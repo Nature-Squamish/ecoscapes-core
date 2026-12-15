@@ -1954,6 +1954,8 @@ body.presenting .story-action { display: none; }
   html body:is(.on-part, .story-hidden):not(.reading) :is(.read-bar, .read-cap, .read-panel) { left: calc(var(--rail-x) + var(--rail-w) + 16px) !important; }
 }
 .welcome-time-story { margin: 4px 0 0; }
+.welcome-credit { margin: 2px 0 0; font-size: 13px; color: var(--ink-dim); }
+.welcome-time-alone + .welcome-credit { margin-top: 2px; }
 
 /* The narration's second (U menu), big enough to read as it goes. */
 .narration-seconds { position: fixed; z-index: 39; top: calc(var(--nav-h, 0px) + 46px); right: 16px; min-width: 4.5em; padding: 8px 14px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(6, 15, 24, 0.9); color: var(--gold); font: 700 22px/1 var(--brand-font); font-variant-numeric: tabular-nums; text-align: center; pointer-events: none; }

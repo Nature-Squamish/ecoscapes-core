@@ -3337,6 +3337,11 @@ try {
 // Counted once a visit, and only the answer they end on: trying each of the
 // four to see what it offers isn't four readers.
 let reader = '';
+// The narrators credited on the welcome (narrated-by:), the second voice's
+// where the reader has switched to it.
+const showCredit = () => document.querySelectorAll<HTMLElement>('.welcome-credit [data-voice]').forEach((s) => (s.hidden = Number(s.dataset.voice) !== voiceChosen()));
+showCredit();
+addEventListener('story:voice', showCredit);
 const countWho = () => { if (reader) trackOnce('story_who', { story: pageId(), who: reader }, 'who'); };
 atLeave(countWho);
 document.addEventListener('click', (e) => {

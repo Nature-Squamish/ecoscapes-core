@@ -17,7 +17,10 @@ export type StoryFile = { slug: string; name: string; file: string; text: string
    *  its first heading still has its page, for those given its address. */
   listed: boolean;
   /** Its pin on the Map, if it asks for one (`pin:` above its first heading). */
-  pin?: StoryPin };
+  pin?: StoryPin;
+  /** Who narrates it (`narrated-by:` above its first heading), and who the
+   *  second voice is (`narrated-by-2:`). Credited on the welcome. */
+  narrators?: { first: string; second?: string } };
 
 /** A story's pin on the Map: where it goes, and the card that floats open
  *  over it. */
@@ -38,6 +41,19 @@ export function storyPin(text: string, name: string, file = 'story'): StoryPin |
   const m = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(at);
   if (!m) throw new Error(`${file}: "pin: ${at}" should be where the pin goes, like pin: -123.16, 49.72`);
   return { lng: Number(m[1]), lat: Number(m[2]), title: line('pin-title') || name, text: line('pin-text') ?? '' };
+}
+
+/** The narrators a story credits, in lines above its first heading:
+ *
+ *      narrated-by: Name              the voice the recordings are in
+ *      narrated-by-2: Another Name   the second voice, if it has one
+ *
+ *  Without `narrated-by:`, none: the welcome credits no one. */
+export function storyNarrators(text: string) {
+  const top = text.replace(/<!--[\s\S]*?-->/g, '').split(/^#{1,4}\s/m)[0];
+  const line = (key: string) => top.match(new RegExp(`^${key}:[ \\t]*(.*?)[ \\t]*$`, 'm'))?.[1] || undefined;
+  const first = line('narrated-by');
+  return first ? { first, second: line('narrated-by-2') } : undefined;
 }
 
 /** Whether a story is on the list: yes, unless a `listed: no` line above its
@@ -78,7 +94,7 @@ function readStories(folder: string, dir: string): StoryFile[] {
     const fallback = slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
     const name = storyTitle(text) ?? fallback;
     const file = tourFile(folder, slug);
-    return { slug, name, file, text, listed: storyListed(text), pin: storyPin(text, name, file) };
+    return { slug, name, file, text, listed: storyListed(text), pin: storyPin(text, name, file), narrators: storyNarrators(text) };
   });
 }
 
