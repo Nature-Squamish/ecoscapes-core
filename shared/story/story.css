@@ -1417,7 +1417,6 @@ body.story-page.site-nav .wp-nav { display: block; }
 .welcome-claim .welcome-actions { flex-direction: column; gap: 10px; margin-top: 34px; }
 .welcome-claim .welcome-go { padding: 16px 44px; font-size: 17px; background: var(--gold); border-color: var(--gold); color: var(--brand-on-accent); }
 .welcome-claim .welcome-go:hover { filter: brightness(1.08); }
-.welcome-time { font-size: 13px; color: var(--ink-dim); }
 .welcome-parts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; margin-top: 34px; }
 .welcome-parts a { display: inline-flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 14px; font-weight: 600; color: #dde7ec; text-decoration: none; }
 .welcome-parts a::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
@@ -1667,7 +1666,6 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
 /* Unpicked ones keep their room (over the site's [hidden] rule), unseen. */
 .who-ways > .who-go[hidden] { display: grid !important; visibility: hidden; }
 .who-go .button { margin: 0; text-align: center; justify-content: center; }
-.welcome-time-alone { margin: 6px 0 0; }
 @media (max-width: 520px) { .who-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Read on a phone, a story heard and watched rather than read
@@ -1953,9 +1951,17 @@ body.presenting .story-action { display: none; }
   body:not(.reading) :is(.read-bar, .read-cap, .read-panel) { transition: left var(--hide-t, 0.45s) var(--hide-ease, ease); }
   html body:is(.on-part, .story-hidden):not(.reading) :is(.read-bar, .read-cap, .read-panel) { left: calc(var(--rail-x) + var(--rail-w) + 16px) !important; }
 }
-.welcome-time-story { margin: 4px 0 0; }
-.welcome-credit { margin: 2px 0 0; font-size: 13px; color: var(--ink-dim); }
-.welcome-time-alone + .welcome-credit { margin-top: 2px; }
+/* The credits: a small card, a label and a name to a row. */
+.welcome-credit { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 12px 0 0; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: rgba(var(--glass), 0.5); text-align: left; }
+.welcome-credit > div { display: contents; }
+.welcome-credit dt { align-self: center; font-size: 10.5px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-dim); }
+.welcome-credit dd { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.4; color: #fff; }
+.welcome-credit [hidden] { display: none; }
+/* A centred welcome (a phone's, or the portal's Home) centres the card too. */
+.welcome-claim .welcome-credit { margin-inline: auto; }
+@media (max-width: 760px) {
+  .welcome-credit { margin-inline: auto; }
+}
 
 /* The narration's second (U menu), big enough to read as it goes. */
 .narration-seconds { position: fixed; z-index: 39; top: calc(var(--nav-h, 0px) + 46px); right: 16px; min-width: 4.5em; padding: 8px 14px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(6, 15, 24, 0.9); color: var(--gold); font: 700 22px/1 var(--brand-font); font-variant-numeric: tabular-nums; text-align: center; pointer-events: none; }

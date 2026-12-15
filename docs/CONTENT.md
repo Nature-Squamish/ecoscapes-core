@@ -196,8 +196,9 @@ notes, for the writer to add.
   first heading: `pin: -123.16, 49.72` (where, as a card's `at:`),
   `pin-title: Its heading` (else the story's name) and `pin-text: A line or
   two.` A site gets a pin with its own icon, at its post, without these.
-  To credit whoever narrates it, add `narrated-by: Their Name` above the first
-  heading; the welcome then says "Narrated by Their Name" under its length.
+  To credit who wrote it, add `written-by: Their Name` there as well; the
+  welcome says "Written by Their Name" under its length. Likewise
+  `narrated-by: Their Name` for whoever narrates it ("Narrated by Their Name").
   With a second voice recorded by someone else, `narrated-by-2: Another Name`
   does the same for that voice, and the welcome shows whichever the reader has
   picked. Without the line, no one is credited.

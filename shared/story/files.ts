@@ -20,7 +20,9 @@ export type StoryFile = { slug: string; name: string; file: string; text: string
   pin?: StoryPin;
   /** Who narrates it (`narrated-by:` above its first heading), and who the
    *  second voice is (`narrated-by-2:`). Credited on the welcome. */
-  narrators?: { first: string; second?: string } };
+  narrators?: { first: string; second?: string };
+  /** Who wrote it (`written-by:` above its first heading). Credited on the welcome. */
+  writer?: string };
 
 /** A story's pin on the Map: where it goes, and the card that floats open
  *  over it. */
@@ -54,6 +56,13 @@ export function storyNarrators(text: string) {
   const line = (key: string) => top.match(new RegExp(`^${key}:[ \\t]*(.*?)[ \\t]*$`, 'm'))?.[1] || undefined;
   const first = line('narrated-by');
   return first ? { first, second: line('narrated-by-2') } : undefined;
+}
+
+/** Who a story credits as its writer, in a `written-by: Name` line above its
+ *  first heading; none without one. */
+export function storyWriter(text: string) {
+  const top = text.replace(/<!--[\s\S]*?-->/g, '').split(/^#{1,4}\s/m)[0];
+  return top.match(/^written-by:[ \t]*(.*?)[ \t]*$/m)?.[1] || undefined;
 }
 
 /** Whether a story is on the list: yes, unless a `listed: no` line above its
@@ -94,7 +103,7 @@ function readStories(folder: string, dir: string): StoryFile[] {
     const fallback = slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
     const name = storyTitle(text) ?? fallback;
     const file = tourFile(folder, slug);
-    return { slug, name, file, text, listed: storyListed(text), pin: storyPin(text, name, file), narrators: storyNarrators(text) };
+    return { slug, name, file, text, listed: storyListed(text), pin: storyPin(text, name, file), narrators: storyNarrators(text), writer: storyWriter(text) };
   });
 }
 

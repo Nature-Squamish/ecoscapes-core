@@ -77,6 +77,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `portal/PresenterPage.astro` | The presenter's notes for a story in Present mode: the words of what's on the projector, what's next, back and on, and a timer. |
 | `portal/SiteHeader.astro` | The organisation's own header (&lt;portal>/header/), as the landing page, its stories and the Stories page wear it. |
 | `portal/StoriesPage.astro` | The list of stories, a card each: /story/. |
+| `portal/StoryCredits.astro` | A small card on a story's welcome: who wrote it, who narrates it (in the voice the reader has picked), and how long it takes. |
 | `portal/WelcomePlayer.astro` | The welcome's narration player: play or pause, start again, and how far through, and which of two voices where the story has two. |
 | `portal/WhoChooser.astro` | "Which sounds like you?" on a story's welcome, the home story's too. |
 | `portal/lib/docs.ts` | Reads the EcoScapes documentation (the markdown file in the project root) into the levels the home page shows: sections, their topics, each topic's parts, and the data layers under each part. |

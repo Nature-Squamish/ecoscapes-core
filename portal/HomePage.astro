@@ -42,6 +42,7 @@ import { studyOutline } from '../shared/lib/study-area';
 import AnimalPills from '../shared/components/AnimalPills.astro';
 import Animal from '../site/components/Animal.astro';
 import SiteOpening from '../site/components/SiteOpening.astro';
+import StoryCredits from './StoryCredits.astro';
 import SiteEnd from '../site/components/SiteEnd.astro';
 import '../site/site-theme.css';
 import { portalPhotos } from '../shared/photos.mjs';
@@ -241,6 +242,8 @@ const wayIcon = (link: string) => (/\/map\b/.test(link) ? 'map' : /\/story\b/.te
  *  words at speaking (150 a minute) or reading (200) pace. */
 /** Who the story credits as its narrators (narrated-by:), if it names them. */
 const narrators = own?.narrators;
+/** Who it credits as its writer (written-by:). */
+const writer = own?.writer;
 const minutes = Math.max(1, Math.round(steps.slice(titled ? 1 : 0).filter((s) => s.kind !== 'stop')
   .reduce((sum, s) => sum + (s.secs ?? ((s.narration ?? s.text.map(plainText).join(' ')).split(/\s+/).filter(Boolean).length / (s.audio ? 150 : 200)) * 60), 0) / 60));
 /** The home story, whose welcome may sit under the landing's hero. */
@@ -563,7 +566,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
     </section>
   )}
 
-  {site && <SiteOpening entry={site} start={start} replaces={titled} animal={animals} hello={hello} second={!!steps[0]?.cues2} two={twoVoices} narrators={narrators} />}
+  {site && <SiteOpening entry={site} start={start} replaces={titled} animal={animals} hello={hello} second={!!steps[0]?.cues2} two={twoVoices} narrators={narrators} writer={writer} minutes={minutes} />}
 
   {welcome && !site && (
     <section class="welcome" id="welcome" aria-labelledby="welcome-title" data-replaces={titled ? '' : undefined}>
@@ -579,14 +582,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
           <h1 id="welcome-title" set:html={claim} />
           {opening.map((t) => <p class="welcome-lead">{t}</p>)}
           {hello && <WelcomePlayer src={hello} second={!!steps[0].cues2} two={twoVoices} />}
-          <p class="welcome-time welcome-time-alone">About {minutes} {minutes === 1 ? 'minute' : 'minutes'}</p>
-          {narrators && (
-            <p class="welcome-credit">
-              {narrators.second
-                ? <><span data-voice="1">Narrated by {narrators.first}</span><span data-voice="2" hidden>Narrated by {narrators.second}</span></>
-                : <span>Narrated by {narrators.first}</span>}
-            </p>
-          )}
+          <StoryCredits writer={writer} narrators={narrators} minutes={minutes} />
           <WhoChooser start={start} map={asset("/map/")} data={dataLink} />
           {overview.length > 1 && (
             <nav class="welcome-parts" aria-label="The story's parts">
@@ -604,14 +600,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
           <p class="welcome-lead">An <strong>ecoscape</strong> is a place where people and nature shape each other over time. This website, <strong>EcoScapes</strong>, is named after them. It tells stories on maps, showing how these places are changing and helping you make good decisions about looking after them.</p>
           <p class="welcome-kicker">Story</p>
           <h2 class="welcome-story">{given.name}</h2>
-          <p class="welcome-time welcome-time-story">About {minutes} {minutes === 1 ? 'minute' : 'minutes'}</p>
-          {narrators && (
-            <p class="welcome-credit">
-              {narrators.second
-                ? <><span data-voice="1">Narrated by {narrators.first}</span><span data-voice="2" hidden>Narrated by {narrators.second}</span></>
-                : <span>Narrated by {narrators.first}</span>}
-            </p>
-          )}
+          <StoryCredits writer={writer} narrators={narrators} minutes={minutes} />
           {opening.map((t) => <p class="welcome-opening">{t}</p>)}
           {hello && <WelcomePlayer src={hello} second={!!steps[0].cues2} two={twoVoices} />}
           <WhoChooser start={start} map={asset("/map/")} data={dataLink} />
