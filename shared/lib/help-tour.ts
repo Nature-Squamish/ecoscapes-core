@@ -16,6 +16,7 @@
  *  Narrated (`narrate`), each stop's clip plays as it comes up
  *  (public/media/help/<kind>-<n>.m4a, n its place in HELP from 1), and the
  *  tour goes on by itself when one ends. */
+import { keepAwake } from './keep-awake';
 import type { Map as MlMap } from 'maplibre-gl';
 import { HELP, type HelpStop } from './help-stops.mjs';
 import { asset } from './paths';
@@ -109,14 +110,14 @@ export function startHelp(kind: Kind, demo: string | undefined, setup: Setup, do
 
 /** As a page loads: the tour asked for on the way here, if it was. True if
  *  so (the page then opens no other tour). */
-export function resumeHelp(kind: Kind, setup: Setup, done?: () => void) {
+export function resumeHelp(kind: Kind, setup: Setup, done?: () => void, narrate = false) {
   let ask: { kind: Kind; back: string } | null = null;
   try {
     ask = JSON.parse(sessionStorage.getItem(RUN) ?? 'null');
     if (ask?.kind === kind) sessionStorage.removeItem(RUN);
   } catch {}
   if (ask?.kind !== kind) return false;
-  void run(kind, setup, ask.back, done);
+  void run(kind, setup, ask.back, done, narrate);
   return true;
 }
 
@@ -137,6 +138,8 @@ function boxOf(s: HelpStop) {
 
 async function run(kind: Kind, setup: Setup, back: string | null, done?: () => void, narrate = false) {
   if (open()) return;
+  // The page's own sound stops for the tour (shared/story/read-view.ts).
+  dispatchEvent(new CustomEvent('story:tour', { detail: true }));
   const el = document.createElement('div');
   el.className = 'help-tour';
   el.setAttribute('role', 'dialog');
@@ -217,6 +220,7 @@ async function run(kind: Kind, setup: Setup, back: string | null, done?: () => v
   };
   // Narrated: the stop's clip, then on to the next a moment after it ends.
   const sound = narrate ? new Audio() : null;
+  if (sound) keepAwake(sound);
   let voiceOn = true, onTimer = 0;
   if (sound) {
     box.querySelector<HTMLElement>('.help-voice')!.hidden = false;
@@ -272,6 +276,7 @@ async function run(kind: Kind, setup: Setup, back: string | null, done?: () => v
     try {
       done?.();
     } catch {}
+    dispatchEvent(new CustomEvent('story:tour', { detail: false }));
     // Back to where the tour was asked for.
     if (back && back !== location.href) {
       const reload = new URL(back).pathname === location.pathname;

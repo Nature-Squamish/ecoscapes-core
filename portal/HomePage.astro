@@ -33,6 +33,7 @@ import { AWAY, renderBeats, renderRail, storyModel, type Extras } from '../share
 import { DRAFT_MARK, paras as storyParas, parseStory, plainText, readClosing, storyDraft } from '../shared/story/parse';
 import { listStories, type StoryFile } from '../shared/story/files';
 import { captionsBeside, clipNames, wordsOf } from '../shared/story/captions';
+import { secondClip } from '../shared/story/voice';
 import { mapProblems, shownOf, storyConfig, viewOf } from '../shared/story/views';
 import '../shared/story/story.css';
 // rail lab: the story bar's styles (shared/story/rail-lab.ts).
@@ -85,6 +86,9 @@ for (const s of preview ? [] : steps) {
     heard.add(clip.replace(/\.\w+$/, '.vtt'));
     if (s.narration && wordsOf(s.narration) !== wordsOf(found.narration)) console.warn(`[narration] ${file}: "${s.name}": its narration: line has changed since ${clip} was recorded`);
     Object.assign(s, found, { audio: s.audio ?? `${media}${clip}` });
+    // The same card in a second voice (narration-…-voice2.mp3): its own timings.
+    const second = captionsBeside(storyDir, secondClip(clip));
+    if (second) (s.cues2 = second.cues), heard.add(secondClip(clip).replace(/\.\w+$/, '.vtt'));
     break;
   }
 }
@@ -165,22 +169,32 @@ const welcome = !!given && !preview;
  *  tour's welcome and over the portal's film, with the organisation's header in
  *  place of a story's slim one. Without the file the welcome comes first. */
 type Way = { title: string; text?: string; link: string; icon?: string };
-type Landing = { title?: string; text?: string; cards?: Way[]; end_cards?: Way[]; menus?: string[]; data?: string };
+type Landing = { title?: string; text?: string; cards?: Way[]; end_cards?: Way[]; menus?: string[]; data?: string; resources?: string; docs?: string };
 const landed: Landing | null = !preview && portalHas('home/landing.md')
   ? parseYaml(portalText('home/landing.md').match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? '') ?? {}
   : null;
-// What a first-time visitor hears before Part 1 in Read (home/intro.md, the
-// portal's; npm run narrate makes its clip): the script, its clip and timings.
-const introText = !preview && portalHas('home/intro.md') ? portalText('home/intro.md') : '';
-const introKey = (k: string) => introText.match(new RegExp(`^${k}:[ \\t]*(.+)$`, 'm'))?.[1].trim();
-const introClip = introKey('audio');
-const introVtt = introClip ? captionsBeside(dirname(resolve(portalRel('home/intro.md'))), introClip) : null;
-const intro = (introKey('narration') || introClip) && {
-  title: introText.match(/^# (.+)$/m)?.[1].replace(/\s*\{#.*\}\s*$/, '').trim() ?? '',
-  narration: introVtt?.narration ?? introKey('narration'),
-  audio: introClip ? asset(`/media/home/${introClip}`) : undefined,
-  cues: introVtt?.cues.join(' ') ?? introKey('cues'),
+// What a first-time visitor hears before Part 1, one for each view: the
+// portal's home/intro-story-view.md and home/intro-explore-view.md, each with
+// its recording (home/intro.md still serves Story view where there's no other).
+const introFor = (file: string) => {
+  const text = !preview && portalHas(`home/${file}`) ? portalText(`home/${file}`) : '';
+  const key = (k: string) => text.match(new RegExp(`^${k}:[ \\t]*(.+)$`, 'm'))?.[1].trim();
+  const clip = key('audio'), folder = dirname(resolve(portalRel(`home/${file}`)));
+  // Not recorded yet: its words are still shown, with no player.
+  const there = clip && existsSync(join(folder, clip)) ? clip : undefined;
+  const vtt = there ? captionsBeside(folder, there) : null;
+  return (key('narration') || there) ? {
+    title: text.match(/^# (.+)$/m)?.[1].replace(/\s*\{#.*\}\s*$/, '').trim() ?? '',
+    narration: vtt?.narration ?? key('narration'),
+    audio: there ? asset(`/media/home/${there}`) : undefined,
+    cues: vtt?.cues.join(' ') ?? key('cues'),
+    cues2: there ? captionsBeside(folder, secondClip(there))?.cues.join(' ') : undefined,
+  } : null;
 };
+const intro = introFor(portalHas('home/intro-story-view.md') ? 'intro-story-view.md' : 'intro.md');
+const exploreIntro = introFor('intro-explore-view.md');
+/** Whether any of the story is recorded in a second voice, for readers to pick. */
+const twoVoices = steps.some((s) => s.cues2);
 const landing = welcome && given!.slug === 'home' && (portalHas('home/film.mp4') || portalHas('home/backdrop.mp4')) ? landed : null;
 /** The stories behind the header's three menus (landing.md's menus:), which
  *  wear that header too, so going between them is seamless. */
@@ -228,12 +242,16 @@ const wayIcon = (link: string) => (/\/map\b/.test(link) ? 'map' : /\/story\b/.te
 const narrated = steps.some((s) => s.audio);
 const minutes = Math.max(1, Math.round(steps.slice(titled ? 1 : 0).filter((s) => s.kind !== 'stop')
   .reduce((sum, s) => sum + (s.secs ?? ((s.narration ?? s.text.map(plainText).join(' ')).split(/\s+/).filter(Boolean).length / (s.audio ? 150 : 200)) * 60), 0) / 60));
-/** The home story is for everyone: always in Read, one way in. Any other asks
- *  who's reading, which sets its view (story-page.ts). */
+/** The home story, whose welcome may sit under the landing's hero. */
 const isHome = welcome && given!.slug === 'home';
 /** Where the data can be downloaded (home/landing.md's data:), for the
  *  scientists and planners. */
 const dataLink = landed?.data;
+/** The learning library (home/landing.md's resources:), offered at a story's
+ *  end to someone new to maps. */
+const resourcesLink = landed?.resources;
+/** The portal's documentation (home/landing.md's docs:), once it has one. */
+const docsLink = landed?.docs;
 /** Its overview there: each part with a line on what's in it, its chapters'
  *  names, or with no chapters its own first sentence. */
 const overview = welcome
@@ -480,7 +498,8 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
       that can be stopped, in place before any module runs (shared/lib/held-clock.js). */}
   {preview && <script is:inline set:html={heldClock} />}
   {/* Always there in the director's preview, which shows it as its own story says. */}
-  {intro && <div id="read-intro" hidden data-title={intro.title} data-narration={intro.narration} data-audio={intro.audio} data-cues={intro.cues}></div>}
+  {intro && <div id="read-intro" hidden data-title={intro.title} data-narration={intro.narration} data-audio={intro.audio} data-cues={intro.cues} data-cues2={intro.cues2}></div>}
+  {exploreIntro && <div id="explore-intro" hidden data-title={exploreIntro.title} data-narration={exploreIntro.narration} data-audio={exploreIntro.audio} data-cues={exploreIntro.cues} data-cues2={exploreIntro.cues2}></div>}
   {(draft || preview) && <p class="draft-mark" id="draft-mark" hidden={!draft}>{DRAFT_MARK}</p>}
   {own && !siteNav ? (
     <header class="story-top" id="story-top">
@@ -543,10 +562,10 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
     </section>
   )}
 
-  {site && <SiteOpening entry={site} start={start} replaces={titled} animal={animals} hello={hello} />}
+  {site && <SiteOpening entry={site} start={start} replaces={titled} animal={animals} hello={hello} second={!!steps[0]?.cues2} two={twoVoices} />}
 
   {welcome && !site && (
-    <section class="welcome" id="welcome" aria-labelledby="welcome-title" data-replaces={titled ? '' : undefined} data-force={isHome ? 'read' : undefined}>
+    <section class="welcome" id="welcome" aria-labelledby="welcome-title" data-replaces={titled ? '' : undefined}>
       {(hasFilm || hasBackdrop) && !homeHero && (
         <video muted loop playsinline preload="none" poster={backPoster} aria-hidden="true">
           {backHevc && <source src={asset(`/media/home/${backName}.hevc.mp4`)} type='video/mp4; codecs="hvc1"' />}
@@ -558,15 +577,9 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
           <p class="welcome-kicker">{given.name}</p>
           <h1 id="welcome-title" set:html={claim} />
           {opening.map((t) => <p class="welcome-lead">{t}</p>)}
-          {hello && <WelcomePlayer src={hello} />}
-          {isHome && (
-            <div class="welcome-actions">
-              <a class="button gold welcome-go" href={`#${start}`} data-view="read">{narrated ? 'Start the story' : 'Show me'}</a>
-              <span class="welcome-time">About {minutes} {minutes === 1 ? 'minute' : 'minutes'}{narrated && ', narrated'}</span>
-            </div>
-          )}
-          {!isHome && <p class="welcome-time welcome-time-alone">About {minutes} {minutes === 1 ? 'minute' : 'minutes'}{narrated && ', narrated'}</p>}
-          {!isHome && <WhoChooser start={start} map={asset("/map/")} data={dataLink} />}
+          {hello && <WelcomePlayer src={hello} second={!!steps[0].cues2} two={twoVoices} />}
+          <p class="welcome-time welcome-time-alone">About {minutes} {minutes === 1 ? 'minute' : 'minutes'}{narrated && ', narrated'}</p>
+          <WhoChooser start={start} map={asset("/map/")} data={dataLink} />
           {overview.length > 1 && (
             <nav class="welcome-parts" aria-label="The story's parts">
               {overview.map((part) => <a href={`#${part.id}`} style={`--c:${part.colour}`}>{part.name}</a>)}
@@ -585,15 +598,8 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
           <h2 class="welcome-story">{given.name}</h2>
           <p class="welcome-time welcome-time-story">About {minutes} {minutes === 1 ? 'minute' : 'minutes'}{narrated && ', narrated'}</p>
           {opening.map((t) => <p class="welcome-opening">{t}</p>)}
-          {hello && <WelcomePlayer src={hello} />}
-          {!isHome && <WhoChooser start={start} map={asset("/map/")} data={dataLink} />}
-          {isHome && (
-            <div class="welcome-actions">
-              <a class="button gold" href={`#${start}`} data-view="read">Start the Story</a>
-              <button type="button" class="button howto">Quick Start Guide</button>
-              {on('stories') && <a class="button blue" href={moduleHref('stories')}>More Stories</a>}
-            </div>
-          )}
+          {hello && <WelcomePlayer src={hello} second={!!steps[0].cues2} two={twoVoices} />}
+          <WhoChooser start={start} map={asset("/map/")} data={dataLink} />
         </div>
         {overview.length > 0 && (
           <nav class="welcome-overview" aria-labelledby="overview-title">
@@ -714,7 +720,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
   <div class="present-brand" aria-hidden="true"><Fragment set:html={logoSvg} /></div>
 
   <!-- The story: the map stays put behind, the words scroll over it. -->
-  <section class="story" id="story" data-config={JSON.stringify(config)} data-preview={preview ? '' : undefined} data-standalone={own ? '' : undefined}>
+  <section class="story" id="story" data-voices={twoVoices ? '2' : undefined} data-config={JSON.stringify(config)} data-preview={preview ? '' : undefined} data-standalone={own ? '' : undefined}>
     <div class="stage">
       <div class="map" id="map"></div>
       <!-- A card that's a panorama (pano:): the photo the map fades into. -->
@@ -754,57 +760,59 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
       <Fragment set:html={renderBeats(model, extras)} />
       <article class:list={['beat', 'outro', { 'site-end': site }]} id="s-end" data-i={steps.length}>
         {site && <SiteEnd entry={site} last={steps[steps.length - 1].id} photos={photos} org={data.org?.name ?? 'EcoScapes'} contact={data.org?.contact} />}
-        {closing ? (
-          <div class="act-words outro-closing">
-            <h2>{closing.title}</h2>
-            {closing.text.map((t) => <p set:html={t} />)}
-            {closing.ways.length > 0 && (
-              <ul class="home-ways outro-ways">
-                {closing.ways.map((c, i) => (
-                  <li><a class={i ? undefined : 'main'} href={c.link.startsWith('/') ? asset(c.link) : c.link}>
-                    <svg viewBox="0 0 24 24" aria-hidden="true" set:html={WAY_ICONS[wayIcon(c.link)]} />
-                    <strong>{c.title}</strong>
-                    {c.text && <span>{c.text}</span>}
-                  </a></li>
-                ))}
-              </ul>
-            )}
-            <div class="outro-actions">
-              <button type="button" class="button gold outro-share">Share this story</button>
-              {site && photos && <a class="button blue" href={`${asset('/galleries/')}#g-${site.id}`}>See photos from here</a>}
-              <a class="button blue" href={welcome ? '#welcome' : `#${steps[0].id}`}>Back to the Start</a>
+        {own ? (
+          // Laid out as the welcome page is: the words and ways on at the left,
+          // the other stories in a panel beside them. What's offered follows
+          // who they said they are on the welcome (data-for, story-page.ts);
+          // '' is for someone who didn't say.
+          <div class:list={['act-words', 'outro-own', { 'has-more': others.length > 0 && on('stories') }]}>
+            <div class="outro-main">
+              <p class="outro-kicker">You've finished</p>
+              <h2>{closing ? closing.title : own.name}</h2>
+              {closing ? closing.text.map((t) => <p set:html={t} />) : <p>That's the end of the story. Every map in it, and many more, can be explored in the EcoScapes Map.</p>}
+              {/* The story's own ways on ({'{'}#END{'}'}), or the landing's (end_cards:). */}
+              {!!(closing?.ways.length || landing?.end_cards?.length) && (
+                <ul class="home-ways outro-ways" data-for="">
+                  {(closing?.ways.length ? closing.ways.map((c) => ({ ...c, icon: wayIcon(c.link) })) : landing!.end_cards!).map((c, i) => (
+                    <li><a class={i ? undefined : 'main'} href={c.link.startsWith('/') ? asset(c.link) : c.link}>
+                      {c.icon && <svg viewBox="0 0 24 24" aria-hidden="true" set:html={WAY_ICONS[c.icon]} />}
+                      <strong>{c.title}</strong>
+                      {c.text && <span>{c.text}</span>}
+                    </a></li>
+                  ))}
+                </ul>
+              )}
+              <div class="outro-actions">
+                {!(closing?.ways.length || landing?.end_cards?.length) && <Fragment>
+                  <a class="button gold" data-for="" href={asset('/map/')}>Open the Map</a>
+                  {on('stories') && <a class="button blue" data-for="" href={moduleHref('stories')}>All Stories</a>}
+                </Fragment>}
+                {resourcesLink
+                  ? <a class="button gold" data-for="resident" href={resourcesLink} hidden>Resources</a>
+                  : on('stories') && <a class="button gold" data-for="resident" href={moduleHref('stories')} hidden>All Stories</a>}
+                <a class="button gold" data-for="manager planner" href={asset('/map/')} hidden>Open the Map</a>
+                {(docsLink ?? dataLink) && <a class="button blue" data-for="planner" href={docsLink ?? dataLink} target="_blank" rel="noopener" hidden>Documentation</a>}
+                {dataLink && <a class="button gold" data-for="scientist" href={dataLink} target="_blank" rel="noopener" hidden>Access our Data</a>}
+                {/* Without documentation, the methods are each layer's, on the Map. */}
+                <a class:list={['button', dataLink ? 'blue' : 'gold']} data-for="scientist" href={docsLink ?? asset('/map/')} hidden>{docsLink ? 'Documentation' : 'Methods and sources'}</a>
+                {site && photos && <a class="button blue" href={`${asset('/galleries/')}#g-${site.id}`}>See photos from here</a>}
+                <a class="button blue" data-for="" href={welcome ? '#welcome' : `#${steps[0].id}`}>Back to the Start</a>
+              </div>
+              <p class="outro-small">
+                {on('stories') && <a data-for="resident manager planner scientist" href={moduleHref('stories')} hidden>All stories</a>}
+                <a data-for="resident manager planner scientist" href={welcome ? '#welcome' : `#${steps[0].id}`} hidden>Back to the start</a>
+                {closing && <button type="button" class="outro-share">Share this story</button>}
+              </p>
+              {closing && <p class="outro-shared" role="status" hidden>Link copied.</p>}
             </div>
-            <p class="outro-shared" role="status" hidden>Link copied.</p>
-          </div>
-        ) : own ? (
-          <div class="act-words">
-            <h2>{own.name}</h2>
-            <p>That's the end of the story. Every map in it, and many more, can be explored in the EcoScapes Map.</p>
-            {/* The landing's own ways on (end_cards:), or else the other stories. */}
-            {!!landing?.end_cards?.length ? (
-              <ul class="home-ways outro-ways">
-                {landing.end_cards.map((c, i) => (
-                  <li><a class={i ? undefined : 'main'} href={c.link.startsWith('/') ? asset(c.link) : c.link}>
-                    {c.icon && <svg viewBox="0 0 24 24" aria-hidden="true" set:html={WAY_ICONS[c.icon]} />}
-                    <strong>{c.title}</strong>
-                    {c.text && <span>{c.text}</span>}
-                  </a></li>
-                ))}
-              </ul>
-            ) : others.length > 0 && on('stories') && (
-              <div class="outro-more">
+            {others.length > 0 && on('stories') && (
+              <div class="outro-more" data-for=" resident manager">
                 <h3>More stories</h3>
                 <ul>
                   {others.slice(0, 4).map((s) => <li><a href={moduleHref('stories', `${s.slug}/`)}>{s.name}<i aria-hidden="true">→</i></a></li>)}
                 </ul>
               </div>
             )}
-            <div class="outro-actions">
-              {on('stories') && !landing?.end_cards?.length && <a class="button gold" href={moduleHref('stories')}>All Stories</a>}
-              {site && photos && <a class="button blue" href={`${asset('/galleries/')}#g-${site.id}`}>See photos from here</a>}
-              <a class="button blue" href={asset('/map/')}>Open the Map</a>
-              <a class="button blue" href={welcome ? '#welcome' : `#${steps[0].id}`}>Back to the Start</a>
-            </div>
           </div>
         ) : (
           <div class="act-words">

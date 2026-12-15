@@ -81,8 +81,9 @@ const arcs = (() => {
 })();
 /** The front page and the words before Part 1, edited in their own boxes (./pages.ts). */
 const landing = portalHas('home/landing.md') ? portalText('home/landing.md') : undefined;
-const intro = portalHas('home/intro.md') ? portalText('home/intro.md') : undefined;
-const config = { hasHome: HAS_HOME, stories, ...(landing ? { landing } : {}), ...(intro ? { intro } : {}), ...(arcs ? { arcs } : {}), preview: asset('/director/preview/'), viewer: asset('/director/viewer/'), template: asset('/downloads/ecoscapes-story-template.docx'), templateDoc: TEMPLATE_DOC, ...(import.meta.env.DEV ? { devSave: asset('/__director/save'), devNarrate: asset('/__director/narration') } : {}), layers, places, panos, sites, base: asset('/'), schemes, portalDir: __PORTAL_DIR__ };
+const introFile = portalHas('home/intro-story-view.md') || !portalHas('home/intro.md') ? 'intro-story-view.md' : 'intro.md';
+const intro = portalHas(`home/${introFile}`) ? portalText(`home/${introFile}`) : undefined;
+const config = { hasHome: HAS_HOME, stories, ...(landing ? { landing } : {}), introFile, ...(intro ? { intro } : {}), ...(arcs ? { arcs } : {}), preview: asset('/director/preview/'), viewer: asset('/director/viewer/'), template: asset('/downloads/ecoscapes-story-template.docx'), templateDoc: TEMPLATE_DOC, ...(import.meta.env.DEV ? { devSave: asset('/__director/save'), devNarrate: asset('/__director/narration') } : {}), layers, places, panos, sites, base: asset('/'), schemes, portalDir: __PORTAL_DIR__ };
 
 const ICON = (d: string) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const I = {
@@ -140,7 +141,7 @@ const I = {
         <div class="chips">
           <button type="button" class="chip draw" id="draw-chip" data-state="ok" aria-live="polite"><i class="st" aria-hidden="true"></i><span class="chip-say">Up to date</span></button>
           <button type="button" class="chip mode" id="file-toggle" aria-pressed="false" title="Switch between the card editor and the raw Markdown file (E)">Edit with: <b>Editor</b></button>
-          <button type="button" class="chip mode" id="view-as" aria-haspopup="listbox" aria-expanded="false" title="See the story on a computer, in Simple view, on a phone or on a projector">View as: <b>Desktop</b></button>
+          <button type="button" class="chip mode" id="view-as" aria-haspopup="listbox" aria-expanded="false" title="See the story on a computer, in Story view, on a phone or on a projector">View as: <b>Desktop</b></button>
           <button type="button" class="chip mode" id="draft-toggle" aria-pressed="false" title="Stamp the story “DRAFT STORY - THIS IS NOT FINAL CONTENT” for its readers">Draft story: <b>Off</b></button>
         </div>
         <span class="sep" aria-hidden="true"></span>
@@ -161,7 +162,7 @@ const I = {
                   <div class="st-list">
                     {stories.map((st, k) => <button type="button" data-site={k}><span class="nm">{st.name}</span><span class="tag">{st.kind}</span></button>)}
                     {landing && <button type="button" data-page="front"><span class="nm">Front page</span><span class="tag">Page</span></button>}
-                    <button type="button" data-page="intro"><span class="nm">Before the story starts</span><span class="tag">Simple view</span></button>
+                    <button type="button" data-page="intro"><span class="nm">Before the story starts</span><span class="tag">Story view</span></button>
                   </div>
                 </section>
                 <section>

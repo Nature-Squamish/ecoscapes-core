@@ -6,13 +6,13 @@
 // nothing flashes. Its messages (where the reader is, what's wrong, a view
 // framed, a pin placed) are handed on. The reader's overview, What's here
 // and Help are always put away (tidy). It can also be seen as Present mode
-// lays it out, or in Simple view, on a laptop-sized or a phone-sized screen.
+// lays it out, or in Story view, on a laptop-sized or a phone-sized screen.
 import { parseStory, type Problem } from '../shared/story/parse';
 import { shownOf } from '../shared/story/views';
 import { storyShape, type FromPreview } from '../shared/story/preview';
 
 export type Mode = 'desktop' | 'presentation' | 'simple' | 'phone';
-/** Simple view's screens, in CSS pixels (a laptop; an iPhone, upright): the
+/** Story view's screens, in CSS pixels (a laptop; an iPhone, upright): the
  *  preview's own size there, scaled to fit the space. */
 const SCREENS: Partial<Record<Mode, { w: number; h: number }>> = { simple: { w: 1440, h: 900 }, phone: { w: 390, h: 844 } };
 
@@ -164,7 +164,7 @@ export function createStage(el: HTMLElement, src: string, h: Hooks) {
     /** The view on a card was just changed: the camera goes to it. */
     freshView: () => (freshView = true),
     mode: () => mode,
-    /** How the story is shown. Simple view is drawn afresh: the page sets it up as it loads. */
+    /** How the story is shown. Story view is drawn afresh: the page sets it up as it loads. */
     setMode(next: Mode) {
       const was = mode;
       mode = next;
@@ -174,7 +174,7 @@ export function createStage(el: HTMLElement, src: string, h: Hooks) {
         if (next !== was) redraw(true);
       } else send({ type: 'presenting', on: mode === 'presentation' });
     },
-    /** Simple view's few words before Part 1, played over the first card:
+    /** Story view's few words before Part 1, played over the first card:
      *  in the next one drawn (queue it), or drawn now. */
     queueIntro: () => (introNext = true),
     showIntro() {

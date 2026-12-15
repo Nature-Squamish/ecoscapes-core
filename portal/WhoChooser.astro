@@ -1,30 +1,34 @@
 ---
-// In short: "I am a…" on a story's welcome. Picking who's reading brings up
-// the way on beneath: a resident or visitor watches the story in Read (the story
-// alone, narrated), a land manager in Explore (every map tool). A planner or a
-// scientist can watch the story too, or go straight to the map or the data. The
-// choice is remembered and picked next time (story-page.ts). Not on the home
-// story, which is for everyone and always in Read.
+// In short: "Which sounds like you?" on a story's welcome, the home story's
+// too. Picking brings up the way on beneath: someone new to maps watches the
+// story in Story view (the story alone, narrated), someone who knows them in
+// Explore view (every map tool). Those who make decisions with maps, or research, can watch
+// the story too, or go straight to the map or the data. The choice is
+// remembered, picked next time, and shapes the story's end page
+// (story-page.ts).
 interface Props { start: string; map: string; data?: string }
 const { start, map, data } = Astro.props;
 ---
 <div class="welcome-who" role="group" aria-labelledby="who-title">
-  <p class="welcome-who-q" id="who-title">I am a…</p>
+  <p class="welcome-who-q" id="who-title">Which sounds like you?</p>
   <p class="welcome-who-hint">Select the option which best describes you so that we can tailor your experience</p>
   <div class="who-row">
-    <button type="button" class="who" data-who="resident" aria-pressed="false"><strong>Resident or visitor</strong><span>The story, simply told</span></button>
-    <button type="button" class="who" data-who="manager" aria-pressed="false"><strong>Land manager</strong><span>The story with every map tool</span></button>
-    <button type="button" class="who" data-who="planner" aria-pressed="false"><strong>GIS user or planner</strong><span>The map and the data</span></button>
-    <button type="button" class="who" data-who="scientist" aria-pressed="false"><strong>Scientist</strong><span>The data and how it was made</span></button>
+    <button type="button" class="who" data-who="resident" aria-pressed="false"><strong>I’m new to maps and ecology</strong><span>The story, narrated for you</span></button>
+    <button type="button" class="who" data-who="manager" aria-pressed="false"><strong>I know maps and ecology</strong><span>The story with every map tool</span></button>
+    <button type="button" class="who" data-who="planner" aria-pressed="false"><strong>I use maps to make decisions</strong><span>GIS, planning and policy</span></button>
+    <button type="button" class="who" data-who="scientist" aria-pressed="false"><strong>I’m a researcher</strong><span>The data and how it was made</span></button>
   </div>
-  <div class="who-go" data-for="resident" hidden><a class="button gold" href={`#${start}`} data-view="read">Watch the story</a></div>
-  <div class="who-go" data-for="manager" hidden><a class="button gold" href={`#${start}`} data-view="explore">Watch the story</a></div>
-  <div class="who-go" data-for="planner" hidden>
-    <a class="button gold" href={`#${start}`} data-view="read">Watch the story</a>
-    <a class="button blue" href={map}>Explore Map</a>
-  </div>
-  <div class="who-go" data-for="scientist" hidden>
-    <a class="button gold" href={`#${start}`} data-view="read">Watch the story</a>
-    {data && <a class="button blue" href={data} target="_blank" rel="noopener">{/zenodo\.org/.test(data) ? 'Explore Zenodo' : 'Explore the data'}</a>}
+  {/* One place for all four, kept open so picking moves nothing. */}
+  <div class="who-ways">
+    <div class="who-go" data-for="resident" hidden><a class="button gold" href={`#${start}`} data-view="read">Watch the story</a></div>
+    <div class="who-go" data-for="manager" hidden><a class="button gold" href={`#${start}`} data-view="explore">Watch the story</a></div>
+    <div class="who-go" data-for="planner" hidden>
+      <a class="button gold" href={`#${start}`} data-view="read">Watch the story</a>
+      <a class="button blue" href={map}>Explore Map</a>
+    </div>
+    <div class="who-go" data-for="scientist" hidden>
+      <a class="button gold" href={`#${start}`} data-view="read">Watch the story</a>
+      {data && <a class="button blue" href={data} target="_blank" rel="noopener">Access our Data</a>}
+    </div>
   </div>
 </div>

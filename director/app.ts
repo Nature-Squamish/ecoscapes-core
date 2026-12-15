@@ -269,7 +269,13 @@ const narration = createNarration({
     const d = cfg.layers.find((x) => x.id === l.id);
     return d && !d.outline ? (d.legend ?? []).map((e) => ({ name: e.label.replace(/_/g, ' '), colour: e.colour })) : [];
   }),
-  write: (c, value) => make(B.setSetting(editor.lines(), c, 'legend', value), { form: true }),
+  // The years the card's map can be held at: its years: line's, or all.
+  years: (c) => {
+    const all = [...new Set(layersShown(cards, c).flatMap((l) => cfg.layers.find((x) => x.id === l.id)?.years ?? []))].sort((a, b) => a - b);
+    const named = /^\d{4}/.test(c.set.years ?? '') ? c.set.years!.split(',').map(Number) : all;
+    return all.length > 1 ? all.filter((y) => named.includes(y)) : [];
+  },
+  write: (c, key, value) => make(B.setSetting(editor.lines(), c, key, value), { form: true }),
   drawn() {
     tellRecordings();
     tree.draw();
@@ -459,9 +465,9 @@ drawChip.addEventListener('click', () => stage.redraw(true));
 const viewAs = $('view-as');
 const VIEW = 'ecoscapes-director-view';
 const VIEWS: Record<Mode, { name: string; say: string }> = {
-  desktop: { name: 'Desktop', say: 'Every tool, as on a computer with More detail on' },
-  simple: { name: 'Simple view', say: 'The narrated view readers land on, at laptop size' },
-  phone: { name: 'Phone', say: 'Simple view on a phone-sized screen' },
+  desktop: { name: 'Desktop', say: 'Every tool, as in Explore view on a computer' },
+  simple: { name: 'Story view', say: 'The narrated view readers land on, at laptop size' },
+  phone: { name: 'Phone', say: 'Story view on a phone-sized screen' },
   presentation: { name: 'Presentation', say: 'Present mode, as on a projector' },
 };
 function setView(mode: Mode) {
@@ -864,7 +870,7 @@ function guide() {
     '<section><h3><i>2</i>Write each card</h3><p>Click a card to open it on the right. Add your <b>Text</b>, pick a <b>Map</b> to sit behind it, and look in <b>More options</b> for the extras. Not sure what something does? The little <b>?</b> next to each heading will tell you.</p></section>' +
     '<section><h3><i>3</i>Set the view</h3><p>Press <b>Frame it</b> under View, then move the map until it looks right. Drag to pan, scroll to zoom, and right-drag (or Ctrl-drag) to tilt and turn. When you’re happy, press <b>Use this view</b>.</p></section>' +
     '<section><h3><i>4</i>Fix any problems</h3><p>Keep an eye on the button in the toolbar. It says <b>Up to date</b> when all’s well, and tells you if there are errors, like a map that doesn’t exist. Cards with a problem get an orange dot, and the details are at the top of the card.</p></section>' +
-    '<section><h3><i>5</i>See how it looks</h3><p>Use <b>View as</b> to see your story in <b>Simple view</b>, on a computer or a phone, or in <b>Presentation</b> on a projector. A card’s <b>Narration</b> tab plays and makes its clip. <b>Preview</b> opens the whole story in a new tab, just as readers will see it. Press <b>P</b> there to present it with speaker notes.</p></section>' +
+    '<section><h3><i>5</i>See how it looks</h3><p>Use <b>View as</b> to see your story in <b>Story view</b>, on a computer or a phone, or in <b>Presentation</b> on a projector. A card’s <b>Narration</b> tab plays and makes its clip. <b>Preview</b> opens the whole story in a new tab, just as readers will see it. Press <b>P</b> there to present it with speaker notes.</p></section>' +
     '<section><h3><i>6</i>Save and share it</h3><p>Your work saves in this browser automatically, and you can find older copies under <b>Stories</b> in History. When you’re ready, <b>Download</b> your story and send in the file. It’s only on your computer until you do.</p></section>' +
     '<section class="g-wide"><h3><i>✎</i>Rather type it out?</h3><p>Switch <b>Edit with</b> to <b>Markdown</b> to work on the story file directly. Headings make the cards (<code># Part</code>, <code>## Chapter</code>, <code>### Section</code>, <code>#### Closer look</code>), and settings like <code>map:</code> go just under each heading. If you’d like to plan on paper first, there’s a template under <b>Prefer to work offline?</b>, and <b>Write with AI</b> (in Stories) gives you a prompt for ChatGPT, Claude or another assistant.</p></section>' +
     '<section class="g-wide"><h3><i>⌘</i>Shortcuts</h3><div class="g-keys">' +

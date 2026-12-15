@@ -16,8 +16,9 @@ import { PORTAL_DIR, portalPath } from '../portal-dir.mjs';
 
 export const SAVE_PATH = '/__director/save';
 export const NARRATION_PATH = '/__director/narration';
-// Home's story, the few words before it (intro.md) and the front page (landing.md).
-const STORY = /^(home\/(?:home|intro|landing)\.md|story\/([a-z0-9]+(?:-[a-z0-9]+)*)\/\2\.md)$/;
+// Home's story, the few words before it in each view (intro-story-view.md,
+// intro-explore-view.md, or intro.md) and the front page (landing.md).
+const STORY = /^(home\/(?:home|intro(?:-story-view|-explore-view)?|landing)\.md|story\/([a-z0-9]+(?:-[a-z0-9]+)*)\/\2\.md)$/;
 const FILE = /^[a-z0-9]+(-[a-z0-9]+)*\.[a-z0-9]{2,5}$/;
 const SITE_FILE = /^(site\.md|pano\.jpg|pano-card\.jpg)$/;
 
@@ -25,7 +26,7 @@ const SITE_FILE = /^(site\.md|pano\.jpg|pano-card\.jpg)$/;
  *  and files. A message for the writer if anything's wrong. */
 export function checkSave(form) {
   const story = String(form.get('path') ?? ''), text = form.get('story');
-  if (!STORY.test(story)) return { error: `“${story}” isn’t a place for a story (home/home.md, intro.md or landing.md, or story/<name>/<name>.md).` };
+  if (!STORY.test(story)) return { error: `“${story}” isn’t a place for a story (home/home.md, an intro or landing.md, or story/<name>/<name>.md).` };
   if (typeof text !== 'string' || !text.trim()) return { error: 'There’s no story to save.' };
   // Its photos and videos go beside it, in its own folder.
   const dir = path.posix.dirname(story);

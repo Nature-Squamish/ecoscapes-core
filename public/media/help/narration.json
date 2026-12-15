@@ -49,6 +49,61 @@
       "file": "map-10.m4a",
       "words": "19b672405642",
       "voice": "say Samantha"
+    },
+    "story-1": {
+      "file": "story-1.m4a",
+      "words": "10b3b94052fd",
+      "voice": "custom"
+    },
+    "story-2": {
+      "file": "story-2.m4a",
+      "words": "f65936160599",
+      "voice": "custom"
+    },
+    "story-3": {
+      "file": "story-3.m4a",
+      "words": "360e558fa4ed",
+      "voice": "custom"
+    },
+    "story-4": {
+      "file": "story-4.m4a",
+      "words": "559ab2956153",
+      "voice": "custom"
+    },
+    "story-5": {
+      "file": "story-5.m4a",
+      "words": "0a3a2aa28858",
+      "voice": "custom"
+    },
+    "story-6": {
+      "file": "story-6.m4a",
+      "words": "72e1098be304",
+      "voice": "custom"
+    },
+    "story-7": {
+      "file": "story-7.m4a",
+      "words": "4407ee84bdc5",
+      "voice": "custom"
+    },
+    "story-8": {
+      "file": "story-8.m4a",
+      "words": "ef3e378f6e6c",
+      "voice": "custom"
+    },
+    "story-9": {
+      "file": "story-9.m4a",
+      "words": "1c55006b04c7",
+      "voice": "custom"
+    },
+    "story-10": {
+      "file": "story-10.m4a",
+      "words": "12f3e481021d",
+      "voice": "custom"
+    },
+    "story-11": {
+      "file": "story-11.m4a",
+      "words": "49dd5baf185b",
+      "voice": "custom"
     }
   }
 }

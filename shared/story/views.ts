@@ -30,7 +30,7 @@ export type ShownView = { map: string | null; at?: [number, number, number]; pit
 /** A closer look's pinned card: its name, words and spot, and its own map
  *  if it has one (left out: the closer look's; null: bare land). */
 export type LookPin = Area & { name: string; html: string; pin?: [number, number]; map?: string | null; tuck?: true; present?: string };
-export type Look = ShownView & Area & { name: string; html: string; pin?: [number, number]; story?: false; lightbox?: true; tuck?: true; pins?: LookPin[]; years?: string; present?: string; audio?: string; narration?: string; cues?: number[]; legend?: { name: string; from: number; to: number }[] };
+export type Look = ShownView & Area & { name: string; html: string; pin?: [number, number]; story?: false; lightbox?: true; tuck?: true; pins?: LookPin[]; years?: string; present?: string; audio?: string; narration?: string; cues?: number[]; cues2?: number[]; yearsAt?: { year: number; from: number; to: number }[]; legend?: { name: string; from: number; to: number }[] };
 
 
 /** A step's or pinned card's own area, label and all, if it has one: not
@@ -57,7 +57,7 @@ export function shownOf(steps: Step[]): Shown[] {
     const upAt = s.kind === 'section' ? s.chapter : s.kind === 'stop' ? s.section : -1;
     const map = (maps[i] = s.kind === 'act' ? (s.map ?? null) : s.map !== undefined ? s.map : (maps[upAt] ?? null));
     const view = s.kind === 'act' ? { ...ACT_VIEW, ...s } : s.kind === 'stop' && !s.at ? { ...up, ...s, at: up?.at } : s;
-    return { kind: s.kind, id: s.id, node: s.node, map, at: view.at, pitch: view.pitch ?? TILT, bearing: view.bearing ?? 0, ...areaOf(s), orbit: s.orbit ?? (s.kind === 'act' || s.kind === 'stop'), ...(s.orbitDir ? { orbitDir: s.orbitDir } : {}), centre: view.centre ?? false, ...(s.lightbox ? { lightbox: true } : {}), chart: null as Chart | null, years: s.years ?? null, pano: s.pano ?? null, ...(s.present ? { present: s.present } : {}), ...(s.coming && !map ? { coming: s.coming } : {}), notes: s.kind === 'stop' ? '' : paras(s.text) };
+    return { kind: s.kind, id: s.id, node: s.node, map, at: view.at, pitch: view.pitch ?? TILT, bearing: view.bearing ?? 0, ...areaOf(s), orbit: s.orbit ?? (s.kind === 'act' || s.kind === 'stop'), ...(s.orbitDir ? { orbitDir: s.orbitDir } : {}), centre: view.centre ?? false, ...(s.lightbox ? { lightbox: true } : {}), chart: null as Chart | null, years: s.years ?? (s.yearsAt ? 'yes' : null), pano: s.pano ?? null, ...(s.present ? { present: s.present } : {}), ...(s.coming && !map ? { coming: s.coming } : {}), notes: s.kind === 'stop' ? '' : paras(s.text) };
   }).map((x, i, all) => {
     // A closer look keeps its card's chart (one in view counts where it looks).
     const s = steps[i], c = s.kind === 'stop' ? steps[s.section].chart : s.chart;
@@ -88,7 +88,7 @@ export function looksOf(steps: Step[], shown: Shown[]) {
   steps.forEach((s, i) => {
     if (s.kind !== 'stop') return;
     (looks[steps[s.section].node] ??= []).push({ name: s.name, html: paras(s.text), ...viewOf(shown, i), ...(s.pin ? { pin: s.pin } : {}), ...(s.story === false ? { story: false } : {}), ...(s.lightbox ? { lightbox: true as const } : {}), ...(s.tuck ? { tuck: true as const } : {}), ...areaOf(s), ...(s.years ? { years: s.years } : {}), ...(s.present ? { present: s.present } : {}),
-      ...(s.audio ? { audio: s.audio } : {}), ...(s.narration ? { narration: s.narration } : {}), ...(s.cues ? { cues: s.cues } : {}), ...(s.legend ? { legend: s.legend } : {}),
+      ...(s.audio ? { audio: s.audio } : {}), ...(s.narration ? { narration: s.narration } : {}), ...(s.cues ? { cues: s.cues } : {}), ...(s.cues2 ? { cues2: s.cues2 } : {}), ...(s.legend ? { legend: s.legend } : {}), ...(s.yearsAt ? { yearsAt: s.yearsAt } : {}),
       ...(s.pins?.length ? { pins: s.pins.map((p) => ({ name: p.name, html: paras(p.text), ...(p.pin ? { pin: p.pin } : {}), ...(p.map !== undefined ? { map: p.map } : {}), ...(p.tuck ? { tuck: true as const } : {}), ...(p.present ? { present: p.present } : {}), ...areaOf(p) })) } : {}) });
   });
   return looks;
@@ -108,6 +108,13 @@ export function mapProblems(steps: Step[], shown: Shown[], layers: Set<string>, 
         const no = s.years.split(',').filter((y) => !have.has(Number(y)));
         if (no.length) out.push({ line: s.line, message: `"${s.name}": its map has no ${no.join(', ')}: it has ${[...have].sort().join(', ')}` });
       }
+    }
+    if (s.yearsAt) {
+      const all = mapStack(shown[i].map).flatMap((x) => yearsOf[x.id] ?? []);
+      const have = new Set(s.years && s.years !== 'yes' ? s.years.split(',').map(Number) : all);
+      const no = [...new Set(s.yearsAt.map((x) => x.year).filter((y) => !have.has(y)))];
+      if (!all.length) out.push({ line: s.line, message: `"${s.name}": years-at: holds its map at a year, and none of its layers has years` });
+      else if (no.length) out.push({ line: s.line, message: `"${s.name}": years-at: has no ${no.join(', ')} to show: it has ${[...have].sort().join(', ')}` });
     }
     // <Freshwater>: a legend entry the card's map has none of (where the layers' keys are known).
     if (legends) {

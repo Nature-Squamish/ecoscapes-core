@@ -77,8 +77,8 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `portal/PresenterPage.astro` | The presenter's notes for a story in Present mode: the words of what's on the projector, what's next, back and on, and a timer. |
 | `portal/SiteHeader.astro` | The organisation's own header (&lt;portal>/header/), as the landing page, its stories and the Stories page wear it. |
 | `portal/StoriesPage.astro` | The list of stories, a card each: /story/. |
-| `portal/WelcomePlayer.astro` | The welcome's narration player: play or pause, start again, and how far through. |
-| `portal/WhoChooser.astro` | "I am a…" on a story's welcome. |
+| `portal/WelcomePlayer.astro` | The welcome's narration player: play or pause, start again, and how far through, and which of two voices where the story has two. |
+| `portal/WhoChooser.astro` | "Which sounds like you?" on a story's welcome, the home story's too. |
 | `portal/lib/docs.ts` | Reads the EcoScapes documentation (the markdown file in the project root) into the levels the home page shows: sections, their topics, each topic's parts, and the data layers under each part. |
 | `portal/lib/graph.ts` | The ontology as a living constellation: every concept a dot, laid out as a radial tree (the root in the middle, the three acts round it, their parts further out), drifting gently. |
 | `portal/lib/mega-menu.ts` | The header's full-width menus: each menu a portal's menu.md names drops as a panel, its intro on the left and the menu's own links beside it (cards, or columns under headings where the menu has sub-menus). |
@@ -100,13 +100,13 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `director/DirectorPage.astro` | The Story Director: the story's cards down the left, the story itself in the middle as readers will see it, and the card picked down the right -- its text, its map, its view and the rest. |
 | `director/app.ts` | The Story Director's workings: the story file (the one copy, kept as plain text until Edit with: Markdown first opens its editor), saved in this browser as it changes, with earlier versions; the cards (./tree), the card picked (./form) and the story itself (./stage) kept in step with it and each other; framing a card's view on the map; opening, starting and downloading a story, with its site add-on if it has one (./site); and the keys. |
 | `director/form.ts` | The card picked, down the right of the director: its title and words, its map (layers picked from a searchable list, each with its year, opacity and colours), its view (framed on the map itself), what marks its place (a pin or an area) and the rest under More options. |
-| `director/legend-times.ts` | Timing a card's legend: highlights in the Story Director. |
+| `director/legend-times.ts` | Timing a card's legend: highlights and years in the Story Director. |
 | `director/lib/build.ts` | The story file as the Build tab sees it -- its cards in order, each with its settings and words -- and the changes the tab makes to it: rename, set a setting, set the map's layers, set the words, add, move and delete a card. |
 | `director/lib/editor.ts` | The story file's editor in the director (CodeMirror): markdown with the headings, settings and notes picked out, the card the preview shows lit, and the few calls the page needs -- the text, changes to it, the line the cursor's on, going to a line. |
 | `director/lib/story-file.ts` | The story file, the one copy, as the director keeps it: plain text until Edit with: Markdown is first opened, then the editor (./editor, CodeMirror), loaded only then. |
 | `director/media.ts` | A story's photos and videos in the Story Director: added from a file picker or dropped on a card's words, a photo made about 1600 px wide on the way in (docs/CONTENT.md), kept in this browser (shared/story/local-media.ts) and named in the story as they will be in its media folder. |
 | `director/narration.ts` | A card's narration recording in the Story Director: play it, and say when the card's narration words have changed since it was made. |
-| `director/pages.ts` | The two portal pages that aren't stories, edited in the Story Director: the front page (home/landing.md), its words and cards, and the few words heard before Part 1 in Simple view (home/intro.md), with their clip. |
+| `director/pages.ts` | The two portal pages that aren't stories, edited in the Story Director: the front page (home/landing.md), its words and cards, and the few words heard before Part 1 in Story view (home/intro-story-view.md), with their clip. |
 | `director/pop.ts` | The director's one pop-up, opened by a button: a list to pick from (a layer, its colours, a card to add, a problem to go to), with a search box where the list is long. |
 | `director/site.ts` | A story's site add-on in the Story Director: the 360° photo that opens the story at a post, where sharing a photo ends it (story/&lt;name>/site.md). |
 | `director/stage.ts` | The story as readers will see it, in the middle of the director: the story page in preview (/director/preview/), drawing the story kept in this browser. |
@@ -184,6 +184,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/lib/held-clock.js` | A clock that can be stopped, for filming a page a frame at a time. |
 | `shared/lib/help-stops.mjs` | The help tours' stops, for stories and /map: what each part of the screen is, and where. |
 | `shared/lib/help-tour.ts` | The help tour: the page set up with everything showing, and a light moved over its parts. |
+| `shared/lib/keep-awake.ts` | Keeps the screen from sleeping while a narration is playing. |
 | `shared/lib/layer-picker.ts` | A dialog listing every map by chapter and section, with a search box and tick boxes, to add many at once. |
 | `shared/lib/layers.ts` | Reads the layer list (layers.index.json) and gives each page the layers it needs. |
 | `shared/lib/leave.ts` | The 'Are you sure you want to leave the map?' question. |
@@ -236,6 +237,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/story/render.ts` | A story's steps as the page shows them: its part titles and chapter and section cards, and the line down the left (the rail map). |
 | `shared/story/tags.ts` | Legend tags in a story's words: &lt;Freshwater> becomes a small box in that legend entry's colour, with its entry shown on hover and the colour picked out on the map when clicked. |
 | `shared/story/views.ts` | What a story's map does at each step, worked out from its steps: each card's layers and camera, filled in from the card above where the story leaves them out, and each section's closer looks. |
+| `shared/story/voice.ts` | The reader's choice of narrating voice, where a story has two. |
 | `shared/streams.mjs` | The portal's streamed layers (docs/LAYER-SPEC.md, "A streamed layer"): drawn from their makers' services each time. |
 | `shared/tiles.mjs` | Where a portal's map files are: portal.md's tiles: block -- the tile host the site reads them from, the R2 bucket `npm run layer -- upload` writes them to, and the folder on it this version's layers and outlines sit in. |
 | `shared/tools/build-outlines.py` | Builds the map's outline files -- areas drawn as their edges, not coloured in -- from the vector data in the data folder. |

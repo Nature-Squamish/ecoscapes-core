@@ -2,7 +2,7 @@
 // say when the card's narration words have changed since it was made. The
 // recordings are made elsewhere and put beside the story (mp3 and vtt).
 import * as B from './lib/build';
-import { createLegendTimes, type Entry } from './legend-times';
+import { createLegendTimes, type Entry, type Line } from './legend-times';
 import { esc } from './state';
 
 export type ClipStatus = {
@@ -28,7 +28,8 @@ type Ctx = {
   note(html: string): void;
   /** For timing the key's highlights (./legend-times). */
   entries(c: B.Card): Entry[];
-  write(c: B.Card, value: string | null): void;
+  years(c: B.Card): number[];
+  write(c: B.Card, key: Line, value: string | null): void;
   /** The statuses changed: the cards' marks and the clip's place drawn again. */
   drawn(): void;
 };

@@ -79,7 +79,7 @@ card's view on the map itself: **Frame it**, move the map, then **Use this
 view** (`X`). Every change is made to the story file, which **Edit with:
 Markdown** (`E`) shows to edit by hand; notes in `<!-- -->` are kept. **View
 as** shows the story as on a computer with every tool (**Desktop**), in
-**Simple view** at laptop or **Phone** size, or as Present mode does
+**Story view** at laptop or **Phone** size, or as Present mode does
 (**Presentation**); framing a view goes back to Desktop. The chip beside
 them says whether the story is up to date, refreshing, or has errors (a map
 layer the site doesn't have is one); a click refreshes it. Work is kept in
@@ -146,11 +146,13 @@ notes, for the writer to add.
   instead: that one line as the headline (the story's name small above it),
   the opening card's words under it, about how long the story takes (and
   "narrated" where its cards have `audio:`), the parts as a row of links,
-  and More stories. The home story has one button in, Start the story, and
-  always opens in Read. Any other story asks **I am a…**: Resident or
-  visitor (Read), Land manager (Explore), GIS user or planner, or Scientist
-  (the map and the data offered first, with the story still a press away).
-  The answer is remembered and marked next time. Keep the line to one claim a newcomer should care about, and the
+  and More stories. Every story's welcome, the home story's too, asks **Which
+  sounds like you?**: new to maps and ecology (Read), knows them (Explore),
+  uses maps to make decisions, or a researcher (the map and the data offered
+  first, with the story still a press away). The answer is remembered and
+  marked next time, and the story's end page offers what suits it: Resources
+  and more stories; the Map and more stories; the Map and the documentation; or
+  the data and the Map's methods. Keep the line to one claim a newcomer should care about, and the
   words under it to two or three short sentences.
   A portal can give the story in `story/home/` a landing screen ahead of
   its welcome, in `home/landing.md`: `title:`, `text:` and up to a few
@@ -161,6 +163,10 @@ notes, for the writer to add.
   `home/film.mp4` or `home/backdrop.mp4` (without one it's skipped), under the
   organisation's own header (`header/`). The first card is the one way in, a
   big button with its text under it; the others are small links below.
+  `docs:` is the portal's documentation, offered there to decision makers and
+  researchers; without it they're given the data and the Map's methods.
+  `resources:` is the learning library, offered at a story's end to someone new
+  to maps.
   `data:` is where the data can be downloaded, offered to planners and
   scientists on a story's welcome. The Story Director edits these words and
   cards under **Stories**, **Front page**, leaving the file's notes as they
@@ -594,6 +600,26 @@ key, the Narration tab has **Highlight the legend**. Play, and press a class as
 the voice names it; press the next to switch, or the same one to stop. The
 times can be typed over, and the `legend:` line is written for you.
 
+**Holding the years in time.** On a map with years, a `years-at:` line holds it
+at a year while the narration says it, counted in seconds as `legend:` is.
+Between those times, and once the recording is over, the map plays through its
+years:
+
+```markdown
+map: true-colour
+years-at: 1985 3-8, 2022 12-18
+```
+
+It brings `years: yes` with it; a `years:` line naming years limits what plays
+and what can be held. A reader can still press any year, or pause. In the
+Director, the same panel as the legend's has a button for each year.
+
+**A second voice.** Put a second recording of a card beside the first, named
+with `-voice2` (`narration-title.mp3` and `narration-title-voice2.mp3`, each
+with its `.vtt`), and the story offers **Voice 1 / Voice 2**: on the welcome,
+in the player and in the ⋯ menu. The reader's choice is remembered. A card
+without a second recording is read in the first voice.
+
 **In the Story Director**, a card's Text, **Narration** tab is where the
 `narration:` line is written. Under it the card's recording can be played,
 and it says when there's none yet (and the name to give it) or when the words
@@ -620,10 +646,10 @@ Metadata** pill (the map's methods, references, credits and licence) and, where
 the card has a chart, a **Chart** one, one row of controls (Back, play and
 replay where the card is narrated, how far along they are, More and Next), and
 the years or the photo slider where a card has them. More holds Auto play, Back
-to welcome page and **More detail**, which swaps to the whole screen:
+to welcome page and **Explore view**, which swaps to the whole screen:
 the story bar, the overview and What's here, the map's tools, story arcs,
 Connections, and the Methods and Metadata tabs. The same row of controls sits
-at the foot of the open map there, with **Simple view** in it to swap back. The
+at the foot of the open map there, with **Story view** in it to swap back. The
 choice is remembered in the browser; `?view=explore` or `?view=read` in an
 address picks one (the home story always opens in Read). A reader who moves the
 map stays on that card: its narration plays out, auto play doesn't go on, and
@@ -631,16 +657,24 @@ Next pulses, reading **Resume** once a narration has been heard out. Going back
 up to the welcome stops the narration. While a card is narrated, the sentence being said shows at the
 foot of the map.
 
-**Before Part 1.** A portal's `home/intro.md` is a few spoken words on how the
-story works, heard once in each browser, the first time someone presses Start
-the story: its words show over the map and Next skips it. It's written like one
-card (a `# Title`, then `narration:` on one line, with `audio:` and `cues:`),
-and `npm run narrate -- <portal>/home/intro.md` makes its clip and times its
-captions. A clip made elsewhere works too (`audio:` alone plays it, without
-captions until `narration:` holds its words). Without the file there's no
-intro; Explore never plays it. In the Story Director it's under **Stories**,
-**Before the story starts**: its words, its clip, and **Show it over the
-story** to see it in Simple view.
+In Explore view the player has a speaker button that turns narration off,
+captions and all, leaving one button to turn it back on. The choice is
+remembered; Story view, being the narrated one, isn't affected.
+
+While a narration plays the screen is kept from sleeping, where the browser
+allows it (some refuse on low battery).
+
+**Before Part 1.** A portal can say a few words on how each view works, heard
+once in each browser, the first time someone presses Start the story:
+`home/intro-story-view.md` for Story view and `home/intro-explore-view.md` for
+Explore view. The words show over the map and Next skips them. Each is written
+like one card (a `# Title`, then `narration:` on one line and `audio:`, named
+like the file: `audio: intro-story-view.mp3`), with its recording and `.vtt`
+beside it, and a `-voice2` pair for a second voice. Until a clip is there the
+words show without a player. Without a file there's no intro in that view (an
+older `home/intro.md` still serves Story view). Add `?intro` to the story's
+address to hear it again. In the Story Director, **Before
+the story starts** (under **Stories**) edits the Story view one.
 
 On a phone the story is heard and watched, in Read, under a slim header: the
 map has the screen, with no card. The words are captions in small type over its
@@ -655,7 +689,7 @@ saved view, so the narrower screen still takes it in. Closer looks are walked th
 on a computer, each with its caption and clip; one with a picture or video
 shows its pop-up too. The photos and chart button lights when the card has a
 photo, a video or a chart to see (with a ✨ until it's opened); a chart's bars
-pick out the map as ever. A phone has this one view: no More detail.
+pick out the map as ever. A phone has this one view: no Explore view.
 
 #### Presenting a story
 

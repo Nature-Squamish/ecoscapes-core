@@ -157,9 +157,14 @@ export type Step = View & Walked & {
   cues?: number[];
   /** How long its recording speaks, seconds (from its .vtt). */
   secs?: number;
+  /** The second voice's caption timings, where there's a second recording. */
+  cues2?: number[];
   /** Entries of its map's key picked out while it's narrated (legend:), each
    *  from one second of the recording to another. */
   legend?: { name: string; from: number; to: number }[];
+  /** Years its map is held at while it's narrated (years-at:), each from one
+   *  second of the recording to another; between them the years go round. */
+  yearsAt?: { year: number; from: number; to: number }[];
   /** Something to try on the map (action:), offered in Explore on Next. */
   action?: string;
   /** The documentation heading it tells, when the story names one (doc:). */
@@ -428,7 +433,7 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
       continue;
     }
     const s = steps.at(-1);
-    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|label|label-at|label-style|display|pano|present|audio|action|narration|cues|legend):\s*(.*)$/);
+    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years-at|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|label|label-at|label-style|display|pano|present|audio|action|narration|cues|legend):\s*(.*)$/);
     if (set && pinned) {
       const [, key, v] = set;
       const pin = v.split(',').map(Number);
@@ -481,6 +486,13 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
         if (!found.length || found.reduce((n, m) => n + m[0].length, 0) !== v.trim().length || found.some((m) => Number(m[3]) <= Number(m[2]))) {
           problem('"legend:" wants a key entry and its seconds, from and to, like: legend: Moderate 3-8, High 8-12');
         } else (s.legend ??= []).push(...found.map((m) => ({ name: m[1], from: Number(m[2]), to: Number(m[3]) })));
+      } else if (key === 'years-at') {
+        // "1995 3-8, 2022 8-12": each year, from and to, in whole seconds.
+        const each = /\s*(\d{4})\s+(\d+)\s*-\s*(\d+)(?:\s*,|\s+|$)/gy;
+        const found = [...v.trim().matchAll(each)];
+        if (!found.length || found.reduce((n, m) => n + m[0].length, 0) !== v.trim().length || found.some((m) => Number(m[3]) <= Number(m[2]))) {
+          problem('"years-at:" wants a year and its seconds, from and to, like: years-at: 1995 3-8, 2022 8-12');
+        } else (s.yearsAt ??= []).push(...found.map((m) => ({ year: Number(m[1]), from: Number(m[2]), to: Number(m[3]) })));
       } else if (key === 'action') {
         // Asked of the reader in Explore as they press Next (story-page.ts).
         if (s.kind === 'stop') problem('"action:" goes on a part, chapter or section, not a closer look');

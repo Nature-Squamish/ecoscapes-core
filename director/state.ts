@@ -28,9 +28,11 @@ export type Config = {
   /** The template as a Google Doc, to make a copy of. */
   templateDoc: string;
   /** Under npm run dev only: where Save to portal sends the story (shared/tools/dev-director.mjs). */
-  /** The front page (home/landing.md) and the words before Part 1 (home/intro.md), as the portal has them. */
+  /** The front page (home/landing.md) and the words before Part 1 (home/intro-story-view.md), as the portal has them. */
   landing?: string;
   intro?: string;
+  /** The file they're kept in (home/intro-story-view.md, or intro.md). */
+  introFile?: string;
   devSave?: string;
   /** Under npm run dev only: narration clips' status and making (the same file). */
   devNarrate?: string;

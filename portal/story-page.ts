@@ -17,6 +17,8 @@ import { uiMenu } from '../shared/lib/ui-menu';
 import { readView } from '../shared/story/read-view';
 import { ICONS, MOVE_HTML, wireMove } from '../shared/lib/map-tools';
 import { helpSeen, resumeHelp, startHelp } from '../shared/lib/help-tour';
+import { keepAwake } from '../shared/lib/keep-awake';
+import { chooseVoice, inVoice, voiceChosen } from '../shared/story/voice';
 import { keptNames, showNames } from '../shared/lib/map-names';
 import { GOTO_ICON, gotoPanelHtml, wireGoto } from '../shared/lib/goto';
 import { slideTips } from '../shared/lib/slide-tips';
@@ -54,7 +56,7 @@ type Shown = Area & { kind: 'act' | 'chapter' | 'section' | 'stop'; id: string; 
 /** Where the map looks for a thing told: its layer, place and tilt. */
 type View = Area & { map: string | null; at?: [number, number, number]; pitch: number; bearing: number; pin?: [number, number]; orbit?: boolean; orbitDir?: -1; centre?: boolean; years?: string | null };
 type Told = View & { name: string; html: string; anchor: string };
-type Look = View & { name: string; html: string; present?: string; audio?: string; narration?: string; cues?: number[]; legend?: { name: string; from: number; to: number }[]; story?: false; lightbox?: true; tuck?: true; pins?: (Area & { name: string; html: string; present?: string; pin?: [number, number]; map?: string | null; tuck?: true })[] };
+type Look = View & { name: string; html: string; present?: string; audio?: string; narration?: string; cues?: number[]; cues2?: number[]; yearsAt?: { year: number; from: number; to: number }[]; legend?: { name: string; from: number; to: number }[]; story?: false; lightbox?: true; tuck?: true; pins?: (Area & { name: string; html: string; present?: string; pin?: [number, number]; map?: string | null; tuck?: true })[] };
 type Config = {
   /** Each layer's documentation Metadata table(s) and References, as safe HTML. */
   meta?: Record<string, { name: string; methods?: string[]; tables: [string, string][][]; refs: string[]; license?: [string, string][] }>;
@@ -221,8 +223,8 @@ const map = new maplibregl.Map({
   attributionControl: false,
   // Dragged about with a mouse, to look around while reading. Not zoomed by
   // the scroll wheel (that walks the story, until the map is clicked to
-  // explore it) and not moved by a finger (that scrolls the page): the + and
-  // - buttons zoom instead.
+  // explore it). A finger moves and pinches it once the story is under way
+  // (touchMap, below); on the screens before, a swipe scrolls the page.
   dragPan: fine,
   dragRotate: false,
   scrollZoom: false,
@@ -253,7 +255,16 @@ function explore(on: boolean) {
   // Beside the director's editor the wheel always zooms the map: the
   // story's walked from the panel, Previous and Next, and the keys.
   if (inDirector) map.scrollZoom.enable();
+  touchMap();
 }
+/** A touch screen's drag and pinch: on in the story, off on the hero and
+ *  welcome, which a swipe scrolls past. */
+function touchMap() {
+  if (fine || directing) return;
+  const on = document.body.classList.contains('in-story');
+  for (const h of ['dragPan', 'touchZoomRotate'] as const) map[h][on ? 'enable' : 'disable']();
+}
+new MutationObserver(touchMap).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 if (inDirector) map.scrollZoom.enable();
 // An area drawn on the map in place of a pin (area.ts); in the director,
 // drawn there too, each change told to its panel.
@@ -264,6 +275,8 @@ if (fine) {
   map.on('mousedown', () => mayExplore() && map.dragRotate.enable());
   // The map moved by hand: it's the reader's now.
   map.on('movestart', (e) => (e as { originalEvent?: Event }).originalEvent && mayExplore() && explore(true));
+} else {
+  map.on('movestart', (e) => (e as { originalEvent?: Event }).originalEvent && !directing && document.body.classList.contains('in-story') && !exploring && explore(true));
 }
 // Told to the Read view, which then waits on the reader to go on.
 map.on('movestart', (e) => (e as { originalEvent?: Event }).originalEvent && dispatchEvent(new Event('story:moved')));
@@ -1779,6 +1792,9 @@ const yearsHas = (id: string) => cfg.layers[id]?.years ?? [];
 /** The map the years play (the card's, or a closer look's: yearKey its
  *  shownKey, '' for the card's). */
 let yearSpec: string | null = null, yearKey = '';
+/** The year the narration has the map held at (years-at:), with its place; and
+ *  whether the years go round again after. */
+let yearScript = '', yearResume = false;
 /** The years a map plays: those a years: line names, or all its layers have. */
 function yearsFor(map: string | null, years: string | null | undefined) {
   if (!years || !map) return [];
@@ -1819,6 +1835,7 @@ function setYears(list: number[], spec: string | null, key: string) {
   afterShown = null;
   yearsHeld = false;
   yearList = list;
+  yearScript = '';
   yearSpec = spec;
   yearKey = key;
   yearsEl.hidden = !yearList.length;
@@ -1846,6 +1863,8 @@ function startYears(i: number) {
 yearsEl.addEventListener('click', (e) => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button');
   if (!b || !yearList.length) return;
+  // The reader's own choice stands: the script leaves it as they set it.
+  yearResume = false;
   if (b.dataset.year) {
     yearsPlaying = false;
     return toYear(yearList.indexOf(Number(b.dataset.year)));
@@ -2129,7 +2148,9 @@ const welcome = document.getElementById('welcome');
 // and where the browser wants a press first, at the player's play button.
 const player = welcome?.querySelector<HTMLElement>('.welcome-player');
 if (welcome && player) {
-  const voice = new Audio(player.dataset.audio);
+  const inChosen = () => inVoice(player.dataset.audio, player.dataset.second)!;
+  const voice = new Audio(inChosen());
+  keepAwake(voice);
   const [play, track, fill, time] = ['.wp-play', '.wp-track', '.wp-track i', '.wp-time'].map((q) => player.querySelector<HTMLElement>(q)!);
   const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   const show = () => {
@@ -2143,6 +2164,15 @@ if (welcome && player) {
   for (const e of ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata']) voice.addEventListener(e, show);
   const start = () => void voice.play().catch(() => {});
   play.addEventListener('click', () => (voice.paused ? start() : voice.pause()));
+  const pickers = player.querySelectorAll<HTMLButtonElement>('[data-voice]');
+  const marked = () => pickers.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.voice) === voiceChosen())));
+  marked();
+  pickers.forEach((b) => b.addEventListener('click', () => chooseVoice(Number(b.dataset.voice))));
+  addEventListener('story:voice', () => {
+    marked();
+    const on = !voice.paused;
+    if (player.dataset.second) (voice.src = inChosen()), show(), on && start();
+  });
   player.querySelector('.wp-replay')!.addEventListener('click', () => ((voice.currentTime = 0), start()));
   track.addEventListener('click', (e) => {
     const r = track.getBoundingClientRect();
@@ -2158,6 +2188,20 @@ if (welcome && player) {
   welcome.addEventListener('click', (e) => { if ((e.target as Element).closest('a')) voice.pause(); });
   new IntersectionObserver(([x]) => { if (x.intersectionRatio < 0.5) voice.pause(); }, { threshold: 0.5 }).observe(welcome);
   if (!location.hash) start();
+}
+// In from the header's menus (?at=, lib/nav.ts): the welcome first, and its
+// way into the story goes to the card asked for.
+{
+  const url = new URL(location.href), at = url.searchParams.get('at');
+  const el = at ? document.getElementById(at) : null;
+  if (at) (url.searchParams.delete('at'), history.replaceState(history.state, '', url));
+  const name = el?.classList.contains('beat') ? el.querySelector('h2')?.textContent?.split(':')[0].trim() : '';
+  if (welcome && el && name) {
+    for (const a of welcome.querySelectorAll<HTMLAnchorElement>('a[data-view]')) {
+      a.setAttribute('href', `#${el.id}`);
+      a.textContent = `Watch from ${name}`;
+    }
+  } else if (el && !welcome) location.hash = el.id;
 }
 const jumpTo = (() => {
   const el = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
@@ -2434,6 +2478,32 @@ addEventListener('story:at', closeAction);
 prev.addEventListener('click', () => step(-1));
 next.addEventListener('click', () => step(1));
 
+/** Simple view goes on by the bar's Back and Next, the arrow keys and a
+ *  swipe sideways: scrolling reads a long card, and never changes it. */
+const scrollHeld = () => document.body.matches('.reading.in-story:not(.presenting)') && !directing;
+
+// Over the map there the wheel zooms it at once, no click first. Caught on
+// the way down, so the map's own zoom is on by the time it hears of it.
+map.getContainer().addEventListener('wheel', () => {
+  if (scrollHeld() && !exploring && !pinning && !areas.drawing()) explore(true);
+}, { capture: true, passive: true });
+
+let touched = { x: 0, y: 0 };
+addEventListener('touchstart', (e) => (touched = { x: e.touches[0].clientX, y: e.touches[0].clientY }), { passive: true });
+addEventListener('touchmove', (e) => {
+  if (!scrollHeld() || exploring || e.touches.length !== 1 || !e.cancelable || !overlay.hidden || animalOpen()) return;
+  const t = e.target as Element;
+  if (t.closest('input, #masthead, .debug, .guide-modal, .psv, #lightbox')) return;
+  const dx = e.touches[0].clientX - touched.x, dy = e.touches[0].clientY - touched.y, side = Math.abs(dx) > Math.abs(dy);
+  // Something of its own to scroll that way, with room left: let it.
+  for (let n: Element | null = t; n && n !== document.body; n = n.parentElement) {
+    const s = getComputedStyle(n);
+    if (side ? n.scrollWidth > n.clientWidth + 1 && /auto|scroll/.test(s.overflowX)
+      : n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(s.overflowY) && (dy < 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0)) return;
+  }
+  e.preventDefault();
+}, { passive: false });
+
 let acc = 0, busyTill = 0, stepAt = 0, lastAt = 0, peak = 0;
 /** A scroll that reads a card's own words stops at their end (or start):
  *  the rest of it, momentum and all, is held, and only a new scroll, after
@@ -2465,7 +2535,7 @@ addEventListener('wheel', (e: WheelEvent) => {
   // In a card long enough to scroll (its documentation opened, or the key
   // on a short screen), the wheel scrolls the card until its end, then,
   // after a pause, walks the story again.
-  const card = (e.target as Element).closest<HTMLElement>('.look-list, .card, .arc-pop, .look-panel, .map-key, .welcome-overview ol');
+  const card = (e.target as Element).closest<HTMLElement>('.look-list, .card, .arc-pop, .look-panel, .map-key, .welcome-overview ol, .read-panel, .read-cap');
   if (card && card.scrollHeight > card.clientHeight + 1) {
     const more = e.deltaY > 0 ? card.scrollTop + card.clientHeight < card.scrollHeight - 1 : card.scrollTop > 0;
     if (more) {
@@ -2476,6 +2546,7 @@ addEventListener('wheel', (e: WheelEvent) => {
     }
   }
   e.preventDefault();
+  if (scrollHeld()) return;
   if (e.timeStamp < holdTill && Math.sign(e.deltaY) === holdDir) {
     // The same scroll still going (a trackpad's glide lasts seconds): held
     // for as long as it runs.
@@ -3122,7 +3193,7 @@ function startTour(at = current, back = at) {
   storyView?.set(false, false);
   tourCard = tourCardFor(at);
   tourBack = back;
-  startHelp('story', undefined, tourSetup, backToPlace);
+  startHelp('story', undefined, tourSetup, backToPlace, true);
 }
 // Read and Explore (shared/story/read-view.ts). Not in the director, nor
 // while the story's being filmed for phones.
@@ -3148,7 +3219,9 @@ const storyView = (previewing && !asks.has('read')) || asks.has('render') ? null
   audio: () => {
     if (detour || current < 0 || current >= cfg.steps.length) return null;
     const open = lookOpen();
-    return open ? (open.pin ? null : open.look.audio ?? null) : beatOf(cardOf(current))?.dataset.audio ?? null;
+    if (open) return open.pin ? null : inVoice(open.look.audio, open.look.cues2);
+    const beat = beatOf(cardOf(current));
+    return inVoice(beat?.dataset.audio, beat?.dataset.cues2);
   },
   // The key to what's on the map, for the phone's panel.
   key: () => (keyEl.hidden ? null : { html: keyBody, href: keyEl.querySelector<HTMLAnchorElement>('.key-open')?.href }),
@@ -3159,7 +3232,7 @@ const storyView = (previewing && !asks.has('read')) || asks.has('render') ? null
     const open = detour ? null : lookOpen();
     if (!open) return null;
     const { look, pin } = open, x = pin ?? look;
-    return { title: x.name, html: x.html, narration: pin ? undefined : look.narration, cues: pin ? undefined : look.cues };
+    return { title: x.name, html: x.html, narration: pin ? undefined : look.narration, cues: pin ? undefined : (voiceChosen() === 2 && look.cues2) || look.cues };
   },
   place: () => {
     const at = detour ? detour.from : current;
@@ -3179,8 +3252,6 @@ const storyView = (previewing && !asks.has('read')) || asks.has('render') ? null
       colour: beatOf(cards[k])?.style.getPropertyValue('--c').trim() || '#FDD205',
     };
   },
-  // The home story always opens in Read (HomePage.astro's data-force).
-  force: document.querySelector<HTMLElement>('.welcome[data-force]')?.dataset.force === 'read' ? 'read' : undefined,
   changed: (reading) => {
     if (reading) {
       endDetour();
@@ -3197,7 +3268,7 @@ const storyView = (previewing && !asks.has('read')) || asks.has('render') ? null
   },
 });
 if (introAsked) storyView?.intro(document.querySelector('.beat')?.id ?? '');
-if (resumeHelp('story', tourSetup, backToPlace)) (openTourIfNeeded = false), storyView?.set(false, false);
+if (resumeHelp('story', tourSetup, backToPlace, true)) (openTourIfNeeded = false), storyView?.set(false, false);
 
 // The closing's Share this story: the phone's own share sheet, or else the
 // link copied.
@@ -3219,6 +3290,15 @@ const WHO = 'ecoscapes:who';
 function pickWho(who: string) {
   for (const b of document.querySelectorAll<HTMLElement>('.who')) b.setAttribute('aria-pressed', String(b.dataset.who === who));
   for (const g of document.querySelectorAll<HTMLElement>('.who-go')) g.hidden = g.dataset.for !== who;
+  endFor(who);
+}
+/** The story's end page offers what suits them: each thing there says who it's
+ *  for, a space-separated list, '' being someone who hasn't said. */
+function endFor(who: string) {
+  const end = document.querySelector<HTMLElement>('.outro-own');
+  if (!end) return;
+  for (const el of end.querySelectorAll<HTMLElement>('[data-for]')) el.hidden = !el.dataset.for!.split(' ').includes(who);
+  end.classList.toggle('has-more', !!end.querySelector('.outro-more:not([hidden])'));
 }
 try {
   const was = localStorage.getItem(WHO);
@@ -3237,7 +3317,7 @@ document.addEventListener('click', (e) => {
   if (way.dataset.view) storyView.set(way.dataset.view === 'read');
   storyView.listen();
   // Start the story: a first-time visitor hears how it works before Part 1.
-  if (way.dataset.view === 'read') storyView.intro(way.getAttribute('href')!.slice(1));
+  storyView.intro(way.getAttribute('href')!.slice(1));
 }, true);
 
 /** A hand-written note, its curved arrow drawn to a spot on the screen (its
@@ -3547,6 +3627,7 @@ const dropPin = (e: PointerEvent) => {
   pinMark.releasePointerCapture(e.pointerId);
   pinMark.classList.remove('dragging');
   if (directing || fine) map.dragPan.enable();
+  touchMap();
   pinMoved(true);
 };
 pinMark.addEventListener('pointerup', dropPin);
@@ -3578,6 +3659,7 @@ function direct(on: boolean) {
     dirPin = null;
     for (const h of HANDLERS) map[h].disable();
     if (fine) (map.dragPan.enable(), map.doubleClickZoom.enable());
+    touchMap();
     if (inDirector) map.scrollZoom.enable();
     if (current >= 0 && cfg.steps[current]) fly(current);
   }
@@ -3865,6 +3947,31 @@ addEventListener('story:clock', (e) => {
   scripted = now;
   if (id) pickKey(id, ks);
   else if (had && keyPick) pickKey(keyPick.id, []);
+});
+// A card's years-at: line: its map held at a year as its narration reaches
+// those seconds, the years going round between them.
+addEventListener('story:clock', (e) => {
+  const t = (e as CustomEvent<number | null>).detail, at = placeNow();
+  const [node, k] = [lookPicked.split('#')[0], Number(lookPicked.split('#')[1])];
+  const timed: { year: number; from: number; to: number }[] | undefined = lookPicked
+    ? cfg.looks[node]?.[k]?.yearsAt
+    : JSON.parse(beatOf(cardOf(current))?.dataset.yearsAt ?? 'null') ?? undefined;
+  if (!timed || !yearsLive()) return;
+  const due = t === null ? undefined : timed.find((x) => t >= x.from && t < x.to && yearList.includes(x.year));
+  const now = `${at}|${due?.year ?? ''}`;
+  if (now === yearScript) return;
+  const held = yearScript.startsWith(`${at}|`) && !yearScript.endsWith('|');
+  yearScript = now;
+  if (due) {
+    if (!held) yearResume = yearsPlaying;
+    yearsPlaying = false;
+    toYear(yearList.indexOf(due.year));
+  } else if (held && yearResume) {
+    yearsPlaying = true;
+    markYears();
+    clearTimeout(yearTimer);
+    yearTimer = window.setTimeout(() => yearList.length > 1 && toYear((yearList.indexOf(yearNow!) + 1) % yearList.length), YEAR_HOLD);
+  }
 });
 // <Freshwater> in a card's words: a box in that legend entry's colour, read against the map the card has (a
 // closer look's or an arc's words, against the map showing), clicked to pick that colour out on the map.

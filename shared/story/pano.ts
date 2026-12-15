@@ -73,6 +73,18 @@ export function panoStage({ map, el, mix, exaggeration, reduce }: Opts) {
   /** When the photo's last fade-out ends (performance.now()). */
   let fadedAt = 0;
 
+  // The reader looking round the photo (dragged, or zoomed) counts as moving
+  // the map does: the player waits, and doesn't go on to the next card.
+  const moved = () => on && dispatchEvent(new Event('story:moved'));
+  let pressed: [number, number] | null = null;
+  el.addEventListener('pointerdown', (e) => (pressed = [e.clientX, e.clientY]), true);
+  addEventListener('pointerup', () => (pressed = null), true);
+  addEventListener('pointercancel', () => (pressed = null), true);
+  el.addEventListener('pointermove', (e) => {
+    if (pressed && Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) > 6) (pressed = null), moved();
+  }, true);
+  el.addEventListener('wheel', moved, { capture: true, passive: true });
+
   // ---- The photo's viewer ------------------------------------------------
   /** How long a panorama has to load before it's given up on, in ms. */
   const PANO_WAIT = 20000;

@@ -59,7 +59,8 @@ export type StoryModel = ReturnType<typeof storyModel>;
 const attr = (s: string | number) => esc(String(s));
 /** A card's narration (audio:), for the Read view's player to find. */
 const audioAttr = (s: Step) => (s.audio ? ` data-audio="${attr(s.audio)}"` : '') + (s.action ? ` data-action="${attr(s.action)}"` : '') +
-  (s.narration ? ` data-narration="${attr(s.narration)}"` : '') + (s.cues ? ` data-cues="${s.cues.join(' ')}"` : '') + (s.secs ? ` data-secs="${s.secs}"` : '') + (s.legend ? ` data-legend="${attr(JSON.stringify(s.legend))}"` : '');
+  (s.narration ? ` data-narration="${attr(s.narration)}"` : '') + (s.cues ? ` data-cues="${s.cues.join(' ')}"` : '') + (s.cues2 ? ` data-cues2="${s.cues2.join(' ')}"` : '') + (s.secs ? ` data-secs="${s.secs}"` : '') + (s.legend ? ` data-legend="${attr(JSON.stringify(s.legend))}"` : '') +
+  (s.yearsAt ? ` data-years-at="${attr(JSON.stringify(s.yearsAt))}"` : '');
 
 /** The part titles and cards, one beat each, in order. Closer looks aren't
  *  beats: they're rows in their section's or chapter's card. */

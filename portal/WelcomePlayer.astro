@@ -1,12 +1,14 @@
 ---
 // In short: The welcome's narration player: play or pause, start again, and
-// how far through. Shown where the title card has a recording; story-page.ts
-// plays it, and stops it as the story begins.
-interface Props { src: string }
-const { src } = Astro.props;
+// how far through, and which of two voices where the story has two. Shown where
+// the title card has a recording; story-page.ts plays it, and stops it as the
+// story begins.
+// `second`: the welcome itself is recorded twice; `two`: some of the story is.
+interface Props { src: string; second?: boolean; two?: boolean }
+const { src, second, two } = Astro.props;
 ---
 <p class="welcome-narrate">Narrate this page</p>
-<div class="welcome-player" data-audio={src}>
+<div class="welcome-player" data-audio={src} data-second={second ? '2' : undefined}>
   <button type="button" class="wp-play" aria-label="Play the welcome">
     <svg class="wp-go" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3" /></svg>
     <svg class="wp-stop" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h3v16H7zM14 4h3v16h-3z" /></svg>
@@ -16,4 +18,10 @@ const { src } = Astro.props;
   </button>
   <div class="wp-track" role="slider" tabindex="0" aria-label="How far through" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
   <span class="wp-time">0:00</span>
+  {two && (
+    <span class="wp-voices" role="group" aria-label="Which voice">
+      <button type="button" data-voice="1" aria-pressed="true">Voice 1</button>
+      <button type="button" data-voice="2" aria-pressed="false">Voice 2</button>
+    </span>
+  )}
 </div>

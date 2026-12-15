@@ -73,7 +73,7 @@ body.rail-1 .beat { padding-bottom: calc(40px + var(--lab-foot)); }
 body.rail-1 .map .maplibregl-ctrl-bottom-right { bottom: calc(14px + var(--lab-foot)) !important; }
 body.rail-1 .map-tools { bottom: calc(14px + var(--lab-foot)); }
 body.rail-1 .years { bottom: calc(60px + var(--lab-foot)); }
-body.rail-1 .pano-mix { bottom: calc(60px + var(--lab-foot)); }
+body.rail-1 .pano-mix { bottom: max(calc(60px + var(--lab-foot)), calc(var(--under-mid, 0px) + 10px)); }
 /* The arc's stops are over the storyboard: not said twice in its card. */
 body.rail-1 .d-track { display: none; }
 .lab-sboard { left: 16px; right: 16px; bottom: 12px; height: 70px; box-sizing: border-box; display: flex; gap: 6px; padding: 8px 12px 9px; }

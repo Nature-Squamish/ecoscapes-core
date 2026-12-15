@@ -1,6 +1,6 @@
 // In short: The two portal pages that aren't stories, edited in the Story
 // Director: the front page (home/landing.md), its words and cards, and the few
-// words heard before Part 1 in Simple view (home/intro.md), with their clip.
+// words heard before Part 1 in Story view (home/intro-story-view.md), with their clip.
 // Each is kept in this browser until the portal has it, saved straight in
 // under npm run dev, or downloaded.
 import { isMap, parseDocument } from 'yaml';
@@ -18,7 +18,7 @@ type Ctx = {
   note(html: string): void;
   /** Said after the reload a saved file brings. */
   saved(html: string): void;
-  /** The words before Part 1, played over the story in Simple view. */
+  /** The words before Part 1, played over the story in Story view. */
   showIntro(): void;
 };
 
@@ -112,7 +112,7 @@ export function createPages(o: Ctx) {
     dlg.scrollTop = 0;
   }
 
-  // ---- Before Part 1: home/intro.md, written like one card ----
+  // ---- Before Part 1: home/intro-story-view.md, written like one card ----
   const line = (t: string, key: string) => t.match(new RegExp(`^${key}:[ \\t]*(.*)$`, 'm'))?.[1].trim() ?? '';
   /** A card's `key:` line set, added under its heading, or (empty) taken out. */
   const setLine = (t: string, key: string, v: string) => {
@@ -129,7 +129,7 @@ export function createPages(o: Ctx) {
     keep(INTRO_KEY, text, portal || '# Before you start\n');
 
     dlg.innerHTML =
-      '<div class="d-in"><h2>Before the story starts</h2><p>A few spoken words on how the story works. A first-time reader hears them once, over the map, before Part 1 in Simple view.</p>' +
+      '<div class="d-in"><h2>Before the story starts</h2><p>A few spoken words on how the story works. A first-time reader hears them once, over the map, before Part 1 in Story view.</p>' +
       `<label class="field"><span>Heading</span><input type="text" data-f="title" value="${esc(text.match(/^#\s+(.*?)\s*(?:\{#.*\})?$/m)?.[1] ?? '')}" /></label>` +
       `<label class="field"><span>What the voice says, and the captions</span><textarea rows="9" data-f="narration" spellcheck="true">${esc(line(text, 'narration'))}</textarea></label>` +
       '<div class="nar"></div>' +
@@ -164,7 +164,7 @@ export function createPages(o: Ctx) {
       if (!cfg.devNarrate) return;
       const asked = text;
       try {
-        const got = await askNarration(cfg.devNarrate, 'home/intro.md', asked);
+        const got = await askNarration(cfg.devNarrate, `home/${cfg.introFile ?? 'intro-story-view.md'}`, asked);
         if (asked !== text) return;
         status = got.cards[0];
         const rec = status?.state === 'recording' ? { x: { clip: status.clip, narration: status.said!, cues: status.cues! } } : {};
@@ -202,7 +202,7 @@ export function createPages(o: Ctx) {
       dlg.close();
       o.showIntro();
     });
-    dlg.querySelector('[data-save]')!.addEventListener('click', () => void save('intro.md', text.endsWith('\n') ? text : `${text}\n`, portal));
+    dlg.querySelector('[data-save]')!.addEventListener('click', () => void save(cfg.introFile ?? 'intro-story-view.md', text.endsWith('\n') ? text : `${text}\n`, portal));
     dlg.querySelector('[data-close]')!.addEventListener('click', () => dlg.close());
     dlg.showModal();
     dlg.scrollTop = 0;

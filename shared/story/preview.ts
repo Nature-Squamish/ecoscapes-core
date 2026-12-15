@@ -101,8 +101,8 @@ function withRecordings(steps: Step[], media = '') {
   }
 }
 
-/** The few words before Part 1 (home/intro.md) as the Director has them,
- *  put on the page for the Simple view to play (?intro). */
+/** The few words before Part 1 (home/intro-story-view.md) as the Director has them,
+ *  put on the page for Story view to play (?intro). */
 export const INTRO_KEY = 'ecoscapes-director-intro';
 export function introDraft(page: object) {
   const cfg = page as MediaCfg;
@@ -221,7 +221,7 @@ export function applyDraft(story: HTMLElement, schemes: string[]) {
   outro.dataset.i = String(steps.length);
   // Any story but Home's ends as a story's own page does (HomePage.astro).
   if (draft.name !== 'Home') {
-    const map = outro.querySelector<HTMLAnchorElement>('a.button.gold')?.href ?? '/map/';
+    const map = outro.querySelector<HTMLAnchorElement>('a.button[href*="/map"]')?.href ?? '/map/';
     outro.querySelector('.act-words')!.innerHTML =
       `<h2>${esc(draft.name)}</h2><p>That's the end of the story. Every map in it, and many more, can be explored in the EcoScapes Map.</p>` +
       `<div class="outro-actions"><a class="button gold" href="${esc(map)}">Open the Map</a><a class="button blue" href="#${esc(steps[0].id)}">Back to the Start</a></div>`;
