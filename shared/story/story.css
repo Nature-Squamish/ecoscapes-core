@@ -1965,6 +1965,10 @@ body.presenting .narration-seconds { display: none; }
 /* A story's end page, as its welcome: left-aligned words and ways on, the other
    stories in the overview's kind of panel (under them where it's narrow). */
 .outro .outro-own { width: min(100%, 560px); text-align: left; }
+/* A phone's Story view takes the sides off every beat: the ending keeps its own. */
+@media (max-width: 760px) {
+  body.reading:not(.presenting) .beat.outro > .act-words { box-sizing: border-box; padding-inline: 18px; }
+}
 .outro-own .outro-kicker { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim); }
 .outro .outro-own h2 { margin: 6px 0 14px; font-size: clamp(30px, 3.6vw, 50px); line-height: 1.1; color: var(--gold); }
 .outro-own .outro-main > p:not(.outro-kicker) { margin: 0; max-width: 520px; font-size: clamp(15px, 1.3vw, 17px); line-height: 1.6; }

@@ -35,9 +35,19 @@ const { data } = entry;
 
 <script>
   const end = document.querySelector<HTMLElement>('.site-end');
-  end?.addEventListener('capture:done', () => end.classList.add('shared'));
+  // Kept for the tab, so coming back (from the photos, say) is to the story's
+  // closing and not the camera again.
+  const DONE = `ecoscapes-site-done:${location.pathname}`;
+  const keep = (on: boolean) => {
+    try { on ? sessionStorage.setItem(DONE, '1') : sessionStorage.removeItem(DONE); } catch { /* private mode */ }
+  };
+  end?.addEventListener('capture:done', () => (end.classList.add('shared'), keep(true)));
+  const came = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type;
+  try {
+    if ((came === 'back_forward' || came === 'reload') && sessionStorage.getItem(DONE)) end?.classList.add('shared');
+  } catch { /* private mode */ }
   // Asked for again from the welcome: the camera, not the closing.
   document.addEventListener('click', (e) => {
-    if ((e.target as Element).closest?.('a[href="#s-end"]')) end?.classList.remove('shared');
+    if ((e.target as Element).closest?.('a[href="#s-end"]')) (end?.classList.remove('shared'), keep(false));
   }, true);
 </script>

@@ -759,7 +759,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
     <div class="steps">
       <Fragment set:html={renderBeats(model, extras)} />
       <article class:list={['beat', 'outro', { 'site-end': site }]} id="s-end" data-i={steps.length}>
-        {site && <SiteEnd entry={site} last={steps[steps.length - 1].id} photos={photos} org={data.org?.name ?? 'EcoScapes'} contact={data.org?.contact} />}
+        {site && <SiteEnd entry={site} last={steps.findLast((s) => s.kind !== 'stop')!.id} photos={photos} org={data.org?.name ?? 'EcoScapes'} contact={data.org?.contact} />}
         {own ? (
           // Laid out as the welcome page is: the words and ways on at the left,
           // the other stories in a panel beside them. What's offered follows
