@@ -1708,8 +1708,8 @@ function enter(i: number) {
   if (toolNext) toolNext.disabled = next.disabled;
   markDebug();
   // The first card, or a part's opening (come to straight, from Home's big
-  // ideas or a link): a note pointing to Quick Start Guide, the tour, the
-  // first time.
+  // ideas or a link): the Quick Start Guide, the tour, is offered the first
+  // time.
   if (cfg.steps[i]?.kind === 'act' && !previewing && !rendering) setTimeout(() => current === i && openTourIfNeeded && tourPrompt(i), 600);
   const s = cfg.steps[i];
   if (!s) {
@@ -2424,6 +2424,21 @@ function walk(dir: 1 | -1) {
   arriveTimer = window.setTimeout(arrive, reduce || instant ? 60 : 1200);
   scrollTo({ top: topOf(stops[to]), behavior: reduce || instant ? 'instant' : 'smooth' });
 }
+/** A card and the closer looks Next walks through from it (their pinned cards
+ *  too) share its line on the story bar, in turn: where the one showing starts
+ *  along it, and how much of it is its own (rail-lab.css). */
+function barShare() {
+  const s = cfg.steps[current];
+  const all: [number, number][] = [[-1, -1]];
+  if (s && !detour) for (const k of walkedLooks(current)) all.push([k, -1], ...Array.from({ length: pinsOf(s.node, k).length }, (_, j): [number, number] => [k, j]));
+  const open = s && lookPicked.startsWith(`${s.node}#`) ? Number(lookPicked.split('#')[1]) : -1;
+  const at = Math.max(0, all.findIndex(([k, j]) => k === open && (k < 0 || j === lookPin)));
+  const root = document.documentElement.style;
+  root.setProperty('--seg-from', `${((at / all.length) * 100).toFixed(2)}%`);
+  root.setProperty('--seg-share', String(1 / all.length));
+}
+addEventListener('story:at', barShare);
+addEventListener('story:look', barShare);
 /** Back or on: along the arc while out on one, else the story. */
 const step = (dir: 1 | -1) => {
   // A card's action (action:), in Explore: offered once as the reader goes on.
@@ -2528,14 +2543,14 @@ addEventListener('wheel', (e: WheelEvent) => {
   // wheel over itself, and over the cards it does nothing -- bar
   // scrolling a long one.
   if (exploring || inDirector) {
-    const long = (e.target as Element).closest<HTMLElement>('.look-list, .card, .arc-pop, .look-panel, .map-key');
+    const long = (e.target as Element).closest<HTMLElement>('.look-list, .card, .arc-pop, .look-panel, .map-key, .lab-list');
     if (!(long && long.scrollHeight > long.clientHeight + 1)) e.preventDefault();
     return;
   }
   // In a card long enough to scroll (its documentation opened, or the key
   // on a short screen), the wheel scrolls the card until its end, then,
   // after a pause, walks the story again.
-  const card = (e.target as Element).closest<HTMLElement>('.look-list, .card, .arc-pop, .look-panel, .map-key, .welcome-overview ol, .read-panel, .read-cap');
+  const card = (e.target as Element).closest<HTMLElement>('.look-list, .card, .arc-pop, .look-panel, .map-key, .lab-list, .welcome-overview ol, .read-panel, .read-cap');
   if (card && card.scrollHeight > card.clientHeight + 1) {
     const more = e.deltaY > 0 ? card.scrollTop + card.clientHeight < card.scrollHeight - 1 : card.scrollTop > 0;
     if (more) {
@@ -3144,22 +3159,21 @@ addEventListener('keydown', (e: KeyboardEvent) => {
 // part's opening, over the card after, the reader carrying on from there.
 // Nothing loaded, there or back; a card without a key or chart just has
 // fewer stops. From the story bar's or a part's Quick Start Guide, on the
-// Introduction and each part (pointed to by a note the first time someone
+// Introduction and each part (offered the first time someone
 // comes to one), and ?. A computer's only. Its last stop has a quiet way to
 // the Story Overview (below).
 const toured = () => helpSeen('story');
 const helpOpen = () => !!document.querySelector('.help-tour');
 let openTourIfNeeded = true;
-/** The card the tour stands on: from an opening, the first Section after
- *  it (the card, its key and all showing; never another part's opening),
- *  else this one. */
+/** The card the tour stands on: from an opening, the first one after it
+ *  with its tabs (the card, its key and all showing), else this one. */
 let tourCard = -1;
 /** Where the reader was when they asked for the tour, to be taken back to
  *  after it; -1, the welcome. */
 let tourBack = 0;
 const tourCardFor = (i: number) => {
   if (cfg.steps[i]?.kind !== 'act') return i;
-  const j = cfg.steps.findIndex((x, k) => k > i && x.kind === 'section');
+  const j = cfg.steps.findIndex((_, k) => k > i && document.querySelector(`.beat[data-i="${k}"] .card-tabs`));
   return j < 0 ? i : j;
 };
 async function tourSetup() {
@@ -3183,7 +3197,23 @@ async function tourSetup() {
   const el = map.getContainer();
   const at = map.unproject([el.clientWidth * 0.62, el.clientHeight * 0.5]);
   await Promise.race([probe([at.lng, at.lat]).catch(() => {}), new Promise((r) => setTimeout(r, 1000))]);
+  sampleArc();
   return map;
+}
+/** Where a card's Explore Its Arc would be, on a card without one: a button
+ *  drawn over the foot of the tour's card, seen on the arcs stop alone. */
+function sampleArc() {
+  document.querySelector('.tour-sample')?.remove();
+  const card = document.querySelector<HTMLElement>('.beat.now .card');
+  if (!card || card.querySelector<HTMLElement>('.explore-arc')?.getClientRects().length) return;
+  const r = card.getBoundingClientRect();
+  const b = document.createElement('span');
+  b.className = 'button gold small tour-sample';
+  b.textContent = 'Explore Its Arc';
+  b.setAttribute('aria-hidden', 'true');
+  b.style.left = `${r.left + 20}px`;
+  b.style.top = `${Math.min(r.bottom, innerHeight) - 62}px`;
+  document.body.append(b);
 }
 let readAfterTour = false;
 function startTour(at = current, back = at) {
@@ -3304,14 +3334,20 @@ try {
   const was = localStorage.getItem(WHO);
   if (was) pickWho(was);
 } catch { /* private mode */ }
+// Counted once a visit, and only the answer they end on: trying each of the
+// four to see what it offers isn't four readers.
+let reader = '';
+const countWho = () => { if (reader) trackOnce('story_who', { story: pageId(), who: reader }, 'who'); };
+atLeave(countWho);
 document.addEventListener('click', (e) => {
   const who = (e.target as Element).closest?.<HTMLElement>('#welcome .who')?.dataset.who;
   if (who) {
     try { localStorage.setItem(WHO, who); } catch { /* private mode */ }
-    send('story_who', { story: pageId(), who });
+    reader = who;
     return pickWho(who);
   }
   const way = (e.target as Element).closest?.<HTMLElement>('#welcome a[href^="#"]');
+  if (way) countWho();
   // Straight to sharing a photo (a site): nothing to narrate.
   if (!way || !storyView || way.getAttribute('href') === '#s-end') return;
   if (way.dataset.view) storyView.set(way.dataset.view === 'read');
@@ -3320,38 +3356,10 @@ document.addEventListener('click', (e) => {
   storyView.intro(way.getAttribute('href')!.slice(1));
 }, true);
 
-/** A hand-written note, its curved arrow drawn to a spot on the screen (its
- *  tip there), `wait` ms on and only if the reader's still on the same card;
- *  gone as soon as they do anything, or after twenty seconds. */
-function handNote(words: string, spot: () => { x: number; y: number } | null, wait: number) {
-  const at = current;
-  setTimeout(() => {
-    const p = spot();
-    if (!p || helpOpen() || guideOpen() || current !== at) return;
-    const tip = document.createElement('div');
-    tip.className = 'start-here';
-    tip.setAttribute('aria-hidden', 'true');
-    tip.innerHTML =
-      '<svg viewBox="0 0 120 60" width="96" height="48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">' +
-      '<path class="sh-shaft" pathLength="1" d="M114 22C92 6 52 8 13 32"/><path class="sh-head" pathLength="1" d="M28 35 13 32 20 18"/></svg>' +
-      `<span>${esc(words)}</span>`;
-    // The arrow's tip, (13, 32) of its 120 × 60, at the spot.
-    tip.style.left = `${p.x - 10}px`;
-    tip.style.top = `${p.y - 26}px`;
-    document.body.append(tip);
-    const gone = () => {
-      clearTimeout(t);
-      ['pointerdown', 'keydown', 'wheel', 'story:at'].forEach((e) => removeEventListener(e, gone, true));
-      tip.classList.add('going');
-      setTimeout(() => tip.remove(), 1000);
-    };
-    const t = setTimeout(gone, 20000);
-    ['pointerdown', 'keydown', 'wheel', 'story:at'].forEach((e) => addEventListener(e, gone, true));
-  }, wait);
-}
 /** Once the tour's done (or skipped): back to the reader's own card, not
  *  left on the one the tour stood on. */
 function backToPlace() {
+  document.querySelector('.tour-sample')?.remove();
   if (readAfterTour) storyView?.set(true, false);
   if (stayPut) return void (stayPut = false);
   if (tourBack < 0) toWelcome();
@@ -3359,23 +3367,64 @@ function backToPlace() {
 }
 /** The tour put away for Present mode: the card under the slides stays. */
 let stayPut = false;
-/** The first opening card a reader comes to (the Introduction, or a part
- *  come to straight from a link), if they've not had the tour: a note at its
- *  Quick Start Guide. Once only. */
-const PROMPTED = 'ecoscapes-tour-prompted';
+/** The first opening card a reader comes to in Explore, if they've not had
+ *  the tour: it's offered, once, after the intro where one's being heard
+ *  (and again with ?intro). Not now says where to find it. */
+const OFFERED = 'ecoscapes-guide-offered';
+const replayIntro = new URLSearchParams(location.search).has('intro');
+let offered = false;
+const offerEl = () => document.querySelector<HTMLElement>('.guide-offer');
 function tourPrompt(i: number) {
-  if (storyView?.reading()) return;
-  try {
-    if (toured() || localStorage.getItem(PROMPTED) === '1') return;
+  if (offered || storyView?.reading() || helpOpen() || guideOpen() || document.body.classList.contains('read-intro')) return;
+  if (!replayIntro) try {
+    if (toured() || localStorage.getItem(OFFERED) === '1') return;
   } catch { return; }
-  handNote('Try the Quick Start Guide', () => {
-    const b = [...document.querySelectorAll<HTMLElement>(`.beat[data-i="${i}"] .howto`)].find((x) => x.offsetParent);
-    const r = b?.getBoundingClientRect();
-    if (!r?.width) return null;
-    try { localStorage.setItem(PROMPTED, '1'); } catch {}
-    return { x: r.right + 8, y: r.top + r.height / 2 };
-  }, 900);
+  // Only where there's a button to come back to (a computer's screen).
+  const later = ['.sb-help', `.beat[data-i="${i}"] .howto`].flatMap((q) => [...document.querySelectorAll<HTMLElement>(q)]).find((x) => x.getClientRects().length);
+  if (!later) return;
+  offered = true;
+  try { localStorage.setItem(OFFERED, '1'); } catch {}
+  const ask = document.createElement('div');
+  ask.className = 'guide-modal guide-offer';
+  ask.innerHTML =
+    '<div class="guide-in home-card" role="dialog" aria-modal="true" aria-labelledby="offer-title">' +
+    '<h2 id="offer-title">Would you like a quick tour?</h2>' +
+    '<p>It shows you around the map, the story and the buttons.</p>' +
+    `<p class="offer-later">You can take it any time. Press <b>Quick Start Guide</b>${later.matches('.sb-help') ? ', at the bottom right of the screen,' : ' on this card'} or the <b>?</b> key.</p>` +
+    '<div class="offer-go"><button type="button" class="button gold" data-take>Show me around</button><button type="button" class="button blue" data-later>Not now</button></div>' +
+    '<p class="offer-time">About 3 minutes, narrated</p>' +
+    '</div>';
+  const close = (take: boolean) => {
+    ask.remove();
+    removeEventListener('story:at', moved);
+    document.documentElement.classList.remove('guide-open');
+    dispatchEvent(new CustomEvent('story:ask', { detail: false }));
+    if (take) return startTour();
+    // Where it is, pointed out for a moment.
+    const b = document.querySelector('.sb-help');
+    b?.classList.add('here');
+    setTimeout(() => b?.classList.remove('here'), 4000);
+  };
+  const moved = () => close(false);
+  ask.addEventListener('click', (e) => {
+    const t = e.target as Element;
+    if (t.closest('[data-take]')) close(true);
+    else if (t === ask || t.closest('[data-later]')) close(false);
+  });
+  ask.addEventListener('keydown', (e) => e.key === 'Escape' && (e.stopPropagation(), close(false)));
+  document.body.append(ask);
+  document.documentElement.classList.add('guide-open');
+  addEventListener('story:at', moved);
+  dispatchEvent(new CustomEvent('story:ask', { detail: true }));
+  // The card takes the focus, so no button's ringed till the keyboard is used.
+  const card = ask.querySelector<HTMLElement>('[role="dialog"]')!;
+  card.tabIndex = -1;
+  card.focus({ preventScroll: true });
 }
+// The intro heard out, or skipped: the offer, before the card speaks.
+addEventListener('story:intro-over', () => {
+  if (openTourIfNeeded && !previewing && !rendering && cfg.steps[current]?.kind === 'act') tourPrompt(current);
+});
 // Quick Start Guide: from a part's own opening card, or from the welcome.
 document.querySelectorAll<HTMLElement>('.howto').forEach((b) => b.addEventListener('click', () => {
   const i = Number(b.closest<HTMLElement>('.beat')?.dataset.i);
@@ -3388,7 +3437,7 @@ document.querySelectorAll<HTMLElement>('.howto').forEach((b) => b.addEventListen
 // How the story is built (its Parts, Chapters and Sections, closer looks and
 // arcs): never by itself, only from Story Overview on the tour's last stop.
 const guideEl = document.getElementById('guide');
-const guideOpen = () => !!guideEl && !guideEl.hidden;
+const guideOpen = () => (!!guideEl && !guideEl.hidden) || !!document.querySelector('.guide-offer');
 let guideFrom: HTMLElement | null = null;
 function openGuide() {
   if (!guideEl || guideOpen() || helpOpen()) return;
@@ -3774,6 +3823,7 @@ if (previewing) {
 addEventListener('keydown', (e: KeyboardEvent) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if ((e.target as Element).closest('input, textarea, select, [contenteditable]')) return;
+  if (document.querySelector('.guide-offer')) return;
   if (guideOpen()) return e.key === 'Escape' && closeGuide();
   if (helpOpen()) return;
   if (e.key === '?') return startTour();

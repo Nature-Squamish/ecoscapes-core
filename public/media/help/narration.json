@@ -1,109 +1,114 @@
 {
   "cards": {
-    "map-1": {
-      "file": "map-1.m4a",
-      "words": "2d6acab389d7",
-      "voice": "say Samantha"
-    },
-    "map-2": {
-      "file": "map-2.m4a",
-      "words": "001e2ae9f6f0",
-      "voice": "say Samantha"
-    },
-    "map-3": {
-      "file": "map-3.m4a",
-      "words": "d3567eefecc3",
-      "voice": "say Samantha"
-    },
-    "map-4": {
-      "file": "map-4.m4a",
-      "words": "aa104d46bbfb",
-      "voice": "say Samantha"
-    },
-    "map-5": {
-      "file": "map-5.m4a",
-      "words": "dc5b085a9bb8",
-      "voice": "say Samantha"
-    },
-    "map-6": {
-      "file": "map-6.m4a",
-      "words": "ddf2fd7a32a4",
-      "voice": "say Samantha"
-    },
-    "map-7": {
-      "file": "map-7.m4a",
-      "words": "1c55006b04c7",
-      "voice": "say Samantha"
-    },
-    "map-8": {
-      "file": "map-8.m4a",
-      "words": "93df0cf51421",
-      "voice": "say Samantha"
-    },
-    "map-9": {
-      "file": "map-9.m4a",
-      "words": "a55cd9d93379",
-      "voice": "say Samantha"
-    },
-    "map-10": {
-      "file": "map-10.m4a",
-      "words": "19b672405642",
-      "voice": "say Samantha"
-    },
     "story-1": {
       "file": "story-1.m4a",
-      "words": "10b3b94052fd",
-      "voice": "custom"
+      "words": "c4215e19a369",
+      "voice": "kokoro af_heart"
     },
     "story-2": {
       "file": "story-2.m4a",
-      "words": "f65936160599",
-      "voice": "custom"
+      "words": "ec659cbc89a7",
+      "voice": "kokoro af_heart"
     },
     "story-3": {
       "file": "story-3.m4a",
-      "words": "360e558fa4ed",
-      "voice": "custom"
+      "words": "537f122ce3cb",
+      "voice": "kokoro af_heart"
     },
     "story-4": {
       "file": "story-4.m4a",
-      "words": "559ab2956153",
-      "voice": "custom"
+      "words": "7c6a8df52ae4",
+      "voice": "kokoro af_heart"
     },
     "story-5": {
       "file": "story-5.m4a",
-      "words": "0a3a2aa28858",
-      "voice": "custom"
+      "words": "b2714a6910aa",
+      "voice": "kokoro af_heart"
     },
     "story-6": {
       "file": "story-6.m4a",
-      "words": "72e1098be304",
-      "voice": "custom"
+      "words": "25bfa7bec822",
+      "voice": "kokoro af_heart"
     },
     "story-7": {
       "file": "story-7.m4a",
-      "words": "4407ee84bdc5",
-      "voice": "custom"
+      "words": "dbda95777547",
+      "voice": "kokoro af_heart"
     },
     "story-8": {
       "file": "story-8.m4a",
-      "words": "ef3e378f6e6c",
-      "voice": "custom"
+      "words": "204c93f5c219",
+      "voice": "kokoro af_heart"
     },
     "story-9": {
       "file": "story-9.m4a",
-      "words": "1c55006b04c7",
-      "voice": "custom"
+      "words": "96b747506bc1",
+      "voice": "kokoro af_heart"
     },
     "story-10": {
       "file": "story-10.m4a",
-      "words": "12f3e481021d",
-      "voice": "custom"
+      "words": "571d18d92724",
+      "voice": "kokoro af_heart"
     },
     "story-11": {
       "file": "story-11.m4a",
-      "words": "49dd5baf185b",
-      "voice": "custom"
+      "words": "22d203dccdd3",
+      "voice": "kokoro af_heart"
+    },
+    "story-12": {
+      "file": "story-12.m4a",
+      "words": "9148d03d0dc7",
+      "voice": "kokoro af_heart"
+    },
+    "map-1": {
+      "file": "map-1.m4a",
+      "words": "b7fd3e460437",
+      "voice": "kokoro af_heart"
+    },
+    "map-2": {
+      "file": "map-2.m4a",
+      "words": "08512472f9e4",
+      "voice": "kokoro af_heart"
+    },
+    "map-3": {
+      "file": "map-3.m4a",
+      "words": "703f259fa64f",
+      "voice": "kokoro af_heart"
+    },
+    "map-4": {
+      "file": "map-4.m4a",
+      "words": "0d30c399c72d",
+      "voice": "kokoro af_heart"
+    },
+    "map-5": {
+      "file": "map-5.m4a",
+      "words": "2f192fc61dd1",
+      "voice": "kokoro af_heart"
+    },
+    "map-6": {
+      "file": "map-6.m4a",
+      "words": "d945eec1208d",
+      "voice": "kokoro af_heart"
+    },
+    "map-7": {
+      "file": "map-7.m4a",
+      "words": "571d18d92724",
+      "voice": "kokoro af_heart"
+    },
+    "map-8": {
+      "file": "map-8.m4a",
+      "words": "7a0c7ba39618",
+      "voice": "kokoro af_heart"
+    },
+    "map-9": {
+      "file": "map-9.m4a",
+      "words": "a84e34feea5a",
+      "voice": "kokoro af_heart"
+    },
+    "map-10": {
+      "file": "map-10.m4a",
+      "words": "260b8684be29",
+      "voice": "kokoro af_heart"
     }
   }
 }

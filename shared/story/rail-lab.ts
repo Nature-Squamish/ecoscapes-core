@@ -1,6 +1,6 @@
-// In short: The story bar, the whole story along the foot of the screen,
-// its parts and chapters named across it, a block a card. It's the default
-// way to show where you are in a story; press 1 for the old line down the
+// In short: The story bar, the whole story along the foot of the screen: the
+// card's name, a line a card with each part named under its stretch, and all
+// its chapters in a list. It's the default way to show where you are in a story; press 1 for the old line down the
 // left instead and 0 to come back (?rail=1 in the address does the same).
 // Small screens keep the line.
 //
@@ -23,37 +23,6 @@ export type LabStation = {
 };
 type Pt = { name: string; kind: 'root' | 'press' | 'help' | 'back' };
 
-/** What the Storyboard's ? opens, in two columns: the bar, said in words,
- *  with its own marks; and beside it, the card's tabs and what's under it. */
-const HELP = `<dialog class="lab-help" aria-labelledby="lh-title"><div class="lh-body">
-<button type="button" class="lh-close" aria-label="Close">×</button>
-<div class="lh-cols"><section>
-<h2 id="lh-title">The story bar</h2>
-<p class="lh-lead">The bar along the bottom is the whole story at a glance, start to finish, left to right.</p>
-<dl>
-<dt><span class="lh-part"><i>2</i>Part name</span></dt>
-<dd><b>Parts.</b> The story comes in a few parts, each with its own number, name and colour. The line over a part lights up once you reach it.</dd>
-<dt><span class="lh-cells"><i class="act"></i><i class="ch gap"></i><i></i><i></i><i class="ch gap"></i><i></i></span></dt>
-<dd><b>Cards.</b> Each block is one card, and its height shows its level. The tallest block opens a part, a middle one opens a chapter, and the short ones are the cards inside a chapter. Small gaps split the chapters apart.</dd>
-<dt><span class="lh-cells"><i class="ch done"></i><i class="done"></i><i class="now"></i><i></i><i class="ch gap"></i></span></dt>
-<dd><b>Where you are.</b> The white block is the card you're on. Blocks in colour are behind you; faint ones are still ahead. The count on the right says how far through you are.</dd>
-<dt><span class="lh-dots"><i class="press"></i><i class="press"></i><i class="help"></i></span></dt>
-<dd><b>Story arcs.</b> Some cards open a short side story: what <span class="lh-press">threatens</span> the place and what <span class="lh-protect">protects</span> it. While you follow one, its stops sit just above the bar. Press × to come back to where you left off.</dd>
-<dt><span class="lh-look"><svg viewBox="0 0 60 24" aria-hidden="true"><path d="M2 12 H40"/><circle class="ring" cx="48" cy="12" r="7"/><circle class="pin" cx="48" cy="12" r="2.5"/></svg></span></dt>
-<dd><b>Closer looks.</b> Some cards list a few places or species to look at more closely. They aren't on the bar: they live inside their card. Pick one and the map flies there, its words beside the card with a line to its spot on the map. Put it away and just a ring is left on the map; click the ring to bring it back.</dd>
-</dl>
-<p class="lh-tip">Point at any block to see its name, chapter and section, and click it to go straight there.</p>
-</section><section>
-<h2>On and under the card</h2>
-<p class="lh-lead">The story card on the left, and what sits under it.</p>
-<dl>
-<dt><span class="lh-tabs"><i class="on">Story</i><i>Legend</i><i>Chart</i></span></dt>
-<dd><b>The card's tabs.</b> Along the top of each card. <b>Story</b> is the card's words. <b>Legend</b> shows what the map's colours mean, every one of them. <b>Chart</b>, on cards that have one, shows how much of the area each colour covers; click a bar to pick that class out on the map.</dd>
-<dt><span class="lh-under"><i class="map"><b></b></i><i class="key"><b></b><b></b><b></b></i></span></dt>
-<dd><b>Under the card.</b> On the left, a small map of where you're looking. Its buttons take you back to Squamish if you're lost, keep the map facing north, or follow the camera. On the right, <b>What's here</b>: click anywhere on the map and a small marker drops there, with what each of the map's layers holds at that spot.</dd>
-</dl>
-</section></div>
-</div></dialog>`;
 /** The arc being followed: the card it left from, its stops, the one showing. */
 export type LabArc = { from: number; k: number; name: string; pts: Pt[] };
 export type LabHost = {
@@ -65,9 +34,8 @@ export type LabHost = {
   go: (i: number) => void;
   arcAt: (k: number) => void;
   endArc: () => void;
-  /** Help?: the page's help tour (shared/lib/help-tour.ts), where it has
-   *  one; else the bar's own words on how it works. */
-  help?: () => void;
+  /** Quick Start Guide: the page's help tour (shared/lib/help-tour.ts). */
+  help: () => void;
 };
 
 /** Keys 0 and 1: the bar, the line. */
@@ -118,29 +86,43 @@ export function railLab(host: LabHost) {
 
   const root = document.createElement('div');
   root.className = 'rail-lab';
-  root.innerHTML = '<div class="lab-view"></div><div class="lab-flag" hidden></div><div class="lab-toast" hidden role="status"></div>' + HELP;
+  root.innerHTML = '<div class="lab-view"></div><div class="lab-flag" hidden></div><div class="lab-toast" hidden role="status"></div>';
   document.body.append(root);
   const view = root.querySelector<HTMLElement>('.lab-view')!;
   const flag = root.querySelector<HTMLElement>('.lab-flag')!;
   const toast = root.querySelector<HTMLElement>('.lab-toast')!;
-  const help = root.querySelector<HTMLDialogElement>('.lab-help')!;
-  // While the help is up, the keys and the wheel are its, not the story's.
-  const hold = (e: Event) => help.open && !(e instanceof KeyboardEvent && /^(Escape|Tab|Enter| )$/.test(e.key)) && e.stopImmediatePropagation();
-  addEventListener('keydown', hold, true);
-  addEventListener('wheel', hold, { capture: true, passive: true });
-  help.addEventListener('click', (e) => (e.target === help || (e.target as Element).closest('.lh-close')) && help.close());
-
   /** The bar showing (not on a small screen, or with the line chosen). */
   let bar = false;
 
   // ---- The Storyboard ------------------------------------------------------------------
-  // The whole story along the foot of the screen, read left to right: a band a
-  // part with its number and name, under it a block a card, as tall as its
-  // level (part, chapter, card), its chapters split by gaps. The chapters' names come up by the pointer. Nothing slides or opens;
-  // what's lit is done.
+  // The whole story along the foot of the screen, read left to right: the card's
+  // name, then a line a card, all one size, each part's name under its stretch.
+  // Lit is done; red is where you are, filling as its narration plays (--played,
+  // read-view.ts). All chapters lists every card by name, indented by level.
+  /** The list of chapters open. */
+  let listOpen = false;
+  function chapterList(at: number) {
+    return (
+      `<div class="lab-list lab-panel" id="lab-list" role="group" aria-label="All chapters" style="--c:${S[Math.max(0, at)].colour}">` +
+      parts
+        .map(
+          (p) =>
+            `<div class="sl-part" style="--c:${S[p.a].colour}">` +
+            S.slice(p.a, p.end)
+              .map((s, j) => {
+                const k = p.a + j;
+                return `<a class="sl-${s.kind}${state(k, at)}" href="#${esc(s.id)}" data-k="${k}"${k === at ? ' aria-current="step"' : ''}><span>${esc(s.name)}</span></a>`;
+              })
+              .join('') +
+            '</div>',
+        )
+        .join('') +
+      '</div>'
+    );
+  }
   function storyboard(at: number, arc: LabArc | null) {
-    const here = S[Math.max(0, at)], partNow = partOf(Math.max(0, at)), chNow = S[Math.max(0, at)].kind === 'chapter' ? at : chapterOf(Math.max(0, at));
-    const cell = (k: number) => `<a class="sb-cell ${S[k].kind}${state(k, at)}" href="#${esc(S[k].id)}" data-k="${k}" aria-label="${esc(S[k].name)}"${k === at ? ' aria-current="step"' : ''}></a>`;
+    const now = Math.max(0, at), here = S[now], partNow = partOf(now);
+    const cell = (k: number) => `<a class="sb-cell${state(k, at)}" href="#${esc(S[k].id)}" data-k="${k}" aria-label="${esc(S[k].name)}"${k === at ? ' aria-current="step"' : ''}></a>`;
     const dots = (kind: Pt['kind'], label: string) => {
       const list = arc!.pts.flatMap((p, k) => (p.kind === kind ? [`<button type="button" class="sa-dot ${p.kind}${state(k, arc!.k)}" data-arc-k="${k}" aria-label="${esc(p.name)}"${k === arc!.k ? ' aria-current="step"' : ''}></button>`] : []));
       return list.length ? `<span class="sa-g ${kind}"><em>${label}</em><span>${list.join('')}</span></span>` : '';
@@ -149,20 +131,22 @@ export function railLab(host: LabHost) {
       (arc
         ? `<div class="lab-sarc lab-panel"><span class="sa-title">Story arc · ${esc(arc.name)}<b>${esc(arc.pts[arc.k].kind === 'back' ? `Back to ${arc.name}` : arc.pts[arc.k].name)}</b></span><div class="sa-dots" role="group" aria-label="This story arc">${dots('root', 'The idea')}${dots('press', 'Threats')}${dots('help', 'Protections')}${dots('back', 'Back')}</div><button type="button" class="lab-end" title="Back to the story" aria-label="Back to the story">×</button><i class="sa-stem" aria-hidden="true"></i></div>`
         : '') +
+      (listOpen ? chapterList(at) : '') +
       `<nav class="lab-sboard lab-panel${arc ? ' on-arc' : ''}" style="--c:${here.colour}" aria-label="The story, card by card">` +
+      `<div class="sb-top"><p class="sb-title"><b>${esc(here.name)}</b><span>· ${now + 1} of ${n}</span></p>` +
+      `<button type="button" class="sb-all" aria-expanded="${listOpen}" aria-controls="lab-list">All chapters</button>` +
+      '<button type="button" class="sb-help" title="A short tour of the screen" aria-haspopup="dialog">Quick Start Guide</button></div>' +
+      '<div class="sb-parts">' +
       parts
         .map(
           (p) =>
-            `<div class="sb-part${p.a === partNow ? ' here' : ''}${p.end <= at ? ' done' : ''}" style="flex:${p.end - p.a};--c:${S[p.a].colour}">` +
-            `<a class="sb-pname" href="#${esc(S[p.a].id)}" data-k="${p.a}">${S[p.a].no ? `<i>${S[p.a].no}</i>` : ''}<span>${esc(S[p.a].name)}</span></a>` +
-            '<div class="sb-groups">' +
-            `<div class="sb-g title" style="flex:1"><div class="sb-cells">${cell(p.a)}</div></div>` +
-            p.chapters.map((c) => `<div class="sb-g${c.k === chNow ? ' here' : ''}" style="flex:${c.cards.length}"><div class="sb-cells">${c.cards.map(cell).join('')}</div></div>`).join('') +
-            '</div></div>',
+            `<div class="sb-part${p.a === partNow ? ' here' : ''}" style="flex:${p.end - p.a};--c:${S[p.a].colour}">` +
+            `<div class="sb-cells">${Array.from({ length: p.end - p.a }, (_, j) => cell(p.a + j)).join('')}</div>` +
+            `<a class="sb-pname" href="#${esc(S[p.a].id)}" data-k="${p.a}">${esc(S[p.a].name)}</a>` +
+            '</div>',
         )
         .join('') +
-      `<div class="sb-end"><button type="button" class="sb-help" title="How this bar and the cards work" aria-haspopup="dialog">Quick Start Guide</button><span class="sb-count"><b>${Math.max(0, at) + 1}</b> of ${n}</span></div>` +
-      '</nav>'
+      '</div></nav>'
     );
   }
 
@@ -208,14 +192,27 @@ export function railLab(host: LabHost) {
     const arcK = t.closest<HTMLElement>('[data-arc-k]');
     if (arcK) return host.arcAt(Number(arcK.dataset.arcK));
     if (t.closest('.lab-end')) return host.endArc();
-    if (t.closest('.sb-help')) return (showFlag(null), host.help ? host.help() : help.showModal());
+    if (t.closest('.sb-help')) return (showFlag(null), showList(false), host.help());
+    if (t.closest('.sb-all')) return showList(!listOpen);
     const a = t.closest<HTMLElement>('a[data-k]');
     if (a) {
       e.preventDefault();
+      showList(false);
       const i = S[Number(a.dataset.k)].i;
       if (host.arc() || i !== host.current()) host.go(i);
     }
   });
+  function showList(open: boolean) {
+    if (listOpen === open) return;
+    listOpen = open;
+    showFlag(null);
+    render();
+    view.querySelector<HTMLElement>(open ? '.lab-list .now, .lab-list a' : '.sb-all')?.focus({ preventScroll: open });
+    if (open) view.querySelector('.lab-list .now')?.scrollIntoView({ block: 'nearest' });
+  }
+  // Put away by Escape (before the story hears it) or a press elsewhere.
+  addEventListener('keydown', (e) => listOpen && e.key === 'Escape' && (e.stopImmediatePropagation(), showList(false)), true);
+  addEventListener('pointerdown', (e) => listOpen && !(e.target as Element).closest('.lab-list, .sb-all') && showList(false));
   root.addEventListener('pointermove', (e) => bar && showFlag((e.target as Element).closest<HTMLElement>('.sb-cell')));
   root.addEventListener('pointerleave', () => showFlag(null));
   root.addEventListener('focusin', (e) => bar && showFlag((e.target as Element).closest<HTMLElement>('.sb-cell')));
@@ -246,7 +243,7 @@ export function railLab(host: LabHost) {
     set(Number(e.key));
   });
   // The page says when the card or the arc's stop has changed.
-  addEventListener('story:at', render);
+  addEventListener('story:at', () => ((listOpen = false), render()));
   let resizeTimer = 0;
   addEventListener('resize', () => {
     clearTimeout(resizeTimer);

@@ -21,6 +21,7 @@ import type { Map as MlMap } from 'maplibre-gl';
 import { HELP, type HelpStop } from './help-stops.mjs';
 import { asset } from './paths';
 import './help-tour.css';
+import './quick-ref';
 
 type Kind = keyof typeof HELP;
 /** The tour on its way to its demo: which, and where it was asked for. */
@@ -247,6 +248,8 @@ async function run(kind: Kind, setup: Setup, back: string | null, done?: () => v
     putBack();
     at = Math.max(0, Math.min(stops.length - 1, k));
     const s = stops[at];
+    // A thing drawn on the page to show what some cards have: only on its stop.
+    for (const x of document.querySelectorAll('.tour-sample')) x.classList.toggle('on', !!s.at?.includes('.tour-sample'));
     speak(s);
     panel(s.shows);
     box.querySelector('.help-n')!.textContent = `${at + 1} of ${stops.length}`;

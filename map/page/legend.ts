@@ -436,6 +436,7 @@ const KEYS: [string, string][] = [
   ['L', 'The light: the sun across the day'],
   ['S', 'Smooth edges: round off the square pixels when zoomed right in'],
   ['Esc', 'Close what is open'],
+  ['H', 'Label everything on screen'],
   ['?', 'These shortcuts'],
   ['← ↑ → ↓', 'Move the map (click it first)'],
   ['+ −', 'Zoom in and out'],

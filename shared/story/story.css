@@ -1536,26 +1536,19 @@ body.present-idle, body.present-idle * { cursor: none !important; }
 /* Said once when the map is made lighter by itself (portal/story-page.ts). */
 .lighter-note { position: fixed; z-index: 70; left: 50%; top: calc(var(--nav-h, 0px) + 40px); transform: translateX(-50%); width: max-content; max-width: min(420px, calc(100vw - 32px)); margin: 0; padding: 10px 16px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 12px; background: rgba(7, 15, 22, 0.92); color: #fff; font: 500 14px/1.45 var(--brand-font); text-align: center; }
 
-/* A note beside a button, as if written there by hand at a slight tilt: the
-   words written out, then a curved arrow drawn towards it, then a gentle
-   nudge (story-page.ts); gone as soon as
-   the reader does anything. A hand-written face from the computer's own. */
-.start-here { position: fixed; z-index: 30; display: flex; align-items: center; gap: 2px; color: var(--accent, #f6c445); font: 700 34px/1 'Bradley Hand', 'Segoe Print', 'Chalkboard SE', 'Comic Sans MS', cursive; pointer-events: none; transform: rotate(-6deg); transform-origin: left center; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7)) drop-shadow(0 3px 8px rgba(0, 0, 0, 0.55)); animation: start-here-nudge 1.4s ease-in-out 1.6s infinite; transition: opacity 1s; }
-.start-here.going { opacity: 0; }
-.start-here span { clip-path: inset(0 100% 0 0); animation: start-here-write 0.6s ease-out forwards; }
-.start-here svg { flex: none; overflow: visible; }
-/* Hidden till each is drawn: a round cap at an empty dash still shows as a dot. */
-.start-here .sh-shaft, .start-here .sh-head { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
-.start-here .sh-shaft { animation: start-here-draw 0.55s ease-in-out 0.6s forwards; }
-.start-here .sh-head { animation: start-here-draw 0.25s ease-out 1.15s forwards; }
-@keyframes start-here-write { to { clip-path: inset(0 0 0 0); } }
-@keyframes start-here-draw { from { opacity: 1; } to { opacity: 1; stroke-dashoffset: 0; } }
-@keyframes start-here-nudge { 0%, 100% { transform: rotate(-6deg) translateX(0); } 50% { transform: rotate(-6deg) translateX(-8px); } }
-@media (prefers-reduced-motion: reduce) {
-  .start-here, .start-here span, .start-here .sh-shaft, .start-here .sh-head { animation: none; }
-  .start-here span { clip-path: none; }
-  .start-here .sh-shaft, .start-here .sh-head { stroke-dashoffset: 0; opacity: 1; }
-}
+/* The tour's example of a card's Explore Its Arc button. */
+.button.tour-sample { position: fixed; z-index: 45; margin: 0; visibility: hidden; pointer-events: none; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6); }
+.button.tour-sample.on { visibility: visible; }
+
+/* The tour offered, once: the How we Present box, narrow. */
+.guide-offer .guide-in { width: min(460px, 100%); padding: 28px 28px 24px; text-align: center; }
+.guide-offer h2 { font-size: 24px; }
+.guide-offer .guide-in:focus { outline: none; }
+.guide-offer p { margin: 0 0 10px; font-size: 15px; line-height: 1.5; }
+.guide-offer .offer-later { font-size: 13px; color: var(--ink-dim); }
+.guide-offer p.offer-time { margin: 12px 0 0; font-size: 13px; color: var(--ink-dim); }
+.guide-offer .offer-go { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 18px; }
+.sb-help.here { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 0 4px color-mix(in srgb, var(--gold) 45%, transparent); }
 
 /* A story marked draft: yes, stamped across the top, only once the story is
    on screen (never on the welcome or Home's hero). Centred on the screen; a
@@ -1564,6 +1557,10 @@ body.present-idle, body.present-idle * { cursor: none !important; }
 /* On a computer, centred over the map, clear of the card and its buttons. */
 @media (min-width: 761px) { .draft-mark { left: calc((var(--rail-x, 0px) + var(--rail-w, 0px) + 476px + 100%) / 2); max-width: min(520px, calc(100vw - var(--rail-x, 0px) - var(--rail-w, 0px) - 560px)); } }
 .draft-mark[hidden], body:not(.in-story) .draft-mark { display: none; }
+
+/* The Map view menu opens up the right side: what's stamped at the top stands
+   out of its way. */
+body:has(#view-menu:not([hidden])) :is(.story-welcome.on-nav, .draft-mark) { visibility: hidden; }
 
 /* ---- Read and Explore (shared/story/read-view.ts) ------------------------------------
    Read is what a visitor lands on: the map, the card, Back and Next. On a
@@ -1928,9 +1925,9 @@ body.presenting .story-action { display: none; }
   html body:not(.reading) .read-bar button.read-back { font-size: 0; }
   html body:not(.reading) .read-bar svg { width: 14px; height: 14px; }
   html body:not(.reading) .read-bar .read-where { min-width: 0; padding: 0 4px; font-size: 11.5px; }
-  body.in-story:not(.reading):not(.presenting) .read-panel:not([hidden]) { left: calc(var(--rail-x) + var(--rail-w) + 16px + 460px + 14px); transform: none; bottom: calc(var(--card-foot, 14px) + 49px); }
-  body.in-story.read-narrated:not(.reading):not(.presenting) .read-cap:not([hidden]) {
-    display: block; position: fixed; z-index: 29; left: calc(var(--rail-x) + var(--rail-w) + 16px + 460px + 14px); bottom: calc(var(--card-foot, 14px) + 49px);
+  body.in-story:not(.reading):not(.presenting) .read-panel:not([hidden]) { left: calc(var(--rail-x) + var(--rail-w) + 16px + 460px + 14px); transform: none; bottom: calc(var(--card-foot, 14px) + 55px); }
+  body.in-story:is(.read-narrated, .read-intro):not(.reading):not(.presenting) .read-cap:not([hidden]) {
+    display: block; position: fixed; z-index: 29; transform: none; text-align: left; left: calc(var(--rail-x) + var(--rail-w) + 16px + 460px + 14px); bottom: calc(var(--card-foot, 14px) + 55px);
     width: clamp(420px, calc(100vw - var(--rail-x) - var(--rail-w) - 506px), 470px); max-height: 26dvh; overflow-y: auto; box-sizing: border-box; padding: 10px 14px;
     border-radius: 12px; background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent);
     font-family: var(--brand-font); color: var(--ink);
@@ -1940,6 +1937,14 @@ body.presenting .story-action { display: none; }
   body:not(.reading) .read-cap small { display: block; margin-top: 3px; font-size: 11px; color: var(--ink-dim); text-align: right; }
   body:not(.reading) .read-cap small:empty { display: none; }
   body.overlay-open .read-cap { display: none !important; }
+}
+
+/* With the narration's line along the bar's top, the buttons sit level in
+   what's under it. */
+@media (min-width: 761px) {
+  html body.read-narrated:not(.reading):not(.narration-off) .read-bar { padding-top: 3px; }
+  html body.read-narrated:not(.reading):not(.narration-off) .read-bar button:not(.ra-track) { min-height: 28px; height: 28px; }
+  html body.read-narrated:not(.reading):not(.narration-off) .read-bar button:is(.read-back, .ra-more, .ra-play, .ra-replay) { width: 28px; }
 }
 
 /* Explore with no card up (a part's opening, or the story put away): the
@@ -2027,7 +2032,7 @@ body.presenting .narration-seconds { display: none; }
 
 /* Explore's intro: its words sit above the bar, which is along the foot there. */
 @media (min-width: 761px) {
-  body.in-story.read-intro:not(.reading):not(.presenting) .read-cap:not([hidden]) { bottom: calc(var(--card-foot) + 58px); max-width: 520px; }
+  body.in-story.read-intro:not(.reading):not(.presenting) .read-cap:not([hidden]) { bottom: calc(var(--card-foot) + 55px); max-width: 520px; }
 }
 
 /* Narration off (Explore): no captions, and the player is just the way back. */
@@ -2036,5 +2041,9 @@ body.presenting .narration-seconds { display: none; }
 .read-audio .ra-off svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 body.reading .read-audio .ra-off { display: none; }
 body.narration-off .read-audio > :not(.ra-off) { display: none !important; }
-body.narration-off .read-audio .ra-off { flex: 1; }
+body.narration-off .read-audio .ra-off { flex: 1; white-space: nowrap; }
+/* The way to turn it on takes the whole bar, but for the change of view (the
+   story still moves by the arrows, the keys and the story bar). */
+body.narration-off.read-narrated .read-bar .read-audio { flex: 1; }
+html body.narration-off.read-narrated:not(.reading) .read-bar > :is(.read-back, .ra-more, .read-next, .read-where) { display: none; }
 body.narration-off .read-cap { display: none !important; }

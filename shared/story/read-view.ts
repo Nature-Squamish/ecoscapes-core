@@ -208,6 +208,11 @@ export function readView({ place, step, changed, audio, look, key, chart, force,
     track.setAttribute('aria-valuenow', String(Math.round(pc)));
     const now = d ? `${time(t)} / ${time(d)}` : time(t);
     if (clock.textContent !== now) clock.textContent = now;
+    // The story bar's red fills with it (rail-lab.css), empty from the moment a
+    // card that's going to be read comes up; all red where it isn't being read.
+    const root = document.documentElement.style;
+    if (!intro && !silenced() && src && (listening || !sound.paused || t > 0)) root.setProperty('--played', `${sound.ended ? 100 : (pc || 0).toFixed(1)}%`);
+    else root.removeProperty('--played');
   };
   // timeupdate comes only a few times a second, and the line steps. Drawn each
   // frame it still stutters on a phone busy with the map, so while a clip plays
@@ -305,7 +310,16 @@ export function readView({ place, step, changed, audio, look, key, chart, force,
   document.addEventListener('pointerdown', (e) => !box.contains(e.target as Node) && openPop(false));
   /** The card's narration, put in the player as the card comes up. */
   let src: string | null = null;
+  // The tour offered (story-page.ts): the card waits, unheard, for the answer.
+  let asking = false, cut = false;
+  addEventListener('story:ask', (e) => {
+    asking = (e as CustomEvent<boolean>).detail;
+    if (asking) return clearTimeout(nextTimer), (cut = !sound.paused), sound.pause();
+    narrate();
+    if (cut && src && sound.paused && !sound.ended) void sound.play().catch(() => {});
+  });
   function narrate() {
+    if (asking) return;
     // Nothing to hear on the welcome, above the story.
     const want = place() && document.body.classList.contains('in-story') ? (intro ? inVoice(introEl!.dataset.audio, introEl!.dataset.cues2) : (audio?.() ?? null)) : null;
     box.hidden = !want;
@@ -322,7 +336,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force,
     showTime();
     // Not let to play (the page was opened partway through, with no press
     // yet): the play button waits instead.
-    if (listening && !silenced()) void sound.play().catch(() => { listening = false; showPlay(); });
+    if (listening && !silenced()) void sound.play().catch(() => { listening = false; showPlay(); showTime(); });
   }
   // The other voice picked: the same card, the same way through it.
   addEventListener('story:voice', () => {
@@ -594,6 +608,7 @@ export function readView({ place, step, changed, audio, look, key, chart, force,
       leaving = window.setTimeout(() => {
         leaving = 0;
         document.body.classList.remove('intro-in');
+        dispatchEvent(new Event('story:intro-over'));
         narrate();
       }, 900);
     }, 700);

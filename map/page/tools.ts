@@ -231,10 +231,13 @@ const offerTour = () => {
   box.setAttribute('aria-labelledby', 'tour-offer-title');
   box.innerHTML =
     '<h2 id="tour-offer-title">New to EcoScapes?</h2>' +
-    '<p>Learn what EcoScapes is with a short audio tour of the map. About a minute, so turn your sound on.</p>' +
-    '<div class="tour-offer-go"><button type="button" class="button gold" data-go="audio">Start the audio tour</button><button type="button" class="button blue" data-go="words">Skip</button></div>';
+    '<p>Learn what EcoScapes is with a short audio tour of the map and its interface.</p>' +
+    '<div class="tour-offer-go"><button type="button" class="button gold" data-go="audio">Start the audio tour</button><button type="button" class="button blue" data-go="words">Skip</button></div>' +
+    '<p class="tour-offer-time">About 2 minutes, narrated</p>';
   document.body.append(box);
-  box.querySelector<HTMLElement>('[data-go="audio"]')!.focus();
+  // The card takes the focus, so no button's ringed till the keyboard is used.
+  box.tabIndex = -1;
+  box.focus({ preventScroll: true });
   box.addEventListener('click', (e) => {
     const go = (e.target as Element).closest<HTMLElement>('[data-go]')?.dataset.go;
     if (!go) return;

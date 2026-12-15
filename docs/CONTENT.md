@@ -676,6 +676,17 @@ older `home/intro.md` still serves Story view). Add `?intro` to the story's
 address to hear it again. In the Story Director, **Before
 the story starts** (under **Stories**) edits the Story view one.
 
+**The tour offered.** In Explore view, on a computer, a first-time visitor is
+asked whether they'd like the Quick Start Guide, after the intro (or on the
+first opening card where there's none). **Not now** says where to find it: the
+button at the bottom right, or the **?** key. It's asked once in each browser,
+and again with `?intro`.
+
+**The quick reference.** On a computer's screen, **H** dims the page and labels
+every part showing, on a story and on the Map, for someone who has forgotten
+what a button does. Any key or click closes it. The labels are `REF` in
+`shared/lib/help-stops.mjs`: a new button or panel needs its line there.
+
 On a phone the story is heard and watched, in Read, under a slim header: the
 map has the screen, with no card. The words are captions in small type over its
 foot (a sentence at a time: the one being said while its narration plays; with

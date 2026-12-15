@@ -202,6 +202,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/lib/pmtiles.ts` | The map files' reader for the pages (PMTiles), mended so a file whose first piece failed to arrive is asked for again, not failed for the rest of the visit. |
 | `shared/lib/portal.ts` | The portal this site is built for, as the pages see it. |
 | `shared/lib/posts.ts` | Decides which posts show: all of them while developing, only published ones in the real site. |
+| `shared/lib/quick-ref.ts` | H labels everything on screen at once, for a story or /map: a box round each part, what it does, and an arrow. |
 | `shared/lib/save.ts` | What the map and the Sandbox share for saving a picture of the map. |
 | `shared/lib/score-layer.ts` | Draws the Sandbox's coloured score map, using the graphics card to score every pixel at once. |
 | `shared/lib/share.ts` | Squeezes a Sandbox setup into a short link, and reads it back out again. |
@@ -232,7 +233,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/story/parse.ts` | Reads a story file (markdown) into the steps a story page scrolls through: parts, chapters, sections and closer looks, each with its words and what the map does. |
 | `shared/story/present.ts` | Present mode on a story page: P opens the story laid out for a projector in a pop-up window of its own (no tabs or bookmarks to show), and turns this window into the presenter's notes (/presenter/, portal/PresenterPage.astro); Shift+P, or ?present in the address, lays this window out instead, with no notes. |
 | `shared/story/preview.ts` | The director's side of a story page in preview: the story being written (kept in this browser by the director) drawn in place of the page's own before its script starts, and the messages between the page and the director around it -- where the reader is, what's wrong with the story, and the director asking it to go somewhere. |
-| `shared/story/rail-lab.ts` | The story bar, the whole story along the foot of the screen, its parts and chapters named across it, a block a card. |
+| `shared/story/rail-lab.ts` | The story bar, the whole story along the foot of the screen: the card's name, a line a card with each part named under its stretch, and all its chapters in a list. |
 | `shared/story/read-view.ts` | The two views of a story on a computer. |
 | `shared/story/render.ts` | A story's steps as the page shows them: its part titles and chapter and section cards, and the line down the left (the rail map). |
 | `shared/story/tags.ts` | Legend tags in a story's words: &lt;Freshwater> becomes a small box in that legend entry's colour, with its entry shown on hover and the colour picked out on the map when clicked. |
