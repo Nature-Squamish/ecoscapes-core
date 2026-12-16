@@ -143,11 +143,13 @@ notes, for the writer to add.
   `home/film.mp4` or `home/backdrop.mp4`, where it has one. A link to the
   first card opens on it, a link to any later card goes straight there, and
   Home, the director's preview and phones don't show it.
-  Every story with an opening card, not a site, has the home story's welcome:
+  Every story with an opening card, a site too, has the home story's welcome:
   the story's name as the headline ("An EcoScapes Story" small above it),
   the opening card's words under it, about how long the story takes (and
-  "narrated" where its cards have `audio:`), the parts as a row of links,
-  and More stories. Every story's welcome, the home story's too, asks **Which
+  "narrated" where its cards have `audio:`), then a row of two cards: a third
+  of it a **Narrate this page** button (pressed, it turns into a small player in
+  its card), the rest a small story bar with a piece for each part to jump to
+  (left out for a story with one part); and More stories. Every story's welcome, the home story's too, asks **Which
   best describes you?**: new to maps and ecology (Read), knows them (Explore),
   uses maps to make decisions, or a researcher (the map and the data offered
   first, with the story still a press away). The answer is remembered and

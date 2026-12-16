@@ -4,7 +4,7 @@
 import Shell from '../shared/layouts/Shell.astro';
 import SiteFooter from '../shared/components/SiteFooter.astro';
 import { asset } from '../shared/lib/paths';
-import { firstPage, moduleHref, on, SEARCHABLE } from '../shared/lib/portal';
+import { moduleHref, on, SEARCHABLE } from '../shared/lib/portal';
 import { listStories } from '../shared/story/files';
 import { parseStory, plainText } from '../shared/story/parse';
 import Catalogue from '../shared/components/Catalogue.astro';
@@ -29,6 +29,7 @@ const items: CatalogueItem[] = listStories().map((s, i) => {
     colour: EDGES[i % EDGES.length],
     listed: s.listed,
     category: s.category,
+    credit: [s.writer && (['Written by', s.writer] as [string, string]), s.narrators && (['Narrated by', s.narrators.first] as [string, string])].filter((x): x is [string, string] => !!x),
     ...previewOf(s.slug, s.text, `/media/stories/${s.slug}/`),
   };
 });
@@ -55,10 +56,11 @@ const header = orgHeader();
   <main class="stories">
     <Catalogue cat={cat} page="stories" go="Read the story" />
 
-    <nav class="more" aria-label="The rest of EcoScapes">
+    <section class="portal" aria-labelledby="portal-title">
+      <h2 id="portal-title">Map Portal</h2>
+      <p>Featured stories appear as markers on the map.</p>
       <a class="pill gold" href={asset('/map/')}>Open the Map</a>
-      {firstPage() !== 'map' && <a class="pill blue" href={asset('/')}>Home</a>}
-    </nav>
+    </section>
   </main>
   <SiteFooter />
 </Shell>
@@ -74,7 +76,9 @@ const header = orgHeader();
   :global(body) { height: auto; overflow: visible; }
   :global(body) { margin: 0; background: var(--brand-bg); color: var(--brand-ink); font: 400 16px/1.65 var(--brand-font); }
   .stories { padding-bottom: calc(var(--safe-b) + 56px); }
-  .more { max-width: 72rem; margin: 40px auto 0 !important; padding: 0 24px; }
+  .portal { max-width: 72rem; margin: 44px auto 0; padding: 0 24px; }
+  .portal h2 { margin: 0; font-size: 24px; font-weight: 800; line-height: 1.2; color: #fff; }
+  .portal p { margin: 6px 0 16px; max-width: 40rem; color: var(--brand-ink-dim, #c3ced6); }
   .logo img { display: block; width: 170px; height: auto; }
   h1 { margin: 44px 0 10px; font-size: clamp(40px, 7vw, 60px); font-weight: 800; line-height: 1; color: #fff; }
   .lede { margin: 0 0 32px; max-width: 38rem; color: #c3ced6; }
@@ -106,17 +110,15 @@ const header = orgHeader();
     font: 700 14px/1 var(--brand-font); text-transform: uppercase; text-decoration: none;
   }
   .go { margin-top: auto; padding: 9px 22px; background: var(--brand-accent); color: var(--brand-on-accent); }
-  .more { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 40px; }
   .pill { padding: 11px 26px; }
   /* Dark glass edged in the yellow, as the story's yellow buttons are. */
   .pill.gold { background: rgba(var(--glass), 0.5); color: #fff; border: 2px solid var(--brand-accent); }
   .pill.gold:hover { background: rgba(var(--glass), 0.85); }
-  /* Dark glass edged in the blue, as the story's blue buttons are. */
-  .pill.blue { background: rgba(var(--glass), 0.5); color: #fff; border: 2px solid var(--brand-button); }
-  .pill.blue:hover { background: rgba(var(--glass), 0.85); }
   /* A phone. */
   @media (max-width: 560px) {
-    .more { display: grid; grid-template-columns: 1fr 1fr; padding: 0 20px; margin-top: 28px !important; }
-    .more .pill.gold { grid-column: 1 / -1; }
+    .portal { padding: 0 20px; margin-top: 32px; }
+    .portal h2 { font-size: 19px; }
+    .portal p { font-size: 13px; line-height: 1.45; }
+    .portal .pill { display: flex; }
   }
 </style>

@@ -1,0 +1,36 @@
+---
+// In short: The welcome's row under its words: a third of it the narration (a
+// button that opens a small player in its card), the rest a small story bar,
+// a piece for each part to jump to.
+import WelcomePlayer from './WelcomePlayer.astro';
+/** `src`: the welcome's recording, if it has one. `parts`: the story's parts. */
+interface Props {
+  src?: string;
+  second?: boolean;
+  two?: boolean;
+  parts: { id: string; name: string; colour: string }[];
+}
+const { src, second, two, parts } = Astro.props;
+---
+<div class:list={['welcome-row', { 'has-voice': !!src, 'has-parts': parts.length > 0 }]}>
+  {src && (
+    <div class="welcome-narration">
+      <h3 class="wr-head">Narrate</h3>
+      <button type="button" class="wn-ask">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z" /><path d="M16 9a5 5 0 0 1 0 6" /><path d="M19.4 5.6a10 10 0 0 1 0 12.8" /></svg>
+        Narrate this page
+      </button>
+      <WelcomePlayer src={src} second={second} two={two} bare />
+    </div>
+  )}
+  {parts.length > 0 && (
+    <nav class="welcome-bar" aria-label="The story's parts">
+      <h3 class="wr-head">Story Overview</h3>
+      <ol>
+        {parts.map((p, n) => (
+          <li style={`--c:${p.colour}`}><a href={`#${p.id}`}><i aria-hidden="true"></i><b>{n + 1}</b><span>{p.name}</span></a></li>
+        ))}
+      </ol>
+    </nav>
+  )}
+</div>

@@ -33,8 +33,12 @@ const photo = portalHas(file) ? asset(`/${file}`) : undefined;
   h1 { margin: 0; font-size: clamp(38px, 6vw, 58px); font-weight: 800; line-height: 1.05; color: #fff; }
   p { margin: 10px 0 0; max-width: 42rem; font-size: 18px; font-weight: 600; line-height: 1.5; color: #fff; }
   .photo h1, .photo p { text-shadow: 0 1px 12px rgba(0, 0, 0, 0.45); }
+  /* A phone: a shorter photo, the words smaller, so the first cards show without scrolling. */
   @media (max-width: 560px) {
+    .banner { padding: calc(var(--safe-t, 0px) + var(--nav-h, 0px) + 16px) 0 18px; }
+    .photo { min-height: 32vh; min-height: 32dvh; }
     .banner-in { padding: 0 20px; }
-    p { font-size: 16px; }
+    h1 { font-size: 30px; }
+    p { margin-top: 6px; font-size: 14px; font-weight: 500; line-height: 1.45; }
   }
 </style>

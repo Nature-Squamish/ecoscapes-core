@@ -6,6 +6,7 @@
 // <portal>/ontology/ontology.json (portal/tools/extract-ontology.py).
 import WhoChooser from './WhoChooser.astro';
 import WelcomePlayer from './WelcomePlayer.astro';
+import WelcomeRow from './WelcomeRow.astro';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { parse as parseYaml } from 'yaml';
 import { dirname, join, resolve } from 'node:path';
@@ -325,9 +326,8 @@ const animals = !preview && !!(data.eagle && data.raven);
 const found = welcome ? (await getCollection('locations')).find((p) => p.id === own!.slug) : undefined;
 const site = found && (import.meta.env.DEV || found.data.published) ? found : undefined;
 /** Every story with an opening card has the home story's welcome: its name,
- *  its opening's words under it, one way in and the parts as a quiet row. A
- *  site keeps the longer welcome, with its overview, under its photo's. */
-const claim = titled && !site ? 'claim' : '';
+ *  its opening's words under it, one way in. A site too, under its photo's. */
+const claim = titled ? 'claim' : '';
 const photosCfg = site && portalPhotos();
 const photos = photosCfg ? { url: asset('/photos/'), review: photosCfg.review, radius: photosCfg.radius, privacy: data.photos?.privacy } : undefined;
 const config = {
@@ -591,7 +591,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
           <h1 id="welcome-title">{given.name}</h1>
           {steps[0].text.filter((t) => plainText(t).trim()).map((t) => <p class="welcome-lead" set:html={t} />)}
           <StoryCredits writer={writer} narrators={narrators} minutes={minutes} />
-          {hello && <WelcomePlayer src={hello} second={!!steps[0].cues2} two={twoVoices} />}
+          <WelcomeRow src={hello} second={!!steps[0].cues2} two={twoVoices} parts={overview.length > 1 ? overview : []} />
           <WhoChooser start={start} map={asset("/map/")} data={dataLink} />
         </div>
       ) : (

@@ -20,7 +20,7 @@ import { inline, paras } from '../story/parse';
 /** One card: where it goes, its name and few words, what's over its name
  *  (its kind and length, a post's place), its picture and, pointed at, its
  *  clip; its colour, for its edge and a card with no picture. */
-export type CatalogueItem = { href: string; key: string; name: string; blurb: string; over: string; image?: string; video?: string; colour: string; listed?: boolean; category?: string };
+export type CatalogueItem = { href: string; key: string; name: string; blurb: string; over: string; image?: string; video?: string; colour: string; listed?: boolean; category?: string; /** Who wrote and narrated it, a line each. */ credit?: [label: string, who: string][] };
 export type CatalogueRow = { title: string; html: string; items: CatalogueItem[] };
 export type Catalogue = { title: string; lede: string; rows: CatalogueRow[] };
 

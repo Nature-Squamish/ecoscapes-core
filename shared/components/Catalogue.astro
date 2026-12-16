@@ -38,6 +38,7 @@ const { cat, page, go = 'Open' } = Astro.props as { cat: Catalogue; page: string
                 <span class="cat-over">{x.over}</span>
                 <span class="cat-name">{x.name}</span>
                 {x.blurb && <span class="cat-blurb">{x.blurb}</span>}
+                {x.credit?.length ? <span class="cat-credit">{x.credit.map(([label, who]) => <span><b>{label}</b> {who}</span>)}</span> : null}
                 <span class="cat-go">{go}</span>
               </span>
             </a>
@@ -105,8 +106,9 @@ const { cat, page, go = 'Open' } = Astro.props as { cat: Catalogue; page: string
      left edge; the first lined up with the headings above. */
   .cat-strip {
     list-style: none; margin: 0; padding: 4px 24px 18px; display: grid; grid-auto-flow: column; grid-auto-columns: min(300px, 78vw); gap: 16px;
-    overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 24px; scrollbar-width: thin; overscroll-behavior-x: contain;
+    overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 24px; scrollbar-width: none; overscroll-behavior-x: contain;
   }
+  .cat-strip::-webkit-scrollbar { display: none; }
   .cat-strip li { display: flex; scroll-snap-align: start; }
   .cat-card {
     flex: 1; display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; text-decoration: none; color: var(--brand-ink);
@@ -127,6 +129,8 @@ const { cat, page, go = 'Open' } = Astro.props as { cat: Catalogue; page: string
   .cat-over { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c); }
   .cat-name { font-size: 19px; font-weight: 800; line-height: 1.25; color: #fff; }
   .cat-blurb { font-size: 14px; line-height: 1.55; color: var(--brand-ink-dim, #c3ced6); display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .cat-credit { display: flex; flex-direction: column; gap: 1px; margin-top: 4px; font-size: 11.5px; font-weight: 600; line-height: 1.4; color: var(--brand-ink-dim, #c3ced6); }
+  .cat-credit b { font-weight: 800; }
   .cat-go { margin-top: auto; padding-top: 6px; font-size: 14px; font-weight: 700; color: var(--c); }
   .cat-go::after { content: ' →'; }
   @media (prefers-reduced-motion: reduce) { .cat-card { transition: none; } .cat-card:hover { transform: none; } }
@@ -137,6 +141,19 @@ const { cat, page, go = 'Open' } = Astro.props as { cat: Catalogue; page: string
     .cat { padding-bottom: calc(var(--safe-b, 0px) + 16px); }
     .cat-row-head { padding-left: 20px; padding-right: 20px; }
     .cat-strip { padding-left: 20px; padding-right: 20px; scroll-padding: 0 20px; }
-    .cat-row { margin-top: 28px; }
+    .cat-row { margin-top: 20px; }
+    /* A phone: smaller headings and cards, swiped sideways (no arrows), two cards' edge always in view. */
+    .cat-arrows { display: none; }
+    .cat-row-head { padding-bottom: 8px; }
+    .cat-row h2 { font-size: 19px; }
+    .cat-row-words :global(p) { margin-top: 2px; font-size: 13px; line-height: 1.45; }
+    .cat-strip { grid-auto-columns: min(250px, 72vw); gap: 12px; padding-top: 2px; padding-bottom: 12px; }
+    .cat-pic { aspect-ratio: 16 / 9; }
+    .cat-copy { gap: 4px; padding: 12px 14px 14px; }
+    .cat-over { font-size: 10px; }
+    .cat-name { font-size: 16px; }
+    .cat-blurb { font-size: 13px; line-height: 1.5; }
+    .cat-credit { font-size: 11px; }
+    .cat-go { padding-top: 2px; font-size: 13px; }
   }
 </style>

@@ -2222,6 +2222,14 @@ if (welcome && player) {
   // The story begun, or the welcome scrolled away: quiet.
   welcome.addEventListener('click', (e) => { if ((e.target as Element).closest('a')) voice.pause(); });
   new IntersectionObserver(([x]) => { if (x.intersectionRatio < 0.5) voice.pause(); }, { threshold: 0.5 }).observe(welcome);
+  // Pressing Narrate this page, or the browser letting it play on its own,
+  // turns the button into the small player.
+  const ask = welcome.querySelector<HTMLButtonElement>('.wn-ask');
+  if (ask) {
+    const open = () => ((player.hidden = false), (ask.hidden = true));
+    ask.addEventListener('click', () => (open(), start()));
+    voice.addEventListener('play', open);
+  }
   if (!location.hash) start();
 }
 // In from the header's menus (?at=, lib/nav.ts), or a link with ?welcome: the welcome first, and its

@@ -2083,6 +2083,38 @@ body.presenting .narration-seconds { display: none; }
 .welcome-player .wp-voices button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.18); color: #fff; }
 
 
+/* The welcome's row: a third narration (a button, then a small player in its card), the rest
+   a small story bar with a piece for each part (portal/WelcomeRow.astro). */
+.welcome-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 10px; width: 100%; margin: 20px 0 0; text-align: left; }
+/* The space under the row is the space between its cards. */
+.welcome-claim .welcome-row + .welcome-who { margin-top: 10px; }
+.welcome-row:not(.has-voice), .welcome-row:not(.has-parts) { grid-template-columns: minmax(0, 1fr); }
+.welcome-row:not(.has-voice):not(.has-parts) { display: none; }
+.welcome-narration, .welcome-bar { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 8px; box-sizing: border-box; min-height: 64px; padding: 10px 14px 12px; border: 1px solid var(--line); border-radius: 18px; background: rgba(var(--glass), 0.86); }
+.wr-head { margin: 0; font: 800 10px/1 var(--brand-font); letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
+.wn-ask { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; flex: 1; padding: 0; border: 0; background: none; color: #fff; font: 700 13px/1.25 var(--brand-font); text-align: left; cursor: pointer; }
+.wn-ask:hover { color: var(--gold); }
+.wn-ask svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--gold); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.wn-ask[hidden], .welcome-player[hidden] { display: none; }
+/* The player stays on one line in its card: smaller buttons, the time put away where it's narrow. */
+.welcome-narration { container-type: inline-size; }
+.welcome-narration .welcome-player { flex: 1; flex-wrap: nowrap; gap: 8px; padding: 0; border: 0; border-radius: 0; background: none; }
+.welcome-narration .welcome-player button:not(.wp-voices button) { width: 30px; height: 30px; }
+.welcome-narration .wp-track { flex: 1 1 24px; min-width: 24px; }
+.welcome-narration .wp-time { white-space: nowrap; }
+.welcome-narration .wp-voices button { height: 24px; padding: 0 8px; font-size: 10.5px; }
+@container (max-width: 360px) { .welcome-narration .wp-time { display: none; } }
+@container (max-width: 250px) { .welcome-narration .wp-voices { display: none; } }
+.welcome-bar ol { display: flex; gap: 8px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.welcome-bar li { flex: 1 1 0; min-width: 0; }
+.welcome-bar a { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; row-gap: 6px; align-items: start; color: var(--ink); text-decoration: none; }
+.welcome-bar i { grid-column: 1 / -1; height: 4px; border-radius: 3px; background: var(--c); transition: transform 0.15s; transform-origin: center top; }
+.welcome-bar b { font: 800 11px/1.25 var(--brand-font); color: var(--c); }
+.welcome-bar span { font: 600 11.5px/1.25 var(--brand-font); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.welcome-bar a:hover i, .welcome-bar a:focus-visible i { transform: scaleY(1.6); }
+.welcome-bar a:hover span, .welcome-bar a:focus-visible span { color: var(--gold); }
+@media (max-width: 760px) { .welcome-row { grid-template-columns: minmax(0, 1fr); } .welcome-narration, .welcome-bar { min-height: 0; padding: 10px 12px; } }
+
 /* The welcome with its chooser, kept to one screen. */
 .welcome-claim h1 { margin-bottom: 14px; font-size: clamp(28px, 3.4vw, 46px); }
 .welcome-claim .welcome-lead { max-width: 640px; font-size: clamp(14px, 1.2vw, 17px); line-height: 1.5; }
