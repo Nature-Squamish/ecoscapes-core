@@ -50,6 +50,8 @@ type Theme = { id: string; name: string; subthemes: Subtheme[] };
 export type Spot = { kind: 'post' | 'story'; href: string; title: string; text: string; lat: number; lng: number; image?: string };
 export type LngLat = [number, number];
 type Config = {
+  /** When the portal takes comments (portal.md's comments:): where their addresses start, and the address "get in touch" writes to. */
+  comments?: { url: string; contact?: string };
   /** The layers the documentation has words for (the legend's (i)), and the file they're read from. */
   docs: { url: string; ids: string[] };
   bounds: [LngLat, LngLat];

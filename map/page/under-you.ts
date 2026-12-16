@@ -22,6 +22,7 @@ import { dropOpened, glide, years } from './legend';
 import { mode, setMode } from './follow';
 import { cmpMulti, SLICES } from './compare';
 import { here, inside, me, say, spoofing } from './here';
+import { openCommentBox } from '../../shared/lib/comment-box';
 
 // ---- What is under you ---------------------------------------------------
 // Plain version: Reads the data under you or the pin, and says which class of
@@ -258,6 +259,12 @@ export async function updateHere() {
     el.setAttribute('aria-expanded', 'false');
     el.addEventListener('click', (e) => {
       e.stopPropagation();
+      // Add a comment: the box, for where the pin (or you) is, with the map as it is.
+      if ((e.target as Element).closest('.ht-comment-btn')) {
+        const at = probe ?? here;
+        if (at && config.comments) commentHere(at, config.comments);
+        return;
+      }
       // Open, a layer in the list shows its words; anywhere else closes it.
       const row = (e.target as Element).closest<HTMLElement>('.ht-row');
       if (row && el.classList.contains('open')) {
@@ -362,8 +369,20 @@ const more = () => {
       );
     })
     .join('');
-  return parts ? `<span class="ht-more"><span class="ht-more-in">${parts}</span></span>` : '';
+  const comment = config.comments ? `<button type="button" class="ht-comment-btn">Add a comment</button>` : '';
+  return parts ? `<span class="ht-more"><span class="ht-more-in">${parts}${comment}</span></span>` : '';
 };
+/** The comment box for a place, with the layers on (and the year one is at), the camera and the address. */
+function commentHere(at: LngLat, c: NonNullable<typeof config.comments>) {
+  const through = years.active();
+  const ctr = map.getCenter();
+  openCommentBox(c.url, c.contact, {
+    lng: at[0], lat: at[1], url: location.href, mode: 'map',
+    camera: { lng: ctr.lng, lat: ctr.lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() },
+    layers: config.layers.filter((l) => state.get(l.id)?.on).map((l) => ({ id: l.id, year: through?.series.layer === l.id ? through.year : undefined })),
+    viewport: [innerWidth, innerHeight],
+  });
+}
 
 /** The tag opened up, or closed again. Opened, its names stay at the top
  *  and its words slide out under them, the whole growing up over the dot or

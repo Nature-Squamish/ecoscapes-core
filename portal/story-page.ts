@@ -48,6 +48,7 @@ import { findEntry, wireTags, type TagLayer } from '../shared/story/tags';
 import { presentMode, type Shot, type Steer } from '../shared/story/present';
 import { atLeave, pageId, track as send, trackOnce } from '../shared/lib/track';
 import { openLayerPicker } from '../shared/lib/layer-picker';
+import { openCommentBox } from '../shared/lib/comment-box';
 
 /** A layer as the page has it; an outline (outlineLayers) has `outline` and no file of values. */
 type Layer = ReturnType<typeof mapLayers>[number] & { outline?: { layer: string; colour: string; width: number; fields: { field: string; label: string }[] } };
@@ -77,6 +78,8 @@ type Config = {
   terrain: string;
   glyphs: string;
   explore: string;
+  /** When the portal takes comments (portal.md's comments:): where their addresses start, and the address "get in touch" writes to. */
+  comments?: { url: string; contact?: string };
   /** The logo on a map saved as a picture. */
   logo: string;
   presenter: string;
@@ -1283,8 +1286,21 @@ async function probe(at: LngLat) {
   probeEl.innerHTML = `<strong>What's here</strong>` +
     (lines ? `<ul>${lines}</ul>` : `<p class="probe-hint">${shown.some((x) => cfg.layers[x.id]?.imagery) ? 'This map is a picture with no values to read.' : 'This card has no map layer to read.'}</p>`) +
     `<p class="probe-at">${Math.abs(lat).toFixed(3)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lng).toFixed(3)}° ${lng >= 0 ? 'E' : 'W'}</p>` +
-    (lines && keyOpen ? `<a class="probe-open" href="${keyOpen}">Open in the Map</a>` : '');
+    (lines && keyOpen ? `<a class="probe-open" href="${keyOpen}">Open in the Map</a>` : '') +
+    (cfg.comments ? `<button type="button" class="probe-comment">Add a comment</button>` : '');
 }
+// Add a comment: the box, for the spot the marker is on, with the map showing.
+probeEl.addEventListener('click', (e) => {
+  if (!cfg.comments || !probeAt || !(e.target as HTMLElement).closest('.probe-comment')) return;
+  const c = map.getCenter();
+  openCommentBox(cfg.comments.url, cfg.comments.contact, {
+    lng: probeAt[0], lat: probeAt[1], url: location.href,
+    mode: document.body.classList.contains('presenting') ? 'present' : document.body.classList.contains('reading') ? 'read' : 'story',
+    camera: { lng: c.lng, lat: c.lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() },
+    layers: keyStack.map((x) => ({ id: x.id, look: x.look, year: x.year })),
+    viewport: [innerWidth, innerHeight],
+  });
+});
 // On a computer the overview and What's here share the open map's top right:
 // a click on the map shows What's here, and it goes back to the overview after
 // 15 seconds with nothing touched (another click, or a touch of the box itself,

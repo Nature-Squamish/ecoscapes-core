@@ -37,3 +37,6 @@ __pycache__/
 
 # Story clips filmed on this computer (npm run render:story)
 renders/
+
+# Comments left in dev (shared/tools/dev-photos.mjs)
+.dev-comments/

@@ -1,5 +1,6 @@
 // In short: The site's worker: its own map files, with no domain of its own,
-// the photos people add at its posts (shared/tools/photos-handler.mjs), and
+// the photos people add at its posts (shared/tools/photos-handler.mjs), the
+// comments they leave on the map (shared/tools/comments-handler.mjs), and
 // its streamed layers, with their keys (shared/tools/streams-handler.mjs).
 // When portal.md's tiles: names an R2 bucket and no host, the build reads the
 // map files from /map-files/ on the site itself (shared/tiles.mjs), and this
@@ -16,6 +17,7 @@
 // instead, without the worker.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { PHOTOS_PATH, portalPhotos, postNames } from '../photos.mjs';
+import { COMMENTS_PATH, portalComments } from '../comments.mjs';
 import { STREAMS_PATH, portalStreams } from '../streams.mjs';
 
 /** A handler's own code with its exports taken off, to sit inside the
@@ -34,6 +36,13 @@ ${handlerCode('photos-handler.mjs')}
 const PHOTOS_CFG = ${JSON.stringify({ prefix: `${prefix}${PHOTOS_PATH}`, posts: postNames(), review: photos.review, radius: photos.radius })};
 `;
 
+/** The comments' part: the handler's code, and where its addresses start. */
+const COMMENTS_PART = (base) => `
+// ---- The comments (shared/tools/comments-handler.mjs) ----
+${handlerCode('comments-handler.mjs')}
+const COMMENTS_CFG = ${JSON.stringify({ prefix: `${base}${COMMENTS_PATH}` })};
+`;
+
 /** The worker: byte ranges (the map reads small pieces of big files), HEAD,
  *  ETags, and caching: a year for an address with its version (?v=, a new
  *  one each upload), a day for the rest (renamed when they change). */
@@ -44,14 +53,15 @@ ${handlerCode('streams-handler.mjs')}
 const STREAMS_CFG = ${JSON.stringify({ prefix: `${base}${STREAMS_PATH}`, streams })};
 `;
 
-const WORKER = (prefix, photos, base, streams) => `// Made by the EcoScapes build (shared/tools/tiles-worker.mjs): the map files
-// at ${prefix ?? '(none here)'}/, from the R2 bucket bound as TILES${photos ? ', the photos at /photos/, from the one bound as PHOTOS' : ''}${streams ? ', the streamed layers at /streams/' : ''}.
+const WORKER = (prefix, photos, base, streams, comments) => `// Made by the EcoScapes build (shared/tools/tiles-worker.mjs): the map files
+// at ${prefix ?? '(none here)'}/, from the R2 bucket bound as TILES${photos ? ', the photos at /photos/, from the one bound as PHOTOS' : ''}${comments ? ', the comments at /comments/, in the one bound as COMMENTS' : ''}${streams ? ', the streamed layers at /streams/' : ''}.
 const PREFIX = ${JSON.stringify(prefix ? `${prefix}/` : null)};
-${photos ? PHOTOS_PART(base, photos) : ''}${streams ? STREAMS_PART(base, streams) : ''}
+${photos ? PHOTOS_PART(base, photos) : ''}${comments ? COMMENTS_PART(base) : ''}${streams ? STREAMS_PART(base, streams) : ''}
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     ${photos ? 'const photo = await handlePhotos(request, env, PHOTOS_CFG);\n    if (photo) return photo;' : ''}
+    ${comments ? 'const comment = await handleComments(request, env, COMMENTS_CFG);\n    if (comment) return comment;' : ''}
     ${streams ? 'const streamed = await handleStreams(request, env, STREAMS_CFG);\n    if (streamed) return streamed;' : ''}
     if (!PREFIX || !url.pathname.startsWith(PREFIX)) return env.ASSETS.fetch(request);
     if (!env.TILES) return new Response('The map files bucket is not bound: in the Pages project, Settings, Bindings, add the R2 bucket as TILES.', { status: 500 });
@@ -129,13 +139,15 @@ export default function tilesWorker() {
         const photos = portalPhotos();
         const found = portalStreams();
         const streams = Object.keys(found).length ? found : null;
-        if (!prefix && !photos && !streams) return;
+        const comments = portalComments();
+        if (!prefix && !photos && !streams && !comments) return;
         const base = (process.env.PUBLIC_BASE_PATH || '/').replace(/\/$/, '');
-        const include = [...(prefix ? [`${prefix}/*`] : []), ...(photos ? [`${base}${PHOTOS_PATH}*`] : []), ...(streams ? [`${base}${STREAMS_PATH}*`] : [])];
-        writeFileSync(new URL('_worker.js', dir), WORKER(prefix, photos, base, streams));
+        const include = [...(prefix ? [`${prefix}/*`] : []), ...(photos ? [`${base}${PHOTOS_PATH}*`] : []), ...(comments ? [`${base}${COMMENTS_PATH}*`] : []), ...(streams ? [`${base}${STREAMS_PATH}*`] : [])];
+        writeFileSync(new URL('_worker.js', dir), WORKER(prefix, photos, base, streams, comments));
         writeFileSync(new URL('_routes.json', dir), `${JSON.stringify({ version: 1, include, exclude: [] }, null, 2)}\n`);
         if (prefix) logger.info(`map files served by the site at ${prefix}/, from the R2 bucket bound as TILES (_worker.js)`);
         if (streams) logger.info(`streamed layers at ${base}${STREAMS_PATH}: ${Object.keys(streams).join(', ')}, each with its key from the Pages project's secrets (${[...new Set(Object.values(streams).map((s) => s.key).filter(Boolean))].join(', ') || 'none'})`);
+        if (comments) logger.info(`comments taken at ${base}${COMMENTS_PATH}, in the R2 bucket bound as COMMENTS (_worker.js)`);
         if (photos) logger.info(`photos taken and served at ${base}${PHOTOS_PATH}, in the R2 bucket bound as PHOTOS${photos.review ? ', each waiting for review' : ''} (_worker.js)`);
       },
     },

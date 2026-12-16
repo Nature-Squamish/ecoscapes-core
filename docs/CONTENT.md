@@ -910,6 +910,18 @@ always there, linked to `org: contact`. Left out, the post still asks for a phot
 but nothing leaves the phone. Setting it up: RUNNING-A-PORTAL.md, *Photos
 people add at the posts*.
 
+`comments:` puts an *Add a comment* button in What's here, on a story's map
+and on the Map page (in the opened What's here card, with a pin dropped or
+you located). It opens a box that says what comments are for and who sees them, with one
+text box. `contact` is the email address its "get in touch" writes to (left
+out, it's plain words). The comment is kept with where on the map it was
+left, the page's address, how the story was being read (`story`, `read` or
+`present`), the map's camera, each layer showing with its look and year, and
+the window's size (on the Map page the `mode` is `map`). No name, email or
+IP address is kept.
+It has a bucket of its own. Setting it up and
+collecting what's left: RUNNING-A-PORTAL.md, *Comments on the map*.
+
 `bear:` is the Bear's page on the map (`title`, `body`, an optional
 `image`). Add `eagle:` and `raven:` in the same shape and every story and
 site wears the animals, one at a time: each card shows the Eagle, or the

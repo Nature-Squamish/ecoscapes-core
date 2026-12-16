@@ -47,6 +47,7 @@ import StoryCredits from './StoryCredits.astro';
 import SiteEnd from '../site/components/SiteEnd.astro';
 import '../site/site-theme.css';
 import { portalPhotos } from '../shared/photos.mjs';
+import { portalComments } from '../shared/comments.mjs';
 // Present mode's emblem, top right, as on /map.
 import logoSvg from '@portal/brand/ecoscapes-logo.svg?raw';
 import heldClock from '../shared/lib/held-clock.js?raw';
@@ -342,6 +343,7 @@ const config = {
   anchorOf,
   told,
   bounds: data.bounds,
+  comments: portalComments() ? { url: asset('/comments/'), contact: portalComments()!.contact } : undefined,
   limit: data.limit,
   basemap: tile(data.basemap),
   terrain: tile('/tiles/terrain.pmtiles'),

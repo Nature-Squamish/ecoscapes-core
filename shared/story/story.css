@@ -786,6 +786,8 @@ body div.animal { z-index: 80; }
 .probe li small { display: block; font-size: 11.5px; color: var(--ink-dim); }
 .probe-at { margin: 10px 0 0; font-size: 11.5px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
 .probe-open { display: inline-block; margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--accent); }
+.probe-comment { display: block; margin: 8px 0 0; padding: 4px 12px; border-radius: 999px; cursor: pointer; font: 700 12px/1.2 var(--brand-font); color: var(--ink); background: transparent; border: 1px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); }
+.probe-comment:hover { border-color: #fff; }
 /* The marker where the map was clicked: a small ring in the part's colour. */
 .probe-dot { width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 3px solid var(--c, #fff); background: rgba(6, 15, 24, 0.6); box-shadow: 0 0 0 1.5px rgba(6, 15, 24, 0.8), 0 2px 6px rgba(0, 0, 0, 0.5); pointer-events: none; }
 /* The reader's own place (Locate me): the Map's blue dot. */

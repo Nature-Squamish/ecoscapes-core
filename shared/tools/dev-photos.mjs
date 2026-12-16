@@ -3,14 +3,19 @@
 // of the R2 bucket. The same code answers (shared/tools/photos-handler.mjs);
 // only the bucket under it is different, and there's no edge cache. Posts
 // with published: false take photos here too, as dev shows them. The review
-// key in dev is "dev", unless PHOTOS_KEY in the env says otherwise.
+// key in dev is "dev", unless PHOTOS_KEY in the env says otherwise. The
+// comments people leave (shared/tools/comments-handler.mjs) are kept the same
+// way in .dev-comments/.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { handlePhotos } from './photos-handler.mjs';
+import { handleComments } from './comments-handler.mjs';
+import { COMMENTS_PATH, portalComments } from '../comments.mjs';
 import { PHOTOS_PATH, portalPhotos, postNames } from '../photos.mjs';
 
 const ROOT = path.join(process.cwd(), '.dev-photos');
+const COMMENTS_ROOT = path.join(process.cwd(), '.dev-comments');
 
 /** An R2 bucket's few calls the handler makes, on files: each object a file,
  *  its type and metadata in a .meta.json beside it. */
@@ -68,22 +73,28 @@ export function diskBucket(root) {
 /** @param {string} base the site's base path */
 export default function devPhotos(base = '/') {
   const photos = portalPhotos();
-  const prefix = `${base.replace(/\/$/, '')}${PHOTOS_PATH}`;
+  const comments = portalComments();
+  const root = base.replace(/\/$/, '');
+  const prefix = `${root}${PHOTOS_PATH}`;
+  const commentsPrefix = `${root}${COMMENTS_PATH}`;
   return {
     name: 'ecoscapes:dev-photos',
     hooks: {
       'astro:server:setup': ({ server, logger }) => {
-        if (!photos) return;
+        if (!photos && !comments) return;
         mkdirSync(ROOT, { recursive: true });
-        const env = { PHOTOS: diskBucket(ROOT), PHOTOS_KEY: process.env.PHOTOS_KEY || 'dev' };
-        logger.info(`photos kept in .dev-photos/ (review key: ${process.env.PHOTOS_KEY ? 'PHOTOS_KEY' : 'dev'})`);
+        if (comments) mkdirSync(COMMENTS_ROOT, { recursive: true });
+        const env = { PHOTOS: diskBucket(ROOT), COMMENTS: diskBucket(COMMENTS_ROOT), PHOTOS_KEY: process.env.PHOTOS_KEY || 'dev' };
+        logger.info(`${[photos && 'photos in .dev-photos/', comments && 'comments in .dev-comments/'].filter(Boolean).join(', ')} kept here (review key: ${process.env.PHOTOS_KEY ? 'PHOTOS_KEY' : 'dev'})`);
         server.middlewares.use(async (req, res, next) => {
-          if (!req.url?.startsWith(prefix)) return next();
+          const forComments = comments && req.url?.startsWith(commentsPrefix);
+          if (!forComments && !(photos && req.url?.startsWith(prefix))) return next();
           try {
             const url = `http://${req.headers.host || 'localhost'}${req.url}`;
             const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : Readable.toWeb(req);
             const request = new Request(url, { method: req.method, headers: /** @type {any} */ (req.headers), body, duplex: 'half' });
-            const out = await handlePhotos(request, env, { prefix, posts: postNames({ all: true }), review: photos.review, radius: photos.radius });
+            const out = forComments ? await handleComments(request, env, { prefix: commentsPrefix })
+              : await handlePhotos(request, env, { prefix, posts: postNames({ all: true }), review: photos.review, radius: photos.radius });
             if (!out) return next();
             res.statusCode = out.status;
             out.headers.forEach((v, k) => res.setHeader(k, v));

@@ -22,6 +22,7 @@ import { ICONS, MOVE_HTML } from '../shared/lib/map-tools-markup';
 import { LAYERS, mapLayers, yearsFile } from '../shared/lib/layers';
 import { docsFor } from '../portal/lib/docs';
 import { webRoles } from '../shared/layer-roles.mjs';
+import { portalComments } from '../shared/comments.mjs';
 import { viewPanelHtml } from '../shared/lib/map-view';
 import { GOTO_ICON, gotoPanelHtml } from '../shared/lib/goto';
 import { sampleGrid, studyArea } from '../shared/lib/study-area';
@@ -189,6 +190,7 @@ for (const [id, groups] of Object.entries(fewerColours)) {
 // Everything the script needs, with every path already through asset() so the
 // map works under a GitHub Pages project path as well as at a root.
 const config = {
+  comments: portalComments() ? { url: asset('/comments/'), contact: portalComments()!.contact } : undefined,
   bounds: data.bounds,
   limit: data.limit,
   declination: data.declination,
@@ -3219,6 +3221,8 @@ const header = orgHeader();
   :global(.here-tag .ht-val) { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 700; color: var(--ink); }
   :global(.here-tag .ht-val i) { width: 8px; height: 8px; border-radius: 2px; flex: none; }
   :global(.here-tag .ht-val i[style*='transparent']) { box-shadow: inset 0 0 0 1px var(--ink-dim); }
+  :global(.here-tag .ht-comment-btn) { justify-self: start; margin-top: 0.2rem; padding: 0.25rem 0.8rem; border-radius: 999px; cursor: pointer; font: 700 0.72rem/1.2 inherit; color: var(--ink); background: transparent; border: 1px solid var(--accent); }
+  :global(.here-tag .ht-comment-btn:hover) { border-color: #fff; }
   :global(.here-tag .ht-src) { font-weight: 400; font-size: 0.68rem; color: var(--ink-dim); }
   :global(.here-tag:focus) { outline: none; }
   :global(.here-tag:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }

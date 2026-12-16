@@ -134,6 +134,41 @@ in browsers: a list for a minute, a photo for a day. An approve or a remove
 clears them where it was done at once; elsewhere a removed photo can show
 for up to a day. The edge only keeps them on a custom domain.
 
+## Comments on the map
+
+`comments:` in `portal.md` (`contact:` under it is the email address the box's
+"get in touch" writes to) puts an *Add a comment* button in What's
+here on a story's map and the Map page. Comments are kept apart from the
+photos, in a bucket of their own. Once, in Cloudflare:
+
+1. *R2*, *Create bucket*: say `<portal>-comments`.
+2. The Pages project, *Settings*, *Bindings*, *Add*, *R2 bucket*: variable name `COMMENTS`, that bucket.
+3. A key to read them with: the secret `PHOTOS_KEY` (set for the photos) does for this too. To have a separate one, add the secret `COMMENTS_KEY` the same way.
+4. Deploy again (a new binding only reaches a new deployment).
+
+Until the bucket is bound, a comment sent says it didn't send. Each comment
+is one small file in the bucket, `comments/<id>.json`:
+
+```json
+{ "id": "20261215-101502-k3f9x2", "at": "2026-12-15T10:15:02Z", "text": "…",
+  "lng": -123.118, "lat": 49.669, "url": "https://…/story/x/#c3", "mode": "story",
+  "camera": { "lng": -123.1, "lat": 49.7, "zoom": 11.2, "pitch": 60, "bearing": 20 },
+  "layers": [{ "id": "elevation", "year": null }], "viewport": [1440, 900] }
+```
+
+Nothing about who sent it is kept. To read them, open the bucket in
+Cloudflare (*R2*, the comments bucket, the `comments/` folder), or fetch them all at
+once, oldest first, with the review key:
+
+```sh
+curl -H "x-photos-key: $COMMENTS_KEY" https://<site>/comments/all.json
+```
+
+Comments are never shown on the site. A hidden field catches most scripts;
+for a flood, add a rate limit as for photos: URI path is `/comments/add`,
+method `POST`, by IP, action *Block* (say 5 in a minute), and one for
+`/comments/all.json` as for the review key.
+
 ## Renewing tokens
 
 **`CORE_TOKEN`** (GitHub, reads the core): GitHub, *Settings*, *Developer
