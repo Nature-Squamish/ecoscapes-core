@@ -39,7 +39,9 @@ export function areaOf(s: Area): Area {
   const b = s.boundary ? BOUNDARIES[s.boundary] : undefined;
   if (!s.area && !b) return {};
   return {
-    ...(s.area ? { area: s.area } : { boundary: s.boundary, rings: b!.rings, spot: b!.spot }),
+    ...(s.area ? { area: s.area, ...(s.also ? { also: s.also } : {}) } : { boundary: s.boundary, rings: b!.rings, spot: b!.spot }),
+    ...(s.areaColour ? { areaColour: s.areaColour } : {}),
+    ...(s.areaFill !== undefined ? { areaFill: s.areaFill } : {}),
     ...(s.label ? { label: s.label } : {}), ...(s.labelAt ? { labelAt: s.labelAt } : {}), ...(s.labelStyle ? { labelStyle: s.labelStyle } : {}),
   };
 }

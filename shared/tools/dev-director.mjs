@@ -19,7 +19,7 @@ export const NARRATION_PATH = '/__director/narration';
 // Home's story, the few words before it in each view (intro-story-view.md,
 // intro-explore-view.md, or intro.md) and the front page (landing.md).
 const STORY = /^(home\/(?:home|intro(?:-story-view|-explore-view)?|landing)\.md|story\/([a-z0-9]+(?:-[a-z0-9]+)*)\/\2\.md)$/;
-const FILE = /^[a-z0-9]+(-[a-z0-9]+)*\.[a-z0-9]{2,5}$/;
+const FILE = /^[a-z0-9]+(-[a-z0-9]+)*\.(?:[a-z0-9]{2,5}|geojson)$/;
 const SITE_FILE = /^(site\.md|pano\.jpg|pano-card\.jpg)$/;
 
 /** What was sent, checked: the story's place and words, its media folder

@@ -12,7 +12,7 @@ import { addRelief, BASEMAP_CREDIT, EXAGGERATION } from '../shared/lib/terrain';
 import { panoStage, type PanoSpot } from '../shared/story/pano';
 import { areaOverlay, areaSpot, type AreaHow } from '../shared/story/area';
 import type { Area } from '../shared/story/parse';
-import { abs, stamp } from '../shared/lib/save';
+import { abs, settled, stamp } from '../shared/lib/save';
 import { uiMenu } from '../shared/lib/ui-menu';
 import { readView } from '../shared/story/read-view';
 import { ICONS, MOVE_HTML, wireMove } from '../shared/lib/map-tools';
@@ -24,7 +24,7 @@ import { GOTO_ICON } from '../shared/lib/goto';
 import { slideTips } from '../shared/lib/slide-tips';
 import { contours } from '../shared/lib/contours';
 import { putSatellite, satelliteShade, viewPanelHtml, wireViewPanel } from '../shared/lib/map-view';
-import { drawSheet, screengrab, sheetAspect, shoot, type SheetInfo, type Shot as MapShot } from '../shared/lib/map-sheet';
+import { drawSheet, grab as grabMap, screengrab, sheetAspect, shoot, type SheetInfo, type Shot as MapShot } from '../shared/lib/map-sheet';
 import { entryOf, ownTable, themeColour, themeTable, toHex, valueProtocol, viewTiles } from '../shared/lib/value-tiles';
 import { grey } from '../shared/lib/grey';
 import type { mapLayers } from '../shared/lib/layers';
@@ -3231,21 +3231,23 @@ function closePop(restore = true) {
   }
   cardArea();
 }
-/** The area the card showing has (a part's title has none), in its colour. */
+/** The area the card showing has, in its colour. */
 function cardArea() {
   const s = cfg.steps[current];
-  areas.show(s && s.kind !== 'act' ? s : null, getComputedStyle(beatOf(current) ?? story).getPropertyValue('--c').trim() || undefined);
+  areas.show(s ?? null, getComputedStyle(beatOf(current) ?? story).getPropertyValue('--c').trim() || undefined);
 }
 /** Card j of a closer look's area, if it has one: a pinned card's own, else (j -1) the closer look's. */
 const areaFor = (l: Look, j: number): Area | null => {
   const a = j >= 0 ? l.pins?.[j] : l;
   return a?.area || a?.rings ? a : null;
 };
-/** Card j of a closer look's area on the map, in its colour; the line to it, not to a ring. */
+/** Card j of a closer look's area on the map, in its colour; the line to it, not to a ring. A look with none of its own leaves its card's showing. */
 function lookArea(l: Look, j: number, tone?: string) {
-  const a = areaFor(l, j);
-  areas.show(a, tone?.trim() || undefined);
-  leader.classList.toggle('area', !!a);
+  // Its own area; else, for a pinned card, the closer look's; else the card the look belongs to keeps its own showing.
+  const own = areaFor(l, j) ?? (j >= 0 ? areaFor(l, -1) : null);
+  const up = cfg.steps[current];
+  areas.show(own ?? (up?.area || up?.rings ? up : null), tone?.trim() || undefined);
+  leader.classList.toggle('area', !!own);
 }
 for (const el of [pop, lookPanel])
   el.addEventListener('click', (e) => {
@@ -3257,6 +3259,41 @@ for (const el of [pop, lookPanel])
 addEventListener('keydown', (e: KeyboardEvent) => {
   if (overlay.hidden && e.key === 'Escape' && lookPicked) closePop();
 });
+
+// ---- The story's picture ------------------------------------------------------------
+/** The view as a 960 × 600 picture (the story's image on the stories page), told to the director: the map alone, around the middle of what's in view, with the area on it. */
+let capturing = false;
+async function captureCover() {
+  if (capturing) return;
+  capturing = true;
+  try {
+    // A card that's turning slowly never sits still: held where it is, then drawn.
+    stopSpin();
+    map.stop();
+    // Given a few seconds to draw, not half a minute: a tile that never comes mustn't hold the picture back.
+    await Promise.race([settled(map), new Promise((r) => setTimeout(r, 4000))]);
+    const src = await grabMap(map);
+    const box = map.getContainer(), cw = box.clientWidth, ch = box.clientHeight, W = 960, H = 600, want = W / H;
+    const sw = cw / ch > want ? ch * want : cw, sh = cw / ch > want ? ch : cw / want;
+    const mid = map.project(map.getCenter());
+    const sx = Math.max(0, Math.min(cw - sw, mid.x - sw / 2)), sy = Math.max(0, Math.min(ch - sh, mid.y - sh / 2)), k = src.width / cw;
+    const out = document.createElement('canvas');
+    out.width = W;
+    out.height = H;
+    const ctx = out.getContext('2d')!;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(src, sx * k, sy * k, sw * k, sh * k, 0, 0, W, H);
+    areas.paint(ctx, W / sw, sx, sy);
+    // Sent as text, not a file: the same in every browser, and small at this size.
+    const data = out.toDataURL('image/jpeg', 0.86);
+    tellDirector({ type: 'captured', data: data.startsWith('data:image/jpeg') ? data : null, ...(data.startsWith('data:image/jpeg') ? {} : { error: 'the browser could not make a JPEG of the map' }) });
+  } catch (e) {
+    console.warn('The story picture could not be made', e);
+    tellDirector({ type: 'captured', data: null, error: (e as Error)?.message || String(e) });
+  } finally {
+    capturing = false;
+  }
+}
 
 // ---- Quick Start Guide ----------------------------------------------------------------
 // The help tour (shared/lib/help-tour.ts), over the reader's own card, and a
@@ -3968,6 +4005,7 @@ if (previewing) {
   addEventListener('message', (e) => {
     if (e.origin !== location.origin || e.source !== parent) return;
     if (e.data?.type === 'go') goStep(e.data.at);
+    if (e.data?.type === 'capture') void captureCover();
     if (e.data?.type === 'direct') direct(e.data.on);
     if (e.data?.type === 'tidy') document.body.classList.toggle('tidy', !!e.data.on);
     if (e.data?.type === 'presenting') {

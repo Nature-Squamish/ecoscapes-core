@@ -224,12 +224,14 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/modules.mjs` | The modules a portal can have beside the Map, where each lives, and whether this portal has it. |
 | `shared/photos.mjs` | Whether this portal takes photos at its posts, and on what terms: portal.md's photos: block, read the same way by the build, the dev server and the pages. |
 | `shared/portal-dir.mjs` | Which portal this build is for. |
+| `shared/story/area-files.ts` | An area drawn from a GeoJSON file kept beside the story (area: parks.geojson). |
 | `shared/story/area.ts` | An area drawn on a story's map in place of a pin: its outline and a light fill in the card's colour, and its label (small, or set as a big bold heading) at its middle or where it's placed. |
 | `shared/story/boundaries.ts` | The boundaries a story's area can be, by name (area: biosphere-region), in place of corners drawn by hand: EcoScapes' own, from &lt;portal>/boundaries.geojson, each thinned to what the screen shows. (Uploaded ones can join them here later.) |
 | `shared/story/boundary-names.ts` | The boundaries a story's area can name (area: biosphere-region), and what they're called: kept apart from their shapes (boundaries.ts) so reading a story file doesn't carry them. |
 | `shared/story/captions.ts` | Captions from a subtitle file beside a recording, read at build time. |
 | `shared/story/chart.ts` | A story card's chart: how much of the area each of a map's classes covers, as bars in the map key's own colours, worked out from the counts in shared/lib/area-count.ts. |
 | `shared/story/files.ts` | The story files, read at build time. |
+| `shared/story/geojson-ring.ts` | Reads a GeoJSON file into the outlines a story card's area: line holds: every polygon's outer ring and its holes, as longitude, latitude pairs, the biggest first, rounded to about 1 m and thinned to a few hundred corners in all. |
 | `shared/story/local-media.ts` | Photos and videos added to a story in the Story Director (or in a zip opened in the Story Viewer), kept in this browser until the story is downloaded. |
 | `shared/story/map-stack.ts` | Reads a story step's map -- one layer, or several laid over each other -- from the one string it travels as. |
 | `shared/story/pano.ts` | A story card that is a panorama, not a map (pano:). |

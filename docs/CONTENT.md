@@ -186,7 +186,10 @@ notes, for the writer to add.
   list of them all; and Photo Galleries where the portal has sites and takes
   photos). That list, the galleries and the Map wear the header as well.
   A story's card on the stories list shows the `cover.jpg` (or `cover.webp`)
-  in its folder, about 16 by 10; without one, its first photo.
+  in its folder, about 16 by 10; without one, its first photo. In the Story
+  Director, the Story page chip's **Use this view** takes the preview's map as a
+  960 × 600 `cover.jpg` (the area on it too), names it in a `cover:` line above
+  the first heading, and puts it in the download.
   `footer.md`, in the portal's own folder, gives the pages that scroll (the
   stories list, the galleries) the organisation's foot.
   `menu.md`, beside it, makes the header menus it names full-width panels on a
@@ -199,6 +202,10 @@ notes, for the writer to add.
   switch writes it).
   Every story has a card on the list at `/story/`, unless a `listed: no`
   line sits above its first heading (its page stays up, for those sent it).
+  A `category: Start here` line there puts its card in that row of the list
+  (the Director's Story page chip writes both). Stories with the same
+  category share a row, the rows run A to Z, and those with none come last
+  as "More stories". Without any category, every story is in one row.
   For a pin on the Map, with a card that floats open over it, add above the
   first heading: `pin: -123.16, 49.72` (where, as a card's `at:`),
   `pin-title: Its heading` (else the story's name) and `pin-text: A line or
@@ -486,10 +493,30 @@ tuck: true                       (a closer look or pinned card comes tucked
 area: -123.1, 49.7; -123.0, 49.7; -123.0, 49.8
                                  (an area drawn on the map in place of a
                                   pin: three or more corners, lon, lat, with
-                                  ; between. Any card but a part's title.
+                                  ; between. Any card, a part's title too.
+                                  A closer look with no area of its own
+                                  leaves its card's showing; a pinned card
+                                  with none takes its closer look's.
                                   Or a boundary by name: area: biosphere-region
                                   or area: study-area, from
-                                  the portal's boundaries.geojson)
+                                  the portal's boundaries.geojson. In the
+                                  director, "Import a GeoJSON file" writes
+                                  this line from a small file, thinned to
+                                  400 corners. | between outlines: a second
+                                  part, or a hole (the fill goes in and out
+                                  at each): area: <part> | <hole> | <part>.
+                                  Or the outline from a GeoJSON file kept
+                                  in the story's folder, beside its .md:
+                                  area: parks.geojson. All its areas and
+                                  holes, in full (up to 1 MB). The
+                                  director's "Use a GeoJSON file" keeps it
+                                  and its Download puts it in the zip.
+                                  Stories only, not Home)
+area-colour: #5fd4d0             (the area's own colour: a colour name (yellow,
+                                  moss, glacier, orange, white) or a hex code;
+                                  left out, the card's, which is its part's)
+area-fill: 0.35                  (how solid the area's fill is, 0 (the outline
+                                  alone) to 1; left out, light, 0.16)
 label: Eagle run                 (its label on the map; left out, none)
 label-style: heading             (big and bold; left out, a small label)
 label-at: -123.05, 49.76         (where the label goes; left out, the
@@ -786,7 +813,10 @@ wanted, and its stories by their address or file name, one to a
 line starting `- `. Each theme is a row of cards that scrolls sideways. A
 story can be in more than one theme, and the file can name one with
 `listed: no`. One it names that isn't there stops the build. Without the
-file, every listed story is in one row.
+file, the stories' own `category:` lines make the rows (or, with none, every
+listed story is in one row). Rows written in this file keep their stories and
+their order; a story with a `category:` this file doesn't name is added to the
+row of that name, or to a new row after the others.
 
 ```markdown
 # Stories

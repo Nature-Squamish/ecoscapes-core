@@ -143,6 +143,24 @@ const I = {
           <button type="button" class="chip mode" id="file-toggle" aria-pressed="false" title="Switch between the card editor and the raw Markdown file (E)">Edit with: <b>Editor</b></button>
           <button type="button" class="chip mode" id="view-as" aria-haspopup="listbox" aria-expanded="false" title="See the story on a computer, in Story view, on a phone or on a projector">View as: <b>Desktop</b></button>
           <button type="button" class="chip mode" id="draft-toggle" aria-pressed="false" title="Stamp the story “DRAFT STORY - THIS IS NOT FINAL CONTENT” for its readers">Draft story: <b>Off</b></button>
+          <!-- On the stories page (/story/): whether this story is listed there, and the row it goes in. -->
+          <div class="menu-wrap" id="listing-wrap">
+            <button type="button" class="chip mode" id="listing-chip" aria-haspopup="dialog" aria-expanded="false" title="Whether this story has a card on the stories page, and which row it's in">Story page: <b>On</b></button>
+            <div class="menu listing" id="listing-pop" role="dialog" aria-label="On the stories page" hidden>
+              <label class="switch"><input type="checkbox" id="listing-on" /> Show on the stories page</label>
+              <label class="field"><span>Category</span><input type="text" id="listing-cat" maxlength="60" placeholder="None" autocomplete="off" /></label>
+              <p class="hint">Stories with the same category share a row on the stories page. Leave it blank for the last row, “More stories”.</p>
+              <div class="cover">
+                <span>Story image</span>
+                <img id="cover-img" alt="The story’s image" hidden />
+                <div class="cover-btns">
+                  <button type="button" class="pill sm" id="cover-capture" title="Take the map as it is in the preview, 960 × 600, as this story’s image">Use this view</button>
+                  <button type="button" class="link" id="cover-clear" hidden>Remove</button>
+                </div>
+                <p class="hint">960 × 600, from the view in the preview. It goes in the download and is the story’s card on the stories page.</p>
+              </div>
+            </div>
+          </div>
         </div>
         <span class="sep" aria-hidden="true"></span>
         <div class="bar-r">
@@ -335,6 +353,20 @@ const I = {
   .menu small { font-size: 11.5px; color: var(--sd-dim); }
   .menu .none { padding: 4px 10px 8px; font-size: 12px; color: var(--sd-dim); }
   /* Stories: a row of chips, then the portal's stories and History side by side. */
+  .menu.listing { left: 0; right: auto; width: 280px; padding: 14px; box-sizing: border-box; overflow-x: hidden; }
+  .menu.listing .switch { margin-top: 0; }
+  .menu.listing .field { display: grid; gap: 4px; margin-top: 12px; font-size: 12px; color: var(--sd-dim); }
+  .menu.listing .field input { padding: 7px 10px; border-radius: 8px; border: 1px solid var(--sd-line); background: rgba(0, 0, 0, 0.18); color: var(--sd-ink); font: inherit; font-size: 13px; }
+  .menu.listing .field input:disabled { opacity: 0.5; }
+  .menu.listing .cover { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--sd-line); display: grid; gap: 8px; font-size: 12px; color: var(--sd-dim); }
+  .menu.listing .cover img { width: 100%; aspect-ratio: 960 / 600; object-fit: cover; border-radius: 8px; border: 1px solid var(--sd-line); }
+  .menu.listing .cover-btns { display: flex; align-items: center; gap: 12px; }
+  .menu.listing .cover .hint { margin: 0; }
+  .menu.listing .cover-btns button.pill { display: inline-flex; width: auto; padding: 6px 14px; border: 1px solid var(--sd-line); border-radius: 999px; background: rgba(255, 255, 255, 0.07); color: var(--sd-ink); font-size: 12.5px; }
+  .menu.listing .cover-btns button.pill:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
+  .menu.listing .cover-btns button.pill:disabled { opacity: 0.6; cursor: progress; }
+  .menu.listing .cover-btns button.link { display: inline; width: auto; padding: 0; text-decoration: underline; color: var(--sd-dim); }
+  .menu.listing .hint { margin: 10px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--sd-dim); }
   .menu.stories { width: min(640px, calc(100vw - 32px)); max-height: none; overflow: visible; padding: 0; }
   .st-top { display: flex; align-items: center; gap: 6px; padding: 12px; border-bottom: 1px solid var(--sd-line); }
   .menu .st-top .chip { display: inline-flex; width: auto; }

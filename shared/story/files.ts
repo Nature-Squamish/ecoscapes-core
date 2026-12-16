@@ -6,8 +6,9 @@
 // folder has the site add-on (site/): a 360° photo ahead of it, sharing a
 // photo at its end.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { storyTitle } from './parse';
+import { basename, join, resolve } from 'node:path';
+import { inlineAreaFiles } from './area-files';
+import { storyCategory, storyListed, storyTitle } from './parse';
 import { portalRel } from '../lib/portal';
 
 export const STORIES_DIR = portalRel('story');
@@ -16,6 +17,8 @@ export type StoryFile = { slug: string; name: string; file: string; text: string
   /** Shown on the list of stories (/story/). A story with `listed: no` above
    *  its first heading still has its page, for those given its address. */
   listed: boolean;
+  /** The theme it's listed under (`category:` above its first heading). */
+  category?: string;
   /** Its pin on the Map, if it asks for one (`pin:` above its first heading). */
   pin?: StoryPin;
   /** Who narrates it (`narrated-by:` above its first heading), and who the
@@ -65,13 +68,6 @@ export function storyWriter(text: string) {
   return top.match(/^written-by:[ \t]*(.*?)[ \t]*$/m)?.[1] || undefined;
 }
 
-/** Whether a story is on the list: yes, unless a `listed: no` line above its
- *  first heading says otherwise. */
-export function storyListed(text: string) {
-  const top = text.replace(/<!--[\s\S]*?-->/g, '').split(/^#{1,4}\s/m)[0];
-  return !/^listed:\s*(no|false|off)\s*$/im.test(top);
-}
-
 /** Each folder's stories as first read, in a build: every page asks for the
  *  list (many times over a build), and the files don't change while it
  *  runs. Not in dev, where a story saved is read again as the page is
@@ -99,11 +95,12 @@ function readStories(folder: string, dir: string): StoryFile[] {
     return [];
   }
   return slugs.sort().map((slug) => {
-    const text = readFileSync(join(dir, slug, `${slug}.md`), 'utf8');
+    // An area: file.geojson line is written out as the file's outlines.
+    const text = inlineAreaFiles(readFileSync(join(dir, slug, `${slug}.md`), 'utf8'), (n) => (existsSync(join(dir, slug, basename(n))) ? readFileSync(join(dir, slug, basename(n)), 'utf8') : undefined));
     const fallback = slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
     const name = storyTitle(text) ?? fallback;
     const file = tourFile(folder, slug);
-    return { slug, name, file, text, listed: storyListed(text), pin: storyPin(text, name, file), narrators: storyNarrators(text), writer: storyWriter(text) };
+    return { slug, name, file, text, listed: storyListed(text), category: storyCategory(text), pin: storyPin(text, name, file), narrators: storyNarrators(text), writer: storyWriter(text) };
   });
 }
 

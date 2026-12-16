@@ -8,6 +8,9 @@ import * as B from './lib/build';
 import type { Change } from './lib/build';
 import { INVERTED, splitLook } from '../shared/lib/palettes';
 import { areaText, type AreaHow } from '../shared/story/area';
+import { FILE_LIMITS, ringFromGeoJSON } from '../shared/story/geojson-ring';
+import { isAreaFile, keepAreaFile, keptAreaFiles } from '../shared/story/area-files';
+import { allFiles, cleanName, freeName, putFile } from '../shared/story/local-media';
 import { BOUNDARY_NAMES } from '../shared/story/boundary-names';
 import { outlineLook, outlineStyle } from '../shared/story/map-stack';
 import { partColour, PART_COLOUR_NAMES, readOrbit, type Problem } from '../shared/story/parse';
@@ -50,7 +53,7 @@ const HELP = {
   map: 'Pick the map that sits behind this card. You can stack more than one layer.\nChoose “Its chapter’s” to keep the map from the card above, so a few cards in a row can share the same one.',
   view: 'This is where the camera sits for this card: which place, how close, how tilted and which way it faces.\nThe easiest way to set it is Frame it. Move the map to where you want it, then press Use this view.',
   place: 'Show readers exactly where this closer look is, either with a pin on one spot or an area drawn around it. You can add a label too.',
-  area: 'Outline a place on the map for this card, like a park, a watershed or a boundary. You can add a label too.',
+  area: 'Outline a place on the map for this card, like a park, a watershed or a boundary. Draw it, pick a boundary, or import a small GeoJSON file. You can add a label too.',
   arc: 'What the ontology says threatens this card’s concept, and what protects it: the stops of its story arc, which readers follow with Explore Its Arc. Each one this story has a card for is a link to it. They come from the ontology, so they’re changed there, not here.',
   pano: 'Show a post’s 360° photo in place of the map. The camera flies down to where it was taken and fades into the photo, which readers can drag to look around. A slider lets them fade the card’s map back in over it.\nLeave the height blank to use the drone’s own, from the post.',
   references: 'Optional. The sources this card draws on: a report, a dataset, a person. Put each on a line of its own. Leave it blank and nothing is added.',
@@ -120,11 +123,16 @@ export function createForm(el: HTMLElement, x: FormCtx) {
   let pinningN = -1, areaN = -1, areaHow: AreaHow = null;
   const pinOf = (c: B.Card) => pairOf(c.set.pin) ?? null;
   const areaOfCard = (c: B.Card) => {
-    const pts = (c.set.area ?? '').split(';').map(pairOf);
+    const rings = (c.set.area ?? '').split('|').map((r) => r.split(';').map(pairOf));
+    const ok = rings.filter((r) => r.length >= 3 && r.every(Boolean)) as [number, number][][];
+    const pts = ok.length === rings.length ? ok[0] : undefined;
     const named = c.set.area?.trim().toLowerCase();
     return {
       ...(named && BOUNDARY_NAMES[named] ? { boundary: named } : {}),
-      ...(pts.length >= 3 && pts.every(Boolean) ? { area: pts as [number, number][] } : {}),
+      ...(pts ? { area: pts } : {}),
+      ...(pts && ok.length > 1 ? { also: ok.slice(1) } : {}),
+      ...(partColour(c.set['area-colour'] ?? '') ? { areaColour: partColour(c.set['area-colour'] ?? '')! } : {}),
+      ...(c.set['area-fill'] !== undefined && c.set['area-fill'] !== '' && !isNaN(Number(c.set['area-fill'])) ? { areaFill: Number(c.set['area-fill']) } : {}),
       ...(c.set.label ? { label: c.set.label } : {}),
       ...(pairOf(c.set['label-at']) ? { labelAt: pairOf(c.set['label-at']) } : {}),
       ...(c.set['label-style'] === 'heading' ? { labelStyle: 'heading' as const } : {}),
@@ -141,7 +149,9 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     const c = x.cards()[n];
     x.send({ type: 'area-edit', how: areaHow, area: c ? areaOfCard(c) : null });
   }
-  const AREA_OFF = { area: null, label: null, 'label-at': null, 'label-style': null };
+  /** The fills to pick from: its line's value, and its name (left out: light). */
+  const FILLS: [string, string][] = [['', 'Light'], ['0', 'None (outline only)'], ['0.35', 'Medium'], ['0.6', 'Strong']];
+  const AREA_OFF = { area: null, 'area-colour': null, 'area-fill': null, label: null, 'label-at': null, 'label-style': null };
 
   // ---- Drawing it ----
   function head(c: B.Card) {
@@ -173,7 +183,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
   const sec = (id: string, title: string, help: string, body: string, o: { sum?: string; open?: boolean } = {}) =>
     `<details class="f-sec" data-sec="${id}"${(one ? id === openNow : o.open || !shut.has(id)) ? ' open' : ''}><summary>${title}${tip(help)}${o.sum ? `<span class="sum">${o.sum}</span>` : ''}</summary>${body}</details>`;
   /** The sections a card has. */
-  const secsOf = (c: B.Card) => ['words', ...(c.kind === 'chapter' || c.kind === 'section' ? ['interpret'] : []), 'map', ...(c.kind === 'pinned' ? [] : ['view']), ...(c.kind === 'look' || c.kind === 'pinned' ? ['place'] : c.kind === 'part' ? [] : ['area']), ...(arcOf(c) ? ['arc'] : []), 'more'];
+  const secsOf = (c: B.Card) => ['words', ...(c.kind === 'chapter' || c.kind === 'section' ? ['interpret'] : []), 'map', ...(c.kind === 'pinned' ? [] : ['view']), ...(c.kind === 'look' || c.kind === 'pinned' ? ['place'] : ['area']), ...(arcOf(c) ? ['arc'] : []), 'more'];
   /** A card's concept, from its heading's number ({#1.1.2}). */
   const conceptOf = (c: B.Card) => c.num?.match(/\{#([^}]+)\}/)?.[1] ?? null;
   /** Its story arc: the ontology's threats and protections for its concept. */
@@ -371,7 +381,6 @@ export function createForm(el: HTMLElement, x: FormCtx) {
       '</details>', { sum: set ? 'set' : 'not set' });
   }
   function placeSec(c: B.Card) {
-    if (c.kind === 'part') return '';
     const callout = c.kind === 'look' || c.kind === 'pinned';
     const asArea = !!c.set.area || areaN === c.n;
     let h = '';
@@ -394,24 +403,28 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     }
     if (callout) return sec('place', 'Mark the place', HELP.place, h, { sum: asArea ? 'an area' : pinOf(c) ? 'a pin' : 'in the middle' });
     const a = areaOfCard(c);
-    return sec('area', 'Highlight an area', HELP.area, h, { sum: a.boundary ? esc(BOUNDARY_NAMES[a.boundary]) : a.area ? 'drawn' : 'none', open: !!(a.area || a.boundary || areaN === c.n) });
+    return sec('area', 'Highlight an area', HELP.area, h, { sum: a.boundary ? esc(BOUNDARY_NAMES[a.boundary]) : isAreaFile(c.set.area) ? 'from a file' : a.area ? 'drawn' : 'none', open: !!(a.area || a.boundary || isAreaFile(c.set.area) || areaN === c.n) });
   }
   function areaBits(c: B.Card) {
-    const a = areaOfCard(c), on = areaN === c.n;
+    const a = areaOfCard(c), on = areaN === c.n, file = isAreaFile(c.set.area) ? c.set.area!.trim() : null;
     const press = (how: AreaHow) => (on && areaHow === how ? ' gold' : '');
-    const say = on && areaHow === 'box' ? 'Drag out a box on the map.' : on && areaHow === 'shape' ? 'Click the map at each corner. Click the first corner again (or double-click) to finish.' : on && areaHow === 'label' ? 'Click the map where the label goes.' : on && areaHow === 'edit' ? 'Drag the corners or the label on the map.' : a.boundary ? `The ${esc(BOUNDARY_NAMES[a.boundary])} boundary.` : a.area ? `You’ve drawn an area with ${a.area.length} corners.` : 'Draw an area on the map, or pick a boundary below.';
+    const say = on && areaHow === 'box' ? 'Drag out a box on the map.' : on && areaHow === 'shape' ? 'Click the map at each corner. Click the first corner again (or double-click) to finish.' : on && areaHow === 'label' ? 'Click the map where the label goes.' : on && areaHow === 'edit' ? 'Drag the corners or the label on the map.' : file ? `Its outline is in <b>${esc(file)}</b>, kept beside the story.` : a.boundary ? `The ${esc(BOUNDARY_NAMES[a.boundary])} boundary.` : a.area ? `You’ve drawn an area with ${a.area.length + (a.also ?? []).reduce((s, r) => s + r.length, 0)} corners${a.also ? ` in ${a.also.length + 1} outlines` : ''}.` : 'Draw an area on the map, or pick a boundary below.';
     return (
       `<p class="say">${say}</p><div class="btns">` +
       `<button type="button" class="pill sm${press('box')}" data-act="area-box">Draw a box</button>` +
       `<button type="button" class="pill sm${press('shape')}" data-act="area-shape">Draw a shape</button>` +
-      (a.area ? `<button type="button" class="pill sm${press('edit')}" data-act="area-edit">Move its corners</button>` : '') +
+      '<button type="button" class="pill sm" data-act="area-import">Import a GeoJSON file</button>' +
+      '<button type="button" class="pill sm" data-act="area-file">Use a GeoJSON file</button>' +
+      (a.area && !a.also ? `<button type="button" class="pill sm${press('edit')}" data-act="area-edit">Move its corners</button>` : '') +
       (on ? '<button type="button" class="pill sm" data-act="area-stop">Done</button>' : '') + '</div>' +
       `<label class="field"><span>Or a boundary</span><select data-f="area-boundary">${opt('', a.boundary ? 'None (draw one instead)' : 'Pick one…', a.boundary ?? '')}${Object.entries(BOUNDARY_NAMES).map(([id, name]) => opt(id, name, a.boundary ?? '')).join('')}</select></label>` +
-      (a.area || a.boundary
-        ? '<div class="two">' +
+      (a.area || a.boundary || file
+        ? `<label class="field"><span>Area colour</span><select data-f="area-colour">${opt('', 'The card’s own', c.set['area-colour'] ?? '')}${Object.keys(PART_COLOUR_NAMES).map((n) => opt(n, n[0].toUpperCase() + n.slice(1), (c.set['area-colour'] ?? '').toLowerCase())).join('')}${c.set['area-colour'] && !PART_COLOUR_NAMES[c.set['area-colour'].toLowerCase()] ? opt(c.set['area-colour'], c.set['area-colour'], c.set['area-colour']) : ''}</select></label>` +
+          `<label class="field"><span>Fill</span><select data-f="area-fill">${FILLS.map(([v, n]) => opt(v, n, c.set['area-fill'] ?? '')).join('')}${c.set['area-fill'] && !FILLS.some(([v]) => v === c.set['area-fill']) ? opt(c.set['area-fill'], c.set['area-fill'], c.set['area-fill']) : ''}</select></label>` +
+          '<div class="two">' +
           `<label class="field"><span>Label on the map</span><input type="text" data-f="label" value="${esc(c.set.label ?? '')}" placeholder="None" /></label>` +
           `<label class="field"><span>Label style</span><select data-f="label-style">${opt('', 'Small', c.set['label-style'] === 'heading' ? 'heading' : '')}${opt('heading', 'Large heading', c.set['label-style'] === 'heading' ? 'heading' : '')}</select></label></div>` +
-          '<p class="hint">' + (c.set.label ? `<button type="button" class="link" data-act="label-place">${on && areaHow === 'label' ? 'Click the map for the label' : 'Place the label'}</button>${c.set['label-at'] ? ' · <button type="button" class="link" data-act="label-middle">back to the middle</button>' : ''} · ` : '') +
+          '<p class="hint">' + (c.set.label && !file ? `<button type="button" class="link" data-act="label-place">${on && areaHow === 'label' ? 'Click the map for the label' : 'Place the label'}</button>${c.set['label-at'] ? ' · <button type="button" class="link" data-act="label-middle">back to the middle</button>' : ''} · ` : '') +
           '<button type="button" class="link" data-act="area-clear">Take the area off</button></p>'
         : '')
     );
@@ -504,6 +517,8 @@ export function createForm(el: HTMLElement, x: FormCtx) {
       }
       return x.make(B.setSetting(lines, c, f, t || null), { view: true });
     }
+    if (f === 'area-fill') return x.make(B.setSetting(lines, c, 'area-fill', v || null), { form: true });
+    if (f === 'area-colour') return x.make(B.setSetting(lines, c, 'area-colour', v || null), { form: true });
     if (f === 'label-style') {
       x.make(B.setSetting(lines, c, 'label-style', v || null));
       if (areaN === c.n) drawing(areaN, areaHow);
@@ -664,6 +679,40 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     input.addEventListener('cancel', done, { once: true });
     input.click();
   }
+  /** A GeoJSON file from the computer, its outlines made the card's area: written into the story, thinned (keep: false), or the file itself kept beside the story and named in it (keep: true). */
+  function pickOutline(c: B.Card, keep: boolean) {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.geojson,.json,application/geo+json,application/json';
+    input.hidden = true;
+    document.body.append(input);
+    const done = () => input.remove();
+    input.addEventListener('change', async () => {
+      const file = input.files?.[0];
+      done();
+      if (!file) return;
+      const text = await file.text();
+      const r = ringFromGeoJSON(text, keep ? FILE_LIMITS : {});
+      if ('error' in r) return x.note(esc(r.error));
+      const now = x.cards()[c.n] ?? c;
+      if (areaN === now.n) drawing(-1, null);
+      if (keep) {
+        // The file kept with the story's photos (its download takes it), under a name of its own.
+        // The same file picked again for another card: the copy already kept, not another.
+        const same = Object.entries(keptAreaFiles()).find(([, t]) => t === text)?.[0];
+        const taken = new Set((await allFiles('draft')).map((k) => k.name));
+        const name = same && taken.has(same) ? same : freeName(cleanName(file.name, 'geojson'), taken);
+        if (name !== same) {
+          await putFile('draft', name, new Blob([text], { type: 'application/geo+json' }));
+          keepAreaFile(name, text);
+        }
+        return x.make(B.setSettings(x.lines(), now, { area: name, pin: null }), { form: true, done: `<b>${esc(now.name)}</b> now draws its outline from <b>${esc(name)}</b>, kept beside the story${r.notes.length ? ` (${r.notes.join('; ')})` : ''}.` });
+      }
+      x.make(B.setSettings(x.lines(), now, { area: areaText(r.rings[0], r.rings.slice(1)), pin: null }), { form: true, done: `<b>${esc(now.name)}</b> now has the outline from <b>${esc(file.name)}</b>, ${r.rings.reduce((s, q) => s + q.length, 0)} corners${r.notes.length ? ` (${r.notes.join('; ')})` : ''}.` });
+    }, { once: true });
+    input.addEventListener('cancel', done, { once: true });
+    input.click();
+  }
   /** The files kept, and a line for each put in the words at a..b, the
    *  first one's "what it shows" picked to write over. */
   async function putMedia(ta: HTMLTextAreaElement, files: File[], a: number, b: number) {
@@ -806,6 +855,8 @@ export function createForm(el: HTMLElement, x: FormCtx) {
       return draw();
     }
     if (act === 'area-stop') return (drawing(-1, null), draw());
+    if (act === 'area-import') return pickOutline(c, false);
+    if (act === 'area-file') return pickOutline(c, true);
     if (act === 'label-middle') {
       x.make(B.setSetting(lines, c, 'label-at', null), { form: true });
       if (areaN === c.n) drawing(areaN, areaHow);
@@ -836,10 +887,10 @@ export function createForm(el: HTMLElement, x: FormCtx) {
       const c = x.cards()[pinningN];
       if (c && done) x.make(B.setSetting(x.lines(), c, 'pin', `${at[0]}, ${at[1]}`), { form: c.n === x.picked()?.n });
     },
-    areaFrom(m: { area?: [number, number][]; labelAt?: [number, number]; done: boolean }) {
+    areaFrom(m: { area?: [number, number][]; also?: [number, number][][]; labelAt?: [number, number]; done: boolean }) {
       const c = x.cards()[areaN];
       if (!c || !m.done) return;
-      if (m.area) x.make(B.setSettings(x.lines(), c, { area: areaText(m.area), pin: null }));
+      if (m.area) x.make(B.setSettings(x.lines(), c, { area: areaText(m.area, m.also), pin: null }));
       if (m.labelAt) x.make(B.setSetting(x.lines(), x.cards()[areaN], 'label-at', `${m.labelAt[0]}, ${m.labelAt[1]}`));
       areaHow = 'edit';
       if (c.n === x.picked()?.n) draw();

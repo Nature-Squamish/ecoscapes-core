@@ -9,6 +9,7 @@ import { mapProblems, shownOf } from '../../shared/story/views';
 import { DRAFT_KEY, VIEWER_KEY, readDraft, type Draft } from '../../shared/story/preview';
 import { openSlides, slidesUrl } from '../../shared/story/present';
 import { allFiles, dropFiles, putFile } from '../../shared/story/local-media';
+import { inlineAreaFiles, keepAreaFile, keptAreaFiles } from '../../shared/story/area-files';
 
 type Config = { layers: Record<string, { sample: boolean; stream?: boolean; years: number[] }>; schemes: string[]; preview: string; director: string; presenter: string };
 const cfg: Config = JSON.parse(document.getElementById('app')!.dataset.config!);
@@ -17,7 +18,7 @@ const VERSIONS = 'ecoscapes-director-versions';
 
 /** Everything wrong with the story, by line, as the site would find it. */
 function check(text: string): { problems: Problem[]; cards: number } {
-  const { steps, problems } = parseStory(text);
+  const { steps, problems } = parseStory(inlineAreaFiles(text, (n) => keptAreaFiles()[n]));
   const ids = new Set(Object.keys(cfg.layers));
   const countable = new Set(Object.entries(cfg.layers).filter(([, l]) => l.sample || l.stream).map(([id]) => id));
   const years = Object.fromEntries(Object.entries(cfg.layers).map(([id, l]) => [id, l.years]));
@@ -55,6 +56,12 @@ async function openZip(f: File) {
   try {
     // Its photos and videos: beside the story in its folder (or, in an older zip, under media/).
     for (const p of paths.filter((p) => p !== md && typeOf(p))) await putFile('viewer', p.split('/').pop()!, new Blob([files[p] as BlobPart], { type: typeOf(p) }));
+    // An area drawn from a file beside the story: its text kept for the preview to read.
+    for (const p of paths.filter((p) => /\.(geojson|json)$/i.test(p))) {
+      const n = p.split('/').pop()!;
+      keepAreaFile(n, strFromU8(files[p]));
+      await putFile('viewer', n, new Blob([files[p] as BlobPart], { type: 'application/geo+json' }));
+    }
   } catch {
     return show(null, 'Your browser couldn’t hold onto the photos. It may be out of space, or saving may be turned off.');
   }

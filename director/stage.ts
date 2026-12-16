@@ -29,7 +29,9 @@ export type Hooks = {
   view(line: number, text: string): void;
   directing(on: boolean): void;
   pin(at: [number, number], done: boolean): void;
-  area(m: { area?: [number, number][]; labelAt?: [number, number]; done: boolean }): void;
+  area(m: { area?: [number, number][]; also?: [number, number][][]; labelAt?: [number, number]; done: boolean }): void;
+  /** The view as a picture, or null if it couldn't be made. */
+  captured(data: string | null, error?: string): void;
   /** A fresh one is showing: told again what it's in the middle of (framing, a pin, an area). */
   swapped(): void;
   /** Drawing, waiting to, or up to date. */
@@ -153,6 +155,7 @@ export function createStage(el: HTMLElement, src: string, h: Hooks) {
     if (m.type === 'directing') h.directing(m.on);
     if (m.type === 'pin') h.pin(m.at, m.done);
     if (m.type === 'area') h.area(m);
+    if (m.type === 'captured' && e.source === front?.contentWindow) h.captured(m.data, m.error);
   });
 
   return {

@@ -8,6 +8,7 @@
 import { shrinkPhoto } from '../site/lib/photo-prep';
 import { allFiles, cleanName, dropFiles, freeName, namedFiles, putFile } from '../shared/story/local-media';
 import { VIDEO } from '../shared/story/parse';
+import { areaFileNames, renameAreaFiles, tidyAreaFiles } from '../shared/story/area-files';
 
 /** A story's photos on their long side, as docs/CONTENT.md asks. */
 const EDGE = 1600;
@@ -54,9 +55,30 @@ export async function keptFor(text: string) {
   return (await allFiles('draft')).filter((f) => named.has(f.name));
 }
 
+/** Area files with exactly the same contents made one: the story's lines name the first, the others
+ *  are let go. Null if none were doubled. */
+export async function mergeAreaFiles(text: string): Promise<string | null> {
+  const names = areaFileNames(text);
+  if (names.length < 2) return null;
+  const have = new Map((await allFiles('draft')).filter((f) => names.includes(f.name)).map((f) => [f.name, f]));
+  const first = new Map<string, string>(), to: Record<string, string> = {};
+  for (const n of names) {
+    const f = have.get(n);
+    if (!f) continue;
+    const body = await f.blob.text();
+    const was = first.get(body);
+    if (was) to[n] = was;
+    else first.set(body, n);
+  }
+  if (!Object.keys(to).length) return null;
+  await dropFiles('draft', Object.keys(to)).catch(() => {});
+  return renameAreaFiles(text, to);
+}
+
 /** Kept files no story in this browser names any more (the one being
  *  written, or its History) let go, so they don't pile up. */
 export async function tidyKept(texts: string[]) {
+  tidyAreaFiles(texts);
   const named = new Set(texts.flatMap(namedFiles));
   const gone = (await allFiles('draft')).filter((f) => !named.has(f.name)).map((f) => f.name);
   if (gone.length) await dropFiles('draft', gone).catch(() => {});

@@ -6,7 +6,8 @@
 // its media folder; the preview shows the kept copy in its place, and the
 // Director's Download puts the ones the story uses into its zip.
 
-import { MEDIA } from './parse';
+import { MEDIA, storyCover } from './parse';
+import { areaFileNames } from './area-files';
 
 /** Whose files: the story being written in the Director, or the one open in
  *  the Story Viewer (kept apart, as their words are), or the 360° photo of the
@@ -51,6 +52,9 @@ export const dropFiles = (scope: Scope, names: string[]) => run('readwrite', (s)
 export function namedFiles(text: string): string[] {
   const out = new Set<string>();
   for (const [, , src] of text.matchAll(MEDIA)) if (!/^(https?:)?\/\//.test(src) && !src.startsWith('/') && !src.includes('/')) out.add(src);
+  for (const n of areaFileNames(text)) out.add(n);
+  const cover = storyCover(text);
+  if (cover && !cover.includes('/')) out.add(cover);
   return [...out];
 }
 

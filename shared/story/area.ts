@@ -14,7 +14,7 @@ type P = [number, number];
  *  dragged (edit). Null: not being drawn. */
 export type AreaHow = 'box' | 'shape' | 'label' | 'edit' | null;
 /** Told back as it's drawn: its corners or its label's place, `done` once let go. */
-export type AreaChange = { area?: P[]; labelAt?: P; done: boolean };
+export type AreaChange = { area?: P[]; also?: P[][]; labelAt?: P; done: boolean };
 
 const NS = 'http://www.w3.org/2000/svg';
 const r5 = (x: number) => Number(x.toFixed(5));
@@ -24,9 +24,9 @@ export const areaCentre = (pts: P[]): P => [pts.reduce((s, p) => s + p[0], 0) / 
  *  middle of its corners, or a boundary's own spot inside it. */
 export const areaSpot = (a: Area): P | null => (a.area ? areaCentre(a.area) : (a.spot ?? null));
 /** Its outlines: its corners, or a boundary's every part. */
-const ringsOf = (a: Area | null): P[][] => (a?.area ? [a.area] : (a?.rings ?? []));
-/** An area's corners as an area: line writes them. */
-export const areaText = (pts: P[]) => pts.map((p) => `${r5(p[0])}, ${r5(p[1])}`).join('; ');
+const ringsOf = (a: Area | null): P[][] => (a?.area ? [a.area, ...(a.also ?? [])] : (a?.rings ?? []));
+/** An area's corners as an area: line writes them (geojson-ring.ts, which has no map in it). */
+export { areaText } from './geojson-ring';
 
 export function areaOverlay(map: maplibregl.Map, tell?: (m: AreaChange) => void) {
   const box = map.getContainer();
@@ -107,7 +107,7 @@ export function areaOverlay(map: maplibregl.Map, tell?: (m: AreaChange) => void)
     drag(el, (p, done) => {
       if (!drawn?.area) return;
       drawn.area = drawn.area.map((q, j) => (j === k ? p : q));
-      tell?.({ area: drawn.area, done });
+      tell?.({ area: drawn.area, also: drawn.also, done });
     });
     return el;
   }
@@ -195,7 +195,7 @@ export function areaOverlay(map: maplibregl.Map, tell?: (m: AreaChange) => void)
     if (e.key === 'Escape' && (how === 'box' || how === 'shape' || how === 'label')) (e.stopPropagation(), use(drawn?.area ? 'edit' : null));
   }, true);
   function finish(pts: P[]) {
-    drawn = { ...drawn, area: pts, boundary: undefined, rings: undefined, spot: undefined };
+    drawn = { ...drawn, area: pts, also: undefined, boundary: undefined, rings: undefined, spot: undefined };
     tell?.({ area: pts, done: true });
     use('edit');
   }
@@ -215,7 +215,9 @@ export function areaOverlay(map: maplibregl.Map, tell?: (m: AreaChange) => void)
     /** The area the story shows now (null: none). Its colour: the card's. */
     show(a: Area | null, colour?: string) {
       shown = a?.area || a?.rings ? a : null;
-      if (colour) box.style.setProperty('--area', colour);
+      const c = a?.areaColour ?? colour;
+      if (c) box.style.setProperty('--area', c);
+      box.style.setProperty('--area-fill', `${Math.round((a?.areaFill ?? 0.16) * 100)}%`);
       soon();
     },
     /** Drawn in the director: `a` as written, drawn `h` (null: done drawing). */
@@ -225,6 +227,24 @@ export function areaOverlay(map: maplibregl.Map, tell?: (m: AreaChange) => void)
       const b = drawn.boundary && !drawn.area ? BOUNDARIES[drawn.boundary] : undefined;
       if (b) Object.assign(drawn, { rings: b.rings, spot: b.spot });
       use(h);
+    },
+    /** The area as shown now, painted on a picture of the map: `k` the picture's pixels to one of the screen's, (ox, oy) the screen point at its corner. */
+    paint(ctx: CanvasRenderingContext2D, k: number, ox: number, oy: number) {
+      const rings = ringsOf(now());
+      if (!rings.length) return;
+      const css = getComputedStyle(box), colour = css.getPropertyValue('--area').trim() || '#fdd205', fill = parseFloat(css.getPropertyValue('--area-fill')) / 100;
+      ctx.save();
+      ctx.beginPath();
+      for (const r of rings) r.forEach((p, i) => { const q = xy(p); (i ? ctx.lineTo : ctx.moveTo).call(ctx, (q.x - ox) * k, (q.y - oy) * k); }), ctx.closePath();
+      ctx.globalAlpha = isNaN(fill) ? 0.16 : fill;
+      ctx.fillStyle = colour;
+      ctx.fill('evenodd');
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = 2.5 * k;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+      ctx.restore();
     },
     /** Whether it's being drawn: the map's clicks are for it. */
     drawing: () => !!how,

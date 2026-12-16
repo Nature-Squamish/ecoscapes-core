@@ -7,6 +7,7 @@ import { areaOf, mapProblems, storyConfig, viewOf, type ShownView } from './view
 import { esc, interpretBox, paras, parseStory, slug, type Problem, type Step, storyDraft } from './parse';
 import { renderBeats, renderRail, storyModel } from './render';
 import { showKept } from './local-media';
+import { inlineAreaFiles, keptAreaFiles } from './area-files';
 
 /** The story being written, as the director keeps it in this browser. */
 export const DRAFT_KEY = 'ecoscapes-director-draft';
@@ -17,11 +18,14 @@ export const VIEWER_KEY = 'ecoscapes-viewer-story';
 export type Draft = { name: string; text: string; saved: number; site?: import('../../director/site').Site };
 /** Whose kept photos the preview shows: the Story Viewer's (?story=viewer) or the Director's. */
 const keptScope = () => (typeof location !== 'undefined' && new URLSearchParams(location.search).get('story') === 'viewer' ? 'viewer' : 'draft');
-export function readDraft(): Draft | null {
+/** The story being written. `inline`: its area: files written out (for the page that draws it; the director keeps the line as written). */
+export function readDraft(inline = false): Draft | null {
   try {
     const key = typeof location !== 'undefined' && new URLSearchParams(location.search).get('story') === 'viewer' ? VIEWER_KEY : DRAFT_KEY;
     const d = JSON.parse(localStorage.getItem(key) ?? 'null');
-    return d && typeof d.text === 'string' ? d : null;
+    if (!d || typeof d.text !== 'string') return null;
+    if (inline) (d.text = inlineAreaFiles(d.text, (n) => keptAreaFiles()[n]));
+    return d;
   } catch {
     return null;
   }
@@ -53,7 +57,9 @@ export type FromPreview =
   | { type: 'pin'; at: [number, number]; done: boolean }
   /** An area being drawn on the map (area.ts): its corners or its label's
    *  place, `done` once let go. */
-  | { type: 'area'; area?: [number, number][]; labelAt?: [number, number]; done: boolean };
+  | { type: 'area'; area?: [number, number][]; also?: [number, number][][]; labelAt?: [number, number]; done: boolean }
+  /** The view as a 960 × 600 JPEG, as a data address (the director asked: type 'capture'); null if it couldn't be made. */
+  | { type: 'captured'; data: string | null; error?: string };
 
 /** What a redraw would change, beyond words and views: everything parsed but
  *  the paragraphs, where each heading sits in the file, each card's camera
@@ -140,7 +146,7 @@ const shownWords = new WeakMap<Element, string>();
 const wordsBox = (i: number, s: Step) => document.querySelector(`.beat[data-i="${i}"] ${s.kind === 'act' ? '.act-words' : '.card'}`);
 
 export function wordsInPlace(cfg: { steps: object[]; looks: unknown; told: Record<string, { html: string }>; story: unknown; layers: Record<string, { sample?: unknown }> } & MediaCfg, schemes: string[]) {
-  const draft = readDraft();
+  const draft = readDraft(true);
   if (!draft) return;
   markDraft(draft.text);
   const { steps, problems } = parseStory(draft.text, undefined, { media: mediaOf(cfg, draft.name) });
@@ -189,7 +195,7 @@ export function wordsInPlace(cfg: { steps: object[]; looks: unknown; told: Recor
  *  left out.
  *  Problems with the story, the maps included, go to the director. */
 export function applyDraft(story: HTMLElement, schemes: string[]) {
-  const draft = readDraft();
+  const draft = readDraft(true);
   if (!draft) return;
   markDraft(draft.text);
   const cfg = JSON.parse(story.dataset.config!);

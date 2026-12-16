@@ -11,7 +11,13 @@ import { OUTLINE_LOOK } from './map-stack';
 /** A place drawn on the map in place of a pin: its corners, and if wanted a
  *  label (label:), placed (label-at:; left out, the middle of the area) and
  *  set as a heading (label-style: heading; left out, a small label). */
-export type Area = { area?: [number, number][]; label?: string; labelAt?: [number, number]; labelStyle?: 'heading';
+export type Area = { area?: [number, number][];
+  /** The area's own colour (area-colour:), as a hex code; left out, the card's. */
+  areaColour?: string;
+  /** How solid its fill is (area-fill:, 0 to 1; 0 is the outline alone); left out, light (0.16). */
+  areaFill?: number;
+  /** More outlines drawn with it (area: written with | between outlines): a second part, or a hole in one, as the fill goes in and out at each. */
+  also?: [number, number][][]; label?: string; labelAt?: [number, number]; labelStyle?: 'heading';
   /** In place of corners, a boundary EcoScapes has, by name (area: biosphere-region; boundary-names.ts). */
   boundary?: string;
   /** That boundary's outlines, filled in for the page (views.ts). */
@@ -51,6 +57,14 @@ function mapLine(v: string, before: string | null | undefined): string | null | 
 /** An area:, label:, label-at: or label-style: line put on `to`; what's
  *  wrong with it if it can't be read. */
 function areaSetting(to: Area, key: string, v: string): string | null {
+  if (key === 'area-fill') {
+    const n = v.trim() === '' ? NaN : Number(v);
+    return n >= 0 && n <= 1 ? ((to.areaFill = n), null) : '"area-fill:" wants how solid the fill is, from 0 (the outline alone) to 1';
+  }
+  if (key === 'area-colour' || key === 'area-color') {
+    const c = partColour(v);
+    return c ? ((to.areaColour = c), null) : '"area-colour:" wants a colour name (yellow, moss, glacier, orange or white) or a hex code like #5fd4d0';
+  }
   if (key === 'label') return v.trim() ? ((to.label = v.trim()), null) : '"label:" wants the words to show on the map';
   if (key === 'label-style') {
     const o = v.trim().toLowerCase();
@@ -66,16 +80,20 @@ function areaSetting(to: Area, key: string, v: string): string | null {
   if (/^[a-z][\w-]*$/.test(name)) {
     if (!BOUNDARY_NAMES[name]) return `"area:" wants corners (longitude, latitude; ...) or a boundary: ${Object.keys(BOUNDARY_NAMES).join(', ')}`;
     delete to.area;
+    delete to.also;
     to.boundary = name;
     return null;
   }
-  const pts = v.split(';').map((x) => x.split(',').map(Number));
-  if (pts.length < 3 || pts.some((p) => p.length !== 2 || p.some(isNaN))) return '"area:" wants three or more corners, each longitude, latitude, with ; between them';
-  to.area = pts as [number, number][];
+  if (/^[^\s;|,]+\.(geojson|json)$/i.test(v.trim())) return `"area: ${v.trim()}": that file couldn't be read. It goes in the story's folder, beside the story, and has to be GeoJSON with an area (polygon) in it`;
+  const rings = v.split('|').map((r) => r.split(';').map((x) => x.split(',').map(Number)));
+  if (rings.some((pts) => pts.length < 3 || pts.some((p) => p.length !== 2 || p.some(isNaN)))) return '"area:" wants three or more corners, each longitude, latitude, with ; between them (and | between outlines, for a second part or a hole)';
+  to.area = rings[0] as [number, number][];
+  if (rings.length > 1) to.also = rings.slice(1) as [number, number][][];
+  else delete to.also;
   delete to.boundary;
   return null;
 }
-const AREA_KEYS = ['area', 'label', 'label-at', 'label-style'];
+const AREA_KEYS = ['area', 'area-colour', 'area-color', 'area-fill', 'label', 'label-at', 'label-style'];
 const PRESENT_WANTS = '"present:" wants the line the screen shows in Present mode, in place of the card\'s words';
 /** An orbit: line read: on or off, and which way round. "true", "false"
  *  (yes/no, on/off), then if wanted c or a (clockwise, anticlockwise); a
@@ -436,7 +454,7 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
       continue;
     }
     const s = steps.at(-1);
-    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years-at|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|label|label-at|label-style|display|pano|present|audio|action|narration|reference|cues|legend):\s*(.*)$/);
+    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years-at|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|area-colour|area-color|area-fill|label|label-at|label-style|display|pano|present|audio|action|narration|reference|cues|legend):\s*(.*)$/);
     if (set && pinned) {
       const [, key, v] = set;
       const pin = v.split(',').map(Number);
@@ -566,7 +584,7 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
         if (pin.length !== 2 || pin.some(isNaN)) problem('"pin:" wants longitude, latitude');
         else s.pin = pin as [number, number];
       } else if (AREA_KEYS.includes(key)) {
-        const wrong = s.kind === 'act' ? `"${key}:" doesn't go on a part's title: an area goes on a chapter, section, closer look or pinned card` : areaSetting(s, key, v);
+        const wrong = areaSetting(s, key, v);
         if (wrong) problem(wrong);
       } else {
         // Tilt and turn: numbers, or the camera is given NaN. A tilt past
@@ -598,6 +616,44 @@ export function withTitle(text: string, name: string) {
   if (storyTitle(text) !== null) return text.replace(/^title:.*$/m, () => line); // a function, so a $ in the title is kept as it is
   return `${line}\n\n${text}`;
 }
+
+/** Whether a story is on the list of stories: yes, unless a `listed: no` line
+ *  above its first heading says otherwise. */
+export function storyListed(text: string) {
+  const top = text.replace(/<!--[\s\S]*?-->/g, '').split(/^#{1,4}\s/m)[0];
+  return !/^listed:\s*(no|false|off)\s*$/im.test(top);
+}
+/** The theme a story is listed under (a `category:` line above its first
+ *  heading); none without one. */
+export function storyCategory(text: string) {
+  const top = text.replace(/<!--[\s\S]*?-->/g, '').split(/^#{1,4}\s/m)[0];
+  return top.match(/^category:[ \t]*(.*?)[ \t]*$/m)?.[1] || undefined;
+}
+/** The story with a line above its first heading (`key: value`) set, or (null)
+ *  taken out: changed where it stands, else put just above the first heading. */
+function withTop(text: string, key: string, value: string | null) {
+  // Headings inside comments (the notes at the top) aren't the story's.
+  const hidden = text.replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, ' '));
+  const at = hidden.search(/^#{1,4}\s/m);
+  const end = at < 0 ? text.length : at;
+  let top = text.slice(0, end);
+  const own = new RegExp(`^${key}:[^\\n]*(\\n|$)`, 'm');
+  if (value !== null && own.test(top)) return `${top.replace(own, (_, nl) => `${key}: ${value}${nl}`)}${text.slice(end)}`;
+  top = top.replace(new RegExp(`^${key}:[^\\n]*\\n(\\n)?`, 'm'), '');
+  return `${top}${value === null ? '' : `${key}: ${value}\n\n`}${text.slice(end)}`;
+}
+/** The picture a story is shown by on the list of stories (a `cover:` line above
+ *  its first heading, the file's name); none without one. */
+export function storyCover(text: string) {
+  const top = text.replace(/<!--[\s\S]*?-->/g, '').split(/^#{1,4}\s/m)[0];
+  return top.match(/^cover:[ \t]*(\S+)[ \t]*$/m)?.[1] || undefined;
+}
+/** The story with its cover picture named, or (null) none. */
+export const withCover = (text: string, file: string | null) => withTop(text, 'cover', file);
+/** The story on the list of stories, or off it (`listed: no`). */
+export const withListed = (text: string, on: boolean) => withTop(text, 'listed', on ? null : 'no');
+/** The story under a theme on the list of stories, or (blank) none. */
+export const withCategory = (text: string, name: string) => withTop(text, 'category', name.replace(/\s+/g, ' ').trim() || null);
 
 /** The words a draft story carries (portal/HomePage.astro). */
 export const DRAFT_MARK = 'DRAFT STORY - THIS IS NOT FINAL CONTENT';

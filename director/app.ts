@@ -9,14 +9,15 @@ import { createStoryFile } from './lib/story-file';
 import type { Change } from './lib/build';
 import * as B from './lib/build';
 import { DRAFT_KEY, readDraft, type Draft } from '../shared/story/preview';
-import { parseStory, slug, storyDraft, storyTitle, withDraft, withTitle, type Problem } from '../shared/story/parse';
+import { parseStory, slug, storyCategory, storyCover, storyDraft, storyListed, storyTitle, withCategory, withCover, withDraft, withListed, withTitle, type Problem } from '../shared/story/parse';
+import { allFiles, dropFiles, putFile } from '../shared/story/local-media';
 import { createStage, type Mode } from './stage';
 import { RECORDINGS_KEY } from '../shared/story/preview';
 import { createPop, type Opt } from './pop';
 import { createForm, stepLine, layersShown } from './form';
 import { createTree } from './tree';
 import './tip';
-import { keptFor, tidyKept, zipStory } from './media';
+import { keptFor, mergeAreaFiles, tidyKept, zipStory } from './media';
 import { createNarration, stale } from './narration';
 import { createPages } from './pages';
 import { createSite, siteFiles, siteFrom, siteMissing, type Site } from './site';
@@ -442,6 +443,7 @@ const stage = createStage($('stage'), cfg.preview, {
   },
   pin: (at, done) => (siteUi.placing() ? siteUi.pinFrom(at, done) : form.pinFrom(at, done)),
   area: (m) => form.areaFrom(m),
+  captured: (d, why) => coverCaptured(d, why),
   swapped() {
     form.swapped();
     if (siteUi.placing()) stage.send({ type: 'pin', on: true, at: null });
@@ -648,7 +650,105 @@ function showDraft() {
   const on = storyDraft(draft.text), b = $('draft-toggle');
   b.setAttribute('aria-pressed', String(on));
   b.querySelector('b')!.textContent = on ? 'On' : 'Off';
+  showListing();
 }
+// ---- On the stories page ----
+/** The chip (its state in a word), and the pop-over's fields, as the story has them; not for Home's story, which isn't on the list. */
+function showListing() {
+  const on = storyListed(draft.text), cat = storyCategory(draft.text), chip = $('listing-chip');
+  $('listing-wrap').hidden = whose().isHome;
+  chip.querySelector('b')!.textContent = !on ? 'Off' : (cat ?? 'On');
+  const box = $<HTMLInputElement>('listing-cat'), sw = $<HTMLInputElement>('listing-on');
+  sw.checked = on;
+  box.disabled = !on;
+  if (document.activeElement !== box) box.value = cat ?? '';
+  void showCover();
+}
+/** The story's image, as kept (cover.jpg): its thumbnail in the pop-over. */
+const COVER = 'cover.jpg';
+let coverShown = { added: 0, url: '' };
+async function showCover() {
+  const named = storyCover(draft.text);
+  const f = named ? (await allFiles('draft')).find((k) => k.name === named) : undefined;
+  const img = $<HTMLImageElement>('cover-img');
+  if (f && f.added !== coverShown.added) {
+    if (coverShown.url) URL.revokeObjectURL(coverShown.url);
+    coverShown = { added: f.added, url: URL.createObjectURL(f.blob) };
+    img.src = coverShown.url;
+  }
+  if (!f && coverShown.url) (URL.revokeObjectURL(coverShown.url), (coverShown = { added: 0, url: '' }), img.removeAttribute('src'));
+  img.hidden = !f;
+  $('cover-clear').hidden = !f;
+  $('cover-capture').textContent = f ? 'Use this view instead' : 'Use this view';
+}
+$('cover-capture').addEventListener('click', () => {
+  $<HTMLButtonElement>('cover-capture').disabled = true;
+  $('cover-capture').textContent = 'Taking the picture…';
+  // Asked again every two seconds until it answers: a preview that's still drawing, or being swapped for a fresh one, misses the first.
+  coverBusy = true;
+  const ask = () => stage.send({ type: 'capture' });
+  ask();
+  clearInterval(coverAsk);
+  coverAsk = window.setInterval(ask, 2000);
+  // No answer at all (an old page that doesn't know the question): let go of the button.
+  clearTimeout(coverWait);
+  coverWait = window.setTimeout(() => coverCaptured(null, 'the preview didn’t answer in 30 seconds. Reload the page, so the preview is the newest one, and try again.'), 30_000);
+});
+let coverWait = 0, coverAsk = 0, coverBusy = false;
+/** The picture came back from the preview: kept as cover.jpg, and the story told to use it. */
+async function coverCaptured(data: string | null, why?: string) {
+  clearTimeout(coverWait);
+  clearInterval(coverAsk);
+  // Asked more than once, answered more than once: the first is the picture.
+  if (!coverBusy) return;
+  coverBusy = false;
+  $<HTMLButtonElement>('cover-capture').disabled = false;
+  if (!data) {
+    void showCover();
+    return note(`The picture couldn’t be made: ${esc(why ?? 'the preview didn’t answer in 30 seconds. Reload the page, so the preview is the newest one, and try again.')}`);
+  }
+  try {
+    const bin = atob(data.slice(data.indexOf(',') + 1));
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    await putFile('draft', COVER, new Blob([bytes], { type: 'image/jpeg' }));
+  } catch (e) {
+    void showCover();
+    return note(`The picture was made, but this browser couldn’t keep it: ${esc((e as Error)?.message || 'it is out of space, or saving is turned off')}.`);
+  }
+  listingChanged(withCover(editor.text(), COVER));
+  note('The story’s image is this view. It goes in the download.');
+}
+$('cover-clear').addEventListener('click', async () => {
+  await dropFiles('draft', [COVER]).catch(() => {});
+  listingChanged(withCover(editor.text(), null));
+});
+/** A change made to the lines above the first heading. */
+function listingChanged(text: string) {
+  editor.setText(text);
+  cards = B.readCards(text);
+  save();
+  form.draw();
+  stage.changed();
+}
+$('listing-chip').addEventListener('click', () => {
+  const pop = $('listing-pop'), open = pop.hidden;
+  pop.hidden = !open;
+  $('listing-chip').setAttribute('aria-expanded', String(open));
+});
+$('listing-on').addEventListener('change', () => listingChanged(withListed(editor.text(), $<HTMLInputElement>('listing-on').checked)));
+$('listing-cat').addEventListener('change', () => listingChanged(withCategory(editor.text(), $<HTMLInputElement>('listing-cat').value)));
+$('listing-cat').addEventListener('keydown', (e) => e.key === 'Enter' && (e.preventDefault(), ($('listing-cat') as HTMLInputElement).blur()));
+addEventListener('pointerdown', (e) => {
+  if ($('listing-pop').hidden || (e.target as Element).closest('#listing-wrap')) return;
+  $('listing-pop').hidden = true;
+  $('listing-chip').setAttribute('aria-expanded', 'false');
+});
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || $('listing-pop').hidden) return;
+  $('listing-pop').hidden = true;
+  $('listing-chip').setAttribute('aria-expanded', 'false');
+  $('listing-chip').focus();
+});
 $('draft-toggle').addEventListener('click', () => {
   const text = withDraft(editor.text(), !storyDraft(editor.text()));
   editor.setText(text);
@@ -678,6 +778,15 @@ function place() {
  *  folder, and the photos and videos added here that it names (kept in this browser). */
 async function bundle() {
   save();
+  // The same GeoJSON kept under two names (picked twice before): one, and the cards that named the other named it.
+  const merged = await mergeAreaFiles(draft.text);
+  if (merged !== null) {
+    editor.setText(merged);
+    cards = B.readCards(merged);
+    save();
+    form.draw();
+    stage.changed();
+  }
   const { isHome, name } = whose();
   const text = isHome ? draft.text : withTitle(draft.text, draft.name);
   // A story is a folder, its words in a file of the same name, its photos and videos beside them.

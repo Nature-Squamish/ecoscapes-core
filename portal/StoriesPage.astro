@@ -28,16 +28,24 @@ const items: CatalogueItem[] = listStories().map((s, i) => {
     over: `Story · ${steps.length} cards${parts > 1 ? ` · ${parts} parts` : ''}`,
     colour: EDGES[i % EDGES.length],
     listed: s.listed,
+    category: s.category,
     ...previewOf(s.slug, s.text, `/media/stories/${s.slug}/`),
   };
 });
 // The file may name an unlisted story too (`listed: no` keeps it off the
 // list without the file).
+const listed = items.filter((x) => x.listed).sort((a, b) => a.name.localeCompare(b.name));
+// Each story's own `category:` line makes its rows (A to Z), those without one last;
+// no story with one, a single row. <portal>/stories.md, if it names rows, still decides them.
+const themes = [...new Set(listed.map((x) => x.category).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b));
+const grouped = themes.length
+  ? [...themes.map((t) => ({ title: t, html: '', items: listed.filter((x) => x.category === t) })), ...(listed.some((x) => !x.category) ? [{ title: 'More stories', html: '', items: listed.filter((x) => !x.category) }] : [])]
+  : undefined;
 const cat = readCatalogue('stories.md', items, {
   title: 'Stories',
   lede: 'Each story walks you through part of the landscape, told over the map as you scroll. Pick one to begin.',
   row: 'Every story',
-}, items.filter((x) => x.listed).sort((a, b) => a.name.localeCompare(b.name)));
+}, listed, new Set(), grouped);
 
 /** The organisation's header, as the landing page wears it. */
 const header = orgHeader();

@@ -20,7 +20,7 @@ import { inline, paras } from '../story/parse';
 /** One card: where it goes, its name and few words, what's over its name
  *  (its kind and length, a post's place), its picture and, pointed at, its
  *  clip; its colour, for its edge and a card with no picture. */
-export type CatalogueItem = { href: string; key: string; name: string; blurb: string; over: string; image?: string; video?: string; colour: string; listed?: boolean };
+export type CatalogueItem = { href: string; key: string; name: string; blurb: string; over: string; image?: string; video?: string; colour: string; listed?: boolean; category?: string };
 export type CatalogueRow = { title: string; html: string; items: CatalogueItem[] };
 export type Catalogue = { title: string; lede: string; rows: CatalogueRow[] };
 
@@ -31,8 +31,8 @@ const keyOf = (s: string) => s.trim().replace(/^[-*]\s+/, '').replace(/^https?:\
  *  `items`; else one row of those `shown` (the listed ones), as given.
  *  `leftOut`: names that are real but not shown in this build (a post marked
  *  published: false), passed over rather than failing the build. */
-export function readCatalogue(file: string, items: CatalogueItem[], fallback: { title: string; lede: string; row: string }, shown = items, leftOut: ReadonlySet<string> = new Set()): Catalogue {
-  const all = (): Catalogue => ({ title: fallback.title, lede: fallback.lede, rows: shown.length ? [{ title: fallback.row, html: '', items: shown }] : [] });
+export function readCatalogue(file: string, items: CatalogueItem[], fallback: { title: string; lede: string; row: string }, shown = items, leftOut: ReadonlySet<string> = new Set(), grouped?: CatalogueRow[]): Catalogue {
+  const all = (): Catalogue => ({ title: fallback.title, lede: fallback.lede, rows: grouped ?? (shown.length ? [{ title: fallback.row, html: '', items: shown }] : []) });
   if (!portalHas(file)) return all();
   const by = new Map(items.map((x) => [x.key, x]));
   const text = portalText(file).replace(/<!--[\s\S]*?-->/g, '');
@@ -54,7 +54,16 @@ export function readCatalogue(file: string, items: CatalogueItem[], fallback: { 
       }),
     };
   });
-  return { title, lede: lede ? inline(lede) : '', rows: rows.filter((r) => r.items.length) };
+  // A story with a category the file doesn't name joins that row (matched by name, A or a), or starts one: its own file is enough.
+  const named = new Set(rows.flatMap((r) => r.items.map((x) => x.key)));
+  for (const x of shown) {
+    if (!x.category || named.has(x.key) || leftOut.has(x.key)) continue;
+    const row = rows.find((r) => r.title.toLowerCase() === x.category!.toLowerCase());
+    if (row) row.items.push(x);
+    else rows.push({ title: x.category, html: '', items: [x] });
+  }
+  // A file with a title and lede but no rows of its own leaves the rows to the stories' own categories.
+  return { title, lede: lede ? inline(lede) : '', rows: !blocks.length && grouped ? grouped : rows.filter((r) => r.items.length) };
 }
 
 /** A story's preview: the cover.jpg (or .webp) in its folder, else its own
