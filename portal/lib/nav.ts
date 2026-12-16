@@ -16,7 +16,7 @@ import type { StoryFile } from '../../shared/story/files';
 export type Section = { name: string; href: string; topics: { name: string; href: string; about?: string }[] };
 
 /** Each story a menu, its chapters the items. A chapter opens its story's
- *  welcome, which then starts there (?at=, story-page.ts), the page's own
+ *  welcome, which then starts there (?welcome#, story-page.ts), the page's own
  *  story too. `here`: the story the page is, whose title stays on it
  *  (`first`, its first card). */
 export function menuSections(stories: StoryFile[], here?: { slug: string; first: string }): Section[] {
@@ -27,7 +27,7 @@ export function menuSections(stories: StoryFile[], here?: { slug: string; first:
     return {
       name: s.name,
       href: page || `#${here!.first}`,
-      topics: chapters.map((c) => ({ name: c.name.split(':')[0], href: `${story}?at=${c.id}`, about: c.name.split(':').slice(1).join(':').trim() })),
+      topics: chapters.map((c) => ({ name: c.name.split(':')[0], href: `${story}?welcome#${c.id}`, about: c.name.split(':').slice(1).join(':').trim() })),
     };
   });
 }

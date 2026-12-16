@@ -1712,10 +1712,11 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
 .who:hover, .who:focus-visible { border-color: var(--gold); }
 .who[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); background: rgba(253, 210, 5, 0.1); }
 .who-ways { display: grid; margin-top: 10px; }
-.who-go { grid-area: 1 / 1; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.who-go { grid-area: 1 / 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 320px); justify-content: center; align-items: start; gap: 8px; }
 /* Unpicked ones keep their room (over the site's [hidden] rule), unseen. */
 .who-ways > .who-go[hidden] { display: grid !important; visibility: hidden; }
 .who-go .button { margin: 0; text-align: center; justify-content: center; }
+.who-go .hero-go { padding: 10px 30px; font-size: 16px; gap: 8px; }
 /* A link that leaves the site: its icon, after the words. */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .ext-icon { flex: none; margin-left: 0.5em; width: 0.95em; height: 0.95em; align-self: center; }
@@ -1727,7 +1728,7 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
    colour key, More, Next). The key and More each bring up a small panel over
    it. A line of parts runs across the top (read-view.ts). */
 /* The phone's own: not on a computer (two classes, to beat the bar's buttons). */
-.read-segs, .read-cap, .read-panel, .read-bar .ra-more, .read-bar .key-chip, .read-bar .ra-media { display: none; }
+.read-segs, .read-count, .read-cap, .read-panel, .read-bar .ra-more, .read-bar .key-chip, .read-bar .ra-media { display: none; }
 /* A computer: the same one row as a phone's, under the card. Back, play,
    replay, where you are, More and Next, with the narration's line along its
    top. More holds the rest. */
@@ -1806,8 +1807,8 @@ body.intro-in :is(.beat.now > *, .read-cap) { animation: intro-in 0.8s ease both
   body.in-story:not(.reading) .read-panel:not([hidden]) { left: calc((var(--rail-x) + var(--rail-w) + 16px + 460px + 14px + 100% - 72px) / 2); transform: translateX(-50%); bottom: calc(var(--card-foot, 14px) + 70px); width: 320px; }
 }
 @media (max-width: 760px) {
-  html body.reading.reading:not(.presenting) { --read-h: 66px; --card-foot: calc(var(--read-h) + 16px + env(safe-area-inset-bottom, 0px)); }
-  html body.reading.read-narrated:not(.presenting) { --read-h: 68px; }
+  html body.reading.reading:not(.presenting) { --read-h: 54px; --card-foot: calc(var(--read-h) + 16px + env(safe-area-inset-bottom, 0px)); }
+  html body.reading.read-narrated:not(.presenting) { --read-h: 56px; }
   body.reading:not(.presenting) .beat { align-items: flex-end; padding: 0 0 var(--card-foot); }
 
   /* In the card's place, only its words, small; the map has the screen. The
@@ -1833,10 +1834,9 @@ body.intro-in :is(.beat.now > *, .read-cap) { animation: intro-in 0.8s ease both
   .read-cap small:empty { display: none; }
   body.reading:not(.presenting) .beat:is(.chapter, .section) > .stack { width: 100%; height: auto; max-height: none; }
 
-  /* The count and time left, then one row, always: Back, play, replay, key,
-     More, Next. */
+  /* One row, always: Back, play, replay, key, photos and chart, More, Next. */
   body.reading.in-story .read-bar:not([hidden]) {
-    left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); width: auto; height: var(--read-h); gap: 2px 5px; padding: 4px 10px 6px;
+    left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); width: auto; height: var(--read-h); gap: 2px 5px; padding: 0 10px;
     flex-wrap: wrap; align-content: center; justify-content: space-between; border-radius: 14px; border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent);
   }
   body.on-part .read-bar { border-radius: 14px; border-top: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); }
@@ -1844,7 +1844,7 @@ body.intro-in :is(.beat.now > *, .read-cap) { animation: intro-in 0.8s ease both
   body.reading:not(.presenting) .stack > .card { border-radius: 12px; border-bottom: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); }
   /* The narration's line lies along the bar's top (3px): as much again above
      the buttons, so they sit evenly between it and the foot. */
-  body.reading.read-narrated.in-story .read-bar:not([hidden]) { padding-top: 7px; }
+  body.reading.read-narrated.in-story .read-bar:not([hidden]) { padding-top: 3px; }
   .read-bar button { padding: 6px 12px; min-height: 34px; font-size: 13px; }
   .read-bar svg { width: 14px; height: 14px; }
   .read-bar .read-back { order: 1; }
@@ -1865,7 +1865,8 @@ body.intro-in :is(.beat.now > *, .read-cap) { animation: intro-in 0.8s ease both
   /* Back is its arrow alone, to keep the seven to one line. */
   .read-bar .read-back { font-size: 0; min-width: 36px; }
   .read-bar .read-audio:not([hidden]) { display: contents; }
-  body.reading .read-bar .read-where { display: block; order: 0; flex: 0 0 100%; min-width: 0; font-size: 11px; line-height: 14px; }
+  /* Where the reader is is small at the captions' top right (.read-count), not a line in the bar. */
+  body.reading .read-bar .read-where { display: none; }
   .read-bar .read-audio .ra-play { order: 2; width: 36px; height: 36px; min-height: 36px; padding: 0; }
   .read-bar .ra-play svg { width: 14px; height: 14px; fill: currentColor; stroke: none; }
   .read-bar .ra-track { position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 0; }
@@ -1911,6 +1912,11 @@ body.intro-in :is(.beat.now > *, .read-cap) { animation: intro-in 0.8s ease both
   body.in-story.reading:not(.presenting) .read-segs:not([hidden]) { display: flex; gap: 4px; position: fixed; z-index: 30; left: 14px; right: 14px; top: calc(var(--nav-h, 0px) + 10px); pointer-events: none; }
   /* The year picker under the section bar, not across it. */
   body.in-story.reading:not(.presenting) .years { top: calc(var(--nav-h, 0px) + 34px); }
+  /* Where the reader is (card number and time left), small, at the caption's top right. */
+  body.in-story.reading:not(.presenting) .read-cap .read-count:not([hidden]) {
+    display: block; position: absolute; top: 5px; right: 9px; margin: 0; font: 600 9.5px/1.2 var(--brand-font); color: var(--ink-dim); white-space: nowrap; pointer-events: none;
+  }
+  body.in-story.reading:not(.presenting) .read-cap:has(.read-count:not([hidden])) b { padding-inline: 92px; }
   /* A light shade down from under the menu bar, so the parts show over any map. */
   .read-segs::before { content: ""; position: fixed; z-index: -1; left: 0; right: 0; top: var(--nav-h, 0px); height: 72px; background: linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0)); pointer-events: none; }
   .read-segs i { flex: 1; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.35); overflow: hidden; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.45); }
@@ -2118,6 +2124,11 @@ html body.narration-off.read-narrated:not(.reading) .read-bar > :is(.read-back, 
 body.narration-off .read-cap { display: none !important; }
 
 /* Who wrote and narrated it, over the caption's words. */
+/* Under the captions' words: which map layers are on, in a thin card of their own. */
+.read-cap .cap-layers { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 8px 0 0; padding: 4px 9px; box-sizing: border-box; border-radius: 8px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); text-align: left; font: 600 11px/1.35 var(--brand-font); color: var(--ink); }
+.read-cap .cap-layers[hidden] { display: none; }
+.read-cap .cap-layers em { font-style: normal; font-size: 9.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); }
+.read-cap .cap-layers span + span::before { content: '·'; margin-right: 8px; color: var(--ink-dim); }
 .read-cap .cap-credit { display: block; margin-top: 8px; font-style: normal; font-size: 11px; font-weight: 700; color: var(--ink-dim); }
 .read-cap .cap-credit:empty { display: none; }
 

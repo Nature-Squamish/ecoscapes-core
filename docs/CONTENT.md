@@ -143,8 +143,8 @@ notes, for the writer to add.
   `home/film.mp4` or `home/backdrop.mp4`, where it has one. A link to the
   first card opens on it, a link to any later card goes straight there, and
   Home, the director's preview and phones don't show it.
-  Give the opening card a `present:` line and the welcome leads with it
-  instead: that one line as the headline (the story's name small above it),
+  Every story with an opening card, not a site, has the home story's welcome:
+  the story's name as the headline ("An EcoScapes Story" small above it),
   the opening card's words under it, about how long the story takes (and
   "narrated" where its cards have `audio:`), the parts as a row of links,
   and More stories. Every story's welcome, the home story's too, asks **Which
@@ -738,8 +738,10 @@ what a button does. Any key or click closes it. The labels are `REF` in
 On a phone the story is heard and watched, in Read, under a slim header: the
 map has the screen, with no card. The words are captions in small type over its
 foot (a sentence at a time: the one being said while its narration plays; with
-no voice, a tap on the words shows the next), and under them one row that stays
-as it is: Back, play, replay, the colour key, photos and chart, More and Next.
+no voice, a tap on the words shows the next; a thin card at their foot names the map's
+layers that are on, on a computer's captions too), and under them one row that stays
+as it is: Back, play, replay, the colour key, photos and chart, More and Next. The
+card's number and the time left (2 of 13 · 5:55 left) are small at the top right of the captions.
 The key, photos and chart, and More each open a small panel over the row: the
 key to what's on the map; and Explore view (a computer), Auto play, References,
 Reduce map detail, and on a phone Back to welcome page, with a note that the voice

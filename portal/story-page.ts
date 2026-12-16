@@ -2224,17 +2224,20 @@ if (welcome && player) {
   new IntersectionObserver(([x]) => { if (x.intersectionRatio < 0.5) voice.pause(); }, { threshold: 0.5 }).observe(welcome);
   if (!location.hash) start();
 }
-// In from the header's menus (?at=, lib/nav.ts): the welcome first, and its
-// way into the story goes to the card asked for.
+// In from the header's menus (?at=, lib/nav.ts), or a link with ?welcome: the welcome first, and its
+// way into the story goes to the card asked for (its name, words and time are
+// set in HomePage.astro from what was built).
 {
-  const url = new URL(location.href), at = url.searchParams.get('at');
+  const url = new URL(location.href);
+  // ?at=<id>, or ?welcome with the id as the address's #: a link to a part that
+  // opens on that part's welcome, not in the story (HomePage.astro has taken the # off the address already).
+  const at = document.documentElement.dataset.at ?? url.searchParams.get('at') ?? (url.searchParams.has('welcome') ? decodeURIComponent(url.hash.slice(1)) : null);
   const el = at ? document.getElementById(at) : null;
-  if (at) (url.searchParams.delete('at'), history.replaceState(history.state, '', url));
+  if (at !== null) (url.searchParams.delete('at'), url.searchParams.delete('welcome'), url.hash = '', history.replaceState(history.state, '', url));
   const name = el?.classList.contains('beat') ? el.querySelector('h2')?.textContent?.split(':')[0].trim() : '';
   if (welcome && el && name) {
     for (const a of welcome.querySelectorAll<HTMLAnchorElement>('a[data-view]')) {
       a.setAttribute('href', `#${el.id}`);
-      a.querySelector('.go-text')!.textContent = `Start from ${name}`;
     }
   } else if (el && !welcome) location.hash = el.id;
 }

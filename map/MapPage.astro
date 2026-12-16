@@ -2699,6 +2699,10 @@ const header = orgHeader();
     }
   }
   @keyframes legend-out { from { opacity: 0; transform: translateX(-12px); } }
+  /* A phone: the compare's map names start under the tab bar too, not behind it. */
+  @media (max-width: 47.99rem) {
+    .cmp-tag { top: calc(env(safe-area-inset-top, 0px) + var(--nav-h, 50px) + 0.6rem + 2.4rem + 0.3rem); }
+  }
   /* A phone, the key hangs from the tab bar: as wide as it, dropped down from
      under it, and drawn back up into it when it is shut (page/legend.ts). */
   @media (max-width: 47.99rem) {
@@ -3269,6 +3273,10 @@ const header = orgHeader();
     background: rgba(var(--glass), 0.85);
     font-size: 0.85rem;
     text-align: center;
+  }
+  /* A phone: under the Map | Dashboard tabs, not behind them. */
+  @media (max-width: 47.99rem) {
+    .toast { top: calc(env(safe-area-inset-top, 0px) + var(--nav-h, 50px) + 0.6rem + 2.4rem + 0.3rem); }
   }
 
   /* ---- The sheet ---------------------------------------------------------

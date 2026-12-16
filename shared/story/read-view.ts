@@ -158,6 +158,11 @@ export function readView({ place, step, changed, audio, look, key, refs, chart, 
   const panel = document.createElement('div');
   panel.className = 'read-panel';
   panel.hidden = true;
+  // On a phone, where the reader is (2 of 13 · 5:55 left) is small at the caption's top right, not in the bar.
+  const count = document.createElement('p');
+  count.className = 'read-count';
+  count.setAttribute('aria-hidden', 'true');
+  cap.append(count);
   document.body.append(segs, cap, panel);
 
   // ---- Narration ---------------------------------------------------------------------
@@ -480,6 +485,20 @@ export function readView({ place, step, changed, audio, look, key, refs, chart, 
   let lines: string[] = [], cues: number[] = [], lead = 0, said = -1, tapped = -1;
   const [capTitle, capWords, capStep] = [cap.querySelector('b')!, cap.querySelector('p')!, cap.querySelector('small')!];
   const capCredit = cap.querySelector('.cap-credit')!;
+  // Under the words, which layers are on the map: the key's own layers (#map-key,
+  // which the page keeps), named in a thin card of their own, as they change.
+  const capLayers = document.createElement('div');
+  capLayers.className = 'cap-layers';
+  capLayers.hidden = true;
+  cap.append(capLayers);
+  const keyBox = document.getElementById('map-key');
+  const showLayers = () => {
+    const names = keyBox && !keyBox.hidden ? [...keyBox.querySelectorAll('.key-layer > strong')].map((n) => n.textContent?.trim() ?? '').filter(Boolean) : [];
+    capLayers.replaceChildren(...(names.length ? [Object.assign(document.createElement('em'), { textContent: names.length > 1 ? 'Layers on' : 'Layer on' }), ...names.map((n) => Object.assign(document.createElement('span'), { textContent: n }))] : []));
+    capLayers.hidden = !names.length;
+  };
+  if (keyBox) new MutationObserver(showLayers).observe(keyBox, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  showLayers();
   const speaking = () => listening && !hushed && !!src && !sound.paused;
   /** The sentence the clip is at. */
   const heard = () => {
@@ -592,6 +611,7 @@ export function readView({ place, step, changed, audio, look, key, refs, chart, 
     const text = `${p.at} of ${p.of}` + (p.after === undefined ? '' : ` · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`);
     const where = bar.querySelector('.read-where')!;
     if (where.textContent !== text) where.textContent = text;
+    if (count.textContent !== text) count.textContent = text;
   };
   for (const e of ['timeupdate', 'durationchange', 'ended']) sound.addEventListener(e, showLeft);
 
@@ -600,7 +620,7 @@ export function readView({ place, step, changed, audio, look, key, refs, chart, 
     const p = place();
     // Neither shows on the welcome or past the end, where there's no map to read.
     bar.hidden = toggle.hidden = !p;
-    segs.hidden = !p;
+    segs.hidden = count.hidden = !p;
     if (!p) cap.hidden = true;
     showChip();
     if (!p) return;

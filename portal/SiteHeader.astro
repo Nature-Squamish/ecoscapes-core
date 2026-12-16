@@ -24,42 +24,42 @@ const { html } = Astro.props as { html: string };
     .wp-nav #ast-mobile-header .site-logo-img img { width: auto !important; max-width: none !important; height: 36px !important; max-height: 36px !important; }
     .wp-nav #ast-mobile-header .menu-toggle { min-height: 40px; padding: 6px !important; }
   }
-  /* The phone's open menu: the same dark panel and yellow foot as the desktop's
-     full-width menus, thin rules between the rows, the submenus set in under
-     their parent, and Map, the data portal and Search as buttons at the foot. */
+  /* The phone's open menu: a quiet dark panel, one plain row for each menu with
+     a thin rule between, its items under it when open, and Map, the data
+     portal and Search as small outlined buttons at the foot. */
   @media (max-width: 921px) {
     .wp-nav #ast-mobile-header .ast-mobile-header-content {
       max-height: calc(100dvh - 50px); overflow-y: auto; overscroll-behavior: contain;
-      border-bottom: 3px solid #f2c14e; background: #141414 !important;
+      border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.18)); background: rgb(var(--glass, 7, 15, 22)) !important;
     }
-    .wp-nav #ast-mobile-header .ast-mobile-header-content .ast-builder-menu-mobile { padding: 4px 20px 20px; }
-    .wp-nav #ast-mobile-header .main-header-menu { display: flex; flex-wrap: wrap; gap: 0 10px; background: none; border: 0; }
+    .wp-nav #ast-mobile-header .ast-mobile-header-content .ast-builder-menu-mobile { padding: 4px 20px 18px; }
+    .wp-nav #ast-mobile-header .main-header-menu { display: flex; flex-wrap: wrap; gap: 0 8px; background: none; border: 0; }
     .wp-nav #ast-mobile-header .main-header-menu > .menu-item { flex: 1 1 100%; margin: 0; border: 0; background: none; }
     .wp-nav #ast-mobile-header .main-header-menu > .menu-item > .menu-link {
-      padding: 16px 52px 16px 4px; font-size: 18px; font-weight: 500; line-height: 1.3; color: #fff; background: none; border: 0;
+      padding: 14px 48px 14px 0; font-size: 16px; font-weight: 500; line-height: 1.3; color: #fff; background: none; border: 0;
     }
-    .wp-nav #ast-mobile-header .main-header-menu > .menu-item-has-children { border-bottom: 1px solid rgba(255, 255, 255, 0.14); }
-    .wp-nav #ast-mobile-header .main-header-menu > .menu-item-has-children { position: relative; }
-    .wp-nav #ast-mobile-header .main-header-menu > .menu-item-has-children > .ast-menu-toggle { position: absolute; top: 0; right: 0; height: 56px; width: 48px; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; }
+    .wp-nav #ast-mobile-header .main-header-menu > .menu-item-has-children { position: relative; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+    .wp-nav #ast-mobile-header .main-header-menu > .menu-item-has-children > .ast-menu-toggle { position: absolute; top: 0; right: 0; height: 48px; width: 44px; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; }
     .wp-nav #ast-mobile-header .main-header-menu .menu-item.ast-submenu-expanded > .menu-link,
     .wp-nav #ast-mobile-header .main-header-menu > .menu-item > .menu-link:is(:hover, :focus-visible, :active) { color: #f2c14e; background: none; }
-    .wp-nav #ast-mobile-header .ast-menu-toggle { color: #f2c14e; background: none; border: 0; }
-    .wp-nav #ast-mobile-header .ast-menu-toggle .icon-arrow svg { transition: transform 0.2s ease; }
+    .wp-nav #ast-mobile-header .ast-menu-toggle { color: rgba(255, 255, 255, 0.55); background: none; border: 0; }
+    .wp-nav #ast-mobile-header .ast-menu-toggle .icon-arrow svg { width: 12px; height: 12px; transition: transform 0.2s ease; }
+    .wp-nav #ast-mobile-header .ast-submenu-expanded > .ast-menu-toggle { color: #f2c14e; }
     .wp-nav #ast-mobile-header .ast-submenu-expanded > .ast-menu-toggle .icon-arrow svg { transform: rotate(180deg); }
-    /* Submenus: indented, with a yellow rule down their side. */
-    .wp-nav #ast-mobile-header .sub-menu { margin: 0 0 12px 4px; padding: 0 0 0 16px; border: 0; border-left: 2px solid rgba(242, 193, 78, 0.6); background: none; }
+    /* Submenus: plain lines under their menu, a little in. */
+    .wp-nav #ast-mobile-header .sub-menu { margin: 0 0 8px; padding: 0 0 0 14px; border: 0; background: none; }
     .wp-nav #ast-mobile-header .sub-menu .menu-item { border: 0; }
-    .wp-nav #ast-mobile-header .sub-menu .menu-link { padding: 10px 4px; font-size: 16px; font-weight: 400; color: rgba(255, 255, 255, 0.88); background: none; border: 0; }
+    .wp-nav #ast-mobile-header .sub-menu .menu-link { padding: 9px 0; font-size: 15px; font-weight: 400; color: rgba(255, 255, 255, 0.75); background: none; border: 0; }
     .wp-nav #ast-mobile-header .sub-menu .menu-link .icon-arrow { display: none; }
     .wp-nav #ast-mobile-header .sub-menu .menu-link:is(:hover, :focus-visible) { color: #f2c14e; }
-    /* The three last items, plain links with no submenu, as buttons. */
-    .wp-nav #ast-mobile-header .main-header-menu > .menu-item:not(.menu-item-has-children) { flex: 1 1 calc(50% - 5px); margin-top: 16px; }
-    .wp-nav #ast-mobile-header .main-header-menu > .menu-item:not(.menu-item-has-children):last-child { flex-basis: 100%; margin-top: 10px; }
+    /* The three last items, plain links with no submenu, as small buttons. */
+    .wp-nav #ast-mobile-header .main-header-menu > .menu-item:not(.menu-item-has-children) { flex: 1 1 calc(50% - 4px); margin-top: 14px; }
+    .wp-nav #ast-mobile-header .main-header-menu > .menu-item:not(.menu-item-has-children):last-child { flex-basis: 100%; margin-top: 8px; }
     .wp-nav #ast-mobile-header .main-header-menu > .menu-item:not(.menu-item-has-children) > :is(.menu-link, .search-open) {
-      display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; padding: 12px 10px;
-      font-size: 15px; white-space: nowrap; font-weight: 600; color: #fff; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 999px;
+      display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; padding: 9px 10px;
+      font-size: 14px; white-space: nowrap; font-weight: 500; color: #fff; background: none; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px;
     }
-    .wp-nav #ast-mobile-header .main-header-menu > .menu-item:not(.menu-item-has-children) > :is(.menu-link, .search-open):is(:hover, :focus-visible, :active) { color: #111; background: #f2c14e; border-color: #f2c14e; }
+    .wp-nav #ast-mobile-header .main-header-menu > .menu-item:not(.menu-item-has-children) > :is(.menu-link, .search-open):is(:hover, :focus-visible, :active) { color: #f2c14e; background: none; border-color: #f2c14e; }
     /* The close button: no dotted box, a ring only for the keyboard. */
     .wp-nav #ast-mobile-header .menu-toggle { outline: 0; background: none; border: 0; }
     .wp-nav #ast-mobile-header .menu-toggle:focus-visible { outline: 2px solid #f2c14e; outline-offset: 2px; border-radius: 8px; }

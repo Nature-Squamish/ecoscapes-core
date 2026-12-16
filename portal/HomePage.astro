@@ -230,10 +230,6 @@ const hello = titled ? steps[0].audio : undefined;
 const others = welcome ? listStories().filter((s) => s.listed && s.slug !== given.slug) : [];
 /** And under the story's name, the words of its first card. */
 const opening = welcome ? steps[0].text.map(plainText).filter((t) => t.trim()) : [];
-/** The story's one claim, where its opening card has a present: line: the
- *  welcome then leads with it (as the slide would), its opening's words under
- *  it, one button in, and the parts as a quiet row; the longer welcome without. */
-const claim = titled && steps[0].present ? steps[0].present : '';
 /** The story's own closing ({#END}): its words and the cards that hand the
  *  reader on, in place of the default end. */
 const closing = own ? readClosing(own.text) : null;
@@ -246,8 +242,17 @@ const wayIcon = (link: string) => (/\/map\b/.test(link) ? 'map' : /\/story\b/.te
 const narrators = own?.narrators;
 /** Who it credits as its writer (written-by:). */
 const writer = own?.writer;
-const minutes = Math.max(1, Math.round(steps.slice(titled ? 1 : 0).filter((s) => s.kind !== 'stop')
-  .reduce((sum, s) => sum + (s.secs ?? ((s.narration ?? s.text.map(plainText).join(' ')).split(/\s+/).filter(Boolean).length / (s.audio ? 150 : 200)) * 60), 0) / 60));
+/** A card's seconds, as above. */
+const secsOf = (s: (typeof steps)[number]) => s.secs ?? ((s.narration ?? s.text.map(plainText).join(' ')).split(/\s+/).filter(Boolean).length / (s.audio ? 150 : 200)) * 60;
+const minutes = Math.max(1, Math.round(steps.slice(titled ? 1 : 0).filter((s) => s.kind !== 'stop').reduce((sum, s) => sum + secsOf(s), 0) / 60));
+/** A part or chapter's own welcome, for a reader who comes in from a header
+ *  menu (?at=<its id>): its name, its words and the time left from there on. */
+const ways = welcome ? Object.fromEntries(steps.flatMap((s, i) => s.kind === 'act' || s.kind === 'chapter' ? [[s.id, {
+  name: s.name.split(':')[0].trim(),
+  html: s.text.filter((t) => !t.startsWith('<figure') && !t.startsWith('<p ') && plainText(t).trim()),
+  text: s.text.filter((t) => !t.startsWith('<figure') && !t.startsWith('<p ')).map(plainText).filter((t) => t.trim()),
+  min: Math.max(1, Math.round(steps.slice(i).filter((y) => y.kind !== 'stop').reduce((sum, y) => sum + secsOf(y), 0) / 60)),
+}]] : [])) : {};
 /** The home story, whose welcome may sit under the landing's hero. */
 const isHome = welcome && given!.slug === 'home';
 /** Where the data can be downloaded (home/landing.md's data:), for the
@@ -319,6 +324,10 @@ const animals = !preview && !!(data.eagle && data.raven);
  *  the welcome is and a photo to share at the end (site/). */
 const found = welcome ? (await getCollection('locations')).find((p) => p.id === own!.slug) : undefined;
 const site = found && (import.meta.env.DEV || found.data.published) ? found : undefined;
+/** Every story with an opening card has the home story's welcome: its name,
+ *  its opening's words under it, one way in and the parts as a quiet row. A
+ *  site keeps the longer welcome, with its overview, under its photo's. */
+const claim = titled && !site ? 'claim' : '';
 const photosCfg = site && portalPhotos();
 const photos = photosCfg ? { url: asset('/photos/'), review: photosCfg.review, radius: photosCfg.radius, privacy: data.photos?.privacy } : undefined;
 const config = {
@@ -571,7 +580,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
   {welcome && (
     <section class="welcome" id="welcome" aria-labelledby="welcome-title" data-replaces={titled ? '' : undefined}>
       {(hasFilm || hasBackdrop) && !homeHero && (
-        <video muted loop playsinline preload="none" poster={backPoster} aria-hidden="true">
+        <video muted loop playsinline preload="none" poster={backPoster} style={backPoster ? `background:url(${backPoster}) center / cover` : undefined} aria-hidden="true">
           {backHevc && <source src={asset(`/media/home/${backName}.hevc.mp4`)} type='video/mp4; codecs="hvc1"' />}
           <source src={asset(`/media/home/${backName}.mp4`)} type="video/mp4" />
         </video>
@@ -621,6 +630,39 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
       </div>
       )}
     </section>
+  )}
+
+  {/* In from a header menu (?at=<id>, or ?welcome#<id>): the welcome says that part's name, words and time left, set here
+      before it's seen, from what was built (ways), the address cleaned up by story-page.ts. */}
+  {welcome && Object.keys(ways).length > 0 && (
+    <>
+      <script type="application/json" id="welcome-ways" set:html={JSON.stringify(ways).replace(/</g, '\\u003c')} />
+      <script is:inline set:html={`(function () {
+        var q = new URLSearchParams(location.search);
+        var at = q.get('at') || (q.has('welcome') ? decodeURIComponent(location.hash.slice(1)) : '');
+        var w = document.getElementById('welcome'), d = document.getElementById('welcome-ways');
+        var way = at && w && d && JSON.parse(d.textContent)[at];
+        if (!way) return;
+        // The part's # is taken off the address now, before the browser scrolls to that card.
+        document.documentElement.dataset.at = at;
+        history.replaceState(history.state, '', location.pathname + location.search);
+        var title = w.querySelector('.welcome-story, .welcome-claim h1');
+        if (title) title.textContent = way.name;
+        w.querySelectorAll('.welcome-credit > div').forEach(function (r) {
+          if (r.querySelector('dt').textContent === 'Duration') r.querySelector('dd').textContent = way.min + ' min';
+        });
+        var old = w.querySelectorAll('.welcome-opening, .welcome-claim .welcome-lead');
+        if (!way.html.length || !old.length) return;
+        var plain = old[0].classList.contains('welcome-opening');
+        way.html.forEach(function (h, i) {
+          var p = document.createElement('p');
+          p.className = old[0].className;
+          if (plain) p.textContent = way.text[i] || ''; else p.innerHTML = h;
+          old[0].before(p);
+        });
+        old.forEach(function (p) { p.remove(); });
+      })();`}></script>
+    </>
   )}
 
   {/* A site has two openings, each with the id the page looks for. A phone (the
