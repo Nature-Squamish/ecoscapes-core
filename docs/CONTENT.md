@@ -181,8 +181,9 @@ notes, for the writer to add.
   Without the file, `/` opens on the standard welcome. Its `menus:` names up
   to three stories, behind the header's Landscapes, Biodiversity and
   Connectivity menus: each story's chapters are its menu's items, and the
-  story wears that header too. Other stories keep their slim header, with the organisation's
-  menus folded into its menu button. The header also gets a Stories menu (Stories, the
+  story wears that header too. Every other story wears it as well, its menus
+  leading to those stories (the slim header, with the menus folded into a button,
+  is left to the Story Director's preview). The header also gets a Stories menu (Stories, the
   list of them all; and Photo Galleries where the portal has sites and takes
   photos). That list, the galleries and the Map wear the header as well.
   A story's card on the stories list shows the `cover.jpg` (or `cover.webp`)

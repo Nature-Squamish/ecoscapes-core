@@ -1,7 +1,8 @@
 ---
 // In short: A site's welcome: the 360° photo from the post, the words over it,
 // and two ways in, the story or straight to sharing a photo. It stands where a
-// story's welcome would (portal/HomePage.astro), for a story with a site.md.
+// story's welcome would (portal/HomePage.astro), for a story with a site.md. On a
+// computer it comes after the usual welcome, over the page, opened by Start the story.
 import WelcomePlayer from '../../portal/WelcomePlayer.astro';
 import StoryCredits from '../../portal/StoryCredits.astro';
 import { render, type CollectionEntry } from 'astro:content';
@@ -41,7 +42,7 @@ const { Content } = await render(entry);
     declination={data.pano.declination}
     rail={data.pano.rail}
     markers={data.pano.markers}
-    next={`#${start}`}
+    enter={`#${start}`}
     animal={animal}
   >
     <div class="intro-copy" slot="intro">
@@ -52,14 +53,24 @@ const { Content } = await render(entry);
       {hello && <WelcomePlayer src={hello} second={second} two={two} />}
       <StoryCredits writer={writer} narrators={narrators} minutes={minutes} />
       <div class="intro-choose">
-        <a class="intro-pick intro-story" href={`#${start}`} data-view="read">Start the story</a>
+        <button type="button" class="intro-pick intro-story" data-look>Start the story</button>
         <a class="intro-pick intro-photo" href="#s-end">Submit Photo</a>
       </div>
     </div>
   </Panorama>
 </section>
 
+<script>
+  // Start the story: on to the view itself, to look around before going in.
+  // The same as the swipe it asks for (Panorama.astro).
+  document.querySelector('.site-open [data-look]')?.addEventListener('click', () => document.querySelector<HTMLButtonElement>('.site-open .pano-explore')?.click());
+</script>
+
 <style>
+  /* On a computer it comes after the welcome: over the page, put away until Start the story. */
+  .site-open.site-pano { position: fixed; inset: 0; z-index: 39; visibility: hidden; }
+  :global(body.site-pano-open) .site-open.site-pano { visibility: visible; }
+  :global(html:has(body.site-pano-open)) { overflow: hidden; }
   .site-open { position: relative; z-index: 2; scroll-snap-align: start; background: var(--brand-bg); color: #fff; font-family: var(--brand-font); }
   .intro-copy { max-width: 30rem; margin: 0 auto; }
   .intro-copy h1 { font-size: clamp(2.1rem, 8.5vw, 3rem); line-height: 1.08; margin: 0.4rem 0 0.8rem; text-wrap: balance; }
@@ -67,6 +78,7 @@ const { Content } = await render(entry);
   .intro-body { font-size: 0.9rem; line-height: 1.6; color: var(--ink-dim); }
   .intro-body :global(p) { margin: 0 0 0.8rem; }
   .intro-choose { display: flex; gap: 0.6rem; margin: 0.9rem 0 1rem; }
+  button.intro-pick { font-family: inherit; cursor: pointer; }
   .intro-pick { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 1rem; border-radius: 999px; border: 2px solid var(--brand-accent); font-size: 0.95rem; font-weight: 700; white-space: nowrap; text-decoration: none; -webkit-tap-highlight-color: transparent; }
   .intro-story { background: var(--brand-accent); color: var(--brand-on-accent); }
   .intro-photo { background: rgba(var(--glass), 0.5); color: #fff; }

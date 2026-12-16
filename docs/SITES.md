@@ -51,11 +51,22 @@ folder. Without the photo, the spot and the words, the story is downloaded on
 its own, and the panel says what's missing. In `npm run dev`, **Save to
 portal** writes them straight into the folder.
 
-The page opens on the photo with the site's words over it and two ways in:
-**Start the story**, and **Submit Photo** for anyone who came just to share
-one. A reader who sends a photo, or passes it over with the arrow, gets the
-story's closing, with a link to the photos shared there. `/galleries/` lists
-every site's.
+On a phone, the page opens on the photo with the site's words over it and two
+ways in: **Start the story**, and **Submit Photo** for anyone who came just to
+share one. **Start the story** puts the words away so the photo can be explored,
+with a bar across its foot, "Explore the pano before entering the story", and
+**Enter story**, which begins the story in Story view (a phone has only that).
+
+On a computer the page opens on the story's usual welcome, with the questions
+about who is reading: the first answer goes on in Story view, the second in
+Explore view, as in any story. **Start the story** then brings up the photo over
+the page, ready to explore, with the same bar and **Enter story**, which goes into
+the story in the view chosen. The *i* button brings the words back, and with them
+**Submit Photo**.
+
+A reader who sends a photo, or passes it over with the arrow, gets the story's
+closing, with a link to the photos shared there. `/galleries/` lists every
+site's.
 
 ### Preparing the panorama
 

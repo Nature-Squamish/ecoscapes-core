@@ -216,7 +216,9 @@ for (const c of [...(landing?.cards ?? []), ...(landing?.end_cards ?? [])]) {
   if (c.icon && !WAY_ICONS[c.icon]) throw new Error(`home/landing.md: no icon called ${c.icon}: one of ${Object.keys(WAY_ICONS).join(', ')}`);
 }
 const homeHero = !!landing;
-const siteNav = homeHero || (!!given && !preview && menuStories.some((s) => s.slug === given.slug));
+/** Every story has the organisation's own header, not only those in its menus
+ *  (the slim one is for the director's preview and a portal with no header). */
+const siteNav = homeHero || (!!given && !preview);
 /** The welcome stands in for a title card (an opening that's no part), which
  *  would only say it all again: the story starts at the card after. */
 const titled = welcome && steps[0].node === 'ROOT' && steps.length > 1;
@@ -566,8 +568,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
   )}
 
   {site && <SiteOpening entry={site} start={start} replaces={titled} animal={animals} hello={hello} second={!!steps[0]?.cues2} two={twoVoices} narrators={narrators} writer={writer} minutes={minutes} />}
-
-  {welcome && !site && (
+  {welcome && (
     <section class="welcome" id="welcome" aria-labelledby="welcome-title" data-replaces={titled ? '' : undefined}>
       {(hasFilm || hasBackdrop) && !homeHero && (
         <video muted loop playsinline preload="none" poster={backPoster} aria-hidden="true">
@@ -621,6 +622,20 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
       )}
     </section>
   )}
+
+  {/* A site has two openings, each with the id the page looks for. A phone (the
+      QR code's reader) opens on the photo, which is its welcome. A computer
+      opens on the usual welcome, and Start the story puts the photo over it
+      (story-page.ts), closed to its view. */}
+  {site && <script is:inline set:html={`(function () {
+    var photo = document.querySelector('section.site-open');
+    if (matchMedia('(max-width: 760px)').matches) return void document.querySelector('section.welcome')?.remove();
+    photo.id = 'site-pano';
+    photo.classList.add('site-pano');
+    photo.removeAttribute('data-replaces');
+    photo.querySelector('.welcome-player')?.remove();
+    photo.querySelector('#view').dataset.start = 'closed';
+  })();`}></script>}
 
   <section class={`hero${hasFilm && !own ? ' hero-shared' : ''}`} id="hero" aria-label="Welcome">
     {/* Not autoplay, nor fetched ahead: on a phone the hero is hidden and the

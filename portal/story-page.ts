@@ -3498,10 +3498,25 @@ document.addEventListener('click', (e) => {
     reader = who;
     return pickWho(who);
   }
-  const way = (e.target as Element).closest?.<HTMLElement>('#welcome a[href^="#"]');
+  // A site on a computer: its photo comes after the welcome, over the page. Start
+  // the story sets the view and opens it; Enter story, on it, is the way into the
+  // story (and any other way off it puts it away).
+  const photo = document.getElementById('site-pano');
+  const off = photo && (e.target as Element).closest?.<HTMLAnchorElement>('#site-pano a[href^="#"]');
+  if (off) document.body.classList.remove('site-pano-open');
+  const way = off?.classList.contains('enter-story') ? off : (e.target as Element).closest?.<HTMLElement>('#welcome a[href^="#"]');
   if (way) (countWho(), (begun = true));
   // Straight to sharing a photo (a site): nothing to narrate.
   if (!way || !storyView || way.getAttribute('href') === '#s-end') return;
+  if (photo && way !== off && way.classList.contains('hero-go')) {
+    e.preventDefault();
+    const enter = photo.querySelector<HTMLAnchorElement>('a.enter-story')!;
+    enter.setAttribute('href', way.getAttribute('href')!);
+    enter.dataset.view = way.dataset.view ?? 'read';
+    if (way.dataset.view) storyView.set(way.dataset.view === 'read');
+    document.body.classList.add('site-pano-open');
+    return;
+  }
   if (way.dataset.view) storyView.set(way.dataset.view === 'read');
   storyView.listen();
   // Start the story: a first-time visitor hears how it works before Part 1.

@@ -17,15 +17,17 @@ interface Props {
   markers?: Marker[];
   prev?: string;
   next?: string;
+  /** Where Enter story goes. With it the foot of the view carries the bar that asks for it, not an arrow. */
+  enter?: string;
   /** Offer the Eagle's page from the photo. */
   animal?: boolean;
 }
-const { src, caption, north, startYaw, startPitch, declination, rail, markers = [], prev, next, animal = true } = Astro.props;
+const { src, caption, north, startYaw, startPitch, declination, rail, markers = [], prev, next, enter, animal = true } = Astro.props;
 // The page's opening words, laid over the view. The post opens on the place
 // itself, with what it is written across it; a swipe puts the words away.
 const hasIntro = Astro.slots.has('intro');
 ---
-<section class="panel" id="view" aria-label="Panorama" data-intro={hasIntro ? 'open' : undefined}>
+<section class="panel" id="view" aria-label="Panorama" data-intro={hasIntro ? 'open' : undefined} data-enter={enter ? '' : undefined}>
   <div class="panel-stage">
     <!-- The caption no longer shows in the rail, so it is what names the viewer
          to a screen reader rather than being dropped. -->
@@ -79,7 +81,14 @@ const hasIntro = Astro.slots.has('intro');
     </div>
 
     {animal && <AnimalPills animal="eagle" />}
-    <PanelNav prev={prev} next={next} />
+    {/* The way on, across the foot of the view: what to do here, and the
+        button that ends it (the story's first card: SiteOpening.astro). */}
+    {enter ? (
+      <div class="pano-enter" data-no-tap>
+        <p>Explore the pano before entering the story</p>
+        <a class="button gold enter-story" href={enter} data-view="read">Enter story</a>
+      </div>
+    ) : <PanelNav prev={prev} next={next} />}
   </div>
 
   <!-- With the opening words over it, the view has the whole panel and the
@@ -331,6 +340,43 @@ const hasIntro = Astro.slots.has('intro');
     gap: 0.6rem;
   }
   .pano-side .step svg { width: 20px; height: 20px; }
+  /* The bar across the foot: the words, and Enter story beside them; stacked
+     on a phone. The side buttons ride above it. */
+  .pano-enter {
+    position: absolute;
+    z-index: 4;
+    left: 0.9rem;
+    right: 0.9rem;
+    bottom: calc(1rem + var(--nav-safe, 0px) + var(--ver-h, 0px));
+    max-width: 38rem;
+    margin: 0 auto;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.7rem;
+    padding: 0.9rem 1rem;
+    border-radius: 18px;
+    background: rgba(var(--glass), 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    text-align: center;
+  }
+  .pano-enter p { margin: 0; font-size: 0.95rem; font-weight: 600; line-height: 1.35; color: var(--ink); }
+  /* The story's own gold button (as Start the story is on the welcome). */
+  .pano-enter :global(.button) {
+    display: inline-flex; align-items: center; justify-content: center; margin: 0; padding: 14px 30px; box-sizing: border-box;
+    border: 2px solid var(--brand-accent); border-radius: 30px; background: var(--brand-accent); color: var(--brand-on-accent);
+    font: 800 16px/1.2 var(--brand-font); letter-spacing: 0.04em; text-transform: uppercase; text-decoration: none; white-space: nowrap;
+  }
+  .pano-enter :global(.button:hover) { background: var(--brand-accent-hover); border-color: var(--brand-accent-hover); }
+  @media (min-width: 761px) {
+    .pano-enter { flex-direction: row; align-items: center; justify-content: space-between; gap: 1.2rem; text-align: left; }
+    .pano-enter p { font-size: 1.05rem; }
+  }
+  [data-enter] .pano-side { bottom: calc(1rem + var(--nav-safe, 0px) + var(--ver-h, 0px) + 7.6rem + 0.6rem); }
+  @media (min-width: 761px) { [data-enter] .pano-side { bottom: calc(1rem + var(--nav-safe, 0px) + var(--ver-h, 0px) + 4.6rem + 0.6rem); } }
   .pano-gyro[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
 
   /* ---- The opening words ------------------------------------------------ */
@@ -444,11 +490,13 @@ const hasIntro = Astro.slots.has('intro');
      would only read as noise through the blur. Hidden rather than removed, so
      the info button can still be measured as the place the words shrink into. */
   [data-intro] :global(.panel-nav),
+  [data-intro] .pano-enter,
   [data-intro] :global(.animal-btn),
   [data-intro] .pano-side {
     transition: opacity 0.3s ease 0.28s, visibility 0s linear 0.28s;
   }
   [data-intro='open'] :global(.panel-nav),
+  [data-intro='open'] .pano-enter,
   [data-intro='open'] :global(.animal-btn),
   [data-intro='open'] .pano-side {
     opacity: 0;
@@ -1052,6 +1100,15 @@ const hasIntro = Astro.slots.has('intro');
       settle();
       busy = false;
     };
+
+    // Asked to open on the view itself (a computer: the welcome came first).
+    if (section.dataset.start === 'closed') {
+      open = false;
+      section.dataset.intro = 'closed';
+      info.setAttribute('aria-expanded', 'false');
+      intro.classList.add('is-closed');
+      card.inert = true;
+    }
 
     info.addEventListener('click', reopen);
     addEventListener('keydown', (e) => {

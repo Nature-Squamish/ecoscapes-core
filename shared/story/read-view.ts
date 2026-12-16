@@ -541,8 +541,9 @@ export function readView({ place, step, changed, audio, look, key, refs, chart, 
     if (cues.length !== lines.length) cues = [];
     (said = -2), (tapped = -1);
     capTitle.textContent = intro && beat ? introEl!.dataset.title! : title;
-    // Who wrote and narrated it, from the welcome's credits (the voice picked).
-    capCredit.textContent = [...document.querySelectorAll('.welcome-credit > div')].map((row) => {
+    // Who wrote and narrated it, from the welcome's credits (the voice picked): the page's first
+    // block only, a site having two welcomes in the markup until the one it needs is kept.
+    capCredit.textContent = [...(document.querySelector('.welcome-credit')?.children ?? [])].map((row) => {
       const what = row.querySelector('dt')?.textContent ?? '';
       const who = [...row.querySelectorAll('dd > span:not([hidden]), dd:not(:has(span))')].map((d) => d.textContent).join('');
       return /^(Written|Narrated) by$/.test(what) && who ? `${what}: ${who}` : '';
