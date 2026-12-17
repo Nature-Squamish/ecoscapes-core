@@ -166,6 +166,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | --- | --- |
 | `shared/brand/brand.mjs` | A portal's own look: the colours and font its pages wear, from the `brand:` block of &lt;portal>/portal.md. |
 | `shared/brand/defaults.mjs` | EcoScapes's own look: every colour and the font a portal's brand can set (shared/brand/brand.mjs), and what one that sets none wears. |
+| `shared/comments.mjs` | Whether this portal takes comments on the map, from portal.md's comments: setting, read the same way by the build, the dev server and the pages. |
 | `shared/components/AnimalButton.astro` | The tall button in the corner that opens an animal's page. |
 | `shared/components/AnimalPills.astro` | The animal pill in a page's near corner, or flat in the middle of its foot: the animal the page is seen through (eagle or raven). |
 | `shared/components/Banner.astro` | The photo across the top of a list page, with its title and a few words. |
@@ -179,6 +180,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/lib/area-count.ts` | Works out how much ground each of a layer's values covers inside an area -- the whole study area, what's on screen, a shape someone drew -- in hectares, for the story's charts and the area reports. |
 | `shared/lib/brand-colour.ts` | A brand colour as the page has it (--brand-&lt;name>, set on &lt;html> by Shell from &lt;portal>/portal.md), for what CSS can't reach: a canvas, a map layer's paint. |
 | `shared/lib/catalogue.ts` | The catalogue of stories (/story/): themes, each a row of cards, from a file in the portal. |
+| `shared/lib/comment-box.ts` | The Add a comment box: a small dialog with one text box, opened from What's here (a story's, or the Map page's): a few words on what comments are for and who sees them, then one text box. |
 | `shared/lib/compass.ts` | Reads the phone's compass. iPhone and Android do it differently, so this smooths that over. |
 | `shared/lib/contour-lines.ts` | Turns a grid of heights into contour lines. |
 | `shared/lib/contours.ts` | Contour lines on the map, switched on in the Map view panel. |
@@ -250,6 +252,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/tools/build-outlines.py` | Builds the map's outline files -- areas drawn as their edges, not coloured in -- from the vector data in the data folder. |
 | `shared/tools/check-data.mjs` | A safety check before a build. |
 | `shared/tools/cloudflare-redirects.mjs` | The site's redirects (astro.config.mjs) written out as Cloudflare Pages' own _redirects too, as real 301s. |
+| `shared/tools/comments-handler.mjs` | The comments people leave on the map: taken in, one small JSON file each, and listed for whoever collects them. |
 | `shared/tools/dev-director.mjs` | `npm run dev` only: the Story Director's Save to portal. |
 | `shared/tools/dev-photos.mjs` | `npm run dev` takes, lists and serves photos as the live site does, kept in a folder on this Mac (.dev-photos/, never committed) in place of the R2 bucket. |
 | `shared/tools/dev-portals.mjs` | /dev/portals/, a page for `npm run dev` only (never in a build): every portal in this repo's portals/ folder, what each one has, and a button that opens it. |
@@ -298,7 +301,7 @@ In a portal's own repo, `<portal>/`. From `shared/portal-files.json`.
 | File | Needed by | What it is |
 | --- | --- | --- |
 | `portal.md` | every portal | The portal's settings and the map's words: the area it opens on and is cut to, the basemap, the intro, the Bear, what you're told standing in a layer |
-| `boundaries.geojson` | every portal | The study area (the first feature): its edge is drawn on the maps and every count is made inside it |
+| `boundaries.geojson` | every portal | The study area (the first feature): its edge is drawn on the maps and every count is made inside it. Any other features (each with an id and a name) are boundaries the Map view can add and a report can be made for |
 | `layers.index.json` | map | Every data layer and the map's headings, written by `npm run layer -- sync` from the portal's data folder (docs/LAYER-SPEC.md). Never edited by hand |
 | `layers.json` | map | Changes to layers.index.json's layers by id (sandbox, words, groups, scale, role, hide, order) |
 | `themes.json` | map | Each of the map's headings' description (or another name), by id |
@@ -306,7 +309,6 @@ In a portal's own repo, `<portal>/`. From `shared/portal-files.json`.
 | `outlines.json` | map | Areas drawn as their edges, and the vector files they're cut from |
 | `places.json` | map | Towns and landmarks, for the map's search and for naming places |
 | `map-names.json` | optional | Peaks and their heights, glaciers, valleys, passes, small lakes and local spots the map's Map view can name, written by `shared/tools/extract-names.py` |
-| `report-areas.geojson` | ecoprofile | More areas a report can be made for, beyond the study area |
 | `brand/ecoscapes-logo.svg` | map | The logo on the map |
 | `connections.json` | connections | Where the map's web of connections starts, the links between layers, and short names for them. Each layer's role (Fellow Life, Pressured By, Protected By) is worked out from the ontology, or its own `role` in layers.json (shared/layer-roles.mjs) |
 | `ontology/ontology.json` | connections | The ontology the roles and Home's graph come from, written by `portal/tools/extract-ontology.py` |

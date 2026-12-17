@@ -164,6 +164,11 @@ needs it is off.
 feature must be a Polygon or MultiPolygon. Its edge is drawn on the maps, and
 every area count is made inside it.
 
+Any further features are boundaries too: each needs `properties.id` and
+`properties.name`, and the map's Map view offers each in its Boundaries
+drop-down and as an area to make a report for (the Squamish Estuary, the
+biosphere region).
+
 From QGIS: *Export*, *Save Features As*, format GeoJSON, CRS EPSG:4326. Or:
 
 ```sh

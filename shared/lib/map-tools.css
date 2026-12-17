@@ -150,6 +150,14 @@
 .view-grounds button { flex: 1; appearance: none; padding: 0.45rem 0.3rem; border-radius: 9px; border: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 0.76rem; cursor: pointer; }
 .view-grounds button:hover { background: var(--bg-lift); }
 .view-grounds button[aria-pressed='true'] { color: var(--brand-on-accent); background: var(--accent); border-color: var(--accent); font-weight: 600; }
+.view-select { width: 100%; margin: 0.1rem 0 0.3rem; padding: 0.4rem 0.45rem; border-radius: 9px; border: 1px solid var(--line); background: rgba(var(--glass), 0.94); color: var(--ink); font: inherit; font-size: 0.78rem; }
+.view-select[hidden] { display: none; }
+.view-chips { list-style: none; margin: 0 0 0.4rem; padding: 0; }
+.view-chips li { display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem; font-size: 0.78rem; color: var(--ink); }
+.view-chips i { flex: none; width: 14px; height: 3px; border-radius: 2px; }
+.view-chips span { flex: 1; min-width: 0; }
+.view-chips button { appearance: none; border: 0; background: none; color: var(--ink-dim); font-size: 1rem; line-height: 1; cursor: pointer; }
+.view-chips button:hover { color: var(--ink); }
 .view-name { display: flex; align-items: center; gap: 0.55rem; padding: 0.35rem 0.3rem; border-radius: 9px; font-size: 0.8rem; color: var(--ink); cursor: pointer; }
 .view-name:hover { background: var(--bg-lift); }
 .view-name input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }

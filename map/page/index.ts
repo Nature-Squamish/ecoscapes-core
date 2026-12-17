@@ -40,7 +40,8 @@
  *  17. save.ts                    saving the map, and the years as a video
  *  18. area.ts                    an area, and its report
  *  19. phone.ts                   a phone's folded controls
+ *  20. boundaries.ts              boundaries added from the Map view panel
  */
-import './phone';
+import './boundaries';
 // Every part has started: the controls, drawn faded out until now, come in together (the style in MapPage.astro).
 document.querySelector('.map-page')?.classList.add('ready');
