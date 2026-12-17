@@ -213,6 +213,12 @@ notes, for the writer to add.
   first heading: `pin: -123.16, 49.72` (where, as a card's `at:`),
   `pin-title: Its heading` (else the story's name) and `pin-text: A line or
   two.` A site gets a pin with its own icon, at its post, without these.
+  On the stories map (`/story/`) a site sits at its post too: the `lat` and
+  `lng` in its `site.md`, whatever its `pin:` says.
+  `icon: tree-pine` there picks the story's icon on the stories map (a
+  [Lucide](https://lucide.dev) name from `shared/story/story-icons.ts`; a
+  name we don't have stops the build and lists the ones we do). Without it, a
+  map pin.
   To credit who wrote it, add `written-by: Their Name` there as well; the
   welcome says "Written by Their Name" under its length. Likewise
   `narrated-by: Their Name` for whoever narrates it ("Narrated by Their Name").

@@ -1,0 +1,368 @@
+---
+// In short: The list of stories (/story/) as a full-screen map: each story an icon chip on its
+// pin, opening to a card; click it for its numbered stops, joined by a dotted line.
+// Every listed story is on it (the old card list is portal/StoriesPage.astro, not used now).
+// A story's place is where its 360° photo was taken if it's a site (site.md), else its `pin:` line, else its first `at:`; its chip's icon is `icon:`
+// (shared/story/story-icons.ts). Stories sharing a place are fanned out round it so every chip shows.
+import 'maplibre-gl/dist/maplibre-gl.css';
+import Shell from '../shared/layouts/Shell.astro';
+import { asset } from '../shared/lib/paths';
+import { moduleHref, SEARCHABLE } from '../shared/lib/portal';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { STORIES_DIR, listStories } from '../shared/story/files';
+import { parseStory, plainText } from '../shared/story/parse';
+import { storyIconSvg } from '../shared/story/story-icons';
+import { previewOf } from '../shared/lib/catalogue';
+import { orgHeader } from './lib/org-header';
+import SiteHeader from './SiteHeader.astro';
+
+const EDGES = ['#FDD205', '#8FAD3D', '#8AC3C7'];
+const raw = listStories().filter((s) => s.listed).map((s, i) => {
+  const { steps } = parseStory(s.text);
+  const first = steps.flatMap((x) => x.text).find((p) => !p.startsWith('<'));
+  const parts = steps.filter((x) => x.kind === 'act').length;
+  // A site (a story with a site.md) sits where its 360° photo was taken: its lat and lng.
+  const siteFile = join(STORIES_DIR, s.slug, 'site.md');
+  const site = existsSync(siteFile) ? readFileSync(siteFile, 'utf8').split(/^---\s*$/m)[1] ?? '' : '';
+  const siteAt = ((lat, lng) => (lat && lng ? ([Number(lng), Number(lat)] as [number, number]) : undefined))(site.match(/^lat:\s*(-?[\d.]+)/m)?.[1], site.match(/^lng:\s*(-?[\d.]+)/m)?.[1]);
+  const at = siteAt ?? (s.pin ? ([s.pin.lng, s.pin.lat] as [number, number]) : (steps.find((x) => x.at)?.at?.slice(0, 2) as [number, number] | undefined));
+  return {
+    slug: s.slug,
+    name: s.name,
+    href: moduleHref('stories', `${s.slug}/`),
+    blurb: first ? plainText(first) : '',
+    over: `${steps.length} cards${parts > 1 ? ` · ${parts} parts` : ''}`,
+    category: s.category ?? 'More stories',
+    colour: EDGES[i % EDGES.length],
+    credit: s.writer ?? '',
+    icon: storyIconSvg(s.icon),
+    // Every distinct place the story's cards look at, in order: its hop map.
+    // A stop inside a card (kind 'stop') has no address on the story's page, so it links to the card it is in.
+    hops: (() => {
+      const out: { at: [number, number]; name: string; id: string }[] = [];
+      let card = '';
+      for (const x of steps) {
+        if (x.kind !== 'stop') card = x.id;
+        const at = x.at ? ([x.at[0], x.at[1]] as [number, number]) : undefined;
+        if (at && !out.some((h) => Math.abs(h.at[0] - at[0]) < 0.004 && Math.abs(h.at[1] - at[1]) < 0.004)) out.push({ at, name: x.name, id: card || x.id });
+      }
+      return out;
+    })(),
+    image: previewOf(s.slug, s.text, `/media/stories/${s.slug}/`).image,
+    at: at ?? [-123.1, 49.8],
+    place: !!s.pin || (at ? at[0] !== -123.05 && at[0] !== -123.3062 && at[0] !== -123.1779 : false),
+  };
+});
+// Fan out stories that share a spot: a ring round it, wide enough to keep the cards apart.
+const seen = new Map<string, number>();
+const stories = raw.map((s) => {
+  const k = s.at.join(',');
+  const n = seen.get(k) ?? 0;
+  seen.set(k, n + 1);
+  const group = raw.filter((x) => x.at.join(',') === k).length;
+  if (group === 1) return s;
+  const a = (n / group) * Math.PI * 2 - Math.PI / 2;
+  return { ...s, at: [s.at[0] + Math.cos(a) * 0.5, s.at[1] + Math.sin(a) * 0.3] as [number, number] };
+});
+const themes = [...new Set(stories.map((s) => s.category))];
+const header = orgHeader();
+const data = JSON.stringify(stories).replace(/</g, '\\u003c');
+---
+<Shell title="Stories · EcoScapes" description="The stories told over the EcoScapes map: pick one and scroll." noindex={!SEARCHABLE} bodyClass={header.bodyClass}>
+  {header.html && <SiteHeader html={header.html} />}
+  <div id="map" aria-label="Map of the stories"></div>
+  <aside id="rail">
+    <h1>Stories</h1>
+    <p>Each story walks you through part of the Sea-to-Sky over a living map. Pick one on the map to see where it goes.</p>
+    <div id="chips" role="group" aria-label="Themes">
+      <button class="chip on" data-theme="">All</button>
+      {themes.map((t) => <button class="chip" data-theme={t}>{t}</button>)}
+    </div>
+    <ul id="list"></ul>
+    <a class="pill" id="openmap" href={asset('/map/')}>Open the Map</a>
+    <div id="detail" hidden></div>
+  </aside>
+  <script type="application/json" id="stories-data" set:html={data}></script>
+  <script>
+    import * as maplibregl from 'maplibre-gl';
+    import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+    maplibregl.setWorkerUrl(workerUrl);
+    type Hop = { at: [number, number]; name: string; id: string };
+    type S = { slug: string; name: string; href: string; blurb: string; over: string; category: string; colour: string; credit: string; icon: string; image?: string; at: [number, number]; hops: Hop[] };
+    const stories: S[] = JSON.parse(document.getElementById('stories-data')!.textContent!);
+    const map = new maplibregl.Map({
+      container: 'map',
+      center: [-123.12, 49.85],
+      zoom: 8.4,
+      minZoom: 7,
+      attributionControl: { compact: true },
+      style: {
+        version: 8,
+        sources: { sat: { type: 'raster', tileSize: 256, maxzoom: 17, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' } },
+        layers: [{ id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-brightness-max': 0.8, 'raster-saturation': -0.1 } }],
+      },
+    });
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+    const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+    const flipIfLow = (el: HTMLElement) => el.classList.toggle('flip', el.getBoundingClientRect().top > innerHeight - 340);
+    // One chip a story. Hover opens it into a card (CSS); click picks it.
+    const els = new Map<string, HTMLElement>();
+    const markers = new Map<string, maplibregl.Marker>();
+    for (const s of stories) {
+      const el = document.createElement('div');
+      el.className = 'pin';
+      el.style.setProperty('--c', s.colour);
+      el.innerHTML =
+        `<div class="card">` +
+        `<div class="chip-title"><i style="color:${s.colour}">${s.icon}</i><strong>${esc(s.name)}</strong></div>` +
+        `<div class="more">` +
+        (s.image ? `<img src="${esc(s.image)}" alt="" loading="lazy">` : '') +
+        `<div class="body"><span class="over">${esc(s.category)} · ${esc(s.over)}</span>` +
+        `<span class="blurb">${esc(s.blurb)}</span>` +
+        `<span class="hint">${s.hops.length > 1 ? `Click to see its ${s.hops.length} stops` : 'Click to open'}</span></div></div></div>`;
+      el.addEventListener('click', (e) => { e.stopPropagation(); select(s); });
+      // Low on the screen a card opens upward, so it isn't cut off.
+      el.addEventListener('mouseenter', () => flipIfLow(el));
+      el.addEventListener('mouseleave', () => el.classList.remove('flip'));
+      markers.set(s.slug, new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, -19] }).setLngLat(s.at).addTo(map));
+      els.set(s.slug, el);
+    }
+
+    // Chips that would sit on top of each other are shuffled apart into a tidy bunch. Worked out once, at the
+    // furthest zoom out (minZoom), as an offset each chip carries; the same layout at every window size.
+    // Zooming in, a chip's offset is let out only as far as keeps it clear of its neighbours, so a chip
+    // with nobody close is back on its true place and a bunch loosens smoothly rather than jumping.
+    const SIZE = 44;
+    const REF = 512 * 2 ** 7;
+    type Slot = { slug: string; dx: number; dy: number; near: { d: number }[] };
+    let slots: Slot[] = [];
+    function tidy() {
+      const pts = stories.map((s) => { const m = maplibregl.MercatorCoordinate.fromLngLat(s.at); return { slug: s.slug, ox: m.x * REF, oy: m.y * REF, x: m.x * REF, y: m.y * REF }; });
+      for (let pass = 0; pass < 300; pass++) {
+        let moved = false;
+        for (let i = 0; i < pts.length; i++) {
+          for (let j = i + 1; j < pts.length; j++) {
+            const a = pts[i], b = pts[j];
+            let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+            if (d >= SIZE) continue;
+            if (d < 0.01) { const ang = (i * 2.4 + j) % (Math.PI * 2); dx = Math.cos(ang); dy = Math.sin(ang); d = 1; }
+            const push = (SIZE - d) / 2 + 0.5;
+            a.x -= (dx / d) * push; a.y -= (dy / d) * push;
+            b.x += (dx / d) * push; b.y += (dy / d) * push;
+            moved = true;
+          }
+        }
+        // A light pull home, so a bunch stays round where its stories are.
+        for (const q of pts) { q.x += (q.ox - q.x) * 0.04; q.y += (q.oy - q.y) * 0.04; }
+        if (!moved) break;
+      }
+      slots = pts.map((q, i) => ({
+        slug: q.slug, dx: q.x - q.ox, dy: q.y - q.oy,
+        // How far apart its neighbours truly are (at the furthest zoom out), when that is under a chip's width.
+        near: pts.flatMap((r, j) => (j !== i && Math.hypot(r.ox - q.ox, r.oy - q.oy) < SIZE ? [{ d: Math.hypot(r.ox - q.ox, r.oy - q.oy) }] : [])),
+      }));
+      place();
+    }
+    /** Each chip's offset at this zoom: all of it while a neighbour is as close as it was, none once none is close. */
+    function place() {
+      const k = 2 ** (map.getZoom() - 7);
+      for (const s of slots) {
+        const w = Math.min(1, Math.max(0, ...s.near.map((n) => ((SIZE - k * n.d) / (SIZE - n.d)) * 1.15)));
+        markers.get(s.slug)!.setOffset([s.dx * w, s.dy * w - 19]);
+      }
+    }
+    map.on('zoom', place);
+
+    // A picked story: the others step back, its stops show numbered and joined by a dotted line.
+    const SRC = 'hops';
+    const stops: maplibregl.Marker[] = [];
+    let picked: S | null = null;
+    const clearStops = () => {
+      stops.splice(0).forEach((m) => m.remove());
+      (map.getSource(SRC) as maplibregl.GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: [] });
+    };
+    // The side bar: the list, or, once a story is picked, a preview of it and a way to start it.
+    const rail = document.getElementById('rail')!;
+    const detail = document.getElementById('detail')!;
+    function showDetail(s: S | null) {
+      rail.classList.toggle('detail', !!s);
+      detail.hidden = !s;
+      if (!s) return;
+      detail.style.setProperty('--c', s.colour);
+      detail.innerHTML =
+        `<button class="back" type="button">← All stories</button>` +
+        (s.image ? `<img src="${esc(s.image)}" alt="">` : '') +
+        `<span class="over">${esc(s.category)} · ${esc(s.over)}</span>` +
+        `<h2>${esc(s.name)}</h2><p>${esc(s.blurb)}</p>` +
+        (s.credit ? `<span class="by">Written by ${esc(s.credit)}</span>` : '') +
+        `<a class="go" href="${esc(s.href)}">Start the story →</a>` +
+        (s.hops.length > 1 ? `<span class="tip">Or hover a numbered stop on the map and start from there.</span>` : '');
+      detail.querySelector('.back')!.addEventListener('click', deselect);
+    }
+    let back: { center: maplibregl.LngLat; zoom: number } | null = null;
+    function deselect() {
+      if (picked && back) map.easeTo({ ...back, duration: 600 });
+      back = null;
+      picked = null;
+      showDetail(null);
+      document.body.classList.remove('picked');
+      document.querySelectorAll('.pin.sel').forEach((e) => e.classList.remove('sel'));
+      clearStops();
+    }
+    function select(s: S) {
+      if (picked === s) return deselect();
+      deselect();
+      picked = s;
+      showDetail(s);
+      back = { center: map.getCenter(), zoom: map.getZoom() };
+      document.body.classList.add('picked');
+      els.get(s.slug)!.classList.add('sel');
+      (map.getSource(SRC) as maplibregl.GeoJSONSource).setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: s.hops.map((h) => h.at) } });
+      s.hops.forEach((h, i) => {
+        const el = document.createElement('div');
+        el.className = 'hop';
+        el.style.setProperty('--c', s.colour);
+        el.innerHTML =
+          `<b>${i + 1}</b>` +
+          `<div class="stop"><div class="stop-in"><strong>${esc(h.name)}</strong>` +
+          `<a class="go" href="${esc(s.href)}#${esc(h.id)}">Start from here →</a></div></div>`;
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if ((e.target as HTMLElement).closest('a')) return;
+          const was = el.classList.contains('open');
+          stops.forEach((m) => m.getElement().classList.remove('open'));
+          if (!was) el.classList.add('open');
+        });
+        stops.push(new maplibregl.Marker({ element: el }).setLngLat(h.at).addTo(map));
+      });
+      // Picking is a choice, so the map moves to show all its stops (and goes back when it's put down).
+      const sb = new maplibregl.LngLatBounds();
+      s.hops.forEach((h) => sb.extend(h.at));
+      if (s.hops.length > 1) map.fitBounds(sb, { padding: { top: 180, bottom: 110, left: 400, right: 90 }, maxZoom: 12, duration: 800 });
+    }
+    map.on('load', () => {
+      map.addSource(SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'hops-line', type: 'line', source: SRC, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 2.5, 'line-dasharray': [1.5, 2], 'line-opacity': 0.9 } });
+    });
+    map.on('click', () => { if (picked) deselect(); });
+    window.addEventListener('keydown', (e) => e.key === 'Escape' && deselect());
+
+    const b = new maplibregl.LngLatBounds();
+    stories.forEach((s) => b.extend(s.at));
+    map.fitBounds(b, { padding: { top: 200, bottom: 90, left: 400, right: 80 }, maxZoom: 9.5, duration: 0 });
+    tidy();
+
+    // Rail: the same stories as a list. Hover opens that story's chip into its card; click picks it.
+    const list = document.getElementById('list')!;
+    list.innerHTML = stories.map((s) => `<li><button data-slug="${esc(s.slug)}" style="--c:${s.colour}"><i>${s.icon}</i><span>${esc(s.name)}</span></button></li>`).join('');
+    const slugOf = (e: Event) => (e.target as HTMLElement).closest('button')?.dataset.slug;
+    list.addEventListener('mouseover', (e) => {
+      const slug = slugOf(e), s = stories.find((x) => x.slug === slug);
+      if (!s) return;
+      flipIfLow(els.get(s.slug)!);
+      els.get(s.slug)!.classList.add('peek');
+      // The card opens down from its pin and the list covers the left: put the card in the middle of what's left.
+      if (!picked) map.easeTo({ center: s.at, offset: [170, -120], duration: 600 });
+    });
+    list.addEventListener('mouseout', (e) => { const s = slugOf(e); if (s) els.get(s)!.classList.remove('peek', 'flip'); });
+    list.addEventListener('click', (e) => {
+      const s = stories.find((x) => x.slug === slugOf(e));
+      if (s) select(s);
+    });
+    document.getElementById('chips')!.addEventListener('click', (e) => {
+      const chip = (e.target as HTMLElement).closest<HTMLElement>('.chip');
+      if (!chip) return;
+      document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === chip));
+      const t = chip.dataset.theme;
+      deselect();
+      for (const s of stories) els.get(s.slug)!.classList.toggle('dim', !!t && s.category !== t);
+      list.querySelectorAll<HTMLElement>('li').forEach((li, i) => (li.hidden = !!t && stories[i].category !== t));
+    });
+  </script>
+</Shell>
+
+<style is:global>
+  html, body { height: 100%; overflow: hidden; margin: 0; background: #0a1620; }
+  #map { position: fixed; inset: 0; }
+  #rail {
+    position: fixed; z-index: 5; top: 104px; left: 24px; bottom: 40px; width: 320px; padding: 22px 22px 18px;
+    display: flex; flex-direction: column; border-radius: 12px; color: var(--brand-ink, #fff);
+    background: rgba(8, 20, 30, 0.82); backdrop-filter: blur(6px); border: 0.5px solid rgba(255, 255, 255, 0.18);
+    font: 400 14px/1.55 var(--brand-font, Poppins, sans-serif);
+  }
+  #rail h1 { margin: 0 0 6px; font-size: 32px; font-weight: 800; line-height: 1.1; color: #fff; }
+  #rail p { margin: 0 0 14px; color: #c3ced6; }
+  #chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .chip { font: 700 12px/1 var(--brand-font, Poppins, sans-serif); padding: 8px 14px; border-radius: 30px; cursor: pointer; color: #fff; background: transparent; border: 1.5px solid rgba(255, 255, 255, 0.35); }
+  .chip.on { background: var(--brand-accent, #FDD205); color: var(--brand-on-accent, #0a1620); border-color: transparent; }
+  #list { list-style: none; margin: 0 0 14px; padding: 0; overflow: auto; flex: 1; }
+  #list button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 0 8px 12px; border: 0; border-left: 3px solid var(--c); background: none; color: #fff; font: 600 14px/1.3 var(--brand-font, Poppins, sans-serif); cursor: pointer; margin-bottom: 4px; }
+  #list button i { flex: none; display: grid; place-items: center; width: 22px; height: 22px; font-size: 18px; color: var(--c); }
+  #list button svg { display: block; }
+  #list button:hover { background: rgba(255, 255, 255, 0.08); }
+  .pill { align-self: stretch; text-align: center; padding: 11px 26px; border-radius: 30px; font: 700 14px/1 var(--brand-font, Poppins, sans-serif); text-transform: uppercase; text-decoration: none; color: #fff; border: 2px solid var(--brand-accent, #FDD205); background: rgba(8, 20, 30, 0.5); }
+
+  /* A story on the map: a chip with its title. Hovered (or picked) it opens down into a card.
+     No position set here: maplibre's own is what pins it to its spot. */
+  .pin { width: max-content; max-width: 210px; transition: opacity 0.2s; font: 400 13px/1.45 var(--brand-font, Poppins, sans-serif); }
+  .pin:hover, .pin.peek { z-index: 9; max-width: 270px; width: 270px; }
+  .pin.flip { height: 30px; min-width: 40px; }
+  .pin.flip .card { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column-reverse; }
+  .pin.dim { pointer-events: none; }
+  .pin.dim .card { opacity: 0.15; }
+  .pin .card { overflow: hidden; border-radius: 18px; background: rgba(8, 20, 30, 0.92); color: #fff; border: 1px solid color-mix(in srgb, var(--c) 80%, transparent); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45); cursor: pointer; transition: border-radius 0.15s; }
+  .pin.sel { z-index: 8; }
+  .pin.sel .card { border-color: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 40%, transparent), 0 6px 20px rgba(0, 0, 0, 0.45); }
+  .pin:hover .card, .pin.peek .card { border-radius: 12px; border-color: var(--c); }
+  .pin .chip-title { display: flex; align-items: center; gap: 8px; padding: 6px; }
+  .pin .chip-title i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; font-size: 18px; color: var(--c); }
+  .pin .chip-title svg { display: block; }
+  .pin:not(:hover):not(.peek) strong { display: none; }
+  .pin:not(:hover):not(.peek) .card { border-radius: 50%; }
+  .pin strong { padding-right: 8px; font-size: 12px; font-weight: 800; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pin:hover strong, .pin.peek strong { font-size: 14px; white-space: normal; }
+  .pin .more { display: none; }
+  .pin:hover .more, .pin.peek .more { display: block; }
+  .pin img { display: block; width: 100%; height: 110px; object-fit: cover; }
+  .pin .body { display: block; padding: 9px 12px 11px; }
+  .pin .over { display: block; font-size: 10px; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: var(--c); }
+  .pin .blurb { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; margin-top: 4px; color: #d6e1e7; }
+  .pin .hint { display: block; margin-top: 8px; font-size: 11px; font-weight: 700; color: var(--c); }
+  /* Picked: the others step back. */
+  .pin .card { transition: opacity 0.25s, border-radius 0.15s; }
+  .picked .pin:not(.sel) { pointer-events: none; }
+  /* Hovering a chip (or its name in the list): the others clear away. */
+  #map:has(.pin:hover) .pin:not(:hover) .card, #map:has(.pin.peek) .pin:not(.peek) .card { opacity: 0; visibility: hidden; transition: opacity 0.15s, visibility 0s 0.15s; }
+  .picked .pin:not(.sel) .card { opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s 0.25s; }
+
+  /* Picked: the list gives way to a preview of the story. */
+  #rail.detail > :not(#detail) { display: none; }
+  #detail { display: flex; flex-direction: column; align-items: flex-start; overflow: auto; }
+  #detail[hidden] { display: none; }
+  #detail .back { margin: 0 0 14px; padding: 0; border: 0; background: none; color: #c3ced6; font: 600 13px/1 var(--brand-font, Poppins, sans-serif); cursor: pointer; }
+  #detail .back:hover { color: #fff; }
+  #detail img { display: block; width: 100%; height: 170px; object-fit: cover; border-radius: 10px; margin-bottom: 14px; }
+  #detail .over { font-size: 11px; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: var(--c); }
+  #detail h2 { margin: 4px 0 8px; font-size: 24px; font-weight: 800; line-height: 1.2; color: #fff; }
+  #detail p { margin: 0 0 8px; color: #d6e1e7; }
+  #detail .by { margin-bottom: 14px; font-size: 12px; color: #9fb2bd; }
+  #detail .tip { margin-top: 14px; font-size: 12px; color: #9fb2bd; }
+  .go { display: inline-block; padding: 10px 22px; border-radius: 30px; background: var(--brand-accent, #FDD205); color: var(--brand-on-accent, #0a1620); font: 700 13px/1 var(--brand-font, Poppins, sans-serif); letter-spacing: 0.02em; text-transform: uppercase; text-decoration: none; white-space: nowrap; }
+  .go:hover { background: var(--brand-accent-hover, #ffd666); }
+
+  /* A stop: a numbered pin; clicked, a small card with its name and a way in. */
+  .hop b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--c); color: #0a1620; font: 800 12px/1 var(--brand-font, Poppins, sans-serif); border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); cursor: pointer; }
+  .hop:hover b, .hop.open b { transform: scale(1.15); }
+  .hop.open { z-index: 20; }
+  .hop.open, .hop:hover { z-index: 20; }
+  /* The card shows when a stop is hovered; its wrapper reaches down to the pin so the pointer can cross to the button. */
+  .hop .stop { display: none; position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); padding-bottom: 8px; width: max-content; max-width: 230px; }
+  .hop:hover .stop, .hop.open .stop { display: block; }
+  .hop .stop-in { padding: 11px 14px 13px; border-radius: 10px; background: rgba(8, 20, 30, 0.96); border: 1px solid var(--c); color: #fff; font: 400 13px/1.4 var(--brand-font, Poppins, sans-serif); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); }
+  .hop .stop strong { display: block; margin-bottom: 10px; font-size: 14px; font-weight: 800; line-height: 1.3; }
+  .hop .go { padding: 8px 16px; font-size: 11px; }
+  .maplibregl-ctrl-attrib { font-size: 10px; }
+  @media (max-width: 760px) { #rail { display: none; } }
+</style>

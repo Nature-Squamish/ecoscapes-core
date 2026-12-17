@@ -10,6 +10,7 @@ import { basename, join, resolve } from 'node:path';
 import { inlineAreaFiles } from './area-files';
 import { storyCategory, storyListed, storyTitle } from './parse';
 import { portalRel } from '../lib/portal';
+import { STORY_ICONS } from './story-icons';
 
 export const STORIES_DIR = portalRel('story');
 
@@ -24,6 +25,8 @@ export type StoryFile = { slug: string; name: string; file: string; text: string
   /** Who narrates it (`narrated-by:` above its first heading), and who the
    *  second voice is (`narrated-by-2:`). Credited on the welcome. */
   narrators?: { first: string; second?: string };
+  /** Its icon on the stories map (`icon:` above its first heading): a Lucide name from story-icons.ts. */
+  icon?: string;
   /** Who wrote it (`written-by:` above its first heading). Credited on the welcome. */
   writer?: string };
 
@@ -59,6 +62,17 @@ export function storyNarrators(text: string) {
   const line = (key: string) => top.match(new RegExp(`^${key}:[ \\t]*(.*?)[ \\t]*$`, 'm'))?.[1] || undefined;
   const first = line('narrated-by');
   return first ? { first, second: line('narrated-by-2') } : undefined;
+}
+
+/** The icon a story picks for its place on the stories map, in an `icon: tree-pine`
+ *  line above its first heading (a name from story-icons.ts); none without one.
+ *  A name we don't have stops the build, listing the ones we do. */
+export function storyIcon(text: string, file = 'story') {
+  const top = text.replace(/<!--[\s\S]*?-->/g, '').split(/^#{1,4}\s/m)[0];
+  const name = top.match(/^icon:[ \t]*(.*?)[ \t]*$/m)?.[1]?.toLowerCase();
+  if (!name) return undefined;
+  if (!(name in STORY_ICONS)) throw new Error(`${file}: "icon: ${name}" is not an icon we have. They are: ${Object.keys(STORY_ICONS).join(', ')}`);
+  return name;
 }
 
 /** Who a story credits as its writer, in a `written-by: Name` line above its
@@ -100,7 +114,7 @@ function readStories(folder: string, dir: string): StoryFile[] {
     const fallback = slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
     const name = storyTitle(text) ?? fallback;
     const file = tourFile(folder, slug);
-    return { slug, name, file, text, listed: storyListed(text), category: storyCategory(text), pin: storyPin(text, name, file), narrators: storyNarrators(text), writer: storyWriter(text) };
+    return { slug, name, file, text, listed: storyListed(text), category: storyCategory(text), pin: storyPin(text, name, file), narrators: storyNarrators(text), icon: storyIcon(text, file), writer: storyWriter(text) };
   });
 }
 

@@ -21,7 +21,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `src/pages/[galleries]/index.astro` | /galleries/: the photos people have shared at each site (site/GalleriesPage.astro). |
 | `src/pages/[galleries]/review.astro` | /galleries/review/: the photos people have added at the posts, waiting for a yes (site/ReviewPage.astro). |
 | `src/pages/[story]/[slug].astro` | /story/&lt;name>/: a tour on its own page (portal/HomePage.astro). |
-| `src/pages/[story]/index.astro` | /story/: the list of tours (portal/StoriesPage.astro). |
+| `src/pages/[story]/index.astro` | /story/: the stories on a map (portal/StoriesMapPage.astro). |
 | `src/pages/index.astro` | /: Home where the portal has home/home.md, else its tour called home (story/home/home.md), else the Map. |
 | `src/pages/manifest.webmanifest.ts` | The install-as-app manifest, made at build from the portal: its names (portal.md's app:) and the colour behind the splash screen and in the phone's bar (the brand's bg). |
 | `src/pages/map-docs.json.ts` | The documentation's words for the Map's layers (/map-docs.json), read by the legend's (i) when it is first opened. |
@@ -79,6 +79,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `portal/HomeTour.astro` | / in a portal whose first page is a tour: &lt;portal>/story/home/home.md, as its own page shows it. |
 | `portal/PresenterPage.astro` | The presenter's notes for a story in Present mode: the words of what's on the projector, what's next, back and on, and a timer. |
 | `portal/SiteHeader.astro` | The organisation's own header (&lt;portal>/header/), as the landing page, its stories and the Stories page wear it. |
+| `portal/StoriesMapPage.astro` | The list of stories (/story/) as a full-screen map: each story an icon chip on its pin, opening to a card; click it for its numbered stops, joined by a dotted line. |
 | `portal/StoriesPage.astro` | The list of stories, a card each: /story/. |
 | `portal/StoryCredits.astro` | One line on a story's welcome: who wrote it, who narrates it (in the voice the reader has picked), and how long it takes. |
 | `portal/WelcomePlayer.astro` | The welcome's narration player: play or pause, start again, and how far through, and which of two voices where the story has two. |
@@ -245,6 +246,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/story/rail-lab.ts` | The story bar, the whole story along the foot of the screen: the card's name, a line a card with each part named under its stretch, and all its chapters in a list. |
 | `shared/story/read-view.ts` | The two views of a story on a computer. |
 | `shared/story/render.ts` | A story's steps as the page shows them: its part titles and chapter and section cards, and the line down the left (the rail map). |
+| `shared/story/story-icons.ts` | The icons a story can choose with `icon:` above its first heading: a few of Lucide's, by name. |
 | `shared/story/tags.ts` | Legend tags in a story's words: &lt;Freshwater> becomes a small box in that legend entry's colour, with its entry shown on hover and the colour picked out on the map when clicked. |
 | `shared/story/views.ts` | What a story's map does at each step, worked out from its steps: each card's layers and camera, filled in from the card above where the story leaves them out, and each section's closer looks. |
 | `shared/story/voice.ts` | The reader's choice of narrating voice, where a story has two. |
