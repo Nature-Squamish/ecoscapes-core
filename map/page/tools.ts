@@ -13,7 +13,7 @@ import { measureTool } from '../lib/measure';
 import { gpxTool } from '../lib/gpx';
 import { config, el, type LngLat, embed } from './setup';
 import { areaClose, measureParam, saveAddress, setMeasureParam, setSmooth, smoothOn } from './colours';
-import { wireMove } from '../../shared/lib/map-tools';
+import { wireMove, wirePairs } from '../../shared/lib/map-tools';
 import { wireGoto } from '../../shared/lib/goto';
 import { slideTips } from '../../shared/lib/slide-tips';
 import { helpFits, helpSeen, resumeHelp, startHelp } from '../../shared/lib/help-tour';
@@ -87,7 +87,7 @@ inspectBtn.addEventListener('click', () => inspect(!inspecting));
 wireGoto({
   button: document.getElementById('goto-btn')!,
   panel: document.getElementById('goto-menu')!,
-  wrap: document.getElementById('goto-wrap')!,
+  wrap: document.getElementById('pair-places')!,
   limit: config.limit,
   go: (at) => {
     inspect(true);
@@ -143,7 +143,7 @@ const setAdvanced = (on: boolean, keep = true) => {
   // Out, the button puts them away again: back to the basic tools.
   advLabel.textContent = on ? 'Basic' : 'Advanced';
   advBtn.setAttribute('aria-label', on ? 'Basic tools: put the advanced ones away' : 'Advanced tools');
-  advBtn.title = on ? 'Back to the basic tools' : 'Advanced tools: inspect, measure, GPX file, follow me, area report, clear';
+  advBtn.title = on ? 'Back to the basic tools' : 'Advanced tools: reports, GPX file, interpret';
   // Kept for next time, unless it's the tour's.
   if (keep)
     try {
@@ -165,6 +165,29 @@ const fitAdvanced = () => {
   }
 };
 addEventListener('resize', fitAdvanced);
+
+// ---- Toggles name what they are doing ---------------------------------------
+// Plain version: a tool that is on says so in the name beside it (Inspect
+// becomes Stop inspecting), and says its usual name again when it's off.
+// Locate does this itself (follow.ts), as it has three states.
+for (const [id, off, on] of [
+  ['inspect-btn', 'Inspect', 'Stop inspecting'],
+  ['measure-btn', 'Measure', 'Stop measuring'],
+  ['gpx-btn', 'GPX', 'Hide GPX'],
+  ['summary-btn', 'Summary', 'Hide summary'],
+] as const) {
+  const btn = document.getElementById(id);
+  const name = btn?.querySelector('.way-label');
+  if (!btn || !name) continue;
+  const sync = () => (name.textContent = btn.getAttribute('aria-pressed') === 'true' ? on : off);
+  new MutationObserver(sync).observe(btn, { attributes: true, attributeFilter: ['aria-pressed'] });
+  sync();
+}
+
+// ---- Tools that open out into two ------------------------------------------
+// Plain version: Map view, Interpret, Places and Reports are each one button
+// that splits into its tools (wirePairs, shared/lib/map-tools.ts).
+wirePairs();
 try {
   if (localStorage.getItem(ADVANCED_KEY) === '1') setAdvanced(true);
 } catch {}

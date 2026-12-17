@@ -2,9 +2,9 @@
 // Put in place (inline, before any module runs) on a page opened with
 // ?render&clock: Date, performance.now, requestAnimationFrame, setTimeout and
 // setInterval all run on it. It keeps up with real time until hold() is
-// called; from then on time moves only by runFor(ms). The Story Director's
-// Export to Mobile uses it (director/film.ts), as render-story.mjs uses
-// Playwright's page.clock. Plain JS, read as text and inlined
+// called; from then on time moves only by runFor(ms). Save > Export to video
+// uses it (portal/story-video.ts), as render-story.mjs uses Playwright's
+// page.clock. Plain JS, read as text and inlined
 // (portal/HomePage.astro).
 (() => {
   if (!/[?&]clock\b/.test(location.search)) return;

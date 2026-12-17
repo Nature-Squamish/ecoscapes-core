@@ -101,9 +101,20 @@ if (desktop) {
   /** How far down the bar still counts as pointing at a name. */
   const ZONE = 0.62;
   let shut = 0;
+  // Moving from one panel to another, the first goes and the second comes with
+  // no fade: both see-through, they would stack into a flash of near black.
+  let left = 0;
+  let swap = 0;
   const open = (item: Element | null) => {
     clearTimeout(shut);
-    desktop.querySelectorAll('.menu-item.mega.over').forEach((other) => other !== item && other.classList.remove('over'));
+    const was = [...desktop.querySelectorAll('.menu-item.mega.over')].filter((other) => other !== item);
+    if (item && (was.length || Date.now() - left < 350)) {
+      desktop.classList.add('swap');
+      clearTimeout(swap);
+      swap = window.setTimeout(() => desktop.classList.remove('swap'), 400);
+    }
+    if (was.length) left = Date.now();
+    was.forEach((other) => other.classList.remove('over'));
     item?.classList.add('over');
   };
   const point = (e: PointerEvent) => {

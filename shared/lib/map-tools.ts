@@ -60,3 +60,74 @@ export function wireMove(map: maplibregl.Map, root: HTMLElement) {
     });
   }
 }
+
+/** Tools that are really two or three (Map view: 3D, the ground's turn, the base
+ *  map card), each one button. Pointed at with a mouse, or pressed on a touch
+ *  screen, it splits like a cell into its buttons in a column to its left, joined
+ *  by a blob (map-tools.css); pointed away from, or the map, or Escape, and they
+ *  fold back in. A button that has a card folds them in and opens the card by
+ *  the main button. Markup: `.pair` (> `.pair-out` > the buttons, then the cards
+ *  `#…-menu`, then `.pair-main`). */
+export function wirePairs(root: ParentNode = document) {
+  const pairs = [...root.querySelectorAll<HTMLElement>('.pair')];
+  const pairMain = (p: HTMLElement) => p.querySelector<HTMLElement>(':scope > .pair-main')!;
+  const folding = new WeakMap<HTMLElement, number>();
+  /** Opens a pair out, or folds it back in: the two buttons slide back into the
+   *  middle one, and the blob goes with them, before they're put away. */
+  const openPair = (p: HTMLElement, open: boolean) => {
+    pairMain(p).setAttribute('aria-expanded', String(open));
+    if (open) {
+      clearTimeout(folding.get(p));
+      closePairs(p);
+      p.classList.remove('closing');
+      p.classList.add('open');
+    } else if (p.classList.contains('open') && !p.classList.contains('closing')) {
+      p.classList.add('closing');
+      folding.set(
+        p,
+        window.setTimeout(() => p.classList.remove('open', 'closing'), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 150),
+      );
+    }
+  };
+  const closePairs = (except?: HTMLElement) => pairs.forEach((p) => p !== except && openPair(p, false));
+  /** The card one of a pair's two buttons has open (Base map's, the area report's). */
+  const panelOf = (p: HTMLElement) => p.querySelector<HTMLElement>(':scope > [id$="-menu"]:not([hidden])');
+  pairs.forEach((p) => {
+    // A mouse: pointing at the button opens them out, and moving away folds
+    // them back in (a moment later, to cross the gap between them, and not
+    // while one of their panels is open).
+    let away = 0;
+    p.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'mouse' || panelOf(p)) return;
+      clearTimeout(away);
+      openPair(p, true);
+    });
+    p.addEventListener('pointerleave', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      clearTimeout(away);
+      away = window.setTimeout(() => {
+        if (!p.querySelector('.pair-out [aria-expanded="true"]')) openPair(p, false);
+      }, 140);
+    });
+    // A button that opens a card: the two fold back in, and the card hugs the main button.
+    p.querySelector('.pair-out')!.addEventListener('click', (e) => {
+      if ((e.target as Element).closest('button[aria-controls]')) {
+        clearTimeout(away);
+        openPair(p, false);
+      }
+    });
+    // A touch screen or the keyboard: the button opens and closes them. A mouse
+    // already has them open, so its click keeps them there.
+    pairMain(p).addEventListener('click', (e) => {
+      // Its card is out: the button puts that away, the two staying folded.
+      const card = panelOf(p);
+      if (card) return void p.querySelector<HTMLElement>(`[aria-controls="${card.id}"]`)?.click();
+      const mouse = (e as PointerEvent).pointerType === 'mouse';
+      openPair(p, mouse ? true : !p.classList.contains('open') || p.classList.contains('closing'));
+    });
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!(e.target as Element).closest('.pair')) closePairs();
+  });
+  addEventListener('keydown', (e) => e.key === 'Escape' && closePairs());
+}

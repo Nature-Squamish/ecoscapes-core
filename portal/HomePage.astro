@@ -513,9 +513,10 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
 >
   {/* A phone: the credits, small after the version line at the foot, as on the Map. */}
   <button slot="version-extra" class="credits-link" id="credits-link" type="button">Credits</button>
-  {/* The director's preview filmed for phones (Export to Mobile): a clock
-      that can be stopped, in place before any module runs (shared/lib/held-clock.js). */}
-  {preview && <script is:inline set:html={heldClock} />}
+  {/* A story filmed (Save, Export to video): a clock that can be stopped, in
+      place before any module runs (shared/lib/held-clock.js). It does nothing
+      unless the address has ?clock. */}
+  <script is:inline set:html={heldClock} />
   {/* Always there in the director's preview, which shows it as its own story says. */}
   {intro && <div id="read-intro" hidden data-title={intro.title} data-narration={intro.narration} data-audio={intro.audio} data-cues={intro.cues} data-cues2={intro.cues2}></div>}
   {exploreIntro && <div id="explore-intro" hidden data-title={exploreIntro.title} data-narration={exploreIntro.narration} data-audio={exploreIntro.audio} data-cues={exploreIntro.cues} data-cues2={exploreIntro.cues2}></div>}

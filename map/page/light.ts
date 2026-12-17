@@ -576,11 +576,28 @@ function putBase() {
 }
 // Plain version: The panel that opens beside its button: the ground (dark,
 // light or satellite) and which names are written on it.
+// The button that turns the ground through dark, light and satellite, which
+// shows the one it is on. It presses the card's own buttons, so both agree.
+const GROUNDS = ['dark', 'light', 'satellite'] as const;
+const NAMES = { dark: 'Dark map', light: 'Light map', satellite: 'Satellite' };
+const groundBtn = document.getElementById('ground-btn')!;
+const groundNow = () => (satellite ? 'satellite' : base === 'ecoscapes-light' ? 'light' : 'dark') as (typeof GROUNDS)[number];
+const groundSync = () => {
+  const g = groundNow();
+  groundBtn.dataset.ground = g;
+  groundBtn.setAttribute('aria-label', NAMES[g]);
+  const name = groundBtn.querySelector('.way-label');
+  if (name) name.textContent = NAMES[g];
+};
+groundBtn.addEventListener('click', () => {
+  const next = GROUNDS[(GROUNDS.indexOf(groundNow()) + 1) % GROUNDS.length];
+  document.querySelector<HTMLElement>(`#view-menu [data-ground="${next}"]`)?.click();
+});
 wireViewPanel({
   contours: contours(map, abs(config.terrain), () => base === 'ecoscapes-light'),
   button: document.getElementById('view-btn')!,
   panel: document.getElementById('view-menu')!,
-  wrap: '#view-wrap',
+  wrap: '#view-wrap, #view-menu',
   ground: () => (satellite ? 'satellite' : base === 'ecoscapes-light' ? 'light' : 'dark'),
   pick: (want) => {
     satellite = want === 'satellite';
@@ -591,6 +608,7 @@ wireViewPanel({
       base = next;
       putBase();
     }
+    groundSync();
   },
   names,
   shown: () => namesOn,
@@ -603,6 +621,7 @@ wireViewPanel({
   showNames: showTowns,
 });
 map.on('load', showTowns);
+groundSync();
 map.on('load', () => base !== 'ecoscapes-dark' && putBase());
 // A shared view's turn and tilt, once the map is there to raise the ground.
 if (shared.view && (shared.view.bearing || shared.view.pitch)) {

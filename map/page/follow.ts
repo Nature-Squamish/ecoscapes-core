@@ -27,7 +27,11 @@ const LABELS: Record<Mode, string> = {
   track: 'Following you. Tap to show which way you face',
   compass: 'Following you with the compass. Tap to stop',
 };
+// The name that slides out beside the button says what a press does next.
+const NAMES: Record<Mode, string> = { off: 'Locate', track: 'Following you', compass: 'Following with compass' };
 const showMode = () => {
+  const name = locateBtn.querySelector('.way-label');
+  if (name) name.textContent = following || mode === 'off' ? NAMES[mode] : 'Follow you again';
   locateBtn.dataset.mode = mode;
   locateBtn.toggleAttribute('data-following', following);
   locateBtn.setAttribute('aria-label', following || mode === 'off' ? LABELS[mode] : 'Paused. Tap to follow you again');

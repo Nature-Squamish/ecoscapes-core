@@ -1,0 +1,34 @@
+/* Export to video's window (portal/story-video.ts). */
+dialog.sv {
+  width: min(34rem, calc(100vw - 2rem));
+  padding: 1.4rem 1.5rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgb(var(--glass));
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+dialog.sv::backdrop { background: rgba(0, 0, 0, 0.55); }
+.sv h2 { margin: 0 0 0.6rem; font-size: 1.15rem; }
+.sv p { margin: 0 0 0.8rem; line-height: 1.5; }
+.sv-note { color: var(--ink-dim); font-size: 0.8rem; }
+.sv-body { display: grid; gap: 0.7rem; margin: 0.9rem 0; }
+.sv-opt { display: grid; gap: 0.15rem; }
+.sv-opt small { color: var(--ink-dim); font-size: 0.76rem; }
+.sv-select { display: flex; align-items: center; gap: 0.5rem; }
+.sv-select select { font: inherit; padding: 0.25rem 0.4rem; border-radius: 8px; border: 1px solid var(--line); background: var(--bg-lift); color: var(--ink); }
+.sv-row { display: flex; justify-content: flex-end; align-items: center; gap: 0.6rem; margin-top: 1rem; }
+.sv button, .sv a.sv-go, .sv a.sv-link { font: inherit; font-size: 0.85rem; padding: 0.5rem 1rem; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--ink); cursor: pointer; text-decoration: none; }
+.sv button:hover, .sv a.sv-link:hover { background: var(--bg-lift); }
+.sv .sv-go { background: var(--accent); border-color: var(--accent); color: #0b1d3a; font-weight: 600; }
+.sv a.sv-link { border: 0; color: var(--ink-dim); margin-right: auto; padding-left: 0; text-decoration: underline; }
+.sv-live { display: flex; gap: 1.1rem; align-items: flex-start; }
+/* The story filming in a window: drawn at a phone's size, shown smaller. */
+.sv-view { flex: none; width: 162px; height: 288px; overflow: hidden; border-radius: 10px; border: 1px solid var(--line); background: #000; }
+.sv-frame { width: 540px; height: 960px; border: 0; transform: scale(0.3); transform-origin: 0 0; pointer-events: none; }
+.sv-info { flex: 1; min-width: 0; }
+.sv-card { font-weight: 600; overflow-wrap: anywhere; }
+.sv-bar { height: 8px; border-radius: 99px; background: var(--bg-lift); overflow: hidden; }
+.sv-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.4s; }
+.sv-time { margin-top: 0.6rem; color: var(--ink-dim); font-size: 0.8rem; }
+@media (max-width: 30rem) { .sv-live { flex-direction: column; } }

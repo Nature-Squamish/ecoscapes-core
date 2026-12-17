@@ -15,7 +15,8 @@ import type { Area } from '../shared/story/parse';
 import { abs, settled, stamp } from '../shared/lib/save';
 import { uiMenu } from '../shared/lib/ui-menu';
 import { readView } from '../shared/story/read-view';
-import { ICONS, MOVE_HTML, wireMove } from '../shared/lib/map-tools';
+import { ICONS, MOVE_HTML, wireMove, wirePairs } from '../shared/lib/map-tools';
+import { GOO_FILTER, GROUND_BUTTON } from '../shared/lib/map-tools-markup';
 import { helpSeen, resumeHelp, startHelp } from '../shared/lib/help-tour';
 import { keepAwake } from '../shared/lib/keep-awake';
 import { chooseVoice, inVoice, voiceChosen } from '../shared/story/voice';
@@ -401,27 +402,34 @@ tools.innerHTML =
       '<button type="button" class="step" data-walk="1" id="tool-next" aria-label="Next card" title="Next card (→)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button>' +
       '<span class="tools-divider" aria-hidden="true"></span>'
     : '') +
-  '<button type="button" class="step" id="tool-3d" aria-pressed="true" aria-label="3D view" title="3D view: the cards\' views tilted over the ground, or flat from above"><span class="step-text">3D</span></button>' +
-  '<div class="tool-view-wrap" id="view-wrap">' +
-  `<div class="view-menu" id="view-menu" role="group" aria-label="Map view" hidden>${viewPanelHtml(cfg.hasNames)}</div>` +
-  `<button type="button" class="step" id="view-btn" aria-expanded="false" aria-controls="view-menu" aria-label="Map view" title="Map view: the base map and the names on it (M for more base maps)">${ICONS.map}</button>` +
-  '</div>' +
-  '<div class="tool-view-wrap" id="goto-wrap">' +
-  `<div class="view-menu" id="goto-menu" role="status" aria-live="polite" hidden></div>` +
-  `<button type="button" class="step" id="goto-btn" aria-label="Locate me" title="Locate me">${GOTO_ICON}</button>` +
-  '</div>' +
   '<div class="tool-save-wrap">' +
   '<div class="tool-menu" id="tool-save-menu" hidden>' +
   '<button type="button" data-save="full">Map: Full<small>The whole area, with its key</small></button>' +
   '<button type="button" data-save="view">Map: View<small>What\'s on screen, 4:5 upright, with its key</small></button>' +
   '<button type="button" data-save="grab">Screengrab<small>The map as it is on screen</small></button>' +
+  (previewing || new URLSearchParams(location.search).has('render') ? '' : '<button type="button" data-save="video">Export to video<small>The whole story, with its narration</small></button>') +
   '<button type="button" data-save="link">Copy link<small>Opens the story at this card</small></button>' +
   '</div>' +
   `<button type="button" class="step" id="tool-save" aria-expanded="false" aria-controls="tool-save-menu" aria-label="Save the map" title="Save the map as a picture">${ICONS.save}</button>` +
   '</div>' +
+  GOO_FILTER +
+  '<div class="pair three" id="pair-mapview"><div class="pair-out">' +
+  '<button type="button" class="step" id="tool-3d" aria-pressed="true" aria-label="3D view" title="3D view: the cards\' views tilted over the ground, or flat from above"><span class="step-text">3D</span></button>' +
+  GROUND_BUTTON +
+  '<div class="tool-view-wrap" id="view-wrap">' +
+  `<button type="button" class="step" id="view-btn" aria-expanded="false" aria-controls="view-menu" aria-label="Base map" title="Base map: dark, light or satellite, and the names on it (M for more base maps)">${ICONS.layers}</button>` +
+  '</div></div>' +
+  `<div class="view-menu" id="view-menu" role="group" aria-label="Map view" hidden>${viewPanelHtml(cfg.hasNames)}</div>` +
+  `<button type="button" class="step pair-main" aria-expanded="false" aria-controls="pair-mapview" aria-label="Map view" title="Map view: the base map and 3D">${ICONS.map}</button>` +
+  '</div>' +
+  '<div class="tool-view-wrap" id="goto-wrap">' +
+  `<div class="view-menu" id="goto-menu" role="status" aria-live="polite" hidden></div>` +
+  `<button type="button" class="step" id="goto-btn" aria-label="Locate" title="Locate: where you are">${GOTO_ICON}</button>` +
+  '</div>' +
   MOVE_HTML;
 map.getContainer().append(tools);
 wireMove(map, tools);
+wirePairs(tools);
 slideTips(tools);
 tools.addEventListener('click', (e) => {
   const w = (e.target as Element).closest<HTMLButtonElement>('[data-walk]');
@@ -526,6 +534,14 @@ let saving = false;
 saveMenu.addEventListener('click', async (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-save]');
   if (!b || saving) return;
+  if (b.dataset.save === 'video') {
+    showSaveMenu(false);
+    stopSpin();
+    const { exportVideo } = await import('./story-video');
+    const slug = location.pathname.replace(/\/+$/, '').split('/').pop() || 'story';
+    await exportVideo({ url: location.pathname, title: document.title, file: `${slug}-${stamp()}.mp4` });
+    return;
+  }
   if (b.dataset.save === 'link') {
     showSaveMenu(false);
     try {
@@ -588,6 +604,7 @@ const dress = (m: maplibregl.Map) => {
 };
 function showBase() {
   view.mark();
+  groundSync();
   for (const m of [map, mm]) if (m?.getLayer('earth')) fadeTo(m!);
   drawBaseList();
 }
@@ -621,7 +638,7 @@ const view = wireViewPanel({
   contours: contours(map, abs(cfg.terrain), () => lightMap),
   button: tools.querySelector<HTMLElement>('#view-btn')!,
   panel: tools.querySelector<HTMLElement>('#view-menu')!,
-  wrap: '#view-wrap',
+  wrap: '#view-wrap, #view-menu',
   ground: () => (satellite ? 'satellite' : lightMap ? 'light' : 'dark'),
   pick: (want) => {
     setSatellite(want === 'satellite');
@@ -634,10 +651,26 @@ const view = wireViewPanel({
   names,
   showNames: putNames,
 });
+// The ground's button turns dark, light and satellite in turn, showing the one
+// it is on; it presses the card's own buttons, so both agree.
+const GROUNDS = ['dark', 'light', 'satellite'] as const;
+const GROUND_NAMES = { dark: 'Dark map', light: 'Light map', satellite: 'Satellite' };
+function groundSync() {
+  const groundBtn = tools.querySelector<HTMLElement>('#ground-btn')!;
+  const g = satellite ? 'satellite' : lightMap ? 'light' : 'dark';
+  groundBtn.dataset.ground = g;
+  groundBtn.setAttribute('aria-label', GROUND_NAMES[g]);
+}
+tools.querySelector('#ground-btn')!.addEventListener('click', () => {
+  const now = satellite ? 'satellite' : lightMap ? 'light' : 'dark';
+  const next = GROUNDS[(GROUNDS.indexOf(now) + 1) % GROUNDS.length];
+  tools.querySelector<HTMLElement>(`#view-menu [data-ground="${next}"]`)?.click();
+});
 /** The satellite on or off, and the light over the ground to suit it. */
 function setSatellite(on: boolean) {
   if (on === satellite || !ready) return;
   satellite = on;
+  groundSync();
   putSatellite(map, on);
   if (!map.getLayer('light')) return;
   const paint = on ? satelliteShade() : { ...LIGHT, 'hillshade-exaggeration': LIGHT_EXAGGERATION * lit, 'hillshade-illumination-altitude': 45 };
@@ -4440,7 +4473,7 @@ if (new URLSearchParams(location.search).has('render')) {
   let atStep: (() => void) | null = null;
   Object.assign(window, {
     __render: {
-      steps: () => cfg.steps.map((s, i) => ({ i, id: s.id, kind: s.kind, node: s.node, map: s.map, years: s.years, orbit: s.orbit, orbitDir: s.orbitDir ?? 1, pano: s.pano?.id ?? null, at: s.at ?? null, pitch: s.pitch, bearing: s.bearing, centre: s.centre })),
+      steps: () => cfg.steps.map((s, i) => ({ i, id: s.id, kind: s.kind, node: s.node, map: s.map, years: s.years, orbit: s.orbit, orbitDir: s.orbitDir ?? 1, pano: s.pano?.id ?? null, at: s.at ?? null, pitch: s.pitch, bearing: s.bearing, centre: s.centre, name: cfg.names[i] ?? s.id })),
       /** To step i, as the director's preview goes: straight to its card, the flight from where the camera is. */
       go(i: number) {
         arrived = false;
@@ -4505,6 +4538,20 @@ if (new URLSearchParams(location.search).has('render')) {
        *  the director films at 2, as render-story.mjs does. */
       ratio(r: number) {
         map.setPixelRatio(r);
+      },
+      /** The recording a card plays (the voice the reader has chosen), as an
+       *  address, or null: for Export to video (portal/story-video.ts), which
+       *  lays it in the film where the card is held. */
+      narration(i: number): string | null {
+        const beat = beatOf(cardOf(i));
+        const url = inVoice(beat?.dataset.audio, beat?.dataset.cues2);
+        return url ? new URL(url, location.href).href : null;
+      },
+      /** How far into its recording the card's narration is (seconds), or null
+       *  once it's over: the same news the audio gives the page as it plays,
+       *  which timed key highlights (legend:) and years (years-at:) follow. */
+      heard(t: number | null) {
+        dispatchEvent(new CustomEvent('story:clock', { detail: t }));
       },
     },
   });

@@ -816,6 +816,35 @@ Write a `present:` line for any card whose title alone doesn't say enough
 (in the Story Director: Text, **Presentation text**). A card without one
 shows its title, and its text is still in the notes.
 
+#### Export to video
+
+A story can be saved as one upright video (1080 × 1920, 30 a second), for
+cutting up into a reel or a post. On a computer, on the story's page, press
+**Save** (under the map's tools) and choose **Export to video**.
+
+- The story is filmed from its first card to its last: the map flies from card
+  to card as it does for a reader, then is held. A card with a narration
+  recording is held while it plays, and the recording is laid into the video
+  beside it, so the sound and the picture stay together. Years that the
+  narration holds (`years-at:`) and key highlights (`legend:`) follow the
+  recording. A card with no recording is held for a few seconds (5 by
+  default; the window offers 3, 5, 8 and 12). A card with nothing else moving
+  creeps slowly in, and a card with a slow turn turns.
+- The video is the map only: the card's words aren't drawn on it, so words can
+  be added in an editing program. Closer looks and their pins aren't filmed,
+  and a 360° photo's card is held on the map for two seconds.
+- A window shows how far it has got, with a small view of the story being
+  filmed, and a stop button. It takes about as long as the video lasts. Keep
+  the tab in front. Chrome and Edge ask where to put the file first and write
+  it as they go; Safari keeps the video in memory until it's done and then
+  downloads it, so a long story needs room.
+- When it's done, **When each card starts** saves a text file of the times,
+  to find the cards in an editing program.
+- Needs a browser that can make H.264 video (Chrome, Edge or Safari on a
+  computer). Narration is added where the browser can make AAC sound; without
+  it the video is silent. It isn't there on phones or in the Story Director's
+  preview.
+
 ### `<portal>/stories.md`
 
 The stories page (`/story/`): a `#` title

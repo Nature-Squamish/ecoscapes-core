@@ -175,3 +175,80 @@
 .slide-tip { position: fixed; z-index: 1900; transform: translate(10px, -50%); opacity: 0; visibility: hidden; pointer-events: none; white-space: nowrap; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line, rgba(255, 255, 255, 0.16)); background: rgba(var(--glass, 20, 28, 38), 0.96); color: var(--ink, #fff); font: 600 0.76rem/1.2 var(--brand-font, inherit); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
 .slide-tip.on { transform: translate(0, -50%); opacity: 1; visibility: visible; transition: transform 0.18s ease-out, opacity 0.18s ease-out; }
 @media (prefers-reduced-motion: reduce) { .slide-tip, .slide-tip.on { transform: translate(0, -50%); transition: none; } }
+
+/* Tools that split into two or three (map/page/tools.ts, portal/story-page.ts:
+   wirePairs in shared/lib/map-tools.ts). */
+/* A tool that is really two (or three): one button that splits like a cell
+   (map/page/tools.ts). The new buttons stand in a column to its left, evenly
+   spaced, the main button level with the middle of them (the lowest two, for
+   three), and a blob runs through them all (the goo filter in the page's
+   markup), so they read as one tool. --s is a button's size. --fx and --fy
+   are where each one splits from and folds back to. */
+.pair { --s: var(--tool, 46px); position: relative; flex: none; }
+@media (max-height: 30rem) { .pair { --s: 44px; } }
+.pair:not(:has(.pair-out > :not([hidden]))) { display: none; }
+.pair .pair-out { display: none; position: absolute; top: 0; left: 0; width: var(--s); height: var(--s); }
+.pair.open > .pair-out { display: block; }
+.pair .pair-out > * { position: absolute; width: var(--s); height: var(--s); left: calc(var(--s) * -1.05); --fx: calc(var(--s) * 1.05); }
+.pair .pair-out > :first-child { top: calc(var(--s) * -0.675); --fy: calc(var(--s) * 0.675); }
+.pair .pair-out > :last-child { top: calc(var(--s) * 0.675); --fy: calc(var(--s) * -0.675); }
+.pair.three .pair-out > :nth-child(2) { top: calc(var(--s) * -0.675); --fy: calc(var(--s) * 0.675); }
+.pair .pair-out > .step, .pair-out .step { width: var(--s); height: var(--s); }
+@media (min-width: 48rem) {
+  .pair.three .pair-out > :first-child { top: calc(var(--s) * -2.1); --fy: calc(var(--s) * 2.1); }
+  .pair.three .pair-out > :nth-child(2) { top: calc(var(--s) * -0.75); --fy: calc(var(--s) * 0.75); }
+  .pair.three .pair-out > :last-child { top: calc(var(--s) * 0.6); --fy: calc(var(--s) * -0.6); }
+}
+/* The blob: a disc under each button, a column joining them and a neck out to
+   the main button, melted together. --p is how far it stands out round them. */
+.pair .pair-out::before {
+  content: ''; position: absolute; z-index: -1; pointer-events: none;
+  --p: 3px; --r: calc(var(--s) / 2 + var(--p)); --o: calc(var(--s) / 2 + var(--p)); --g: rgb(var(--glass));
+  left: calc(var(--s) * -1.05 - var(--p)); top: calc(var(--s) * -0.675 - var(--p));
+  width: calc(var(--s) * 2.05 + var(--p) * 2); height: calc(var(--s) * 2.35 + var(--p) * 2);
+  background:
+    radial-gradient(circle at var(--o) var(--o), var(--g) var(--r), transparent calc(var(--r) + 0.5px)),
+    radial-gradient(circle at var(--o) calc(var(--s) * 1.35 + var(--o)), var(--g) var(--r), transparent calc(var(--r) + 0.5px)),
+    radial-gradient(circle at calc(var(--s) * 1.05 + var(--o)) calc(var(--s) * 0.675 + var(--o)), var(--g) var(--r), transparent calc(var(--r) + 0.5px)),
+    linear-gradient(var(--g), var(--g)) calc(var(--o) - var(--s) * 0.375) var(--o) / calc(var(--s) * 0.75) calc(var(--s) * 1.35) no-repeat,
+    linear-gradient(var(--g), var(--g)) var(--o) calc(var(--s) * 0.675 + var(--o) - var(--s) * 0.35) / calc(var(--s) * 1.05) calc(var(--s) * 0.7) no-repeat;
+  opacity: 0.9;
+  filter: url(#goo) drop-shadow(1px 0 0 rgba(255, 255, 255, 0.22)) drop-shadow(-1px 0 0 rgba(255, 255, 255, 0.22)) drop-shadow(0 1px 0 rgba(255, 255, 255, 0.22)) drop-shadow(0 -1px 0 rgba(255, 255, 255, 0.22)) drop-shadow(0 2px 10px rgba(0, 0, 0, 0.35));
+}
+@media (min-width: 48rem) {
+  .pair.three .pair-out::before {
+    top: calc(var(--s) * -2.1 - var(--p)); height: calc(var(--s) * 3.7 + var(--p) * 2);
+    background:
+      radial-gradient(circle at var(--o) var(--o), var(--g) var(--r), transparent calc(var(--r) + 0.5px)),
+      radial-gradient(circle at var(--o) calc(var(--s) * 1.35 + var(--o)), var(--g) var(--r), transparent calc(var(--r) + 0.5px)),
+      radial-gradient(circle at var(--o) calc(var(--s) * 2.7 + var(--o)), var(--g) var(--r), transparent calc(var(--r) + 0.5px)),
+      radial-gradient(circle at calc(var(--s) * 1.05 + var(--o)) calc(var(--s) * 2.1 + var(--o)), var(--g) var(--r), transparent calc(var(--r) + 0.5px)),
+      linear-gradient(var(--g), var(--g)) calc(var(--o) - var(--s) * 0.375) var(--o) / calc(var(--s) * 0.75) calc(var(--s) * 2.7) no-repeat,
+      linear-gradient(var(--g), var(--g)) var(--o) calc(var(--s) * 2.1 + var(--o) - var(--s) * 0.35) / calc(var(--s) * 1.05) calc(var(--s) * 0.7) no-repeat;
+  }
+}
+/* The gaps between the buttons count as the tool: pointing across them keeps it open. */
+.pair .pair-out::after { content: ''; position: absolute; z-index: -1; left: calc(var(--s) * -1.05); top: calc(var(--s) * -0.675); width: var(--s); height: calc(var(--s) * 2.35); }
+@media (min-width: 48rem) { .pair.three .pair-out::after { top: calc(var(--s) * -2.1); height: calc(var(--s) * 3.7); } }
+/* Out, the blob is the outline: the buttons stand in it without their own. */
+.pair.open:not(.closing) .step { background: transparent; border-color: transparent; box-shadow: none; }
+.pair.open:not(.closing) .step:hover { background: rgba(255, 255, 255, 0.1); }
+.pair.open > .pair-main .way-label { display: none; }
+.pair:has(.pair-out [aria-pressed='true']) > .pair-main, .pair:has(.pair-out [aria-expanded='true']) > .pair-main,
+.pair.open .step[aria-pressed='true'], .pair.open .step[aria-expanded='true'] { color: var(--accent); }
+.pair:not(.open):has(.pair-out [aria-pressed='true']) > .pair-main, .pair:not(.open):has(.pair-out [aria-expanded='true']) > .pair-main { border-color: var(--accent); }
+/* They split from the main button, and the blob stretches after them; folding
+   back in is the same the other way, the blob fading with them. */
+.pair.open > .pair-out > * { animation: split-from 0.2s cubic-bezier(0.3, 1.3, 0.5, 1); }
+.pair.closing > .pair-out > * { animation: merge-to 0.15s ease-in forwards; }
+.pair.closing > .pair-out::before { animation: blob-out 0.15s ease-in forwards; }
+@keyframes split-from { from { transform: translate(var(--fx), var(--fy)) scale(0.4); opacity: 0; } }
+@keyframes merge-to { to { transform: translate(var(--fx), var(--fy)) scale(0.4); opacity: 0; } }
+@keyframes blob-out { to { opacity: 0; } }
+/* The ground's button shows the ground it is on. */
+#ground-btn svg { display: none; }
+#ground-btn[data-ground='dark'] .g-dark, #ground-btn[data-ground='light'] .g-light, #ground-btn[data-ground='satellite'] .g-satellite { display: block; }
+@media (prefers-reduced-motion: reduce) { .pair.open > .pair-out > *, .pair.closing > .pair-out > *, .pair.closing > .pair-out::before { animation: none; } }
+/* The ground's button shows the ground it is on. */
+#ground-btn svg { display: none; }
+#ground-btn[data-ground='dark'] .g-dark, #ground-btn[data-ground='light'] .g-light, #ground-btn[data-ground='satellite'] .g-satellite { display: block; }
