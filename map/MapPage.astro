@@ -91,7 +91,12 @@ const layers = allLayers.map((l) => ({
 // A picture of each preset view for its card, where there is one in the portal's media/map-views/
 // (a screenshot of the view, 16:9); the card shows its colours alone where there isn't.
 const themePreviewsOf = (ids: string[]) =>
-  Object.fromEntries(ids.flatMap((id) => (existsSync(mediaFile(`/media/map-views/${id}.jpg`)) ? [[id, asset(`/media/map-views/${id}.jpg`)]] : [])));
+  Object.fromEntries(
+    ids.flatMap((id) => {
+      const ext = ['jpg', 'webp', 'png', 'jpeg'].find((x) => existsSync(mediaFile(`/media/map-views/${id}.${x}`)));
+      return ext ? [[id, asset(`/media/map-views/${id}.${ext}`)]] : [];
+    }),
+  );
 // The preset views on the search page (MAP_THEMES.md), each layer one the map has.
 const mapThemes = parseMapThemes(
   portalText('MAP_THEMES.md'),
@@ -427,6 +432,13 @@ const header = orgHeader();
       <button class="step" id="keys-btn" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2" /><path d="M6 9.5h.01M9.3 9.5h.01M12.6 9.5h.01M15.9 9.5h.01M18 9.5h.01M6 12h.01M18 12h.01M8 14.8h8" /></svg>
       </button>
+      <!-- A preset view's Learn about this map, once read and closed: its button zips in here (page/landing.ts). -->
+      <button class="step" id="learn-dock" type="button" aria-label="Learn about this map" title="Learn about this map" aria-controls="learn-card" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <!-- Lucide "book-open" (ISC licence: README.md, Licence) -->
+          <path d="M12 7v14" /><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
+        </svg>
+      </button>
       <button class="step" id="credits-btn" type="button" aria-label="Map credits" title="Map credits">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M14.6 9.6a3.4 3.4 0 1 0 0 4.8" /></svg>
       </button>
@@ -706,7 +718,14 @@ const header = orgHeader();
 
     <!-- A preset view's "Learn about this map": in the middle at the foot while
          its layers are on, opening how to read it in the sheet (landing.ts). -->
-    <button class="learn-map" id="learn-btn" type="button" aria-controls="sheet" hidden>Learn about this map</button>
+    <button class="learn-map" id="learn-btn" type="button" aria-controls="learn-card" hidden>Learn about this map</button>
+    <!-- Learn about this map, opened: a card at the top of the map, the legend left in place (landing.ts). -->
+    <section class="learn-card" id="learn-card" aria-labelledby="learn-title" hidden>
+      <button class="learn-close" id="learn-close" type="button" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+      <div id="learn-body"></div>
+    </section>
     <!-- Arrived from a story's "Open View in Map": the way back, where Learn about this map would be. -->
     <a class="learn-map" id="back-btn" hidden>Back to story</a>
 
@@ -741,7 +760,7 @@ const header = orgHeader();
     font: 600 13px/1.2 var(--brand-font); text-decoration: none; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
   }
   body.embed { --nav-h: 0px !important; --ver-h: 0px !important; }
-  body.embed :is(.wp-nav, .version-line, .brand, .map-menu, .animal-btn, #tour-btn, #keys-btn, .webmap, .land-dim),
+  body.embed :is(.wp-nav, .version-line, .brand, .map-menu, .animal-btn, #tour-btn, #keys-btn, #learn-dock, .webmap, .land-dim),
   body.embed .map-side > :not(.tool-zoom) { display: none !important; }
   body.embed .map-side { top: 56px; bottom: auto; }
   body.embed-no-link .map-side { top: 12px; }
@@ -963,9 +982,10 @@ const header = orgHeader();
     display: grid;
     /* One column, no wider than the screen allows: sized by the question it
        would stretch past a phone's edge. */
-    grid-template-columns: minmax(0, 40rem);
+    grid-template-columns: minmax(0, 66rem);
     justify-content: center;
-    align-content: start;
+    /* The card fills the screen under the padding, so the curated maps can sit at its foot. */
+    grid-template-rows: minmax(min-content, 1fr);
     padding: calc(var(--safe-t) + min(24dvh, 12rem)) 1rem 1rem;
     animation: ex-in 0.35s ease-out;
   }
@@ -990,11 +1010,13 @@ const header = orgHeader();
   }
   .explore.leaving { opacity: 0; transition: opacity 0.22s ease; }
   @keyframes ex-in { from { opacity: 0; } }
-  .explore :global(.ex-card) { width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; }
+  .explore :global(.ex-card) { width: 100%; min-width: 0; display: flex; flex-direction: column; gap: 1.1rem; }
+  /* The column is wide for the preset cards; the search and its words keep the narrower width. */
+  .explore :global(.ex-card > :not(.ex-themes, .ex-logo)) { width: min(40rem, 100%); align-self: center; }
   /* Centred: the turning first word's slot is always as wide as the widest
      (see .ex-ask), so the line is one width whatever the word, and "do you
      want to explore?" stays put. */
-  .explore :global(.ex-logo) { justify-self: center; width: clamp(9rem, 24vw, 13rem); height: auto; }
+  .explore :global(.ex-logo) { align-self: center; width: clamp(9rem, 24vw, 13rem); height: auto; }
   /* A phone on its side: the logo, the question and the row closer
      together and higher, so what a search finds has room under them. */
   @media (max-height: 30rem) {
@@ -1134,12 +1156,29 @@ const header = orgHeader();
   .explore :global(.ex-card:has(.ex-row[data-wide]) .ex-sub) { display: none; }
   /* The preset views (MAP_THEMES.md): cards under the search. Out of the way
      while a search has results to show. */
-  .explore :global(.ex-themes) { display: grid; gap: 0.6rem; }
+  .explore :global(.ex-themes) { display: grid; gap: 0.6rem; margin-top: auto; }
   .explore :global(.ex-card:has(.ex-results:not([hidden])) .ex-themes),
   .explore :global(.ex-card:has(.ex-row[data-wide]) .ex-themes) { display: none; }
   .explore :global(.ex-themes-head) { margin: 0; text-align: center; font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); }
-  .explore :global(.ex-theme-list) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
-  @media (max-width: 900px) { .explore :global(.ex-theme-list) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  /* A row the cards slide along: the viewport clips it (with a little room for a card's lift). */
+  .explore :global(.ex-viewport) {
+    overflow: hidden;
+    margin: -6px -14px;
+    padding: 6px 14px;
+    /* The edges fade out, so a card sliding off or on isn't cut hard (the room is outside the cards at rest). */
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+  }
+  .explore :global(.ex-theme-list) { display: flex; gap: 0.8rem; margin: 0; padding: 0; list-style: none; }
+  .explore :global(.ex-theme-list li) { flex: 0 0 calc((100% - (var(--per, 3) - 1) * 0.8rem) / var(--per, 3)); min-width: 0; }
+  /* The pager under the cards: arrows either side of a dot for each page. */
+  .explore :global(.ex-pager) { display: flex; align-items: center; justify-content: center; gap: 0.7rem; margin-top: 0.7rem; }
+  .explore :global(.ex-pager[hidden]) { display: none; }
+  .explore :global(.ex-pager-btn) { appearance: none; width: 2rem; height: 2rem; border-radius: 50%; border: 1px solid var(--line); background: rgba(var(--glass), 0.9); color: var(--ink); font: inherit; font-size: 1.15rem; line-height: 1; cursor: pointer; }
+  .explore :global(.ex-pager-btn:hover:not(:disabled)) { border-color: var(--accent); }
+  .explore :global(.ex-pager-dots) { display: flex; gap: 0.45rem; }
+  .explore :global(.ex-pager-dots i) { width: 9px; height: 9px; border-radius: 50%; background: var(--line); }
+  .explore :global(.ex-pager-dots i.on) { background: var(--accent); }
   .explore :global(.ex-theme) {
     appearance: none;
     display: grid;
@@ -1171,6 +1210,18 @@ const header = orgHeader();
   }
   .explore :global(.ex-theme-shot img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s ease; }
   .explore :global(.ex-theme:hover .ex-theme-shot img) { transform: scale(1.04); }
+  /* Pointed at: the picture fades back and the layers on the view are named over it. */
+  .explore :global(.ex-theme-shot img) { transition: transform 0.4s ease, opacity 0.25s ease; }
+  .explore :global(.ex-theme-chips) { position: absolute; inset: 0; z-index: 1; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 0.35rem; padding: 0.7rem; opacity: 0; transition: opacity 0.25s ease; pointer-events: none; }
+  .explore :global(.ex-theme-chips span) { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.74rem; line-height: 1.2; color: #fff; background: rgba(5, 10, 14, 0.78); border: 1px solid rgba(255, 255, 255, 0.18); }
+  .explore :global(.ex-theme-chips i) { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+  @media (hover: hover) {
+    .explore :global(.ex-theme:hover .ex-theme-shot img), .explore :global(.ex-theme:focus-visible .ex-theme-shot img) { opacity: 0.22; }
+    /* Faded into black, not the colours behind it. */
+    .explore :global(.ex-theme:hover .ex-theme-shot), .explore :global(.ex-theme:focus-visible .ex-theme-shot) { background: #05090c; }
+    .explore :global(.ex-theme:hover .ex-theme-chips), .explore :global(.ex-theme:focus-visible .ex-theme-chips) { opacity: 1; }
+    .explore :global(.ex-theme:hover .ex-theme-dots), .explore :global(.ex-theme:focus-visible .ex-theme-dots) { opacity: 0; }
+  }
   .explore :global(.ex-theme-shot)::after { content: ''; position: absolute; inset: auto 0 0 0; height: 45%; background: linear-gradient(to top, rgba(5, 10, 14, 0.7), transparent); pointer-events: none; }
   .explore :global(.ex-theme-dots) { position: absolute; left: 0.7rem; bottom: 0.55rem; z-index: 1; display: flex; gap: 0.25rem; }
   .explore :global(.ex-theme-dots i) { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(5, 10, 14, 0.7); }
@@ -1195,7 +1246,10 @@ const header = orgHeader();
     cursor: pointer;
     animation: learn-pulse 2.6s ease-in-out infinite;
   }
-  .learn-map[hidden] { display: none; }
+  .learn-map[hidden], .learn-map.docked { display: none; }
+  #learn-dock[hidden] { display: none; }
+  #learn-dock.arrive { animation: dock-pop 0.5s ease-out; }
+  @keyframes dock-pop { 0% { transform: scale(0.6); } 55% { transform: scale(1.22); } 100% { transform: scale(1); } }
   a.learn-map { text-decoration: none; }
   /* A legend entry named in a view's words, <Freshwater>: its box, then its name (as shared/story/story.css draws it in a story). */
   :global(.lg-tag:not([data-ok])::before) { content: "<"; }
@@ -1218,7 +1272,31 @@ const header = orgHeader();
   .map-page:has(.cmp-bar:not([hidden])) .learn-map { bottom: calc(1rem + var(--foot) + 5.2rem + 0.5rem); }
   .map-page:has(.ts-bar:not([hidden]) ~ .cmp-bar:not([hidden])) .learn-map { bottom: calc(1rem + var(--foot) + 4.4rem + 5.2rem + 0.5rem); }
   /* While the sheet is open (it takes the foot of a phone's screen). */
-  .map-page.sheet-open .learn-map { opacity: 0; pointer-events: none; }
+  .map-page.sheet-open .learn-map, .map-page.learn-open .learn-map { opacity: 0; pointer-events: none; }
+  /* Learn about this map, opened: fixed at the top middle, under the site's menu. */
+  .learn-card {
+    position: absolute;
+    z-index: 6;
+    top: calc(var(--safe-t) + 0.8rem);
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(38rem, calc(100% - 2rem));
+    max-height: min(46dvh, 24rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 1.1rem 1.3rem 0.5rem;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.97);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    animation: learn-down 0.24s ease-out;
+  }
+  .learn-card[hidden] { display: none; }
+  @keyframes learn-down { from { transform: translate(-50%, -16px); opacity: 0; } }
+  .learn-close { position: sticky; top: 0; float: right; margin: -0.3rem -0.4rem 0 0.5rem; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: var(--bg-lift); color: var(--ink); cursor: pointer; }
+  .learn-close svg { width: 15px; height: 15px; }
+  .learn-card :global(h2) { font-size: 1.2rem; line-height: 1.2; margin: 0.3rem 0 0.6rem; }
+  .learn-card :global(p) { margin: 0 0 0.8rem; line-height: 1.55; font-size: 0.92rem; }
   @keyframes learn-pulse {
     0%, 100% { box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.45); }
     50% { box-shadow: 0 0 0 7px rgba(var(--accent-rgb), 0); }
@@ -2352,6 +2430,8 @@ const header = orgHeader();
   .map-page.rec-on :global(.maplibregl-marker) { visibility: hidden; }
   /* T: the map on its own, without your dot, the stories, the pin or its tag. */
   .map-page.markers-off :global(.maplibregl-marker) { visibility: hidden; }
+  /* Story pins: away unless ticked in the Map view panel (page/here.ts). */
+  .map-page.spots-off :global(.spot) { display: none; }
   .map-page.rec-busy > :not(.rec) { pointer-events: none; }
   @media (max-width: 47.99rem), (max-height: 30rem), (hover: none) { .save-wrap { display: none; } }
 

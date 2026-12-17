@@ -19,7 +19,7 @@ import { config, el, embed, type LngLat } from './setup';
 // The map as it is, kept in the address after the #, so a link opens it the
 // same: the layers on, any opacity moved off its own, the layers showing
 // fewer colours, and the view (centre, zoom, then turn and tilt if any).
-//   /map/#layers=a,b&opacity=a:0.6&fewer=a&view=-123.15,49.7,11.2,30,55
+//   /map/#layers=a,b&opacity=a:0.6&fewer=a&boundaries=study-area&view=-123.15,49.7,11.2,30,55
 // A link is anyone's to write: an id the map does not have is dropped, and
 // a number out of range is put back in it.
 // The page writes its own address with replaceState, which fires no
@@ -62,6 +62,8 @@ export const shared = (() => {
     looks: list('look')
       .map((p) => p.split(':') as [string, string])
       .filter(([id, theme]) => ids.has(id) && [...PALETTES.map((x) => x.id), 'distinct', 'bold', 'soft'].includes(splitLook(theme).id)),
+    // boundaries=biosphere-region,study-area -- outlines added from the Map view panel (checked against the portal's own in boundaries.ts).
+    boundaries: list('boundaries'),
     view,
   };
 })();

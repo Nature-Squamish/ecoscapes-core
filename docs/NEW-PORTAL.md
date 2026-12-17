@@ -383,9 +383,13 @@ place.
 ### Preset map views: `MAP_THEMES.md`
 
 Each card can show a picture of its view: a 16:9 screenshot saved as
-`media/map-views/<id>.jpg`, where `<id>` is the title in lower case with dashes
+`media/map-views/<id>.jpg` (or `.webp` or `.png`), where `<id>` is the title in lower case with dashes
 ("What covers the ground" is `what-covers-the-ground.jpg`). With none, the card
 shows its layers' colours instead.
+
+For something shorter, give the view its own id at the end of its title:
+`## Identify Areas for Protection {#protection}` is `protection.jpg`. Use
+lower-case letters, numbers and dashes, and no two views the same.
 
 Optional, in the portal's root. Each `## Title` becomes a card under the map's
 search ("Or start from a view"); clicking it puts the map's layers on, in
@@ -397,6 +401,7 @@ order, and takes the reader to a place. The `map:` lines are a story's
 about: Where land is set aside, over the ground it protects.
 map: land-cover 0.5                (a layers.json id, then if wanted an opacity,
 map: protected-areas 0.8 gold       0 to 1, and a colour scheme; first is at the bottom)
+only: protected-areas: Park | Reserve   (a layer's legend entries to show alone, split by |)
 at: -123.15, 49.72, 11             (longitude, latitude, zoom; left out, the map stays)
 pitch: 40
 bearing: -20
@@ -413,7 +418,8 @@ back (it's put back when the words are closed too). A name no layer of the view
 has stops the build.
 
 With an `interpret:`, a pulsing "Learn about this map" button sits at the foot
-of the map while the view's layers are on, and opens those words. A layer the
+of the map while the view's layers are on, and opens those words in a card at
+the top of the map, the legend staying where it is. A layer the
 map doesn't have, or a mistake in a line, stops the build and says which line.
 The demo portal has an example.
 

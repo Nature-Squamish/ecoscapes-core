@@ -88,7 +88,7 @@ function keep(map: MlMap | void) {
 
 /** The tour for `kind`: to its demo first (`demo`, an address), unless the
  *  page is there already; then `setup`, and the tour. */
-export function startHelp(kind: Kind, demo: string | undefined, setup: Setup, done?: () => void, narrate = false) {
+export function startHelp(kind: Kind, demo: string | undefined, setup: Setup, done?: (skipped?: boolean) => void, narrate = false) {
   if (!helpFits() || open()) return;
   const back = location.href;
   if (demo) {
@@ -111,7 +111,7 @@ export function startHelp(kind: Kind, demo: string | undefined, setup: Setup, do
 
 /** As a page loads: the tour asked for on the way here, if it was. True if
  *  so (the page then opens no other tour). */
-export function resumeHelp(kind: Kind, setup: Setup, done?: () => void, narrate = false) {
+export function resumeHelp(kind: Kind, setup: Setup, done?: (skipped?: boolean) => void, narrate = false) {
   let ask: { kind: Kind; back: string } | null = null;
   try {
     ask = JSON.parse(sessionStorage.getItem(RUN) ?? 'null');
@@ -137,7 +137,7 @@ function boxOf(s: HelpStop) {
   return { left, top, right, bottom };
 }
 
-async function run(kind: Kind, setup: Setup, back: string | null, done?: () => void, narrate = false) {
+async function run(kind: Kind, setup: Setup, back: string | null, done?: (skipped?: boolean) => void, narrate = false) {
   if (open()) return;
   // The page's own sound stops for the tour (shared/story/read-view.ts).
   dispatchEvent(new CustomEvent('story:tour', { detail: true }));
@@ -262,7 +262,8 @@ async function run(kind: Kind, setup: Setup, back: string | null, done?: () => v
     box.querySelector('[data-help="1"]')!.textContent = at === stops.length - 1 ? 'Done' : 'Next';
     place();
   };
-  const end = () => {
+  /** `skipped`: cut short (Skip, Escape), not gone through to the end. */
+  const end = (skipped = false) => {
     sound?.pause();
     clearTimeout(onTimer);
     putBack();
@@ -277,7 +278,7 @@ async function run(kind: Kind, setup: Setup, back: string | null, done?: () => v
     } catch {}
     // What the set-up put on the page for the tour, taken off again.
     try {
-      done?.();
+      done?.(skipped);
     } catch {}
     dispatchEvent(new CustomEvent('story:tour', { detail: false }));
     // Back to where the tour was asked for.
@@ -290,7 +291,7 @@ async function run(kind: Kind, setup: Setup, back: string | null, done?: () => v
     from?.focus?.({ preventScroll: true });
   };
   const keys = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') end();
+    if (e.key === 'Escape') end(true);
     // Enter on a button (Skip, Back) presses that button, not Next.
     else if (e.key === 'Enter' && (e.target as Element | null)?.closest?.('button')) return;
     else if (e.key === 'ArrowRight' || e.key === 'Enter') at === stops.length - 1 ? end() : show(at + 1);
@@ -303,7 +304,7 @@ async function run(kind: Kind, setup: Setup, back: string | null, done?: () => v
   el.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('[data-help], .help-skip');
     if (!b) return;
-    if (b.classList.contains('help-skip')) return end();
+    if (b.classList.contains('help-skip')) return end(true);
     const k = at + Number(b.dataset.help);
     k >= stops.length ? end() : show(k);
   });

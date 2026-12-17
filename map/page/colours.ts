@@ -243,6 +243,8 @@ export function setLook(id: string, theme: string | null) {
 let addressTimer = 0;
 /** An area drawn for a report, for the address; and its panel put away
  *  when another menu opens (The area, below, sets both). */
+/** The boundaries added from the Map view panel (page/boundaries.ts), kept in the address (boundaries=). */
+export const boundaryOn = new Set<string>();
 export let areaParam = () => '';
 export let areaName = () => '';
 export let areaClose = () => {};
@@ -267,6 +269,7 @@ export function writeAddress() {
     only.size ? `only=${encodeURIComponent([...only].map(([id, ls]) => `${id}:${[...ls].map(encodeURIComponent).join('|')}`).join(','))}` : '',
     looks.size ? `look=${[...looks].map(([id, theme]) => `${id}:${theme}`).join(',')}` : '',
     `view=${view.join(',')}`,
+    boundaryOn.size ? `boundaries=${[...boundaryOn].join(',')}` : '',
     areaParam() ? `area=${encodeURIComponent(areaParam())}` : '',
     measureParam() ? `measure=${encodeURIComponent(measureParam())}` : '',
     areaName() ? `name=${encodeURIComponent(areaName())}` : '',

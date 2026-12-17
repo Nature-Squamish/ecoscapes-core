@@ -15,7 +15,7 @@ import { layersAsked, state, swatch } from './layers';
 import { layerHooks, setLayer } from './lens';
 import { only, relook, setLook, shownKey } from './colours';
 import { tagKey, wireTags, type TagLayer } from '../../shared/story/tags';
-import { closeSheet, openSheet, showDocs, setOpacity, sheet, sheetClosed, sheetFor, years } from './legend';
+import { closeSheet, openSheet, showDocs, setOpacity, sheet, sheetFor, years } from './legend';
 import { setFollowing } from './follow';
 import { closeWeb, lensBtn, openWeb, roleColour, whereOf } from './start';
 import { gpx, ruler } from './tools';
@@ -39,11 +39,65 @@ if (backTo) {
 }
 let theme: (typeof config.mapThemes)[number] | null = null;
 let applying = false;
+// "Learn about this map" opens in its own card at the top of the map, the legend left where it is.
+const card = document.getElementById('learn-card')!;
+const cardBody = document.getElementById('learn-body')!;
+const page = card.closest('.map-page')!;
+const dock = document.getElementById('learn-dock') as HTMLButtonElement;
+/** Closed by the reader, the button at the foot zips into the help buttons at the left and stays there, so it is
+ *  known to be still there. (A new view brings the button back to the foot: applyTheme.) */
+const zipToDock = () => {
+  if (learn.hidden || learn.classList.contains('docked')) return;
+  const from = learn.getBoundingClientRect();
+  dock.hidden = false;
+  const to = dock.getBoundingClientRect();
+  learn.classList.add('docked');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !from.width || !to.width) return;
+  const ghost = learn.cloneNode(true) as HTMLElement;
+  ghost.removeAttribute('id');
+  ghost.classList.remove('docked');
+  ghost.setAttribute('aria-hidden', 'true');
+  Object.assign(ghost.style, { position: 'fixed', left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px`, margin: '0', bottom: 'auto', transform: 'none', transformOrigin: 'top left', animation: 'none', zIndex: '30', pointerEvents: 'none', display: 'grid', placeItems: 'center' });
+  document.body.append(ghost);
+  dock.style.opacity = '0';
+  // Its top left goes to the dock button's, shrinking to its size (the origin is the top left).
+  const dx = to.left - from.left, dy = to.top - from.top;
+  const sx = to.width / from.width, sy = to.height / from.height;
+  // A little lift first, then it shrinks into the button as it goes.
+  ghost
+    .animate(
+      [
+        { transform: 'translate(0, 0) scale(1)', opacity: 1, offset: 0 },
+        { transform: `translate(${dx * 0.1}px, ${dy * 0.1 - 14}px) scale(0.92)`, opacity: 1, offset: 0.2 },
+        { transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, opacity: 0.25, offset: 1 },
+      ],
+      { duration: 650, easing: 'cubic-bezier(0.5, 0, 0.2, 1)', fill: 'forwards' },
+    )
+    .finished.catch(() => {})
+    .finally(() => {
+      ghost.remove();
+      dock.style.opacity = '';
+      dock.classList.add('arrive');
+      setTimeout(() => dock.classList.remove('arrive'), 600);
+    });
+};
+/** `byReader`: closed by them (the button then goes to the dock), not because the view changed. */
+const closeLearn = (byReader = false) => {
+  if (card.hidden) return;
+  card.hidden = true;
+  page.classList.remove('learn-open');
+  // What its words picked out put back as the view had it.
+  unpick();
+  syncLearnTab();
+  if (byReader) zipToDock();
+};
 const learnHide = () => {
+  closeLearn();
   unpick();
   theme = null;
   learn.hidden = true;
-  if (sheetFor === 'theme') closeSheet();
+  learn.classList.remove('docked');
+  dock.hidden = true;
 };
 layerHooks.push(() => {
   if (theme && !applying && !theme.layers.every((l) => state.get(l.id)!.on)) learnHide();
@@ -54,9 +108,15 @@ function applyTheme(id: string) {
   applying = true;
   unpick();
   if (!sheet.hidden) closeSheet();
+  closeLearn();
+  learn.classList.remove('docked');
+  dock.hidden = true;
   for (const l of config.layers) if (state.get(l.id)!.on) setLayer(l.id, false);
   for (const l of t.layers) {
     if (l.opacity !== undefined) setOpacity(l.id, l.opacity);
+    // Showing alone only what the view names (else all of it).
+    if (t.only?.[l.id]) only.set(l.id, new Set(t.only[l.id]));
+    else only.delete(l.id);
     setLayer(l.id, true);
     // Its colours once it is on the map, as the legend's own picker does.
     if (l.look) setLook(l.id, l.look);
@@ -81,10 +141,10 @@ const tags = wireTags({
   layersFor: () => tagLayers(),
   pick: (id, k) => {
     // One colour at a time: any other put back first.
-    for (const l of tagLayers()) if (only.has(l.id) && l.id !== id) (only.delete(l.id), relook(l.id));
+    for (const l of tagLayers()) if (l.id !== id) restore(l.id);
     const label = k === null ? null : shownKey(id, config.layers.find((y) => y.id === id)!.legend)[k]?.label;
     if (label) only.set(id, new Set([label]));
-    else only.delete(id);
+    else restore(id);
     relook(id);
   },
   picked: () => {
@@ -98,12 +158,21 @@ const tags = wireTags({
     return null;
   },
 });
-/** Whatever a tag picked out put back. */
+/** A layer's colours as the view itself has them: its own `only:` (MAP_THEMES.md), else every colour. */
+const restore = (id: string) => {
+  const want = theme?.only?.[id];
+  const now = only.get(id);
+  const same = want ? !!now && now.size === want.length && want.every((w) => now.has(w)) : !now;
+  if (same) return;
+  if (want) only.set(id, new Set(want));
+  else only.delete(id);
+  relook(id);
+};
+/** Whatever a tag picked out put back (to the view's own colours, not to all of them). */
 const unpick = () => {
-  for (const l of tagLayers()) if (only.has(l.id)) (only.delete(l.id), relook(l.id));
+  for (const l of tagLayers()) restore(l.id);
   tags.mark();
 };
-sheetClosed.push(unpick);
 // A layer's tags are `<Name>` or `<layer:Name>` in the words, made into boxes (the same as a story's).
 const withTags = (p: string) =>
   esc(p).replace(/&lt;([A-Za-z](?:(?:(?!&[lg]t;)[^\n<]){0,58}[^\s<])?)&gt;/g, '<span class="lg-tag" data-tag="$1">$1</span>');
@@ -112,10 +181,9 @@ const learnTab = document.querySelector<HTMLElement>('#view-tabs [data-tab="lear
 const syncLearnTab = () => {
   if (!learnTab) return;
   learnTab.hidden = learn.hidden;
-  learnTab.setAttribute('aria-selected', String(!sheet.hidden && sheetFor === 'theme'));
+  learnTab.setAttribute('aria-selected', String(!card.hidden));
 };
 new MutationObserver(syncLearnTab).observe(learn, { attributes: true, attributeFilter: ['hidden'] });
-sheetClosed.push(syncLearnTab);
 learnTab?.addEventListener('click', () => {
   learn.click();
   syncLearnTab();
@@ -123,12 +191,17 @@ learnTab?.addEventListener('click', () => {
 syncLearnTab();
 learn.addEventListener('click', () => {
   if (!theme) return;
-  if (sheetFor === 'theme') return closeSheet();
-  openSheet(
-    'theme',
-    `<p class="eyebrow">About this map</p><h2 id="sheet-title">${esc(theme.title)}</h2>` + theme.interpret.map((p) => `<p>${withTags(p)}</p>`).join(''),
-  );
+  if (!card.hidden) return closeLearn(true);
+  cardBody.innerHTML = `<p class="eyebrow">About this map</p><h2 id="learn-title">${esc(theme.title)}</h2>` + theme.interpret.map((p) => `<p>${withTags(p)}</p>`).join('');
+  card.hidden = false;
+  card.scrollTop = 0;
+  page.classList.add('learn-open');
+  syncLearnTab();
 });
+document.getElementById('learn-close')!.addEventListener('click', () => closeLearn(true));
+document.addEventListener('keydown', (e) => e.key === 'Escape' && !card.hidden && closeLearn(true));
+// From the dock it opens the same way.
+dock.addEventListener('click', () => learn.click());
 
 export const search = explore({
   root: document.getElementById('explore')!,
@@ -166,6 +239,7 @@ export const search = explore({
     about: t.about,
     preview: config.themePreviews[t.id],
     colours: t.layers.slice(0, 4).map((l) => roleColour.get(l.id) ?? swatch(config.layers.find((x) => x.id === l.id)!)),
+    layers: t.layers.map((l) => ({ name: config.layers.find((x) => x.id === l.id)!.name, colour: roleColour.get(l.id) ?? swatch(config.layers.find((x) => x.id === l.id)!) })),
   })),
   onTheme: applyTheme,
   onInfo: showDocs,

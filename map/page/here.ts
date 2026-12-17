@@ -74,6 +74,34 @@ for (const s of config.spots) {
 }
 map.on('click', () => closeSpots());
 
+// Story pins (a site's too, told apart by its icon): away unless ticked in the Map view panel (remembered in
+// this browser), so the map opens with only what was asked for on it.
+{
+  const PINS = 'ecoscapes-story-pins';
+  const page = el.closest('.map-page')!;
+  const panel = document.getElementById('view-menu');
+  let on = false;
+  try {
+    on = localStorage.getItem(PINS) === '1';
+  } catch {}
+  page.classList.toggle('spots-off', !on);
+  if (panel && spots.length) {
+    const box = document.createElement('div');
+    box.innerHTML = '<p class="view-title">Pins</p><label class="view-name"><input type="checkbox" data-spots />Story pins</label>';
+    const tick = box.querySelector('input')!;
+    tick.checked = on;
+    tick.addEventListener('change', () => {
+      page.classList.toggle('spots-off', !tick.checked);
+      if (!tick.checked) closeSpots();
+      try {
+        localStorage.setItem(PINS, tick.checked ? '1' : '0');
+      } catch {}
+    });
+    const names = [...panel.querySelectorAll('.view-title')].find((t) => t.textContent === 'Names');
+    names ? names.before(...box.children) : panel.append(...box.children);
+  }
+}
+
 // ---- Where you are -------------------------------------------------------
 // Plain version: Finding you with GPS, showing your dot and flying the map to
 // you.

@@ -49,6 +49,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `map/lib/web.ts` | The web view. |
 | `map/page/address.ts` | Reads the page's address (which layers, what view), makes the map, and writes the address back as things change. |
 | `map/page/area.ts` | Drawing or uploading an area and opening its report beside the map. |
+| `map/page/boundaries.ts` | Boundaries added to the map from the Map view panel: a drop-down of the portal's own (the study area, the biosphere region, and the portal's report areas), each drawn as an outline in its own colour, with a button to take it off again. |
 | `map/page/colours.ts` | How each layer is coloured: its own colours, a theme, fewer colours, or one class alone. |
 | `map/page/compare.ts` | Comparing layers side by side: the swipe line, the pizza of three or more, the filter's dial and rim, and the opacity sweep. |
 | `map/page/follow.ts` | Keeping the map on where you are as you move. |

@@ -131,7 +131,7 @@ export function explore(opts: {
   onWeb: () => void;
   /** Preset views (MAP_THEMES.md), as cards under the search; one picked,
    *  the map set to it and the landing giving way. */
-  themes: { id: string; title: string; about: string; colours: string[]; preview?: string }[];
+  themes: { id: string; title: string; about: string; colours: string[]; preview?: string; layers: { name: string; colour: string }[] }[];
   onTheme: (id: string) => void;
   /** A map's (i) in the all-maps list: its documentation. */
   onInfo?: (id: string, name: string) => void;
@@ -242,7 +242,7 @@ export function explore(opts: {
     `<div class="ex-ways"><button class="ex-skip" type="button">Jump straight in</button></div>` +
     // Preset views: each a card that sets the map up and takes you in.
     (opts.themes.length
-      ? `<div class="ex-themes"><p class="ex-themes-head">Or start from a view</p><ul class="ex-theme-list">` +
+      ? `<div class="ex-themes"><p class="ex-themes-head">Or explore a curated map</p><div class="ex-viewport"><ul class="ex-theme-list">` +
         opts.themes
           .map(
             (t) =>
@@ -250,13 +250,18 @@ export function explore(opts: {
               // A picture of the map as it opens (media/map-views/<id>.jpg), else its colours alone.
               `<span class="ex-theme-shot" aria-hidden="true" style="--g:${esc(t.colours.length > 1 ? t.colours.join(', ') : `${t.colours[0] ?? '#3a5a78'}, #0b1620`)}">` +
               (t.preview ? `<img src="${esc(t.preview)}" alt="" loading="lazy" decoding="async" />` : '') +
+              // Pointed at, the picture fades and the layers it sets up are named (chips, bottom layer last).
+              `<span class="ex-theme-chips" aria-hidden="true">${[...t.layers].reverse().map((l) => `<span><i style="background:${esc(l.colour)}"></i>${esc(l.name)}</span>`).join('')}</span>` +
               `<span class="ex-theme-dots">${t.colours.map((c) => `<i style="background:${esc(c)}"></i>`).join('')}</span></span>` +
               `<b>${esc(t.title)}</b>` +
               (t.about ? `<span class="ex-theme-about">${esc(t.about)}</span>` : '') +
               `</button></li>`,
           )
           .join('') +
-        `</ul></div>`
+        `</ul></div>` +
+        // Three cards at a time (two, then one, as the screen narrows): these push the next one on.
+        `<div class="ex-pager" hidden><button class="ex-pager-btn" type="button" data-page="-1" aria-label="Previous view">‹</button>` +
+        `<span class="ex-pager-dots" aria-hidden="true"></span><button class="ex-pager-btn" type="button" data-page="1" aria-label="Next view">›</button></div></div>`
       : '') +
     `</div>`;
   const input = root.querySelector<HTMLInputElement>('.ex-input')!;
@@ -298,6 +303,55 @@ export function explore(opts: {
       close();
     }),
   );
+  // The cards in a row three wide (two, then one, as the screen narrows). Next pushes the
+  // card at the right on and the leftmost off; Previous the other way, round for ever: the
+  // card that leaves is moved to the other end once the slide is done.
+  {
+    const total = root.querySelectorAll('.ex-theme-list li').length;
+    const pager = root.querySelector<HTMLElement>('.ex-pager');
+    if (pager && total) {
+      const list = root.querySelector<HTMLElement>('.ex-theme-list')!;
+      const dots = pager.querySelector<HTMLElement>('.ex-pager-dots')!;
+      const wide = matchMedia('(min-width: 900px)');
+      const mid = matchMedia('(min-width: 560px)');
+      const size = () => (wide.matches ? 3 : mid.matches ? 2 : 1);
+      let first = 0; // which view is leftmost, for the dots
+      let busy = false;
+      const mark = () => {
+        const n = size();
+        list.style.setProperty('--per', String(n));
+        pager.hidden = total <= n;
+        dots.innerHTML = Array.from({ length: total }, (_, i) => `<i${i === first ? ' class="on"' : ''}></i>`).join('');
+        // The ones out of sight can't be tabbed to (the row would scroll to them).
+        [...list.children].forEach((li, i) => li.querySelector('button')!.tabIndex = i < n ? 0 : -1);
+      };
+      const step = async (dir: number) => {
+        if (busy) return;
+        busy = true;
+        const gap = parseFloat(getComputedStyle(list).columnGap) || 0;
+        const w = list.children[0].getBoundingClientRect().width + gap;
+        const slow = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 340;
+        const slide = (a: number, b: number) => list.animate([{ transform: `translateX(${a}px)` }, { transform: `translateX(${b}px)` }], { duration: slow, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' }).finished.catch(() => {});
+        if (dir > 0) {
+          await slide(0, -w);
+          list.append(list.firstElementChild!);
+        } else {
+          list.prepend(list.lastElementChild!);
+          await slide(-w, 0);
+        }
+        first = (first + dir + total) % total;
+        mark();
+        busy = false;
+      };
+      pager.addEventListener('click', (e) => {
+        const b = (e.target as Element).closest<HTMLElement>('[data-page]');
+        if (b) step(Number(b.dataset.page));
+      });
+      wide.addEventListener('change', mark);
+      mid.addEventListener('change', mark);
+      mark();
+    }
+  }
   root.querySelector('.ex-go')!.addEventListener('click', () => close());
 
   // ---- Every map, to tick: added together -----------------------------------------

@@ -216,9 +216,10 @@ const startTour = (keep = false, narrate = false) => {
   const ids = (demo ? new URLSearchParams(demo.hash.slice(1)).get('layers') ?? '' : '').split(',').filter((id) => state.has(id) && !state.get(id)!.on);
   if (search.isOpen()) search.close();
   quietly(() => ids.forEach((id) => setLayer(id, true)));
-  startHelp('map', undefined, tourSetup, () => {
+  startHelp('map', undefined, tourSetup, (skipped) => {
     tourDone();
-    if (!keep) quietly(() => ids.forEach((id) => state.get(id)!.on && setLayer(id, false)));
+    // Skipped, the map is left as it is: taking the layers off would redraw it behind the tour as it closes.
+    if (!keep && !skipped) quietly(() => ids.forEach((id) => state.get(id)!.on && setLayer(id, false)));
   }, narrate);
 };
 /** A first visit: asked how they'd like the tour of the page: narrated (Audio

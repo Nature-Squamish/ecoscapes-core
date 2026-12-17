@@ -1,23 +1,23 @@
 // In short: Boundaries added to the map from the Map view panel: a drop-down of
 // the portal's own (the study area, the biosphere region, and the portal's
 // report areas), each drawn as an outline in its own colour, with a button
-// to take it off again. What is added is kept for next time.
+// to take it off again. What is added is kept in the address (boundaries=), so
+// a shared link opens with them.
 // Runs after this one: keep it the first import (see ./index.ts).
 import './phone';
 import * as maplibregl from 'maplibre-gl';
 import { map } from './address';
 import { config } from './setup';
+import { boundaryOn as on, writeAddress } from './colours';
+import { shared } from './address';
 
-const KEPT = 'ecoscapes-boundaries';
 const COLOURS = ['#fdd205', '#6fd0c0', '#f08a6c', '#9bb7f0', '#d6a0e8', '#a8d86e'];
 const panel = document.getElementById('view-menu');
 const list = config.boundaries;
 
 if (panel && list.length) {
-  const on = new Set<string>();
-  try {
-    for (const id of JSON.parse(localStorage.getItem(KEPT) ?? '[]') as string[]) if (list.some((b) => b.id === id)) on.add(id);
-  } catch { /* private mode, or a bad value */ }
+  // From the address: the ones the portal has.
+  for (const id of shared.boundaries) if (list.some((b) => b.id === id)) on.add(id);
   const colour = (id: string) => COLOURS[list.findIndex((b) => b.id === id) % COLOURS.length];
   const layerId = (id: string) => `boundary-${id}`;
 
@@ -33,9 +33,7 @@ if (panel && list.length) {
   const select = box.querySelector('select')!;
   const chips = box.querySelector('ul')!;
 
-  const keep = () => {
-    try { localStorage.setItem(KEPT, JSON.stringify([...on])); } catch { /* private mode */ }
-  };
+  const keep = writeAddress;
   const refresh = () => {
     select.innerHTML = '<option value="">Add a boundary…</option>' + list.filter((b) => !on.has(b.id)).map((b) => `<option value="${b.id}">${b.name}</option>`).join('');
     select.value = '';

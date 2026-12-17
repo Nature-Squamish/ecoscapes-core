@@ -7,6 +7,8 @@
  *      map: land-cover 0.7 forrest       (a layers.json id, then if wanted an
  *      map: old-growth                    opacity, 0 to 1, and a colour scheme;
  *                                         the first line is at the bottom)
+ *      only: land-cover: Forest | Wetland   (if wanted: a layer's legend entries to show
+ *                                         alone, split by |; the layer is one of the map: lines)
  *      at: -123.14, 49.68, 11             (if wanted: longitude, latitude, zoom)
  *      pitch: 40                          (if wanted)
  *      bearing: -20                       (if wanted)
@@ -24,6 +26,8 @@ export type MapTheme = {
   title: string;
   about: string;
   layers: MapThemeLayer[];
+  /** A layer's legend entries to show alone, by layer id. */
+  only?: Record<string, string[]>;
   at?: [number, number, number];
   pitch?: number;
   bearing?: number;
@@ -31,7 +35,7 @@ export type MapTheme = {
   interpret: string[];
 };
 
-const KEYS = ['about', 'map', 'at', 'pitch', 'bearing', 'interpret'] as const;
+const KEYS = ['about', 'map', 'only', 'at', 'pitch', 'bearing', 'interpret'] as const;
 const LOOKS = [...PALETTES.map((p) => p.id), ...COLOUR_SETS.map((s) => s.id)];
 
 /** What a layer's name and legend labels are, for checking the tags in `interpret:`. */
@@ -92,6 +96,14 @@ export function parseMapThemes(text: string, hasLayer: (id: string) => boolean, 
           } else fail(n, `"${w}" is not an opacity or a colour scheme (${LOOKS.join(', ')}; add -inverted to run one the other way)`);
         }
         cur.layers.push(layer);
+      } else if (key === 'only') {
+        const [id, ...rest] = v.split(':');
+        const want = rest.join(':').split('|').map((x) => x.trim()).filter(Boolean);
+        if (!cur.layers.some((l) => l.id === id.trim())) fail(n, `"only:" names "${id.trim()}", which has no "map:" line above it in "${cur.title}"`);
+        if (!want.length) fail(n, '"only:" wants a layer id, a colon, then legend entries split by |');
+        const labels = info(id.trim())?.labels ?? [];
+        for (const w of want) if (!labels.some((x) => x === w)) fail(n, `"${w}" isn't an entry in the legend of "${id.trim()}"`);
+        (cur.only ??= {})[id.trim()] = want;
       } else if (key === 'at') {
         const p = v.split(',').map(Number);
         if (p.length !== 3 || p.some((x) => !Number.isFinite(x))) fail(n, '"at:" wants longitude, latitude, zoom');
