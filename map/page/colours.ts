@@ -247,6 +247,8 @@ let addressTimer = 0;
 export const boundaryOn = new Set<string>();
 /** The boundary the map is focused on: everything outside it dimmed (page/boundaries.ts), kept in the address (focus=). */
 export const boundaryFocus = { id: '' };
+/** The colours picked for boundaries (#rrggbb by id), kept in the address (bcolor=). */
+export const boundaryColour = new Map<string, string>();
 export let areaParam = () => '';
 export let areaName = () => '';
 export let areaClose = () => {};
@@ -273,6 +275,7 @@ export function writeAddress() {
     `view=${view.join(',')}`,
     boundaryOn.size ? `boundaries=${[...boundaryOn].join(',')}` : '',
     boundaryFocus.id ? `focus=${boundaryFocus.id}` : '',
+    boundaryColour.size ? `bcolor=${[...boundaryColour].map(([id, c]) => `${id}:${c.slice(1)}`).join(',')}` : '',
     areaParam() ? `area=${encodeURIComponent(areaParam())}` : '',
     measureParam() ? `measure=${encodeURIComponent(measureParam())}` : '',
     areaName() ? `name=${encodeURIComponent(areaName())}` : '',

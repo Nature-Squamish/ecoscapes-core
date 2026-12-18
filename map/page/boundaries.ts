@@ -3,15 +3,15 @@
 // with a column for each folder the portal's boundaries are in
 // (boundaries/<folder>/), ticked on and off. Each is drawn as an outline in the
 // colour its .qlr gives it, else one of its own. What is on is kept in the
-// address (boundaries=), so a shared link opens with them. The same dialog's
-// Focus choice dims everything outside one boundary (focus=). The Clear button
+// address (boundaries=), so a shared link opens with them. Its colour dot is a
+// picker (bcolor=). The same dialog's Focus choice dims everything outside one boundary (focus=). The Clear button
 // takes both off with the layers.
 // Runs after this one: keep it the first import (see ./index.ts).
 import './phone';
 import * as maplibregl from 'maplibre-gl';
 import { map } from './address';
 import { config } from './setup';
-import { boundaryFocus, boundaryOn as on, writeAddress } from './colours';
+import { boundaryColour, boundaryFocus, boundaryOn as on, writeAddress } from './colours';
 import { shared } from './address';
 import { openLayerPicker } from '../../shared/lib/layer-picker';
 
@@ -23,7 +23,8 @@ if (button && list.length) {
   // From the address: the ones the portal has.
   for (const id of shared.boundaries) if (list.some((b) => b.id === id)) on.add(id);
   const style = (id: string) => list.find((b) => b.id === id)?.style;
-  const colour = (id: string) => style(id)?.color || COLOURS[list.findIndex((b) => b.id === id) % COLOURS.length];
+  for (const [id, c] of shared.bcolor) if (list.some((b) => b.id === id)) boundaryColour.set(id, `#${c.toLowerCase()}`);
+  const colour = (id: string) => boundaryColour.get(id) || style(id)?.color || COLOURS[list.findIndex((b) => b.id === id) % COLOURS.length];
   const layerId = (id: string) => `boundary-${id}`;
 
   const draw = (id: string) => {
@@ -79,7 +80,12 @@ if (button && list.length) {
     openLayerPicker({
       layers: list.map((b) => ({ id: b.id, name: b.name, chapter: b.folder || 'Boundaries', section: '' })),
       on,
-      colourOf: colour,
+      colourOf: (id) => (colour(id).length === 7 ? colour(id) : '#aaaaaa'),
+      onColour: (id, c) => {
+        boundaryColour.set(id, c);
+        if (map.getLayer(layerId(id))) map.setPaintProperty(layerId(id), 'line-color', c);
+        writeAddress();
+      },
       title: 'Boundaries',
       findLabel: 'Search the boundaries',
       noneLabel: 'No boundaries match.',
@@ -114,10 +120,11 @@ if (button && list.length) {
   });
   // Clear (landing.ts) is the clear-the-map button: the boundaries go with the layers.
   document.getElementById('clear-btn')?.addEventListener('click', () => {
-    if (!on.size && !boundaryFocus.id) return;
+    if (!on.size && !boundaryFocus.id && !boundaryColour.size) return;
     [...on].forEach(undraw);
     on.clear();
     boundaryFocus.id = '';
+    boundaryColour.clear();
     undim();
     writeAddress();
   });

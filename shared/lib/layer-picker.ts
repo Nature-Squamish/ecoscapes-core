@@ -45,6 +45,10 @@ const STYLE = `
 .lp-pick > span { flex: 1; min-width: 0; }
 .lp-info { appearance: none; flex: none; display: grid; place-items: center; width: 1.35rem; height: 1.35rem; margin-left: auto; padding: 0; border: 1px solid var(--line, rgba(255,255,255,.3)); border-radius: 50%; background: none; color: var(--ink-dim, #aab); font: italic 700 0.72rem/1 Georgia, serif; cursor: pointer; }
 .lp-info:hover, .lp-info:focus-visible { color: var(--ink, #fff); border-color: var(--accent, #fc3); outline: none; }
+.lp-swatch { appearance: none; flex: none; width: 1.1rem; height: 1.1rem; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.lp-swatch::-webkit-color-swatch-wrapper { padding: 0; }
+.lp-swatch::-webkit-color-swatch { border: 1px solid rgba(255,255,255,.35); border-radius: 50%; }
+.lp-swatch::-moz-color-swatch { border: 1px solid rgba(255,255,255,.35); border-radius: 50%; }
 .lp-pick i { flex: none; width: 0.65rem; height: 0.65rem; border-radius: 50%; }
 .lp-pick.is-rel > span::after { content: '★'; margin-left: 0.4rem; color: var(--gold, #fdd205); font-size: 0.85em; }
 .lp-with { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 1.1rem; border-top: 1px solid var(--line, rgba(255,255,255,.2)); }
@@ -55,10 +59,10 @@ const STYLE = `
 .lp-with button:hover, .lp-with button:focus-visible { border-color: var(--accent, #fc3); outline: none; }
 .lp-with button i { width: 0.55rem; height: 0.55rem; border-radius: 50%; }
 .lp-with button::before { content: '+'; color: var(--accent, #fc3); font-weight: 700; }
-.lp-focus { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 1.1rem; border-top: 1px solid var(--line, rgba(255,255,255,.2)); font-size: 0.85rem; color: var(--ink-dim, #aab); }
-.lp-focus select { flex: 0 1 22rem; min-width: 0; padding: 0.3rem 0.5rem; border: 1px solid var(--line, rgba(255,255,255,.2)); border-radius: 0.6rem; background: rgba(255, 255, 255, 0.05); color: var(--ink, #fff); font: inherit; }
+.lp-focus { display: flex; align-items: center; gap: 0.6rem; margin-right: 0.4rem; font-size: 0.85rem; color: var(--ink-dim, #aab); }
+.lp-focus select { flex: 0 1 18rem; min-width: 0; padding: 0.3rem 0.5rem; border: 1px solid var(--line, rgba(255,255,255,.2)); border-radius: 0.6rem; background: rgba(255, 255, 255, 0.05); color: var(--ink, #fff); font: inherit; }
 .lp-focus select option, .lp-focus select optgroup { color: #000; }
-.lp-foot { display: flex; align-items: center; justify-content: flex-end; gap: 0.7rem; padding: 0.7rem 1.1rem; border-top: 1px solid var(--line, rgba(255,255,255,.2)); }
+.lp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.7rem; padding: 0.7rem 1.1rem; border-top: 1px solid var(--line, rgba(255,255,255,.2)); }
 .lp-count { margin-right: auto; font-size: 0.85rem; color: var(--ink-dim, #aab); }
 .lp-cancel { appearance: none; padding: 0.5rem 1rem; border: 0; background: none; color: var(--ink-dim, #aab); font: inherit; font-size: 0.9rem; cursor: pointer; }
 .lp-cancel:hover { color: var(--ink, #fff); }
@@ -117,6 +121,8 @@ export function openLayerPicker(o: {
   layers: PickLayer[];
   on: Set<string>;
   colourOf?: (id: string) => string;
+  /** Given (with `colourOf` giving #rrggbb), the colour dot is a colour picker, told each new colour at once (boundaries). */
+  onColour?: (id: string, colour: string) => void;
   onAdd: (ids: string[]) => void;
   /** Given, the ones in `on` can be unticked too, and the button then also tells it which were taken off (boundaries). */
   onRemove?: (ids: string[]) => void;
@@ -171,7 +177,7 @@ export function openLayerPicker(o: {
                   .map(
                     (l) =>
                       `<label class="lp-pick${o.on.has(l.id) && !o.onRemove ? ' is-on' : ''}" data-find="${esc(bits(`${l.name} ${l.extra ?? ''} ${sec} ${chapter}`).join(' '))}"><input type="checkbox" value="${esc(l.id)}"${o.on.has(l.id) ? (o.onRemove ? ' checked' : ' checked disabled') : ''} />` +
-                      `<i style="background:${esc(o.colourOf?.(l.id) ?? 'var(--ink-dim, #aab)')}"></i><span>${esc(l.name)}</span>${o.onInfo ? `<button type="button" class="lp-info" data-info="${esc(l.id)}" aria-label="About ${esc(l.name)}" title="About this map">i</button>` : ''}</label>`,
+                      `${o.onColour ? `<input type="color" class="lp-swatch" value="${esc(o.colourOf?.(l.id) ?? '#aaaaaa')}" data-col="${esc(l.id)}" aria-label="Colour of ${esc(l.name)}" />` : `<i style="background:${esc(o.colourOf?.(l.id) ?? 'var(--ink-dim, #aab)')}"></i>`}<span>${esc(l.name)}</span>${o.onInfo ? `<button type="button" class="lp-info" data-info="${esc(l.id)}" aria-label="About ${esc(l.name)}" title="About this map">i</button>` : ''}</label>`,
                   )
                   .join('') +
                 `</div>`,
@@ -182,8 +188,7 @@ export function openLayerPicker(o: {
       .join('') +
     `<p class="lp-none" hidden>${esc(o.noneLabel ?? 'No maps match.')}</p></div>` +
     (o.related && SHOW_WITH ? `<div class="lp-with" hidden><span>Works well with</span><ul></ul></div>` : '') +
-    (o.focus ? `<label class="lp-focus"><span>Focus</span><select aria-label="Focus on a boundary: dim everything outside it"><option value="">None</option>${focusOptions(o.focus)}</select></label>` : '') +
-    `<div class="lp-foot"><span class="lp-count" aria-live="polite"></span><button type="button" class="lp-cancel" data-x>Cancel</button>` +
+    `<div class="lp-foot">` + (o.focus ? `<label class="lp-focus"><span>Focus</span><select aria-label="Focus on a boundary: dim everything outside it"><option value="">None</option>${focusOptions(o.focus)}</select></label>` : '') + `<span class="lp-count" aria-live="polite"></span><button type="button" class="lp-cancel" data-x>Cancel</button>` +
     `<button type="button" class="lp-add" disabled>${esc(o.addLabel ?? 'Add to map')}</button></div></div>`;
   (o.host ?? document.body).append(el);
   const add = el.querySelector<HTMLButtonElement>('.lp-add')!, count = el.querySelector<HTMLElement>('.lp-count')!;
@@ -216,6 +221,8 @@ export function openLayerPicker(o: {
     count.textContent = [n ? `${n} to add` : '', off ? `${off} to remove` : ''].filter(Boolean).join(', ');
   };
   el.addEventListener('change', (e) => {
+    const col = (e.target as Element).closest<HTMLInputElement>('.lp-swatch');
+    if (col) return o.onColour?.(col.dataset.col!, col.value);
     const pick = (e.target as Element).closest<HTMLSelectElement>('.lp-focus select');
     if (pick) return o.focus?.onChange(pick.value);
     sync();

@@ -66,6 +66,8 @@ export const shared = (() => {
     boundaries: list('boundaries'),
     // focus=biosphere/biosphere-boundary -- everything outside that boundary dimmed (checked against the portal's own in boundaries.ts).
     focus: q.get('focus') ?? '',
+    // bcolor=biosphere-region:ff8800 -- the colour picked for a boundary's outline.
+    bcolor: list('bcolor').map((p) => p.split(':') as [string, string]).filter(([, c]) => /^[0-9a-f]{6}$/i.test(c ?? '')),
     view,
   };
 })();
