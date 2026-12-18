@@ -1026,7 +1026,8 @@ const header = orgHeader();
     justify-content: center;
     /* The card fills the screen under the padding, so the curated maps can sit at its foot. */
     grid-template-rows: minmax(min-content, 1fr);
-    padding: calc(var(--safe-t) + min(24dvh, 12rem)) 1rem 1rem;
+    /* The foot clear of the version line (--ver-h) and a phone's home bar, so the pager isn't under them. */
+    padding: calc(var(--safe-t) + min(24dvh, 12rem)) 1rem calc(1rem + var(--ver-h, 14px) + env(safe-area-inset-bottom, 0px));
     animation: ex-in 0.35s ease-out;
   }
   /* The one dim under both the search and the web (see #land-dim's wiring):
@@ -1065,6 +1066,10 @@ const header = orgHeader();
     .explore :global(.ex-logo) { width: 7.5rem; }
     .explore :global(.ex-card #ex-title) { font-size: 1.6rem; }
   }
+  /* An iPad: the whole landing page about two thirds the size, as everything
+     on a laptop is twice what a tablet in the hand wants. Each part set in
+     turn (no zoom: Safari scales it differently). It comes after the rules
+     it overrides, below. */
   .explore :global(#ex-title) {
     /* Poppins runs wide: sized so the question is one line, phone to desktop. */
     font-size: clamp(1.25rem, 5vw, 2.2rem);
@@ -1360,6 +1365,29 @@ const header = orgHeader();
   .explore :global(.ex-skip:hover), .explore :global(.ex-skip:focus-visible) { color: var(--ink); border-color: var(--accent); }
   .explore.search-only :global(.ex-skip),
   .explore :global(.ex-card:has(.ex-roster:not([hidden])) .ex-skip) { display: none; }
+  @media (min-width: 900px) and (max-width: 1304px) and (pointer: coarse) {
+    .explore { grid-template-columns: minmax(0, 44rem); padding: calc(var(--safe-t) + min(15dvh, 7rem)) 1rem calc(0.8rem + var(--ver-h, 14px) + env(safe-area-inset-bottom, 0px)); }
+    .explore :global(.ex-card) { gap: 0.6rem; }
+    .explore :global(.ex-card > :not(.ex-themes, .ex-logo)) { width: min(28rem, 100%); }
+    .explore :global(.ex-logo) { width: 6rem; }
+    .explore :global(#ex-title), .explore :global(.ex-card #ex-title) { font-size: 1.45rem; }
+    .explore :global(.ex-row) { --round: 40px; gap: 0.4rem; }
+    .explore :global(.ex-box) { min-height: 40px; }
+    .explore :global(.ex-box > svg) { width: 16px; height: 16px; }
+    .explore :global(.ex-input), .explore :global(.ex-hint) { font-size: 0.85rem; }
+    .explore :global(.ex-mode svg), .explore :global(.ex-all svg) { width: 17px; height: 17px; }
+    .explore :global(.ex-themes) { gap: 0.4rem; }
+    .explore :global(.ex-themes-head) { font-size: 0.62rem; }
+    .explore :global(.ex-theme-list) { gap: 0.6rem; }
+    .explore :global(.ex-theme) { padding-bottom: 0.5rem; border-radius: 10px; }
+    .explore :global(.ex-theme b) { padding: 0 0.6rem; font-size: 0.72rem; }
+    .explore :global(.ex-theme-about) { padding: 0 0.6rem; font-size: 0.6rem; line-height: 1.35; }
+    .explore :global(.ex-theme-dots) { left: 0.5rem; bottom: 0.4rem; }
+    .explore :global(.ex-theme-dots i), .explore :global(.ex-pager-dots i) { width: 6px; height: 6px; }
+    .explore :global(.ex-pager) { margin-top: 0.3rem; }
+    .explore :global(.ex-pager-btn) { width: 1.5rem; height: 1.5rem; font-size: 0.9rem; }
+    .explore :global(.ex-skip) { font-size: 0.75rem; padding: 0.3rem 0.8rem; }
+  }
   .explore :global(.ex-roster) { display: flex; align-items: flex-start; gap: 0.6rem; margin-top: -0.4rem; }
   .explore :global(.ex-roster[hidden]) { display: none; }
   .explore :global(.ex-chips) { flex: 1; display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; min-width: 0; }
@@ -1680,7 +1708,7 @@ const header = orgHeader();
   .explore :global(.ex-why) { font-size: 0.78rem; color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .explore :global(.ex-results [aria-selected='true']), .explore :global(.ex-results li[role='option']:hover) { background: rgba(255, 255, 255, 0.07); }
   .explore :global(.ex-near) { padding: 0.5rem 0.75rem 0.3rem; font-size: 0.8rem; color: var(--ink-dim); }
-  @media (max-width: 47.99rem), (max-height: 30rem) {
+  @media (max-width: 56.24rem), (max-height: 30rem) {
     .explore :global(.ex-row) { --round: 50px; gap: 0.45rem; }
     .explore :global(.ex-label) { font-size: 0.95rem; }
     .explore :global(.ex-input), .explore :global(.ex-hint) { font-size: 1rem; }
@@ -2019,7 +2047,7 @@ const header = orgHeader();
     pointer-events: none;
   }
   .cmp-opa :global(.cmp-opa-row.lifted .cmp-opa-grip) { cursor: grabbing; }
-  @media (max-width: 47.99rem) {
+  @media (max-width: 56.24rem) {
     .cmp-opa :global(.cmp-opa-row) { grid-template-columns: auto auto minmax(0, 1fr); row-gap: 0.1rem; }
     .cmp-opa :global(.cmp-opa-row input) { grid-column: 2 / -1; }
   }
@@ -2093,7 +2121,7 @@ const header = orgHeader();
      it showing under it, and put away -- by a hand on the map, or its own
      button -- shrunk into the corner, where resting on it or a tap opens it. */
   .webmap { position: absolute; inset: 0; z-index: 3; pointer-events: none; display: grid; place-items: center; -webkit-user-select: none; user-select: none; }
-  @media (min-width: 48rem) and (min-height: 30.01rem) {
+  @media (min-width: 56.25rem) and (min-height: 30.01rem) {
     /* Clear of the control column down the right. */
     .webmap { place-items: start end; padding: calc(var(--safe-t) + 40px) calc(0.9rem + 46px + 0.8rem) 0 0; }
   }
@@ -2263,7 +2291,8 @@ const header = orgHeader();
     flex-direction: column;
     gap: 0.6rem;
   }
-  @media (hover: none) {
+  /* A phone's (and an iPad upright, which has the phone's layout): the credits alone. An iPad across keeps the tour and the shortcuts too. */
+  @media (hover: none) and (max-width: 56.24rem) {
     .map-page { --left-foot: calc(46px + 0.6rem); }
     #keys-btn, #tour-btn { display: none; }
   }
@@ -2309,7 +2338,7 @@ const header = orgHeader();
   .map-page.analysing { width: calc(100vw - var(--analysis)); }
   .analysis { position: fixed; z-index: 30; top: var(--nav-h, 0px); right: 0; bottom: 0; width: var(--analysis); border-left: 1px solid var(--line); background: var(--bg); box-shadow: -8px 0 32px rgba(0, 0, 0, 0.35); }
   .analysis iframe { display: block; width: 100%; height: 100%; border: 0; }
-  @media (max-width: 760px) {
+  @media (max-width: 899px) {
     :global(body) { --analysis: 100vw; }
     .map-page.analysing { width: 100vw; }
   }
@@ -2366,14 +2395,14 @@ const header = orgHeader();
     .map-side .step { width: 44px; height: 44px; }
   }
   /* A phone: the column's buttons a little smaller and closer, for more of the map. */
-  @media (max-width: 47.99rem) {
+  @media (max-width: 56.24rem) {
     .map-page .map-side { --tool: 40px; gap: 0.5rem; }
     .map-page .map-side .step { width: 40px; height: 40px; }
     .map-page .map-side .step svg { width: 20px; height: 20px; }
   }
   .side-fold svg { transition: transform 0.25s ease; }
   .side-fold[aria-expanded='false'] svg { transform: rotate(180deg); }
-  @media (max-width: 47.99rem), (max-height: 30rem) {
+  @media (max-width: 56.24rem), (max-height: 30rem) {
     .side-fold { display: grid; }
     /* Folded: the search and the chevron only. */
     .map-side.folded > :not(.ways, .side-fold), .map-side.folded .ways > :not(#search-btn) { display: none; }
@@ -2382,7 +2411,7 @@ const header = orgHeader();
   @keyframes side-in { from { opacity: 0; transform: translateY(6px); } }
   /* A phone's sheet covers the foot of the screen, controls and all: they go
      rather than show through it. */
-  @media (max-width: 47.99rem), (max-height: 30rem) {
+  @media (max-width: 56.24rem), (max-height: 30rem) {
     .map-side, .map-page :global(.animal-btn), .legend, .foot-left { transition: opacity 0.18s; }
     .sheet-open .map-side, .sheet-open :global(.animal-btn), .sheet-open .legend, .sheet-open .foot-left { opacity: 0; pointer-events: none; }
     /* Nor through the landing's dim, where they ran into its own row. */
@@ -2473,7 +2502,7 @@ const header = orgHeader();
   /* Story pins: away unless ticked in the Map view panel (page/here.ts). */
   .map-page.spots-off :global(.spot) { display: none; }
   .map-page.rec-busy > :not(.rec) { pointer-events: none; }
-  @media (max-width: 47.99rem), (max-height: 30rem), (hover: none) { .save-wrap { display: none; } }
+  @media (max-width: 56.24rem), (max-height: 30rem), (hover: none) { .save-wrap { display: none; } }
 
   .pop-title { margin: 0.2rem 0.3rem 0.35rem; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); }
 
@@ -2482,7 +2511,7 @@ const header = orgHeader();
   .pop-menu.area-menu { width: 17rem; padding: 0.6rem 0.65rem 0.65rem; }
   /* Its button sits high in the column, so it hangs down from it: standing
      up, as the others do, its top went under the site's menu. */
-  @media (min-width: 48rem) and (min-height: 30rem) {
+  @media (min-width: 56.25rem) and (min-height: 30rem) {
     .pop-menu.area-menu { top: 0; bottom: auto; max-height: 55dvh; overflow-y: auto; }
   }
   /* Written by the script, so out of this page's scope. */
@@ -2567,8 +2596,8 @@ const header = orgHeader();
   @keyframes late-show { to { opacity: 1; pointer-events: auto; } }
   /* More than the card's own .view-name (display: flex), which would show it on a computer too. */
   :global(.view-menu .view-3d) { display: none; }
-  @media (max-width: 47.99rem) { :global(.view-menu .view-3d) { display: flex; } }
-  @media (max-width: 47.99rem) {
+  @media (max-width: 56.24rem) { :global(.view-menu .view-3d) { display: flex; } }
+  @media (max-width: 56.24rem) {
     .view-tabs {
       display: flex;
       position: absolute;
@@ -2700,7 +2729,7 @@ const header = orgHeader();
   /* On a wider screen, top left, as wide as the layers panel, and moved down
      out from under whatever opens in that corner -- or faded out, when there
      is no room below it. */
-  @media (min-width: 48rem) and (min-height: 30.01rem) {
+  @media (min-width: 56.25rem) and (min-height: 30.01rem) {
     .legend {
       left: 1rem;
       top: calc(var(--safe-t) + 1rem);
@@ -2725,7 +2754,7 @@ const header = orgHeader();
   }
   /* On a wider screen the tour, the keys and the credits are a little toolbar
      along the foot, as wide as the legend above it, which grows down to it. */
-  @media (min-width: 48rem) and (min-height: 30.01rem) {
+  @media (min-width: 56.25rem) and (min-height: 30.01rem) {
     .map-page { --left-foot: calc(52px + 0.6rem); }
     .map-page .foot-left {
       left: 1rem;
@@ -2754,7 +2783,7 @@ const header = orgHeader();
   /* On a phone: a pill of its own, stood on the Bear's -- the same shape, its
      name up the side and the colours of what is on under it -- and opened,
      the key slides out to the right of it, clear of the controls. */
-  @media (max-width: 47.99rem), (max-height: 30rem) {
+  @media (max-width: 56.24rem), (max-height: 30rem) {
     .legend {
       left: 0.9rem;
       /* The Bear's pill is measured by the script into --pill-h. */
@@ -2813,12 +2842,12 @@ const header = orgHeader();
   }
   @keyframes legend-out { from { opacity: 0; transform: translateX(-12px); } }
   /* A phone: the compare's map names start under the tab bar too, not behind it. */
-  @media (max-width: 47.99rem) {
+  @media (max-width: 56.24rem) {
     .cmp-tag { top: calc(env(safe-area-inset-top, 0px) + var(--nav-h, 50px) + 0.6rem + 2.4rem + 0.3rem); }
   }
   /* A phone, the key hangs from the tab bar: as wide as it, dropped down from
      under it, and drawn back up into it when it is shut (page/legend.ts). */
-  @media (max-width: 47.99rem) {
+  @media (max-width: 56.24rem) {
     .legend {
       top: calc(env(safe-area-inset-top, 0px) + var(--nav-h, 50px) + 0.6rem + 2.4rem + 0.3rem);
       bottom: auto;
@@ -2836,7 +2865,7 @@ const header = orgHeader();
     .legend .legend-body.lifting { animation: legend-lift 0.22s ease-in forwards; pointer-events: none; }
   }
   /* The view options hang from the tab bar the same way, shown by the View tab. */
-  @media (max-width: 47.99rem) {
+  @media (max-width: 56.24rem) {
     .map-page .cmp-bar {
       top: calc(env(safe-area-inset-top, 0px) + var(--nav-h, 50px) + 0.6rem + 2.4rem + 0.3rem);
       bottom: auto;
@@ -2859,7 +2888,7 @@ const header = orgHeader();
   @keyframes legend-lift { to { opacity: 0; transform: scaleY(0.4) translateY(-8px); } }
   /* A phone, the key open: it has each layer's opacity, so the bars at the
      foot and the tag over your dot step aside for it till it is closed. */
-  @media (max-width: 47.99rem), (max-height: 30rem) {
+  @media (max-width: 56.24rem), (max-height: 30rem) {
     .map-page:has(#legend-toggle[aria-expanded='true']) :is(.cmp-bar, .ts-bar),
     .map-page:has(#legend-toggle[aria-expanded='true']) :global(.here-tag) { visibility: hidden; }
   }
@@ -2972,7 +3001,7 @@ const header = orgHeader();
   .legend-body :global(.lg-about:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
   /* On a phone: a bar over the key with the X that closes it; wide, the head is the fold. */
   .legend-body :global(.lg-bar) { display: none; }
-  @media (max-width: 47.99rem), (max-height: 30rem) {
+  @media (max-width: 56.24rem), (max-height: 30rem) {
     .legend-body :global(.lg-bar) { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); }
     .legend-body :global(.lg-close) { appearance: none; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--ink-dim); cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .legend-body :global(.lg-close svg) { width: 12px; height: 12px; }
@@ -2997,7 +3026,7 @@ const header = orgHeader();
   /* A phone: the key trimmed to what is needed. Each layer's description and the
      hint under its name are left out (they are in the (i) card), the colours in
      two columns, and everything a little tighter. */
-  @media (max-width: 47.99rem) {
+  @media (max-width: 56.24rem) {
     .legend-body { gap: 0.4rem; padding: 0.5rem 0.25rem 0.6rem 0.45rem; }
     /* The tab already says "Legend", and shuts it: no title bar of its own. */
     .legend-body :global(.lg-bar) { display: none; }
@@ -3286,7 +3315,7 @@ const header = orgHeader();
   :global(.here-tag.open .ht-row.sel) { background: rgba(255, 255, 255, 0.12); color: var(--ink); }
   :global(.here-tag .ht-sec:not(.sel)) { visibility: hidden; }
   /* A phone: the list over the words, not beside them. */
-  @media (max-width: 47.99rem) {
+  @media (max-width: 56.24rem) {
     :global(body .here-tag.open) { grid-template-columns: minmax(0, 1fr); }
     :global(body .here-tag.open .ht-more) { padding: 0.5rem 0 0; margin-top: 0.4rem; border-left: 0; border-top: 1px solid rgba(255, 255, 255, 0.14); max-height: 10rem; }
   }
@@ -3346,7 +3375,7 @@ const header = orgHeader();
      it, not stood over the dot. The map's own placing of the marker is set aside
      for it. One row a layer on one line, the chosen layer's words (three lines at
      most) and its source under them; the "Here" line is left out, as the row has the value. */
-  @media (max-width: 47.99rem) {
+  @media (max-width: 56.24rem) {
     :global(body .here-tag.open) {
       position: fixed !important;
       transform: none !important;
@@ -3390,7 +3419,7 @@ const header = orgHeader();
     text-align: center;
   }
   /* A phone: under the Map | Dashboard tabs, not behind them. */
-  @media (max-width: 47.99rem) {
+  @media (max-width: 56.24rem) {
     .toast { top: calc(env(safe-area-inset-top, 0px) + var(--nav-h, 50px) + 0.6rem + 2.4rem + 0.3rem); }
   }
 
@@ -3415,7 +3444,7 @@ const header = orgHeader();
   @keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }
   /* A wider screen: a panel down the left quarter, clear of the controls, and
      the map still to be seen beside it. */
-  @media (min-width: 48rem) and (min-height: 30.01rem) {
+  @media (min-width: 56.25rem) and (min-height: 30.01rem) {
     .sheet {
       left: 1rem;
       right: auto;
@@ -3460,7 +3489,7 @@ const header = orgHeader();
     background: var(--bg-lift);
   }
   /* The layers are a list of switches: narrower than a story's panel. */
-  @media (min-width: 48rem) and (min-height: 30.01rem) {
+  @media (min-width: 56.25rem) and (min-height: 30.01rem) {
   }
 
   /* The Bear: as its page is on the story -- the animal full bleed, a dark
@@ -3477,7 +3506,7 @@ const header = orgHeader();
       radial-gradient(120% 70% at 50% 28%, rgba(127, 209, 166, 0.16), rgba(127, 209, 166, 0) 70%),
       var(--bg);
   }
-  @media (min-width: 48rem) and (min-height: 30.01rem) {
+  @media (min-width: 56.25rem) and (min-height: 30.01rem) {
     .sheet.sheet-hero { height: auto; bottom: calc(1rem + var(--foot)); }
   }
   .sheet-hero .sheet-close {
@@ -3515,7 +3544,7 @@ const header = orgHeader();
   }
   .sheet :global(.hero-copy h2) { font-size: clamp(1.9rem, 7vw, 2.4rem); line-height: 1.08; margin: 0.4rem 0 0.7rem; }
   .sheet :global(.hero-copy p:not(.eyebrow)) { margin: 0; font-size: 1rem; line-height: 1.55; }
-  @media (min-width: 48rem) and (min-height: 30.01rem) {
+  @media (min-width: 56.25rem) and (min-height: 30.01rem) {
     .sheet :global(.hero-copy) { padding-bottom: 1.6rem; }
   }
   .sheet :global(.dim) { color: var(--ink-dim); font-size: 0.8rem; }

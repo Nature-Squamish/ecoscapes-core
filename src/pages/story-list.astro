@@ -1,0 +1,11 @@
+---
+// In short: /story-list/: the stories as a list of cards (portal/StoriesPage.astro), for phones and tablets.
+// The stories map at /story/ sends phones and tablets here until it is made for touch.
+// Only when the portal has Stories on (shared/modules.mjs).
+import StoriesPage from '../../portal/StoriesPage.astro';
+import { on } from '../../shared/lib/portal';
+
+export const getStaticPaths = () => (on('stories') ? [{}] : []);
+---
+
+<StoriesPage />

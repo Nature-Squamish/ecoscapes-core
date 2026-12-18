@@ -28,8 +28,8 @@ type Kind = keyof typeof HELP;
 const RUN = 'ecoscapes-help-run';
 const SEEN = (kind: Kind) => `ecoscapes-help-${kind}`;
 
-/** Big enough for the tour: a computer's screen. */
-export const helpFits = () => matchMedia('(min-width: 900px) and (min-height: 560px) and (hover: hover)').matches;
+/** Big enough for the tour: a computer's screen, or an iPad across (no mouse needed). */
+export const helpFits = () => matchMedia('(min-width: 900px) and (min-height: 560px)').matches;
 export function helpSeen(kind: Kind) {
   try {
     return localStorage.getItem(SEEN(kind)) === '1';

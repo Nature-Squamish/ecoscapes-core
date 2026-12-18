@@ -1,10 +1,10 @@
 ---
-// In short: The list of stories, a card each: /story/. Every story file in
+// In short: The list of stories, a card each: /story-list/, where phones and tablets are sent from the stories map. Every story file in
 // <portal>/story/ is on it unless it says `listed: no` above its first heading.
 import Shell from '../shared/layouts/Shell.astro';
 import SiteFooter from '../shared/components/SiteFooter.astro';
 import { asset } from '../shared/lib/paths';
-import { moduleHref, on, SEARCHABLE } from '../shared/lib/portal';
+import { moduleHref, on } from '../shared/lib/portal';
 import { listStories } from '../shared/story/files';
 import { parseStory, plainText } from '../shared/story/parse';
 import Catalogue from '../shared/components/Catalogue.astro';
@@ -51,7 +51,7 @@ const cat = readCatalogue('stories.md', items, {
 /** The organisation's header, as the landing page wears it. */
 const header = orgHeader();
 ---
-<Shell title="Stories · EcoScapes" description="The stories told over the EcoScapes map: pick one and scroll." noindex={!SEARCHABLE} bodyClass={header.bodyClass}>
+<Shell title="Stories · EcoScapes" description="The stories told over the EcoScapes map: pick one and scroll." noindex bodyClass={header.bodyClass}>
   {header.html && <SiteHeader html={header.html} />}
   <main class="stories">
     <Catalogue cat={cat} page="stories" go="Read the story" />

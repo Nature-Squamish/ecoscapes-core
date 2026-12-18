@@ -371,12 +371,12 @@ const hasIntro = Astro.slots.has('intro');
     font: 800 16px/1.2 var(--brand-font); letter-spacing: 0.04em; text-transform: uppercase; text-decoration: none; white-space: nowrap;
   }
   .pano-enter :global(.button:hover) { background: var(--brand-accent-hover); border-color: var(--brand-accent-hover); }
-  @media (min-width: 761px) {
+  @media (min-width: 901px) {
     .pano-enter { flex-direction: row; align-items: center; justify-content: space-between; gap: 1.2rem; text-align: left; }
     .pano-enter p { font-size: 1.05rem; }
   }
   [data-enter] .pano-side { bottom: calc(1rem + var(--nav-safe, 0px) + var(--ver-h, 0px) + 7.6rem + 0.6rem); }
-  @media (min-width: 761px) { [data-enter] .pano-side { bottom: calc(1rem + var(--nav-safe, 0px) + var(--ver-h, 0px) + 4.6rem + 0.6rem); } }
+  @media (min-width: 901px) { [data-enter] .pano-side { bottom: calc(1rem + var(--nav-safe, 0px) + var(--ver-h, 0px) + 4.6rem + 0.6rem); } }
   .pano-gyro[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
 
   /* ---- The opening words ------------------------------------------------ */

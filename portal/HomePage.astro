@@ -674,7 +674,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
       (story-page.ts), closed to its view. */}
   {site && <script is:inline set:html={`(function () {
     var photo = document.querySelector('section.site-open');
-    if (matchMedia('(max-width: 760px)').matches) return void document.querySelector('section.welcome')?.remove();
+    if (matchMedia('(max-width: 900px)').matches) return void document.querySelector('section.welcome')?.remove();
     photo.id = 'site-pano';
     photo.classList.add('site-pano');
     photo.removeAttribute('data-replaces');

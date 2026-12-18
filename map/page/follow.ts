@@ -58,7 +58,7 @@ export let arriving = false;
  *  the screen: above the sheet on a phone, right of the panel on a wide one. */
 const sheetOffset = (): [number, number] => {
   if (sheet.hidden) return [0, 0];
-  if (!matchMedia('(min-width: 48rem) and (min-height: 30.01rem)').matches) return [0, -(el.clientHeight - sheet.offsetTop) / 2];
+  if (!matchMedia('(min-width: 56.25rem) and (min-height: 30.01rem)').matches) return [0, -(el.clientHeight - sheet.offsetTop) / 2];
   return [(sheet.offsetLeft + sheet.offsetWidth + 16) / 2, 0];
 };
 export const recentre = (zoom?: number) => {

@@ -380,7 +380,7 @@ export function readView({ place, step, changed, audio, look, key, refs, chart, 
   // ---- The panels, on a phone --------------------------------------------------------
   // The card stays off a phone's screen: the colour key, its photos and chart,
   // and More each have a small panel over the bar. A swipe across the words goes on or back.
-  const phone = matchMedia('(max-width: 760px)');
+  const phone = matchMedia('(max-width: 900px)');
   const more = bar.querySelector<HTMLButtonElement>('.ra-more')!;
   let open: '' | 'key' | 'media' | 'menu' | 'refs' = '';
   // The showing card's photos, videos and chart. (A closer look's pictures

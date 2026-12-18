@@ -134,10 +134,10 @@ const hasImage = image ? existsSync(mediaFile(image)) : false;
   }
   /* In the story card's place (a story page, a computer): the photo fills
      the card, the words over a dark fade at its foot, the close at its top. */
-  @media (min-width: 761px) {
+  @media (min-width: 901px) {
     .animal.in-card {
       inset: auto; left: calc(var(--rail-x) + var(--rail-w) + 16px); top: calc(var(--nav-h, 0px) + var(--card-top));
-      width: 460px; height: calc(100dvh - var(--nav-h, 0px) - var(--card-top) - var(--card-foot) - var(--dock-h) - 14px);
+      width: var(--card-w, 460px); height: calc(100dvh - var(--nav-h, 0px) - var(--card-top) - var(--card-foot) - var(--dock-h) - 14px);
       z-index: 31; border-radius: 12px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
       border: 0.5px solid rgba(255, 255, 255, 0.25);
     }

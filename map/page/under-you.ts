@@ -390,7 +390,7 @@ function commentHere(at: LngLat, c: NonNullable<typeof config.comments>) {
  *  map moves down to make room. */
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 /** A phone: the card hangs from the tab bar (the style in MapPage.astro), with the control column folded away. */
-const onPhone = matchMedia('(max-width: 47.99rem)');
+const onPhone = matchMedia('(max-width: 56.24rem)');
 export const openTag = (on: boolean, look = true) => {
   if (!tag) return;
   const el = tag.getElement();
@@ -422,7 +422,7 @@ export const openTag = (on: boolean, look = true) => {
   const room = to.top - map.getContainer().getBoundingClientRect().top - 72;
   // And clear of the legend on its left and the controls on its right.
   const legend = document.querySelector<HTMLElement>('.legend');
-  const lr = legend && !legend.hidden && innerWidth >= 768 ? legend.getBoundingClientRect().right + 12 : 12;
+  const lr = legend && !legend.hidden && innerWidth >= 900 ? legend.getBoundingClientRect().right + 12 : 12;
   const rr = innerWidth - 76;
   const dx = to.left < lr ? lr - to.left : to.right > rr ? rr - to.right : 0;
   if (room < 0 || dx) map.panBy([-dx, Math.min(room, 0)], { duration: 300 });

@@ -15,6 +15,8 @@ const SHOW_WITH = false;
 
 const STYLE = `
 .lp { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(0, 0, 0, 0.55); font-family: inherit; }
+/* The foot clear of the version line (--ver-h) and a phone's or iPad's home bar, so Cancel and Add to map aren't under them. */
+.lp { padding-bottom: calc(1rem + var(--ver-h, 14px) + env(safe-area-inset-bottom, 0px)); }
 .lp-card { display: flex; flex-direction: column; width: min(92rem, 100%); max-height: min(46rem, 100%); min-height: 0; border: 1px solid var(--line, rgba(255,255,255,.2)); border-radius: 1.2rem; background: rgba(var(--glass, 5, 12, 18), 0.98); color: var(--ink, #fff); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
 .lp-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.1rem 0.6rem; }
 .lp-head h3 { margin: 0; font-size: 1.15rem; }
@@ -53,8 +55,8 @@ const STYLE = `
 .lp-add { appearance: none; flex: none; padding: 0.5rem 1.3rem; border: 0; border-radius: 999px; background: var(--accent, #fc3); color: var(--bg, #0b1620); font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
 .lp-add:disabled { opacity: 0.4; cursor: default; }
 /* A phone: a card of its own, smaller. The title and the close on one line, the search under them across the width; the rows lighter, each name on one line. */
-@media (max-width: 47.99rem) {
-  .lp { padding: 0.5rem; }
+@media (max-width: 56.24rem) {
+  .lp { padding: 0.5rem;  padding-bottom: calc(0.6rem + var(--ver-h, 14px) + env(safe-area-inset-bottom, 0px)); }
   .lp-card { border-radius: 1rem; max-height: 100%; }
   .lp-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem 0.5rem; padding: 0.7rem 0.8rem 0.4rem; }
   .lp-head h3 { font-size: 1rem; white-space: nowrap; }
@@ -73,6 +75,30 @@ const STYLE = `
   .lp-count { font-size: 0.75rem; }
   .lp-cancel { padding: 0.4rem 0.7rem; font-size: 0.82rem; }
   .lp-add { padding: 0.42rem 1rem; font-size: 0.82rem; }
+}
+/* An iPad: the laptop's list at about two thirds the size, in the room the tablet gives it. */
+@media (min-width: 56.25rem) and (max-width: 1304px) and (pointer: coarse) {
+  .lp { padding: 0.6rem;  padding-bottom: calc(0.6rem + var(--ver-h, 14px) + env(safe-area-inset-bottom, 0px)); }
+  .lp-card { width: min(60rem, 100%); max-height: min(34rem, 100%); border-radius: 0.9rem; }
+  .lp-head { padding: 0.6rem 0.8rem 0.4rem; }
+  .lp-head h3 { font-size: 0.9rem; }
+  .lp-find { max-width: 16rem; padding: 0.3rem 0.7rem; font-size: 0.75rem; }
+  .lp-x { width: 1.5rem; height: 1.5rem; }
+  .lp-x svg { width: 12px; height: 12px; }
+  .lp-body { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0 1.1rem; padding: 0 0.8rem 0.4rem; }
+  .lp-body h4 { margin: 0.6rem 0 0.15rem; padding-bottom: 0.3rem; font-size: 0.62rem; }
+  .lp-body h5 { margin: 0.45rem 0 0.1rem; font-size: 0.58rem; }
+  .lp-pick { gap: 0.45rem; padding: 0.22rem 0.3rem; font-size: 0.72rem; }
+  .lp-pick input { width: 0.8rem; height: 0.8rem; }
+  .lp-pick i { width: 0.5rem; height: 0.5rem; }
+  .lp-info { width: 1rem; height: 1rem; font-size: 0.6rem; }
+  .lp-with { padding: 0.4rem 0.8rem; }
+  .lp-with > span { font-size: 0.6rem; }
+  .lp-with button { padding: 0.2rem 0.55rem; font-size: 0.7rem; }
+  .lp-foot { gap: 0.5rem; padding: 0.5rem 0.8rem; }
+  .lp-count { font-size: 0.7rem; }
+  .lp-cancel { padding: 0.35rem 0.7rem; font-size: 0.75rem; }
+  .lp-add { padding: 0.35rem 1rem; font-size: 0.75rem; }
 }
 `;
 

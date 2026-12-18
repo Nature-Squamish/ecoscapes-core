@@ -15,8 +15,25 @@ const { html } = Astro.props as { html: string };
   .wp-nav { --bar-shade: rgba(0, 0, 0, 0.84); }
   .wp-nav :is(#ast-desktop-header, #ast-mobile-header) .main-header-bar { background-color: var(--bar-shade) !important; }
   .wp-nav { position: relative; z-index: 40; }
+  /* An iPad: a slimmer bar than a laptop's, the logo smaller and less round it. */
+  @media (min-width: 901px) and (max-width: 1304px) {
+    .wp-nav #ast-desktop-header .ast-primary-header-bar { min-height: 0 !important; padding-block: 0 !important; }
+    .wp-nav #ast-desktop-header .ast-site-identity { padding: 4px 0 !important; }
+    .wp-nav #ast-desktop-header .site-logo-img img { width: auto !important; max-width: none !important; height: 32px !important; max-height: 32px !important; }
+    /* The whole bar about half a laptop's: its height, the menu's words and their arrows. */
+    .wp-nav #ast-desktop-header .main-header-menu > .menu-item { height: 40px !important; line-height: 40px !important; }
+    .wp-nav #ast-desktop-header .main-header-menu > .menu-item > .menu-link { height: 40px !important; line-height: 40px !important; padding: 0 7px !important; font-size: 12px !important; }
+    .wp-nav #ast-desktop-header .main-header-menu .ast-menu-toggle, .wp-nav #ast-desktop-header .main-header-menu .ast-menu-toggle svg { font-size: 10px; }
+    .wp-nav #ast-desktop-header .main-header-menu .icon-arrow svg { width: 8px; height: 8px; }
+    .wp-nav #ast-desktop-header .search-open svg, .wp-nav #ast-desktop-header .search-open .ast-icon { width: 14px; height: 14px; }
+    .wp-nav #ast-desktop-header .ast-builder-grid-row { min-height: 40px !important; }
+    .wp-nav #ast-desktop-header :is(.site-primary-header-wrap, .ast-primary-header-bar, .ast-main-header-wrap) { height: 43px !important; min-height: 0 !important; }
+    .wp-nav #ast-mobile-header .ast-builder-grid-row { min-height: 56px !important; }
+    .wp-nav #ast-mobile-header .ast-site-identity { padding: 4px 0 !important; }
+    .wp-nav #ast-mobile-header .site-logo-img img { width: auto !important; max-width: none !important; height: 44px !important; max-height: 44px !important; }
+  }
   /* A slim bar on a phone: the logo and the menu button, little round them. */
-  @media (max-width: 760px) {
+  @media (max-width: 900px) {
     .wp-nav #ast-mobile-header .ast-primary-header-bar { min-height: 0 !important; padding-block: 0 !important; }
     .wp-nav #ast-mobile-header .ast-builder-grid-row { min-height: 50px !important; }
     .wp-nav #ast-mobile-header .main-header-bar { line-height: 1 !important; }

@@ -135,7 +135,7 @@
 .tool-menu > button:disabled { opacity: 0.5; cursor: progress; }
 .tool-save-wrap > .step[aria-expanded='true'] { border-color: var(--accent); color: var(--accent); }
 /* Saving is a computer's: a phone has its own screenshot (as on /map). */
-@media (max-width: 47.99rem), (max-height: 30rem), (hover: none) {
+@media (max-width: 56.24rem), (max-height: 30rem), (hover: none) {
   .tool-save-wrap { display: none; }
 }
 
@@ -194,7 +194,7 @@
 .pair .pair-out > :last-child { top: calc(var(--s) * 0.675); --fy: calc(var(--s) * -0.675); }
 .pair.three .pair-out > :nth-child(2) { top: calc(var(--s) * -0.675); --fy: calc(var(--s) * 0.675); }
 .pair .pair-out > .step, .pair-out .step { width: var(--s); height: var(--s); }
-@media (min-width: 48rem) {
+@media (min-width: 56.25rem) {
   .pair.three .pair-out > :first-child { top: calc(var(--s) * -2.1); --fy: calc(var(--s) * 2.1); }
   .pair.three .pair-out > :nth-child(2) { top: calc(var(--s) * -0.75); --fy: calc(var(--s) * 0.75); }
   .pair.three .pair-out > :last-child { top: calc(var(--s) * 0.6); --fy: calc(var(--s) * -0.6); }
@@ -215,7 +215,7 @@
   opacity: 0.9;
   filter: url(#goo) drop-shadow(1px 0 0 rgba(255, 255, 255, 0.22)) drop-shadow(-1px 0 0 rgba(255, 255, 255, 0.22)) drop-shadow(0 1px 0 rgba(255, 255, 255, 0.22)) drop-shadow(0 -1px 0 rgba(255, 255, 255, 0.22)) drop-shadow(0 2px 10px rgba(0, 0, 0, 0.35));
 }
-@media (min-width: 48rem) {
+@media (min-width: 56.25rem) {
   .pair.three .pair-out::before {
     top: calc(var(--s) * -2.1 - var(--p)); height: calc(var(--s) * 3.7 + var(--p) * 2);
     background:
@@ -229,7 +229,7 @@
 }
 /* The gaps between the buttons count as the tool: pointing across them keeps it open. */
 .pair .pair-out::after { content: ''; position: absolute; z-index: -1; left: calc(var(--s) * -1.05); top: calc(var(--s) * -0.675); width: var(--s); height: calc(var(--s) * 2.35); }
-@media (min-width: 48rem) { .pair.three .pair-out::after { top: calc(var(--s) * -2.1); height: calc(var(--s) * 3.7); } }
+@media (min-width: 56.25rem) { .pair.three .pair-out::after { top: calc(var(--s) * -2.1); height: calc(var(--s) * 3.7); } }
 /* Out, the blob is the outline: the buttons stand in it without their own. */
 .pair.open:not(.closing) .step { background: transparent; border-color: transparent; box-shadow: none; }
 .pair.open:not(.closing) .step:hover { background: rgba(255, 255, 255, 0.1); }

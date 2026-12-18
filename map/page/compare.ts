@@ -42,7 +42,7 @@ const cmpRoot = document.getElementById('cmp')!;
 const cmpBar = document.getElementById('cmp-bar')!;
 // A phone: the view options hang from the tab bar, opened and shut by its View tab.
 const viewTab = document.querySelector<HTMLElement>('#view-tabs [data-tab="view"]');
-const onPhone = matchMedia('(max-width: 47.99rem)');
+const onPhone = matchMedia('(max-width: 56.24rem)');
 function viewDrop(open: boolean) {
   if (open === cmpBar.classList.contains('drop')) return;
   viewTab?.setAttribute('aria-selected', String(open));

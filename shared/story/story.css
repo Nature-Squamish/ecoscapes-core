@@ -265,7 +265,7 @@ html.guide-open { overflow: hidden; }
 
 /* A card: the site's navy, white words. */
 .card {
-  width: min(460px, 100%); padding: 28px 30px 26px; border-radius: 12px; color: var(--ink);
+  width: min(var(--card-w), 100%); padding: 28px 30px 26px; border-radius: 12px; color: var(--ink);
   /* A dark glass over the map, edged in its part's colour. */
   background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent);
@@ -275,12 +275,12 @@ html.guide-open { overflow: hidden; }
 .beat.seen .card, .beat.seen .act-words { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { .card, .act-words { transition: none; opacity: 1 !important; transform: none !important; } }
 /* A section's card, and beside it a closer look's words when one is open. */
-.stack { display: flex; flex-direction: column; gap: 14px; width: min(460px, 100%); }
+.stack { display: flex; flex-direction: column; gap: 14px; width: min(var(--card-w), 100%); }
 .stack .card { width: 100%; }
 /* A card's chart (chart:), below it: the same glass, as wide as the card and
    two thirds as tall. The card gives up the room, scrolling its words if it
    must; with the charts hidden it has it back. */
-.stack { --chart-h: calc(min(460px, 100vw - 42px) * 2 / 3); }
+.stack { --chart-h: calc(min(var(--card-w), 100vw - 42px) * 2 / 3); }
 .stack:has(> .chart) > .card { max-height: calc(100dvh - var(--nav-h, 0px) - 48px - 14px - var(--chart-h)); }
 body.charts-off .stack:has(> .chart) > .card { max-height: calc(100dvh - var(--nav-h, 0px) - 48px - 14px - 44px); }
 /* And grows down into it, by what the chart gave up: the two together the
@@ -357,12 +357,14 @@ body.charts-off .chart-toggle { position: static; }
    screen (--card-foot: clear of whatever sits along it), scrolling its words
    if it must. Only a chart under it takes some of that room. */
 :root { --card-foot: 24px; }
+/* The cards' width; everything that lines up beside or under them follows it. */
+:root { --card-w: 460px; }
 /* How far under the header the card starts (and the arc's card, and Unhide):
    14px under the logo (it ends 11px short of the header's foot), as the
    other gaps round the card are; the room given to the card. */
 :root { --card-top: 24px; }
-@media (min-width: 761px) { :root { --card-top: 16px; } }
-@media (min-width: 761px) {
+@media (min-width: 901px) { :root { --card-top: 16px; } }
+@media (min-width: 901px) {
   /* Clear of the dock under them too (its height and a gap). */
   .beat:is(.chapter, .section) > .stack, div.detour > .stack { height: calc(100dvh - var(--nav-h, 0px) - var(--card-top) - var(--card-foot) - var(--dock-h) - 16px); }
   .stack > .card { flex: 1 1 auto; min-height: 0 !important; max-height: none !important; }
@@ -374,7 +376,7 @@ body.charts-off .chart-toggle { position: static; }
    along the story changes the words in it, sliding them in, not the card.
    Into a part's title the card slides out to the left (the overview and key
    with it, body.on-part); out of one, back in. Set by swapCards (HomePage). */
-@media (min-width: 761px) {
+@media (min-width: 901px) {
   .beat:is(.chapter, .section) > .stack {
     position: fixed; z-index: 2; top: calc(var(--nav-h, 0px) + var(--card-top)); left: calc(var(--rail-x) + var(--rail-w) + 16px);
     visibility: hidden;
@@ -454,9 +456,9 @@ p.caption { margin-top: -4px; }
    glass edged in the part's colour, filling the open map between the
    story's column and the buttons down the right: the card that's talking
    about it stays in view beside it. */
-@media (min-width: 761px) {
+@media (min-width: 901px) {
   .lightbox {
-    inset: calc(var(--nav-h, 0px) + var(--card-top)) 72px var(--card-foot) calc(var(--rail-x) + var(--rail-w) + 16px + 460px + 14px);
+    inset: calc(var(--nav-h, 0px) + var(--card-top)) 72px var(--card-foot) calc(var(--rail-x) + var(--rail-w) + 16px + var(--card-w) + 14px);
     z-index: 30; padding: 44px 24px 18px; border-radius: 12px; box-sizing: border-box;
     background: var(--panel); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
     border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
@@ -611,7 +613,7 @@ p.caption { margin-top: -4px; }
    pill that scrolls it on. Gone at the end. */
 .card-more {
   position: absolute; z-index: 2; left: 0.5px; top: calc(var(--more-foot, 0px) - 72px); display: flex; justify-content: center; align-items: flex-end;
-  width: calc(var(--more-w, 460px) - 1px); height: 71.5px; box-sizing: border-box; padding-bottom: 12px; pointer-events: none;
+  width: calc(var(--more-w, var(--card-w)) - 1px); height: 71.5px; box-sizing: border-box; padding-bottom: 12px; pointer-events: none;
   background: linear-gradient(to bottom, transparent, rgba(6, 15, 24, 0.92) 70%); border-radius: 0 0 11.5px 11.5px;
   opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0.25s;
 }
@@ -645,7 +647,7 @@ p.caption { margin-top: -4px; }
 .act, .outro { justify-content: center; text-align: center; }
 /* A part's title in the middle of the page: the same room either side, the
    wider of the line's and the right-hand margin. */
-@media (min-width: 761px) {
+@media (min-width: 901px) {
   .beat:is(.act, .outro) { --side: max(calc(var(--rail-x) + var(--rail-w) + 16px), clamp(16px, 8vw, 120px)); padding-left: var(--side); padding-right: var(--side); }
 }
 .act-words { max-width: 1100px; color: var(--ink); opacity: 0; transform: translateY(24px); transition: opacity 0.8s, transform 0.8s ease-out; }
@@ -655,7 +657,7 @@ p.caption { margin-top: -4px; }
 .act-words h2 { margin: 8px auto 16px; font-size: clamp(44px, 5.2vw, 84px); font-weight: 800; line-height: 1.02; letter-spacing: -0.01em; text-wrap: balance; text-shadow: 0 6px 40px rgba(0, 0, 0, 0.6); }
 /* The Introduction's own title as it was: the parts' are the statements. */
 .act[data-i="0"] .act-words h2 { font-size: 60px; }
-.act-words p { margin: 0 auto; max-width: 760px; font-size: 19.2px; line-height: 1.65; color: #dde7ec; text-shadow: 0 2px 16px rgba(0, 0, 0, 0.8); }
+.act-words p { margin: 0 auto; max-width: 900px; font-size: 19.2px; line-height: 1.65; color: #dde7ec; text-shadow: 0 2px 16px rgba(0, 0, 0, 0.8); }
 .outro .act-words h2 { font-size: 45px; }
 .outro-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 28px; }
 
@@ -726,14 +728,14 @@ body.in-story .side { transform: none; }
 /* Shorter on a short screen, leaving the card its room. */
 :root { --dock-h: 222px; }
 .dock {
-  position: fixed; z-index: 29; left: calc(var(--rail-x) + var(--rail-w) + 16px); bottom: var(--card-foot); width: 460px; height: var(--dock-h);
+  position: fixed; z-index: 29; left: calc(var(--rail-x) + var(--rail-w) + 16px); bottom: var(--card-foot); width: var(--card-w); height: var(--dock-h);
   display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; align-content: end; gap: 14px;
   opacity: 0; visibility: hidden; transform: translateY(24px); transition: opacity 0.4s, visibility 0.4s, transform 0.4s ease-out;
 }
 body.in-story .dock { opacity: 1; visibility: visible; transform: none; }
 body.overlay-open .dock { opacity: 0; visibility: hidden; }
 /* Hidden with the story (Hide): small screens, where it doesn't slide. */
-@media (max-width: 760px) { body.story-hidden .dock { opacity: 0; visibility: hidden; } }
+@media (max-width: 900px) { body.story-hidden .dock { opacity: 0; visibility: hidden; } }
 .dock > * { min-width: 0; min-height: 0; box-sizing: border-box; }
 .minimap {
   position: relative; overflow: hidden; aspect-ratio: 4 / 3; border-radius: 12px;
@@ -744,7 +746,7 @@ body.overlay-open .dock { opacity: 0; visibility: hidden; }
    at the foot of the open map. It goes where the overview goes: in with the
    story, away on a part's opening card, off with Hide (below). */
 div.animal-pills.story-animals {
-  position: fixed; z-index: 29; left: calc(var(--rail-x) + var(--rail-w) + 16px + 460px + 14px); bottom: var(--card-foot);
+  position: fixed; z-index: 29; left: calc(var(--rail-x) + var(--rail-w) + 16px + var(--card-w) + 14px); bottom: var(--card-foot);
   opacity: 0; visibility: hidden; transform: translateY(24px); transition: opacity 0.4s, visibility 0.4s, transform 0.4s ease-out;
 }
 body.in-story div.animal-pills.story-animals { opacity: 1; visibility: visible; transform: none; }
@@ -871,8 +873,8 @@ body.overlay-open .map-tools { visibility: hidden; }
 /* A little more room between the story's arrows and the map's own buttons. */
 /* The bar along the bottom keeps only what the director puts there: in the
    middle of the open map, between the cards and the buttons down the right. */
-@media (min-width: 761px) {
-  .map .maplibregl-ctrl-bottom-right { left: calc((var(--rail-x) + var(--rail-w) + 16px + 460px + 14px + 100% - 72px) / 2); align-items: center; }
+@media (min-width: 901px) {
+  .map .maplibregl-ctrl-bottom-right { left: calc((var(--rail-x) + var(--rail-w) + 16px + var(--card-w) + 14px + 100% - 72px) / 2); align-items: center; }
 }
 
 /* A section's closer looks, and one opened: its words beside the card. */
@@ -1128,7 +1130,7 @@ body.rail-open .card-away { opacity: 0 !important; pointer-events: none; }
    (opacity, transform), not on its hover (border, background). */
 body.story-hidden.in-story:not(.rail-open) .story-back { opacity: 1; pointer-events: auto; transform: none; transition-delay: calc(var(--hide-t) * 0.7), calc(var(--hide-t) * 0.7), 0s, 0s; }
 /* Hide's one movement: how far (past the cards' column), how long, how. */
-:root { --hide-x: calc(-1 * (var(--rail-x) + var(--rail-w) + 16px + 460px + 32px)); --hide-t: 0.5s; --hide-ease: cubic-bezier(0.65, 0, 0.35, 1); }
+:root { --hide-x: calc(-1 * (var(--rail-x) + var(--rail-w) + 16px + var(--card-w) + 32px)); --hide-t: 0.5s; --hide-ease: cubic-bezier(0.65, 0, 0.35, 1); }
 .steps, div.detour { transition: transform var(--hide-t) var(--hide-ease); }
 body.story-hidden :is(.steps, div.detour) { transform: translateX(-100vw); }
 .shade { transition: opacity var(--hide-t) var(--hide-ease); }
@@ -1138,7 +1140,7 @@ body.story-hidden .shade { opacity: 0; }
 body.story-hidden .arc-pop { opacity: 0 !important; pointer-events: none; transition: opacity 0.2s; }
 @media (prefers-reduced-motion: reduce) { .steps, div.detour, .story-back { transition: none; } }
 /* A small screen: the cards along the bottom, no room for it. */
-@media (max-width: 760px) { .card-away, .story-back { display: none; } body.story-hidden :is(.steps, div.detour) { transform: none; } }
+@media (max-width: 900px) { .card-away, .story-back { display: none; } body.story-hidden :is(.steps, div.detour) { transform: none; } }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* ---- How it works -------------------------------------------------------------- */
@@ -1261,7 +1263,7 @@ body.overlay-open .map .maplibregl-ctrl-bottom-right { visibility: hidden; }
 .overlay-x { position: absolute; z-index: 3; right: clamp(16px, 4vw, 48px); top: 26px; }
 
 /* ---- Smaller screens: the words below the middle, the map above them ---------- */
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .guide-levels, .guide-more { grid-template-columns: 1fr; }
   .guide-levels { gap: 30px; }
   .guide-levels li + li::before { left: 50%; top: -19px; transform: translateX(-50%) rotate(135deg); }
@@ -1404,7 +1406,7 @@ body.gated { overflow: hidden; }
 .hero-links a:hover { text-decoration-color: var(--gold); }
 .outro-shared { margin: 10px 0 0; font-size: 13px; color: var(--ink-dim); }
 @media (max-height: 700px) { .home-hero .hero-text h1 { font-size: 42px; } .home-hero .hero-text h3 { font-size: 18px; } .home-ways { margin-top: 20px; } .home-ways a { padding-block: 12px; } }
-@media (max-width: 760px) { .home-hero .hero-text { padding-top: 16vh; } .home-hero .hero-text h1 { width: min-content; max-width: 100%; margin-inline: auto; font-size: 34px; letter-spacing: 0.04em; } .home-hero .hero-text h3 { font-size: 16px; } .hero-go { font-size: 16px; padding: 14px 26px; } .hero-links { gap: 16px; } }
+@media (max-width: 900px) { .home-hero .hero-text { padding-top: 16vh; } .home-hero .hero-text h1 { width: min-content; max-width: 100%; margin-inline: auto; font-size: 34px; letter-spacing: 0.04em; } .home-hero .hero-text h3 { font-size: 16px; } .hero-go { font-size: 16px; padding: 14px 26px; } .hero-links { gap: 16px; } }
 /* A story's own page opens on its welcome (portal/HomePage.astro), over the
    portal's film where it has one; how to use it is asked for there, so not
    again on the title card. */
@@ -1454,7 +1456,7 @@ body.gated { overflow: hidden; }
   .has-overview .welcome-words > :last-child { margin-bottom: 0; }
 }
 /* A short window: smaller words, so the buttons stay on screen. */
-@media (max-height: 760px) and (min-width: 761px) {
+@media (max-height: 900px) and (min-width: 901px) {
   .welcome { padding: 82px 20px 20px; }
   .welcome h1, .welcome-words h1 { margin-bottom: 10px; font-size: 26px; }
   .welcome-lead, .welcome-opening { font-size: 13px; line-height: 1.45; }
@@ -1465,7 +1467,7 @@ body.gated { overflow: hidden; }
 }
 /* Led by the story's one claim (its opening's present: line): one idea, one
    button in, the parts a quiet row under it, the way to the rest quieter still. */
-.welcome-claim { width: min(100%, 760px); text-align: center; }
+.welcome-claim { width: min(100%, 900px); text-align: center; }
 .welcome-claim .welcome-kicker { margin: 0 0 14px; color: var(--gold); }
 .welcome-claim h1 { margin: 0 0 20px; font-size: clamp(34px, 4.6vw, 64px); line-height: 1.08; text-wrap: balance; }
 .welcome-claim .welcome-lead { max-width: 600px; font-size: clamp(16px, 1.5vw, 20px); text-wrap: pretty; }
@@ -1484,7 +1486,7 @@ body.story-page:has(#welcome[data-replaces]) .beat[data-i='0'] { display: none; 
 .story-welcome:hover { border-color: #fff; }
 .story-welcome svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 body:not(.in-story) .story-welcome { display: none; }
-@media (max-width: 760px) { .story-welcome { display: none; } }
+@media (max-width: 900px) { .story-welcome { display: none; } }
 /* The other stories, at the end of one. */
 .outro-more { margin: 22px auto 0; width: min(100%, 460px); text-align: left; }
 .outro-more h3 { margin: 0 0 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim); }
@@ -1501,7 +1503,7 @@ body:not(.in-story) .story-welcome { display: none; }
 .story-top > * { pointer-events: auto; }
 .story-top img { display: block; width: 150px; height: auto; }
 .story-top .story-name { padding-left: 18px; border-left: 1px solid rgba(255, 255, 255, 0.3); font: 700 13px/1.2 var(--brand-font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink); }
-@media (max-width: 760px) { .story-top .story-name { display: none; } }
+@media (max-width: 900px) { .story-top .story-name { display: none; } }
 /* The menu of EcoScapes' parts (shared/components/SiteMenu.astro), at its far end. */
 .story-top .story-menu { margin-left: auto; }
 /* Director mode's controls are in the director's panel, not over the map. */
@@ -1547,7 +1549,7 @@ body.presenting .look-panel h3 { font-size: 34px; }
 /* The card only as tall as its title and line, at the top left where the
    story line was. No key on the screen: it's in the presenter's notes, for
    the presenter to point the colours out. */
-@media (min-width: 761px) {
+@media (min-width: 901px) {
   body.presenting .beat:is(.chapter, .section) > .stack, body.presenting div.detour > .stack {
     top: 24px; left: clamp(16px, 4vw, 48px); height: auto; max-height: calc(100dvh - 48px);
   }
@@ -1565,7 +1567,7 @@ body.presenting .present-brand {
 .present-brand svg { position: absolute; left: 0; top: 0; height: var(--h); width: calc(var(--h) * 2299 / 529); filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55)) drop-shadow(0 2px 8px rgba(0, 0, 0, 0.35)); }
 /* A photo or video large (the lightbox): the card slid away, and the
    picture in the middle of the screen, not squeezed in beside it. */
-@media (min-width: 761px) {
+@media (min-width: 901px) {
   body.presenting :is(.steps .beat > .stack, div.detour > .stack) { transition: opacity 0.35s, translate 0.35s ease-out; }
   body.presenting:has(.lightbox:not([hidden])) :is(.steps .beat > .stack, div.detour > .stack, .look-panel, .leader, .look-dot) { opacity: 0; translate: -40px 0; pointer-events: none; }
   body.presenting .lightbox { inset: 6vh 8vw; padding: 24px 24px 16px; }
@@ -1606,7 +1608,7 @@ body.present-idle, body.present-idle * { cursor: none !important; }
 .draft-mark { position: fixed; z-index: 39; left: 50%; top: calc(var(--nav-h, 0px) + 12px); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); margin: 0; color: rgba(255, 255, 255, 0.78); font: 800 15px/1.35 var(--brand-font); letter-spacing: 0.16em; text-align: center; text-transform: uppercase; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.7); pointer-events: none; }
 /* On a computer, centred over the map, clear of the card and its buttons. */
 /* In the middle of the screen, kept off the card at its left (and the overview at its right) when the screen is narrow. */
-@media (min-width: 761px) { .draft-mark { left: 50%; max-width: min(520px, max(240px, calc(100vw - 2 * (var(--rail-x, 0px) + var(--rail-w, 0px) + 476px)))); text-align: center; } }
+@media (min-width: 901px) { .draft-mark { left: 50%; max-width: min(520px, max(240px, calc(100vw - 2 * (var(--rail-x, 0px) + var(--rail-w, 0px) + var(--card-w) + 16px)))); text-align: center; } }
 .draft-mark[hidden], body:not(.in-story) .draft-mark { display: none; }
 
 /* The Map view menu opens up the right side: what's stamped at the top stands
@@ -1643,7 +1645,7 @@ body:has(#view-menu:not([hidden])) :is(.story-welcome.on-nav, .draft-mark) { vis
 
   body.in-story:not(.presenting) .read-bar:not([hidden]) { display: flex; }
   .read-bar {
-    position: fixed; z-index: 30; left: 16px; bottom: 16px; width: min(460px, calc(100vw - 32px)); height: var(--read-h, 62px);
+    position: fixed; z-index: 30; left: 16px; bottom: 16px; width: min(var(--card-w), calc(100vw - 32px)); height: var(--read-h, 62px);
     flex-wrap: wrap; align-content: center; align-items: center; gap: 10px 12px; box-sizing: border-box; padding: 0 14px; border-radius: 0 0 12px 12px;
     background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
     border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); border-top: 1px solid rgba(255, 255, 255, 0.12);
@@ -1691,7 +1693,7 @@ body:has(#view-menu:not([hidden])) :is(.story-welcome.on-nav, .draft-mark) { vis
   .ra-pop b { display: block; margin-bottom: 4px; font-size: 13px; color: #fff; }
   /* Explore has the same bar, in the middle of the open map at the foot, with
      Simple view in it. */
-  body:not(.reading) .read-bar { left: calc((var(--rail-x) + var(--rail-w) + 16px + 460px + 14px + 100% - 72px) / 2); transform: translateX(-50%); bottom: var(--card-foot, 14px); width: max-content; border-radius: 12px; border-top: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); }
+  body:not(.reading) .read-bar { left: calc((var(--rail-x) + var(--rail-w) + 16px + var(--card-w) + 14px + 100% - 72px) / 2); transform: translateX(-50%); bottom: var(--card-foot, 14px); width: max-content; border-radius: 12px; border-top: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); }
   body:not(.reading) .read-bar .read-where { min-width: 76px; }
   .read-bar button.view-toggle { flex: none; order: 6; height: 40px; padding: 0 14px; border-color: var(--gold); }
   .read-bar button.view-toggle:hover { background: var(--gold); color: var(--brand-on-accent); }
@@ -1734,7 +1736,7 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
 /* A computer: the same one row as a phone's, under the card. Back, play,
    replay, where you are, More and Next, with the narration's line along its
    top. More holds the rest. */
-@media (min-width: 761px) and (max-width: 1180px) {
+@media (min-width: 901px) and (max-width: 1180px) {
   body:not(.reading) .read-bar { left: auto; right: 72px; transform: none; }
 }
 .read-legend { display: none; }
@@ -1747,7 +1749,7 @@ body.intro-in :is(.beat.now > *, .read-cap) { animation: intro-in 0.8s ease both
 /* On a computer: while a card is narrated (and over the intro), what's being
    said, small, in the bar's own panel, level with the bar in the middle of
    the screen's foot, narrowing to keep clear of the bar. */
-@media (min-width: 761px) {
+@media (min-width: 901px) {
   body.in-story:is(.reading.read-narrated, .read-intro):not(.presenting) .read-cap:not([hidden]) {
     display: block; position: fixed; z-index: 29; bottom: 16px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(520px, max(320px, calc(100vw - 984px))); box-sizing: border-box; padding: 10px 18px;
     border-radius: 12px; background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent);
@@ -1758,7 +1760,63 @@ body.intro-in :is(.beat.now > *, .read-cap) { animation: intro-in 0.8s ease both
   .read-cap p { margin: 0; font-size: 14px; line-height: 1.45; }
   body.read-intro .read-cap { cursor: pointer !important; }
 }
-@media (min-width: 761px) {
+/* An iPad, upright or across: the caption has no room in the middle of the
+   foot (it ran over the bar and the layer switch), so it sits beside the bar,
+   level with it, and the map's own buttons rise above it. */
+@media (min-width: 901px) and (max-width: 1304px) {
+  body.in-story:is(.reading.read-narrated, .read-intro):not(.presenting) .read-cap:not([hidden]) {
+    left: calc(16px + var(--card-w) + 12px); right: 16px; bottom: 16px; transform: none; width: auto; max-width: 520px; text-align: left;
+  }
+  body.in-story:is(.reading.read-narrated, .read-intro):not(.presenting) .map .maplibregl-ctrl-bottom-right { bottom: 92px !important; }
+  /* The cards' words nearer a page's size, not a poster's: smaller type and
+     less padding (the width stays, the dock, bar and lightbox line up on it). */
+  :root { --card-w: 276px; }
+  .card { padding: 12px 14px 11px; }
+  .card > p { margin-bottom: 8px; font-size: 11px; line-height: 1.5; }
+  /* Closer looks: shorter rows and smaller words. */
+  .looks { margin: 12px 0 10px; }
+  .looks-head { margin-bottom: 6px; font-size: 9px; }
+  .look-list { --row: 28px; gap: 4px; }
+  .look-item { gap: 8px; padding: 0 8px; }
+  .look-item .n { width: 10px; font-size: 9px; }
+  .look-item b { font-size: 10.5px; }
+  .look-item svg { width: 12px; height: 12px; }
+  /* The Map Metadata pill: small, inside the card's corner. */
+  body.reading:not(.presenting) .card-head { margin: -4px -4px -14px 0; }
+  body.reading:not(.presenting) .card-tabs button { padding: 4px 9px; font-size: 9px; }
+  .card h2 { margin: 4px 0 7px; font-size: 17px; }
+  .card h3, .section .card h3 { margin: 4px 0 6px; font-size: 12px; }
+  .card .over { font-size: 10.5px; }
+  .card .over.where { font-size: 9px; }
+  .card .place { font-size: 9px; }
+  .card .over .count { font-size: 9px; }
+  .interpret p, .card .doc p { font-size: 9.5px; line-height: 1.45; }
+  .card-legend { font-size: 10px; }
+  .card-legend strong { font-size: 12px; }
+  .toc a { font-size: 10.5px; padding: 3px 0; }
+  .toc a::before { width: 20px; height: 20px; font-size: 10px; }
+  .card-tabs button { font-size: 9px; padding: 5px 8px; }
+  /* The counter (3 of 15 · 8:14 left) takes two short lines in the room the narrower bar leaves. */
+  .read-bar .read-where { display: none; }
+  /* The bar a little smaller too (the card's foot follows its height). */
+  /* Explore: the story line down the left a little slimmer and nearer the
+     edge, with less above and below it; the cards gain the room. */
+  :root { --rail-w: 66px; --rail-x: 8px; }
+  body.detour { --rail-w: 96px; }
+  .progress { top: calc(var(--nav-h, 0px) + 20px); bottom: 20px; }
+  .progress > .arrow { margin-left: 5px; }
+  html body.reading.reading:not(.presenting) { --read-h: 52px; }
+  html body.reading.read-narrated.read-narrated:not(.presenting) { --read-h: 58px; }
+  .read-bar { gap: 4px; padding: 0 8px; justify-content: space-between; }
+  .read-bar button { padding: 5px; min-height: 0; font-size: 11px; }
+  .read-bar .read-next { padding-inline: 10px; }
+  .read-bar { flex-wrap: nowrap; }
+  .read-bar svg { width: 13px; height: 13px; }
+  .read-audio .ra-play { width: 26px; height: 26px; }
+  .read-audio .ra-replay { width: 24px; height: 24px; }
+  .read-audio:not([hidden]) { padding-bottom: 6px; }
+}
+@media (min-width: 901px) {
   /* As much room over the card as under the bar. */
   html body.reading.reading:not(.presenting) { --card-top: 16px; }
   /* The key sits under the card, between it and the bar, in the one panel. */
@@ -1795,7 +1853,7 @@ body.intro-in :is(.beat.now > *, .read-cap) { animation: intro-in 0.8s ease both
   .read-bar .ra-track:focus-visible { outline-offset: -1px; }
   .read-bar button[aria-expanded="true"] { border-color: #fff; }
   body.in-story:not(.presenting) .read-panel:not([hidden]) {
-    display: block; position: fixed; z-index: 31; left: 16px; bottom: calc(24px + var(--read-h)); width: min(460px, calc(100vw - 32px));
+    display: block; position: fixed; z-index: 31; left: 16px; bottom: calc(24px + var(--read-h)); width: min(var(--card-w), calc(100vw - 32px));
     box-sizing: border-box; padding: 2px 16px; border-radius: 14px; background: rgba(6, 15, 24, 0.94); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
     border: 0.5px solid rgba(255, 255, 255, 0.2); color: var(--ink); font: 400 13px/1.35 var(--brand-font);
   }
@@ -1806,9 +1864,9 @@ body.intro-in :is(.beat.now > *, .read-cap) { animation: intro-in 0.8s ease both
   .read-panel[data-kind="menu"] button:hover { color: var(--gold); }
   .read-panel[data-kind="menu"] b { color: var(--gold); }
   .read-panel[data-kind="menu"] p { margin: 10px 0; font-size: 12px; color: var(--ink-dim); }
-  body.in-story:not(.reading) .read-panel:not([hidden]) { left: calc((var(--rail-x) + var(--rail-w) + 16px + 460px + 14px + 100% - 72px) / 2); transform: translateX(-50%); bottom: calc(var(--card-foot, 14px) + 70px); width: 320px; }
+  body.in-story:not(.reading) .read-panel:not([hidden]) { left: calc((var(--rail-x) + var(--rail-w) + 16px + var(--card-w) + 14px + 100% - 72px) / 2); transform: translateX(-50%); bottom: calc(var(--card-foot, 14px) + 70px); width: 320px; }
 }
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   html body.reading.reading:not(.presenting) { --read-h: 54px; --card-foot: calc(var(--read-h) + 16px + env(safe-area-inset-bottom, 0px)); }
   html body.reading.read-narrated:not(.presenting) { --read-h: 56px; }
   body.reading:not(.presenting) .beat { align-items: flex-end; padding: 0 0 var(--card-foot); }
@@ -1951,7 +2009,7 @@ body.presenting .story-action { display: none; }
 /* The closing's cards one under another on a phone (side by side they're
    wider than the screen and stretch the whole page); the draft stamp at the
    top, out of the way of the bar; no version line under it. */
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .home-ways { grid-auto-flow: row; }
   .outro-closing { padding-inline: 16px; box-sizing: border-box; }
   .outro-actions { flex-wrap: wrap; justify-content: center; }
@@ -1985,16 +2043,16 @@ body.presenting .story-action { display: none; }
 
 /* Explore: the bar small, at the foot beside the dock's search, and what's
    being said in a card above it. */
-@media (min-width: 761px) {
-  html body:not(.reading) .read-bar { left: calc(var(--rail-x) + var(--rail-w) + 16px + 460px + 14px); right: auto; transform: none; bottom: var(--card-foot, 14px); width: clamp(420px, calc(100vw - var(--rail-x) - var(--rail-w) - 506px), 470px); height: 41px; box-sizing: border-box; padding: 0 6px; gap: 5px; justify-content: space-between; }
+@media (min-width: 901px) {
+  html body:not(.reading) .read-bar { left: calc(var(--rail-x) + var(--rail-w) + 16px + var(--card-w) + 14px); right: auto; transform: none; bottom: var(--card-foot, 14px); width: clamp(420px, calc(100vw - var(--rail-x) - var(--rail-w) - 506px), 470px); height: 41px; box-sizing: border-box; padding: 0 6px; gap: 5px; justify-content: space-between; }
   html body:not(.reading) .read-bar button { min-height: 30px; height: 30px; padding: 0 10px; font-size: 12px; }
   html body:not(.reading) .read-bar button:is(.read-back, .ra-more, .ra-play, .ra-replay) { flex: none; width: 30px; height: 30px; padding: 0; }
   html body:not(.reading) .read-bar button.read-back { font-size: 0; }
   html body:not(.reading) .read-bar svg { width: 14px; height: 14px; }
   html body:not(.reading) .read-bar .read-where { min-width: 0; padding: 0 4px; font-size: 11.5px; }
-  body.in-story:not(.reading):not(.presenting) .read-panel:not([hidden]) { left: calc(var(--rail-x) + var(--rail-w) + 16px + 460px + 14px); transform: none; bottom: calc(var(--card-foot, 14px) + 60px); }
+  body.in-story:not(.reading):not(.presenting) .read-panel:not([hidden]) { left: calc(var(--rail-x) + var(--rail-w) + 16px + var(--card-w) + 14px); transform: none; bottom: calc(var(--card-foot, 14px) + 60px); }
   body.in-story:is(.read-narrated, .read-intro):not(.reading):not(.presenting) .read-cap:not([hidden]) {
-    display: block; position: fixed; z-index: 29; transform: none; text-align: left; left: calc(var(--rail-x) + var(--rail-w) + 16px + 460px + 14px); bottom: calc(var(--card-foot, 14px) + 60px);
+    display: block; position: fixed; z-index: 29; transform: none; text-align: left; left: calc(var(--rail-x) + var(--rail-w) + 16px + var(--card-w) + 14px); bottom: calc(var(--card-foot, 14px) + 60px);
     width: clamp(420px, calc(100vw - var(--rail-x) - var(--rail-w) - 506px), 470px); max-height: 26dvh; overflow-y: auto; box-sizing: border-box; padding: 10px 14px;
     border-radius: 12px; background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent);
     font-family: var(--brand-font); color: var(--ink);
@@ -2008,7 +2066,7 @@ body.presenting .story-action { display: none; }
 
 /* With the narration's line along the bar's top, the buttons sit level in
    what's under it. */
-@media (min-width: 761px) {
+@media (min-width: 901px) {
   html body.read-narrated:not(.reading):not(.narration-off) .read-bar { padding-top: 3px; }
   html body.read-narrated:not(.reading):not(.narration-off) .read-bar button:not(.ra-track) { min-height: 28px; height: 28px; }
   html body.read-narrated:not(.reading):not(.narration-off) .read-bar button:is(.read-back, .ra-more, .ra-play, .ra-replay) { width: 28px; }
@@ -2016,7 +2074,7 @@ body.presenting .story-action { display: none; }
 
 /* Explore with no card up (a part's opening, or the story put away): the
    player and its captions flush left, pushed across as the card comes back. */
-@media (min-width: 761px) {
+@media (min-width: 901px) {
   body:not(.reading) :is(.read-bar, .read-cap, .read-panel) { transition: left var(--hide-t, 0.45s) var(--hide-ease, ease); }
   html body:is(.on-part, .story-hidden):not(.reading) :is(.read-bar, .read-cap, .read-panel) { left: calc(var(--rail-x) + var(--rail-w) + 16px) !important; }
 }
@@ -2029,7 +2087,7 @@ body.presenting .story-action { display: none; }
 .welcome-credit [hidden] { display: none; }
 /* A centred welcome (a phone's, or the portal's Home) centres the card too. */
 .welcome-claim .welcome-credit { margin-inline: auto; justify-content: center; }
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .welcome-credit { margin-inline: auto; justify-content: center; flex-wrap: wrap; row-gap: 4px; }
 }
 
@@ -2038,13 +2096,13 @@ body.presenting .story-action { display: none; }
 body.presenting .narration-seconds { display: none; }
 
 /* Simple view goes on by the bar's Next: no Scroll pill on the card. */
-@media (min-width: 761px) { body.reading:not(.presenting) :is(.card-more, .stack.has-more > .card-more) { display: none !important; } }
+@media (min-width: 901px) { body.reading:not(.presenting) :is(.card-more, .stack.has-more > .card-more) { display: none !important; } }
 
 /* A story's end page, as its welcome: left-aligned words and ways on, the other
    stories in the overview's kind of panel (under them where it's narrow). */
 .outro .outro-own { width: min(100%, 560px); text-align: left; }
 /* A phone's Story view takes the sides off every beat: the ending keeps its own. */
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   body.reading:not(.presenting) .beat.outro > .act-words { box-sizing: border-box; padding-inline: 18px; }
 }
 .outro-own .outro-kicker { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim); }
@@ -2115,13 +2173,13 @@ body.presenting .narration-seconds { display: none; }
 .welcome-bar span { font: 600 11.5px/1.25 var(--brand-font); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .welcome-bar a:hover i, .welcome-bar a:focus-visible i { transform: scaleY(1.6); }
 .welcome-bar a:hover span, .welcome-bar a:focus-visible span { color: var(--gold); }
-@media (max-width: 760px) { .welcome-row { grid-template-columns: minmax(0, 1fr); } .welcome-narration, .welcome-bar { min-height: 0; padding: 10px 12px; } }
+@media (max-width: 900px) { .welcome-row { grid-template-columns: minmax(0, 1fr); } .welcome-narration, .welcome-bar { min-height: 0; padding: 10px 12px; } }
 
 /* The welcome with its chooser, kept to one screen. */
 .welcome-claim h1 { margin-bottom: 14px; font-size: clamp(28px, 3.4vw, 46px); }
 .welcome-claim .welcome-lead { max-width: 640px; font-size: clamp(14px, 1.2vw, 17px); line-height: 1.5; }
 .welcome-claim .welcome-who { margin-top: 16px; }
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .welcome:has(.welcome-claim) { padding: 68px 16px 24px; }
   .welcome-claim .welcome-kicker { margin-bottom: 8px; }
   .welcome-claim h1 { margin-bottom: 8px; font-size: 27px; }
@@ -2140,7 +2198,7 @@ body.presenting .narration-seconds { display: none; }
 }
 
 /* Explore's intro: its words sit above the bar, which is along the foot there. */
-@media (min-width: 761px) {
+@media (min-width: 901px) {
   body.in-story.read-intro:not(.reading):not(.presenting) .read-cap:not([hidden]) { bottom: calc(var(--card-foot) + 60px); max-width: 520px; }
 }
 
@@ -2175,7 +2233,7 @@ body.narration-off .read-cap { display: none !important; }
    way back, and it goes back by itself (story-page.ts). The card runs down to
    the search, the key under it in the same panel as in Read, so the card has
    no Legend tab. The Legend tab stays on a phone, which has no room for it. */
-@media (min-width: 761px) {
+@media (min-width: 901px) {
   :root { --dock-h: 41px; }
   /* The search alone in it: no empty row above it pushing it up into the card. */
   .dock { grid-template-rows: auto; row-gap: 0; }
@@ -2246,9 +2304,9 @@ body.in-story .read-panel[data-kind="menu"] > p { margin: 2px 2px 0; padding: 0;
 body.in-story .read-panel[data-kind="refs"]:not([hidden]) { max-height: 46dvh; overflow-y: auto; overscroll-behavior: contain; }
 
 /* In Read the menu is only as wide as its words, over the bar's More button at its right, not the card's width. */
-@media (min-width: 761px) {
+@media (min-width: 901px) {
   body.in-story.reading:not(.presenting) .read-panel[data-kind="menu"]:not([hidden]), body.in-story.reading:not(.presenting) .read-panel[data-kind="refs"]:not([hidden]) {
-    width: 260px; left: calc(16px + min(460px, 100vw - 32px) - 260px);
+    width: 260px; left: calc(16px + min(var(--card-w), 100vw - 32px) - 260px);
   }
 }
 
@@ -2256,7 +2314,7 @@ body.in-story .read-panel[data-kind="refs"]:not([hidden]) { max-height: 46dvh; o
 body.in-story .read-panel[data-kind="menu"] .row-hint { margin: -3px 14px 2px; font-size: 10.5px; line-height: 1.3; color: var(--ink-dim); }
 
 /* Explore on a computer has no More menu: the story bar has References and the way back to the welcome. */
-@media (min-width: 761px) {
+@media (min-width: 901px) {
   body:not(.reading) .read-bar .ra-more { display: none !important; }
   body:not(.reading) .read-panel[data-kind="menu"] { display: none !important; }
 }
@@ -2264,7 +2322,7 @@ body.in-story .read-panel[data-kind="menu"] .row-hint { margin: -3px 14px 2px; f
 /* The key under the card, made compact: a layer's name and its hint on one
    line; ranges in order as one bar with its labels under, other entries as
    small dots running along and wrapping. Every part still picks its colour. */
-@media (min-width: 761px) {
+@media (min-width: 901px) {
   .read-legend .key-layer { display: grid; grid-template-columns: 1fr auto; align-items: baseline; column-gap: 12px; }
   .read-legend .key-layer > * { grid-column: 1 / -1; }
   .read-legend .key-layer > strong { grid-column: 1; grid-row: 1; margin-bottom: 6px; }
@@ -2286,9 +2344,19 @@ body.in-story .read-panel[data-kind="menu"] .row-hint { margin: -3px 14px 2px; f
 
 /* Read on a computer: Back to welcome page is a round house button at the left of the bar, with the other controls. The time takes less room to make it. */
 .read-bar .ra-home { display: none; }
-@media (min-width: 761px) {
+@media (min-width: 901px) {
   body.reading .read-bar .ra-home { display: inline-flex; flex: none; justify-content: center; align-items: center; order: 0; width: 40px; height: 40px; padding: 0; border-radius: 50%; }
   body.reading .read-bar .ra-home svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
   body.reading .read-bar { gap: 10px 8px; }
   body.reading .read-bar .read-where { font-size: 11.5px; white-space: normal; text-wrap: balance; line-height: 1.2; }
+}
+
+/* An iPad across: the player bar's buttons smaller (after the rules they override). */
+@media (min-width: 901px) and (max-width: 1304px) {
+  /* The iPad's: the round buttons and Next about three quarters of that. */
+  .read-bar .ra-more, .read-bar .read-back, .read-bar .read-audio .ra-play, .read-bar .read-audio .ra-replay, .read-bar .ra-home { width: 26px; height: 26px; min-height: 0; }
+  body.reading .read-bar .ra-home { width: 26px; height: 26px; }
+  body.reading .read-bar .ra-home svg { width: 14px; height: 14px; }
+  .read-bar .read-next { min-height: 26px; height: 26px; font-size: 11px; padding-inline: 10px; }
+  .read-bar .read-back svg, .read-bar .ra-more svg, .read-bar .ra-replay svg, .read-bar .ra-home svg { width: 14px; height: 14px; }
 }

@@ -1,7 +1,7 @@
 ---
 // In short: The list of stories (/story/) as a full-screen map: each story an icon chip on its
 // pin, opening to a card; click it for its numbered stops, joined by a dotted line.
-// Every listed story is on it (the old card list is portal/StoriesPage.astro, not used now).
+// Every listed story is on it. Phones and tablets are sent to the old card list (portal/StoriesPage.astro, /story-list/) for now.
 // A story's place is where its 360° photo was taken if it's a site (site.md), else its `pin:` line, else its first `at:`; its chip's icon is `icon:`
 // (shared/story/story-icons.ts). Stories sharing a place are fanned out round it so every chip shows.
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -71,6 +71,10 @@ const data = JSON.stringify(stories).replace(/</g, '\\u003c');
 ---
 <Shell title="Stories · EcoScapes" description="The stories told over the EcoScapes map: pick one and scroll." noindex={!SEARCHABLE} bodyClass={header.bodyClass}>
   {header.html && <SiteHeader html={header.html} />}
+  <!-- Phones and tablets get the list of cards for now (portal/StoriesPage.astro, at /story-list/). -->
+  <script is:inline define:vars={{ list: asset('/story-list/') }}>
+    if (matchMedia('(max-width: 1024px), (hover: none) and (pointer: coarse)').matches) location.replace(list + location.hash);
+  </script>
   <div id="map" aria-label="Map of the stories"></div>
   <aside id="rail">
     <h1>Stories</h1>

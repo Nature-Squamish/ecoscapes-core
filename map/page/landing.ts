@@ -281,7 +281,7 @@ export const reveal = (at: LngLat, zoom?: number) => {
   // layout box, not its on-screen one, which is mid slide-in.
   requestAnimationFrame(() => {
     const z = zoom ?? map.getZoom();
-    if (!matchMedia('(min-width: 48rem) and (min-height: 30.01rem)').matches) {
+    if (!matchMedia('(min-width: 56.25rem) and (min-height: 30.01rem)').matches) {
       const covered = el.clientHeight - sheet.offsetTop;
       map.easeTo({ center: at, zoom: z, offset: [0, -covered / 2], duration: 450 });
       return;

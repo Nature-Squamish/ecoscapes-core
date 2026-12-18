@@ -27,6 +27,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `src/pages/map-docs.json.ts` | The documentation's words for the Map's layers (/map-docs.json), read by the legend's (i) when it is first opened. |
 | `src/pages/map.astro` | /map/: the Map (map/MapPage.astro). |
 | `src/pages/presenter.astro` | /presenter/: a story's presenter notes, for Present mode (portal/PresenterPage.astro). |
+| `src/pages/story-list.astro` | /story-list/: the stories as a list of cards (portal/StoriesPage.astro), for phones and tablets. |
 
 ## The Map (`map/`)
 
@@ -80,7 +81,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `portal/PresenterPage.astro` | The presenter's notes for a story in Present mode: the words of what's on the projector, what's next, back and on, and a timer. |
 | `portal/SiteHeader.astro` | The organisation's own header (&lt;portal>/header/), as the landing page, its stories and the Stories page wear it. |
 | `portal/StoriesMapPage.astro` | The list of stories (/story/) as a full-screen map: each story an icon chip on its pin, opening to a card; click it for its numbered stops, joined by a dotted line. |
-| `portal/StoriesPage.astro` | The list of stories, a card each: /story/. |
+| `portal/StoriesPage.astro` | The list of stories, a card each: /story-list/, where phones and tablets are sent from the stories map. |
 | `portal/StoryCredits.astro` | One line on a story's welcome: who wrote it, who narrates it (in the voice the reader has picked), and how long it takes. |
 | `portal/WelcomePlayer.astro` | The welcome's narration player: play or pause, start again, and how far through, and which of two voices where the story has two. |
 | `portal/WelcomeRow.astro` | The welcome's row under its words: a third of it the narration (a button that opens a small player in its card), the rest a small story bar, a piece for each part to jump to. |

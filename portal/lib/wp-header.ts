@@ -24,6 +24,8 @@ const fit = () => {
 fit();
 wide.addEventListener('change', fit);
 addEventListener('resize', fit);
+// The bar's own height changing (its styles arriving after the first look, a menu opening) refits too.
+if (head && 'ResizeObserver' in window) new ResizeObserver(fit).observe(head);
 addEventListener('load', fit);
 
 burger?.addEventListener('click', () => {

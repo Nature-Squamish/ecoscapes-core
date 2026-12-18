@@ -202,7 +202,7 @@ const chartLayer = (l: Layer): ChartLayer => ({ ...specOf(l), name: l.name, kind
 const keyOf = (l: Layer, look?: string) =>
   // The data's own names, read as words ("Built_up" is "Built up").
   l.legend.map((k, i) => ({ ...k, label: k.label.replace(/_/g, ' '), ...(look ? { colour: toHex(themeColour(l.kind, specOf(l), look, i, l.legend.length)) } : {}) }));
-const narrow = () => innerWidth <= 760;
+const narrow = () => innerWidth <= 900;
 const fine = matchMedia('(pointer: fine)').matches;
 /** Views are saved on a computer's screen: on a phone's narrower one the
  *  camera backs off (in zoom levels), so it still takes in what the card is

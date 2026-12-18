@@ -126,7 +126,7 @@ legendBody.addEventListener('click', (e) => {
 // its first few, and a button shows the rest; any picked to show alone stay
 // in it either way. The panel scrolls as well, for when the list is opened.
 // On a phone the list is cut sooner: with less room, fewer at first.
-const small = matchMedia('(max-width: 47.99rem)');
+const small = matchMedia('(max-width: 56.24rem)');
 const LONG = () => (small.matches ? 10 : 12);
 const SHORT = () => (small.matches ? 6 : 8);
 const allShown = new Set<string>();
@@ -251,7 +251,7 @@ export function renderLegend() {
 /** On a wide screen the legend shares its corner with the sheet: moved to
  *  just below it while it is open, or faded out if it would not fit. */
 function placeLegend() {
-  const wide = matchMedia('(min-width: 48rem) and (min-height: 30.01rem)').matches;
+  const wide = matchMedia('(min-width: 56.25rem) and (min-height: 30.01rem)').matches;
   if (!wide || sheet.hidden) {
     legendEl.style.removeProperty('--below');
     legendEl.classList.remove('tucked');
@@ -265,7 +265,7 @@ function placeLegend() {
   const want = legendToggle.offsetHeight + (legendBody.hidden ? 0 : legendBody.scrollHeight);
   legendEl.classList.toggle('tucked', room < Math.min(want, 160));
 }
-const phoneBar = matchMedia('(max-width: 47.99rem)');
+const phoneBar = matchMedia('(max-width: 56.24rem)');
 // The tab bar's width and left edge, for what hangs from it (the legend, the view options).
 const tabsEl = document.getElementById('view-tabs');
 if (tabsEl) {
@@ -332,7 +332,7 @@ if (legendTab) {
 // Open on a wide screen; folded to its title on a phone.
 // Not placed yet: at this point the sheet is further down the script, and
 // shut in any case.
-foldLegend(matchMedia(embed ? '(min-width: 36rem) and (min-height: 20rem)' : '(min-width: 48rem) and (min-height: 30.01rem)').matches, false);
+foldLegend(matchMedia(embed ? '(min-width: 36rem) and (min-height: 20rem)' : '(min-width: 56.25rem) and (min-height: 30.01rem)').matches, false);
 // On a phone the legend's pill stands on the Bear's, however tall that is.
 const bearPill = document.querySelector<HTMLElement>('.animal-btn');
 const measurePill = () => bearPill && legendEl.style.setProperty('--pill-h', `${bearPill.offsetHeight}px`);

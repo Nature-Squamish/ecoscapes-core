@@ -173,7 +173,7 @@ async function drawDash() {
 /** What the dashboard was counted from, to see when it should count again. */
 const dashSig = () => `${dashAt}|${areaParam()}|` + dashLayers().map((l) => `${l.id}:${shownKey(l.id, l.legend).map((k) => k.colour).join('')}`).join('|');
 /** A phone: the dashboard is a page under a Map | Dashboard tab. */
-const phone = matchMedia('(max-width: 47.99rem)');
+const phone = matchMedia('(max-width: 56.24rem)');
 const viewTabs = document.getElementById('view-tabs');
 const setDash = (on: boolean) => {
   dashOpen = on;

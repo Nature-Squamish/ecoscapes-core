@@ -9,7 +9,7 @@ import './area';
 import { trackOnce } from '../../shared/lib/track';
 
 // Counted (shared/lib/track.ts): how many readers are on a phone.
-trackOnce('map_device', { kind: matchMedia('(max-width: 760px)').matches ? 'phone' : 'desktop' });
+trackOnce('map_device', { kind: matchMedia('(max-width: 899px)').matches ? 'phone' : 'desktop' });
 
 // ---- A phone's control column, folded away but for the search --------------
 // Plain version: On a phone, the controls fold away and leave just the search.
@@ -29,7 +29,7 @@ if (new URLSearchParams(location.search).has('fold')) setFolded(true);
 // (unless a hand has changed the column meanwhile).
 {
   const legendHead = document.getElementById('legend-toggle')!;
-  const phoneWidth = matchMedia('(max-width: 47.99rem)');
+  const phoneWidth = matchMedia('(max-width: 56.24rem)');
   let foldedForLegend = false;
   sideFold.addEventListener('click', () => (foldedForLegend = false));
   // The What's here card says the same (page/under-you.ts).
