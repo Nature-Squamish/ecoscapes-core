@@ -190,6 +190,8 @@
 .pair .pair-out { display: none; position: absolute; top: 0; left: 0; width: var(--s); height: var(--s); }
 .pair.open > .pair-out { display: block; }
 .pair .pair-out > * { position: absolute; width: var(--s); height: var(--s); left: calc(var(--s) * -1.05); --fx: calc(var(--s) * 1.05); }
+/* Again, a step stronger: in the built site a page's own `position: relative` (.way, .pop-wrap) can come after the line above and win, which stacks the buttons down the page instead of in their column. */
+.pair.open > .pair-out > * { position: absolute; }
 .pair .pair-out > :first-child { top: calc(var(--s) * -0.675); --fy: calc(var(--s) * 0.675); }
 .pair .pair-out > :last-child { top: calc(var(--s) * 0.675); --fy: calc(var(--s) * -0.675); }
 .pair.three .pair-out > :nth-child(2) { top: calc(var(--s) * -0.675); --fy: calc(var(--s) * 0.675); }

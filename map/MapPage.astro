@@ -2478,7 +2478,8 @@ const header = orgHeader();
   .rec-bar {
     position: absolute;
     left: 50%;
-    top: 1rem;
+    /* Under the site's header (--safe-t has it), not behind it. */
+    top: calc(var(--safe-t, 0px) + 1rem);
     transform: translateX(-50%);
     display: flex;
     align-items: center;

@@ -245,6 +245,8 @@ let addressTimer = 0;
  *  when another menu opens (The area, below, sets both). */
 /** The boundaries added from the Map view panel (page/boundaries.ts), kept in the address (boundaries=). */
 export const boundaryOn = new Set<string>();
+/** The boundary the map is focused on: everything outside it dimmed (page/boundaries.ts), kept in the address (focus=). */
+export const boundaryFocus = { id: '' };
 export let areaParam = () => '';
 export let areaName = () => '';
 export let areaClose = () => {};
@@ -270,6 +272,7 @@ export function writeAddress() {
     looks.size ? `look=${[...looks].map(([id, theme]) => `${id}:${theme}`).join(',')}` : '',
     `view=${view.join(',')}`,
     boundaryOn.size ? `boundaries=${[...boundaryOn].join(',')}` : '',
+    boundaryFocus.id ? `focus=${boundaryFocus.id}` : '',
     areaParam() ? `area=${encodeURIComponent(areaParam())}` : '',
     measureParam() ? `measure=${encodeURIComponent(measureParam())}` : '',
     areaName() ? `name=${encodeURIComponent(areaName())}` : '',

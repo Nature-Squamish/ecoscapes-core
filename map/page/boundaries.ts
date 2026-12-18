@@ -3,14 +3,15 @@
 // with a column for each folder the portal's boundaries are in
 // (boundaries/<folder>/), ticked on and off. Each is drawn as an outline in the
 // colour its .qlr gives it, else one of its own. What is on is kept in the
-// address (boundaries=), so a shared link opens with them. The Clear button
-// takes them off with the layers.
+// address (boundaries=), so a shared link opens with them. The same dialog's
+// Focus choice dims everything outside one boundary (focus=). The Clear button
+// takes both off with the layers.
 // Runs after this one: keep it the first import (see ./index.ts).
 import './phone';
 import * as maplibregl from 'maplibre-gl';
 import { map } from './address';
 import { config } from './setup';
-import { boundaryOn as on, writeAddress } from './colours';
+import { boundaryFocus, boundaryOn as on, writeAddress } from './colours';
 import { shared } from './address';
 import { openLayerPicker } from '../../shared/lib/layer-picker';
 
@@ -47,6 +48,32 @@ if (button && list.length) {
     map.fitBounds(bounds, { padding: { top: 80, bottom: 80, left: 90, right: 90 }, duration: 700 });
   };
 
+  // Focus: a dark veil over everything but the boundary (the world with the
+  // boundary cut out), kept just under the boundaries' own outlines so a layer
+  // switched on later doesn't end up above it.
+  const FOCUS = 'boundary-focus';
+  const WORLD = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
+  const undim = () => {
+    if (map.getLayer(FOCUS)) map.removeLayer(FOCUS);
+    if (map.getSource(FOCUS)) map.removeSource(FOCUS);
+  };
+  const firstOutline = () => map.getLayersOrder().find((l) => l.startsWith('boundary-') && l !== FOCUS);
+  const dim = (id: string) => {
+    undim();
+    const b = list.find((x) => x.id === id);
+    if (!b) return;
+    // The boundary's outer edges are the holes; an island in it is a veil again.
+    const coordinates = [[WORLD, ...b.shape.map((p) => p[0])], ...b.shape.flatMap((p) => p.slice(1)).map((h) => [h])];
+    map.addSource(FOCUS, { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates } } as GeoJSON.Feature });
+    map.addLayer({ id: FOCUS, type: 'fill', source: FOCUS, paint: { 'fill-color': '#02070b', 'fill-opacity': 0.8 } }, firstOutline());
+  };
+  map.on('styledata', () => {
+    if (!boundaryFocus.id || !map.getLayer(FOCUS)) return;
+    const order = map.getLayersOrder();
+    if (order.slice(order.indexOf(FOCUS) + 1).some((l) => !l.startsWith('boundary-'))) map.moveLayer(FOCUS, firstOutline());
+  });
+  if (shared.focus && list.some((b) => b.id === shared.focus)) boundaryFocus.id = shared.focus;
+
   // The list opens as a dialog: a column for each folder, the loose ones under "Boundaries".
   button.addEventListener('click', () => {
     openLayerPicker({
@@ -58,6 +85,16 @@ if (button && list.length) {
       noneLabel: 'No boundaries match.',
       addLabel: 'Apply',
       returnFocus: button,
+      focus: {
+        options: list.map((b) => ({ id: b.id, name: b.name, group: b.folder })),
+        value: boundaryFocus.id,
+        onChange: (id) => {
+          boundaryFocus.id = id;
+          dim(id);
+          writeAddress();
+          if (id) frame(id);
+        },
+      },
       onRemove: (ids) => {
         ids.forEach((id) => {
           on.delete(id);
@@ -77,11 +114,16 @@ if (button && list.length) {
   });
   // Clear (landing.ts) is the clear-the-map button: the boundaries go with the layers.
   document.getElementById('clear-btn')?.addEventListener('click', () => {
-    if (!on.size) return;
+    if (!on.size && !boundaryFocus.id) return;
     [...on].forEach(undraw);
     on.clear();
+    boundaryFocus.id = '';
+    undim();
     writeAddress();
   });
-  const drawAll = () => on.forEach(draw);
+  const drawAll = () => {
+    on.forEach(draw);
+    if (boundaryFocus.id) dim(boundaryFocus.id);
+  };
   map.loaded() || map.isStyleLoaded() ? drawAll() : map.once('load', drawAll);
 }

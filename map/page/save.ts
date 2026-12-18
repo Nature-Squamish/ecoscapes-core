@@ -170,7 +170,9 @@ const VIEW_HINT = 'Move the map to frame it: the box is the map in the picture.'
  *  while framing, so both can be reached. */
 const sunBarEl = document.getElementById('sun-bar')!;
 const placeBox = () => {
-  let top = 80;
+  // Under the site's header, which the bar sits below (--nav-h, as MapPage.astro's --safe-t).
+  const nav = parseFloat(getComputedStyle(mapPage).getPropertyValue('--nav-h')) || 0;
+  let top = 80 + nav;
   if (framing && !sunBarEl.hidden) {
     const under = rec.querySelector('.rec-bar')!.getBoundingClientRect().bottom - rec.getBoundingClientRect().top;
     sunBarEl.style.top = `${under + 8}px`;
