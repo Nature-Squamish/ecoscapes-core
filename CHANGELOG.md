@@ -2,6 +2,16 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.16.0 (2026-12-17)
+
+- **Stories on a map.** `/story/` is now a full-screen map. Each story is an icon on its place (pick one with `icon:`), opening to a preview. Pick it to see its stops joined by a line, and start from any stop. A site sits at its 360° photo.
+- **A new way to read a story.** Read view, with a welcome that leads with the story's one claim, who wrote and narrates it, and how long it takes. Simpler controls on a computer, and a story's own closing (`{#END}`).
+- **Narration.** Every card can be read aloud from a recording and captions beside the story, with two voices, timed years and key highlights, closer looks narrated, and a narrate tool. The Home story has new wording and recordings.
+- **Phones.** Stories fit a phone screen, with captions over a full map, a pull-up sheet for the card and swipe between cards. Phones and tablets keep the card list on `/story/` for now.
+- **Export to video.** Save a story as an upright 1080 × 1920 video for a reel or a post, with its narration laid in.
+- **Sites.** A story can carry a site's 360° photo, with the photo's Enter story bar and a gentle fade in.
+- **The Map.** Curated map cards in a carousel, boundaries from a drop-down, a story pins toggle, an Add a comment button, a refreshed tour, and a tidier toolbar and layer picker.
+
 ## v2.15.4 (2026-12-13)
 
 - **The area report's panel stays on screen.** On the map it now opens below its button, so its top no longer goes under the site's menu.
