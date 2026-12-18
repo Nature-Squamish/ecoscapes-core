@@ -254,6 +254,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/story/voice.ts` | The reader's choice of narrating voice, where a story has two. |
 | `shared/streams.mjs` | The portal's streamed layers (docs/LAYER-SPEC.md, "A streamed layer"): drawn from their makers' services each time. |
 | `shared/tiles.mjs` | Where a portal's map files are: portal.md's tiles: block -- the tile host the site reads them from, the R2 bucket `npm run layer -- upload` writes them to, and the folder on it this version's layers and outlines sit in. |
+| `shared/tools/boundary-folders.mjs` | Reads a portal's boundaries/ folder: folders of GeoJSON files, each one boundary, with an optional QGIS style (.qlr) of the same name beside it, and gives them as features to add to boundaries.geojson's (the study area), each marked with its folder and how to draw it. |
 | `shared/tools/build-outlines.py` | Builds the map's outline files -- areas drawn as their edges, not coloured in -- from the vector data in the data folder. |
 | `shared/tools/check-data.mjs` | A safety check before a build. |
 | `shared/tools/cloudflare-redirects.mjs` | The site's redirects (astro.config.mjs) written out as Cloudflare Pages' own _redirects too, as real 301s. |
