@@ -2,6 +2,11 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.16.1 (2026-12-18)
+
+- Docs: list the boundary folder reader in FILES.md
+- Boundaries in folders: a boundaries/ folder with .qlr styles, a Boundaries button and dialog on the Map view, and the tool's name over an open blob
+
 ## v2.16.0 (2026-12-17)
 
 - **Stories on a map.** `/story/` is now a full-screen map. Each story is an icon on its place (pick one with `icon:`), opening to a preview. Pick it to see its stops joined by a line, and start from any stop. A site sits at its 360° photo.
