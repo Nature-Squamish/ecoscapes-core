@@ -2,6 +2,10 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.16.3 (2026-12-18)
+
+- Pick a boundary's colour in the Boundaries dialog, and Focus sits in the dialog's footer
+
 ## v2.16.2 (2026-12-18)
 
 - Focus dims everything outside a boundary, the blob's buttons stay in their column in the built site, and the save bar sits under the site header
