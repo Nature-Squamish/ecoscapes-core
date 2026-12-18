@@ -45,7 +45,7 @@ export type AreaOpts = {
   report: (area: string, name: string) => void;
   /** Boundaries to pick from, ready drawn: the biosphere region, the Squamish
    *  Estuary, the District of Squamish. */
-  boundaries: { id: string; name: string; shape: Shape }[];
+  boundaries: { id: string; name: string; folder?: string; shape: Shape }[];
 };
 
 const SRC = 'area';
@@ -299,7 +299,7 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
         '<p class="area-note">Draw an area on the map -- a site, a watershed, anywhere in the study area -- or upload one, for a report on what EcoScapes knows about it. It stays in your browser.</p>' +
         '<button type="button" class="area-go" data-area="start">Draw an area</button>' +
         '<button type="button" class="area-up" data-area="upload">Upload a shape<small>GeoJSON, KML or KMZ, or a zipped shapefile</small></button>' +
-        (o.boundaries.length ? `<p class="area-or">Or a boundary</p>${o.boundaries.map((b) => `<button type="button" class="area-pick" data-area="pick" data-id="${esc(b.id)}">${esc(b.name)}</button>`).join('')}` : '');
+        (o.boundaries.length ? `<p class="area-or">Or a boundary</p>${o.boundaries.map((b, k) => (b.folder && b.folder !== o.boundaries[k - 1]?.folder ? `<p class="area-folder">${esc(b.folder)}</p>` : '') + `<button type="button" class="area-pick" data-area="pick" data-id="${esc(b.id)}">${esc(b.name)}</button>`).join('')}` : '');
     }
     menu.innerHTML = html;
   }

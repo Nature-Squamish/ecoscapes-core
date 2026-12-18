@@ -306,7 +306,7 @@ bearBtn?.addEventListener('click', () => {
   );
 });
 
-// Clear: every map off and whatever is open over the map put away -- the
+// Clear: every map off (and the boundaries, in page/boundaries.ts) and whatever is open over the map put away -- the
 // web, the lens, a map's years -- leaving the base map. Not the landing.
 document.getElementById('clear-btn')!.addEventListener('click', () => {
   if (wmOn) wmToggle(false, true);

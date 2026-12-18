@@ -227,13 +227,30 @@
       linear-gradient(var(--g), var(--g)) var(--o) calc(var(--s) * 2.1 + var(--o) - var(--s) * 0.35) / calc(var(--s) * 1.05) calc(var(--s) * 0.7) no-repeat;
   }
 }
+/* Four buttons (the Map view with boundaries): the same column, the main
+   button level with the lowest two, so the top one stands 3.375 buttons up. */
+.pair.four .pair-out > :nth-child(1) { top: calc(var(--s) * -3.375); --fy: calc(var(--s) * 3.375); }
+.pair.four .pair-out > :nth-child(2) { top: calc(var(--s) * -2.025); --fy: calc(var(--s) * 2.025); }
+.pair.four .pair-out > :nth-child(3) { top: calc(var(--s) * -0.675); --fy: calc(var(--s) * 0.675); }
+.pair.four .pair-out > :nth-child(4) { top: calc(var(--s) * 0.675); --fy: calc(var(--s) * -0.675); }
+.pair.four .pair-out::before {
+  top: calc(var(--s) * -3.375 - var(--p)); height: calc(var(--s) * 5.05 + var(--p) * 2);
+  background:
+    radial-gradient(circle at var(--o) var(--o), var(--g) var(--r), transparent calc(var(--r) + 0.5px)),
+    radial-gradient(circle at var(--o) calc(var(--s) * 1.35 + var(--o)), var(--g) var(--r), transparent calc(var(--r) + 0.5px)),
+    radial-gradient(circle at var(--o) calc(var(--s) * 2.7 + var(--o)), var(--g) var(--r), transparent calc(var(--r) + 0.5px)),
+    radial-gradient(circle at var(--o) calc(var(--s) * 4.05 + var(--o)), var(--g) var(--r), transparent calc(var(--r) + 0.5px)),
+    radial-gradient(circle at calc(var(--s) * 1.05 + var(--o)) calc(var(--s) * 3.375 + var(--o)), var(--g) var(--r), transparent calc(var(--r) + 0.5px)),
+    linear-gradient(var(--g), var(--g)) calc(var(--o) - var(--s) * 0.375) var(--o) / calc(var(--s) * 0.75) calc(var(--s) * 4.05) no-repeat,
+    linear-gradient(var(--g), var(--g)) var(--o) calc(var(--s) * 3.375 + var(--o) - var(--s) * 0.35) / calc(var(--s) * 1.05) calc(var(--s) * 0.7) no-repeat;
+}
+.pair.four .pair-out::after { top: calc(var(--s) * -3.375); height: calc(var(--s) * 5.05); }
 /* The gaps between the buttons count as the tool: pointing across them keeps it open. */
 .pair .pair-out::after { content: ''; position: absolute; z-index: -1; left: calc(var(--s) * -1.05); top: calc(var(--s) * -0.675); width: var(--s); height: calc(var(--s) * 2.35); }
 @media (min-width: 56.25rem) { .pair.three .pair-out::after { top: calc(var(--s) * -2.1); height: calc(var(--s) * 3.7); } }
 /* Out, the blob is the outline: the buttons stand in it without their own. */
 .pair.open:not(.closing) .step { background: transparent; border-color: transparent; box-shadow: none; }
 .pair.open:not(.closing) .step:hover { background: rgba(255, 255, 255, 0.1); }
-.pair.open > .pair-main .way-label { display: none; }
 .pair:has(.pair-out [aria-pressed='true']) > .pair-main, .pair:has(.pair-out [aria-expanded='true']) > .pair-main,
 .pair.open .step[aria-pressed='true'], .pair.open .step[aria-expanded='true'] { color: var(--accent); }
 .pair:not(.open):has(.pair-out [aria-pressed='true']) > .pair-main, .pair:not(.open):has(.pair-out [aria-expanded='true']) > .pair-main { border-color: var(--accent); }

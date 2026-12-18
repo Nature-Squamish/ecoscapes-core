@@ -45,3 +45,8 @@ declare module '@portal/boundaries.geojson?raw&thin' {
   const text: string;
   export default text;
 }
+// The boundaries with the boundaries/ folders' files added (shared/tools/boundary-folders.mjs), as text.
+declare module '@portal/boundaries.geojson?raw&all' {
+  const text: string;
+  export default text;
+}

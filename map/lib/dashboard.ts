@@ -14,7 +14,7 @@ const words = (s: string) => esc(s.replace(/_/g, ' '));
 const SHOWN = 5;
 
 export type DashLayer = { id: string; layer: ChartLayer; key: { label: string; colour: string }[]; counts: Counts; picked: Set<string>; /** The documentation has words for it: an (i) opens them. */ doc?: boolean };
-export type DashArea = { value: string; label: string };
+export type DashArea = { value: string; label: string; group?: string };
 export type Pickable = { id: string; name: string; group: string };
 
 export type DashView = 'bars' | 'pie';
@@ -38,8 +38,8 @@ function donut(bars: { label: string; colour: string; share: number; ha: number;
 
 const head = (areas: DashArea[], at: string, area: number, view: DashView) =>
   `<div class="dash-head"><select class="dash-area" data-dash-area aria-label="Area to measure">${areas
-    .map((a) => `<option value="${esc(a.value)}"${a.value === at ? ' selected' : ''}>${esc(a.label)}</option>`)
-    .join('')}</select><button type="button" class="dash-x" data-dash-x aria-label="Close">×</button></div>` +
+    .map((a, k) => (a.group && a.group !== areas[k - 1]?.group ? `${areas[k - 1]?.group ? '</optgroup>' : ''}<optgroup label="${esc(a.group)}">` : !a.group && areas[k - 1]?.group ? '</optgroup>' : '') + `<option value="${esc(a.value)}"${a.value === at ? ' selected' : ''}>${esc(a.label)}</option>`)
+    .join('')}${areas[areas.length - 1]?.group ? '</optgroup>' : ''}</select><button type="button" class="dash-x" data-dash-x aria-label="Close">×</button></div>` +
   `<div class="dash-sub"><p class="dash-size">${area ? `<b>${ground(area)}</b> of ground` : ''}</p>` +
   `<div class="dash-view" role="group" aria-label="Show as">${(['bars', 'pie'] as const)
     .map((v) => `<button type="button" data-dash-view="${v}" aria-pressed="${v === view}">${v === 'bars' ? 'Bars' : 'Pie'}</button>`)

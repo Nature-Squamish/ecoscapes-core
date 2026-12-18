@@ -74,6 +74,7 @@ ecoscapes-portal-<id>/
   layers.sh            opens the core's layers app on this portal, to make its layers
   portal.md            settings: the area, words, brand, modules, tiles:, site:, data:
   boundaries.geojson   the study area
+  boundaries/          every other boundary: folders of .geojson, each with an optional .qlr  (optional)
   layers.index.json    every data layer and the menu, written by sync (never edit by hand)
   layers.json          changes to those layers a style can't hold      (optional)
   themes.json          descriptions for the menu's headings            (optional)

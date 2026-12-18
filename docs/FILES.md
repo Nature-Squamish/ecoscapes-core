@@ -50,7 +50,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `map/lib/web.ts` | The web view. |
 | `map/page/address.ts` | Reads the page's address (which layers, what view), makes the map, and writes the address back as things change. |
 | `map/page/area.ts` | Drawing or uploading an area and opening its report beside the map. |
-| `map/page/boundaries.ts` | Boundaries added to the map from the Map view panel: a drop-down of the portal's own (the study area, the biosphere region, and the portal's report areas), each drawn as an outline in its own colour, with a button to take it off again. |
+| `map/page/boundaries.ts` | Boundaries added to the map from the Map view's Boundaries button (the fourth of its blob): a dialog like the layers' (shared/lib/layer-picker.ts) with a column for each folder the portal's boundaries are in (boundaries/&lt;folder>/), ticked on and off. |
 | `map/page/colours.ts` | How each layer is coloured: its own colours, a theme, fewer colours, or one class alone. |
 | `map/page/compare.ts` | Comparing layers side by side: the swipe line, the pizza of three or more, the filter's dial and rim, and the opacity sweep. |
 | `map/page/follow.ts` | Keeping the map on where you are as you move. |
@@ -306,7 +306,8 @@ In a portal's own repo, `<portal>/`. From `shared/portal-files.json`.
 | File | Needed by | What it is |
 | --- | --- | --- |
 | `portal.md` | every portal | The portal's settings and the map's words: the area it opens on and is cut to, the basemap, the intro, the Bear, what you're told standing in a layer |
-| `boundaries.geojson` | every portal | The study area (the first feature): its edge is drawn on the maps and every count is made inside it. Any other features (each with an id and a name) are boundaries the Map view can add and a report can be made for |
+| `boundaries.geojson` | every portal | The study area (the first feature): its edge is drawn on the maps and every count is made inside it. Every other boundary is a file in boundaries/ |
+| `boundaries/` | map | Every boundary but the study area, one .geojson each (all its polygons are the one boundary), in folders so the Map view's Boundaries list isn't one long list: boundaries/&lt;folder>/&lt;name>.geojson, with an optional &lt;name>.qlr beside it (saved from QGIS as Single symbol) for its edge colour, width and fill. A folder's name is its column (docs/NEW-PORTAL.md) |
 | `layers.index.json` | map | Every data layer and the map's headings, written by `npm run layer -- sync` from the portal's data folder (docs/LAYER-SPEC.md). Never edited by hand |
 | `layers.json` | map | Changes to layers.index.json's layers by id (sandbox, words, groups, scale, role, hide, order) |
 | `themes.json` | map | Each of the map's headings' description (or another name), by id |

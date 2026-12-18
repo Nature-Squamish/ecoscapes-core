@@ -27,7 +27,7 @@ import { viewPanelHtml } from '../shared/lib/map-view';
 import { GOTO_ICON, gotoPanelHtml } from '../shared/lib/goto';
 import { sampleGrid, studyArea } from '../shared/lib/study-area';
 import { simplify, type Shape as AreaShape } from '../shared/lib/area-count';
-import boundariesJson from '@portal/boundaries.geojson?raw';
+import boundariesJson from '@portal/boundaries.geojson?raw&all';
 import allThemes from '@portal/themes.json';
 import connectionsJson from '@portal/connections.json';
 import type { WebNet } from './lib/web';
@@ -69,7 +69,7 @@ const spots = [
   })),
 ];
 
-type AreaFeature = { properties: { id: string; name: string }; geometry: { coordinates: AreaShape } };
+type AreaFeature = { properties: { id: string; name: string; folder?: string; style?: { color: string | null; width: number | null; fill: string | null; fillOpacity: number } }; geometry: { coordinates: AreaShape } };
 // Every data layer on the map (<portal>/layers.json, the last drawn on
 // top), with what someone standing in it is told (portal.md) by its id.
 const allLayers = mapLayers();
@@ -228,7 +228,7 @@ const config = {
   // map from the Map view panel: every one in <portal>/boundaries.geojson,
   // to about 10 m; the study area to about 100 m, as it's large and its
   // report counts from the samples anyway.
-  boundaries: (JSON.parse(boundariesJson).features as AreaFeature[]).map((f) => ({ id: f.properties.id, name: f.properties.name, shape: simplify(f.geometry.coordinates, f.properties.id === 'study-area' ? 0.001 : 0.0001) })),
+  boundaries: (JSON.parse(boundariesJson).features as AreaFeature[]).map((f) => ({ id: f.properties.id, name: f.properties.name, folder: f.properties.folder || undefined, style: f.properties.style, shape: simplify(f.geometry.coordinates, f.properties.id === 'study-area' ? 0.001 : f.properties.folder ? 0.0003 : 0.0001) })),
   bear: {
     title: data.bear.title,
     body: data.bear.body,
@@ -684,7 +684,7 @@ const header = orgHeader();
       <!-- The basic tools. Map view opens out into the base map and 3D; Locate
            is its own button (off, following you, following with the compass);
            Clear is at the foot. -->
-      <div class="pair three" id="pair-mapview">
+      <div class={config.boundaries.length ? 'pair four' : 'pair three'} id="pair-mapview">
         <div class="pair-out">
       <div class="tilt-wrap">
         <label class="tilt" id="tilt" aria-hidden="true">
@@ -708,6 +708,13 @@ const header = orgHeader();
           <span class="way-label" aria-hidden="true">Base map</span>
         </button>
       </div>
+      <!-- Boundaries: a list of the portal's, in folders, ticked on and off (page/boundaries.ts). Lucide "square-dashed" (ISC licence: README.md, Licence). -->
+      {config.boundaries.length > 0 && (
+        <button class="step way" id="boundaries-btn" data-track="map_tool" data-track-tool="boundaries" type="button" aria-haspopup="dialog" aria-label="Boundaries" title="Boundaries: outline an area the portal has, such as the biosphere region">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3a2 2 0 0 0-2 2" /><path d="M19 3a2 2 0 0 1 2 2" /><path d="M21 19a2 2 0 0 1-2 2" /><path d="M5 21a2 2 0 0 1-2-2" /><path d="M9 3h1" /><path d="M9 21h1" /><path d="M14 3h1" /><path d="M14 21h1" /><path d="M3 9v1" /><path d="M21 9v1" /><path d="M3 14v1" /><path d="M21 14v1" /></svg>
+          <span class="way-label" aria-hidden="true">Boundaries</span>
+        </button>
+      )}
         </div>
         <div class="view-menu" id="view-menu" role="group" aria-label="Map view" hidden>
           <Fragment set:html={viewPanelHtml(hasNames)} />
@@ -2531,6 +2538,7 @@ const header = orgHeader();
   .area-menu :global(.area-go small) { font-weight: 400; font-size: 0.68rem; opacity: 0.75; }
   .area-menu :global(:is(.area-up, .area-pick)) { display: grid; gap: 0.1rem; width: 100%; margin-top: 0.3rem; text-align: left; }
   .area-menu :global(.area-up small) { font-size: 0.68rem; color: var(--ink-dim); }
+  .area-menu :global(.area-folder) { margin: 0.5rem 0.3rem 0.05rem; font-size: 0.7rem; font-weight: 600; color: var(--ink-dim); }
   .area-menu :global(.area-or) { margin: 0.7rem 0.3rem 0.1rem; font-size: 0.64rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); }
   .area-menu :global(.area-name) { margin: 0.1rem 0.3rem 0.2rem; font-size: 0.8rem; font-weight: 600; color: var(--accent); }
   #area-btn[aria-expanded='true'] { border-color: var(--accent); color: var(--accent); }
@@ -3270,6 +3278,16 @@ const header = orgHeader();
   /* Not over its own open panel. */
   .way[aria-expanded='true']:not(#adv-btn) .way-label { opacity: 0; visibility: hidden; }
   @media (prefers-reduced-motion: reduce) { .way-label { transition: none; } }
+  /* A tool that has split into its buttons keeps its own name: over the top
+     of the blob, its right side level with the right edge of the blob's buttons (3px past them, and its 1px outline), so it stands clear of the column above and grows leftward and growing leftward for a longer name (--up is how far the blob reaches above
+     the main button: the top button's place, and the blob's margin). */
+  .pair { --up: calc(var(--s) * 0.675 + 3px); }
+  .pair.four { --up: calc(var(--s) * 3.375 + 3px); }
+  @media (min-width: 56.25rem) { .pair.three { --up: calc(var(--s) * 2.1 + 3px); } }
+  .pair.open:not(.closing) > .pair-main:not(#adv-btn) .way-label {
+    top: auto; left: auto; bottom: calc(100% + var(--up) + 8px); right: calc(var(--s) * 1.05 - 4px);
+    opacity: 1; visibility: visible; transform: none;
+  }
   /* The 3D button's word in the box an icon has, so it sits in the middle
      as they do. */
   .way .step-text { height: 20px; display: grid; place-items: center; }

@@ -108,8 +108,14 @@ export function openLayerPicker(o: {
   on: Set<string>;
   colourOf?: (id: string) => string;
   onAdd: (ids: string[]) => void;
+  /** Given, the ones in `on` can be unticked too, and the button then also tells it which were taken off (boundaries). */
+  onRemove?: (ids: string[]) => void;
   /** The button's words ("Add to map"). */
   addLabel?: string;
+  /** The title ("All maps"), the search box's words ("Search the maps") and what's said when none match ("No maps match."). */
+  title?: string;
+  findLabel?: string;
+  noneLabel?: string;
   /** Whatever had the page's focus before, to give it back. */
   returnFocus?: HTMLElement | null;
   host?: HTMLElement;
@@ -137,8 +143,8 @@ export function openLayerPicker(o: {
   el.className = 'lp';
   el.innerHTML =
     `<div class="lp-card" role="dialog" aria-modal="true" aria-labelledby="lp-title">` +
-    `<div class="lp-head"><h3 id="lp-title">All maps</h3>` +
-    `<input class="lp-find" type="search" autocomplete="off" spellcheck="false" placeholder="Search the maps" aria-label="Search the maps" />` +
+    `<div class="lp-head"><h3 id="lp-title">${esc(o.title ?? 'All maps')}</h3>` +
+    `<input class="lp-find" type="search" autocomplete="off" spellcheck="false" placeholder="${esc(o.findLabel ?? 'Search the maps')}" aria-label="${esc(o.findLabel ?? 'Search the maps')}" />` +
     `<button type="button" class="lp-x" data-x aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg></button></div>` +
     `<div class="lp-body">` +
     [...groups]
@@ -152,7 +158,7 @@ export function openLayerPicker(o: {
                 ls
                   .map(
                     (l) =>
-                      `<label class="lp-pick${o.on.has(l.id) ? ' is-on' : ''}" data-find="${esc(bits(`${l.name} ${l.extra ?? ''} ${sec} ${chapter}`).join(' '))}"><input type="checkbox" value="${esc(l.id)}"${o.on.has(l.id) ? ' checked disabled' : ''} />` +
+                      `<label class="lp-pick${o.on.has(l.id) && !o.onRemove ? ' is-on' : ''}" data-find="${esc(bits(`${l.name} ${l.extra ?? ''} ${sec} ${chapter}`).join(' '))}"><input type="checkbox" value="${esc(l.id)}"${o.on.has(l.id) ? (o.onRemove ? ' checked' : ' checked disabled') : ''} />` +
                       `<i style="background:${esc(o.colourOf?.(l.id) ?? 'var(--ink-dim, #aab)')}"></i><span>${esc(l.name)}</span>${o.onInfo ? `<button type="button" class="lp-info" data-info="${esc(l.id)}" aria-label="About ${esc(l.name)}" title="About this map">i</button>` : ''}</label>`,
                   )
                   .join('') +
@@ -162,16 +168,17 @@ export function openLayerPicker(o: {
           `</section>`,
       )
       .join('') +
-    `<p class="lp-none" hidden>No maps match.</p></div>` +
+    `<p class="lp-none" hidden>${esc(o.noneLabel ?? 'No maps match.')}</p></div>` +
     (o.related && SHOW_WITH ? `<div class="lp-with" hidden><span>Works well with</span><ul></ul></div>` : '') +
     `<div class="lp-foot"><span class="lp-count" aria-live="polite"></span><button type="button" class="lp-cancel" data-x>Cancel</button>` +
     `<button type="button" class="lp-add" disabled>${esc(o.addLabel ?? 'Add to map')}</button></div></div>`;
   (o.host ?? document.body).append(el);
   const add = el.querySelector<HTMLButtonElement>('.lp-add')!, count = el.querySelector<HTMLElement>('.lp-count')!;
-  const ticked = () => [...el.querySelectorAll<HTMLInputElement>('input:checked:not(:disabled)')].map((i) => i.value);
+  const ticked = () => [...el.querySelectorAll<HTMLInputElement>('.lp-pick input:checked:not(:disabled)')].map((i) => i.value).filter((v) => !o.on.has(v));
+  const dropped = () => (o.onRemove ? [...el.querySelectorAll<HTMLInputElement>('.lp-pick input:not(:checked)')].map((i) => i.value).filter((v) => o.on.has(v)) : []);
   const sync = () => {
-    const n = ticked().length;
-    add.disabled = !n;
+    const n = ticked().length, off = dropped().length;
+    add.disabled = !n && !off;
     // A star by the maps that work well with the ones picked (or already on).
     if (o.related) {
       const near = new Set([...o.on, ...ticked()].flatMap((id) => o.related!(id)));
@@ -193,7 +200,7 @@ export function openLayerPicker(o: {
         .map((id) => `<li><button type="button" data-with="${esc(id)}"><i style="background:${esc(o.colourOf?.(id) ?? 'var(--ink-dim, #aab)')}"></i>${esc(names.get(id)!)}</button></li>`)
         .join('');
     }
-    count.textContent = n ? `${n} selected` : '';
+    count.textContent = [n ? `${n} to add` : '', off ? `${off} to remove` : ''].filter(Boolean).join(', ');
   };
   el.addEventListener('change', sync);
   sync();
@@ -241,8 +248,9 @@ export function openLayerPicker(o: {
     if (t === el || t.closest('[data-x]')) close();
   });
   add.addEventListener('click', () => {
-    const ids = ticked();
+    const ids = ticked(), gone = dropped();
     close();
+    if (gone.length) o.onRemove?.(gone);
     o.onAdd(ids);
   });
   // Not on a touch screen: the search taking the focus would bring the keyboard up over the list.

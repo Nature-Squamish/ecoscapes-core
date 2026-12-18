@@ -7,7 +7,12 @@
     },
     "boundaries.geojson": {
       "need": "required",
-      "what": "The study area (the first feature): its edge is drawn on the maps and every count is made inside it. Any other features (each with an id and a name) are boundaries the Map view can add and a report can be made for"
+      "what": "The study area (the first feature): its edge is drawn on the maps and every count is made inside it. Every other boundary is a file in boundaries/"
+    },
+    "boundaries/": {
+      "need": "map",
+      "what": "Every boundary but the study area, one .geojson each (all its polygons are the one boundary), in folders so the Map view's Boundaries list isn't one long list: boundaries/<folder>/<name>.geojson, with an optional <name>.qlr beside it (saved from QGIS as Single symbol) for its edge colour, width and fill. A folder's name is its column (docs/NEW-PORTAL.md)",
+      "folder": true
     },
     "layers.index.json": {
       "need": "map",

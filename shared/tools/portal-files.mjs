@@ -10,6 +10,7 @@ import { PORTAL_DIR, portalPath } from '../portal-dir.mjs';
 import list from '../portal-files.json' with { type: 'json' };
 import { hasIndex, readThemes } from '../layers-file.mjs';
 import { firstPage } from '../modules.mjs';
+import { mergedBoundaries } from './boundary-folders.mjs';
 
 /** The core: where the build runs from, as for PORTAL_DIR. Not this file's
  *  own folder, which moves when the build bundles it. */
@@ -60,6 +61,7 @@ const FIRST_PAGES = { home: 'portal/HomePage.astro', tour: 'portal/HomeTour.astr
 // so no plugin that goes by file endings (JSON, CSS, markdown) takes it.
 const DEFAULT = '\0portal-default:';
 const THEMES = '\0portal-themes';
+const BOUNDARIES = '\0portal-boundaries-all';
 const hex = (s) => Buffer.from(s).toString('hex');
 const unhex = (s) => Buffer.from(s, 'hex').toString();
 
@@ -74,6 +76,16 @@ export default function portalFiles() {
       const lacking = Object.entries(PORTAL_FILES).filter(([f, e]) => e.need === 'required' && !portalHas(f)).map(([f]) => f);
       if (lacking.length) this.error(`${lacking.map(missing).join('; ')}. See npm run portal -- check`);
     },
+    // The boundaries/ folder watched: a file added, taken away or changed there
+    // is a change to boundaries.geojson as far as what imports it goes.
+    configureServer(server) {
+      const dir = portalPath('boundaries');
+      server.watcher.add(dir);
+      server.watcher.on('all', (event, file) => {
+        if (event !== 'change' && event !== 'add' && event !== 'unlink') return;
+        if (file.startsWith(dir + path.sep) || file === dir) server.watcher.emit('change', portalPath('boundaries.geojson'));
+      });
+    },
     resolveId(source) {
       // The portal's first page, at / (firstPage() in shared/modules.mjs).
       // Chosen here so the page at / imports only the one, and carries only
@@ -83,6 +95,8 @@ export default function portalFiles() {
       const [file, query] = source.slice('@portal/'.length).split('?');
       // A synced portal's headings come from its index (shared/layers-file.mjs).
       if (file === 'themes.json' && !query && hasIndex()) return THEMES;
+      // boundaries.geojson with the boundaries/ folders' files added (?raw&all).
+      if (file === 'boundaries.geojson' && query?.split('&').includes('all')) return BOUNDARIES;
       if (portalHas(file)) return portalPath(file) + (query ? `?${query}` : '');
       if (portalDefault(file) === undefined) this.error(missing(file));
       return `${DEFAULT}${hex(file)}:${query ?? ''}`;
@@ -92,6 +106,13 @@ export default function portalFiles() {
         this.addWatchFile(portalPath('layers.index.json'));
         if (portalHas('themes.json')) this.addWatchFile(portalPath('themes.json'));
         return `export default ${JSON.stringify(readThemes())};`;
+      }
+      if (id === BOUNDARIES) {
+        this.addWatchFile(portalPath('boundaries.geojson'));
+        const { text, read, problems } = mergedBoundaries(readFileSync(portalPath('boundaries.geojson'), 'utf8'));
+        read.forEach((f) => this.addWatchFile(f));
+        problems.forEach((p) => this.warn(p));
+        return `export default ${JSON.stringify(text)};`;
       }
       if (!id.startsWith(DEFAULT)) return null;
       const [name, query] = id.slice(DEFAULT.length).split(':');

@@ -508,7 +508,8 @@ area: -123.1, 49.7; -123.0, 49.7; -123.0, 49.8
                                   with none takes its closer look's.
                                   Or a boundary by name: area: biosphere-region
                                   or area: study-area, from
-                                  the portal's boundaries.geojson. In the
+                                  the portal's boundaries.geojson or
+                                  boundaries/ folder. In the
                                   director, "Import a GeoJSON file" writes
                                   this line from a small file, thinned to
                                   400 corners. | between outlines: a second

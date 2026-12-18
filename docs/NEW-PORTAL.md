@@ -160,14 +160,42 @@ needs it is off.
 
 ## 4. The area
 
-**`boundaries.geojson`:** the study area, in WGS 84 (EPSG:4326). The first
-feature must be a Polygon or MultiPolygon. Its edge is drawn on the maps, and
+**`boundaries.geojson`:** the study area, in WGS 84 (EPSG:4326), and only that. Its
+first feature must be a Polygon or MultiPolygon. Its edge is drawn on the maps, and
 every area count is made inside it.
 
-Any further features are boundaries too: each needs `properties.id` and
-`properties.name`, and the map's Map view offers each in its Boundaries
-drop-down and as an area to make a report for (the Squamish Estuary, the
-biosphere region).
+**Every other boundary** (the Squamish Estuary, the biosphere region, a
+municipality) lives in a `boundaries/` folder beside it, one GeoJSON file each,
+in folders so the Map view's Boundaries list isn't one long list:
+
+```
+boundaries/
+  biosphere-region.geojson       in no folder: under "Boundaries"
+  biosphere/
+    core-area.geojson
+    core-area.qlr                optional: how it's drawn
+    buffer-zone.geojson
+  municipalities/
+    squamish.geojson
+```
+
+Each folder is a column in the Boundaries list (the fourth button when you
+point at Map view, opening a dialog like the layers', with a search box, where
+boundaries are ticked on and off) and a heading in the area pickers for a
+report. A file in the top of `boundaries/` goes under "Boundaries".
+
+**A file is one boundary**, however many polygons it holds (a zone in
+thousands of pieces is fine). Its id is its path without `.geojson`
+(`biosphere/core-area`; `biosphere-region` for a file in the top), which is what
+shared links and a story's `area:` use. Its name is `"name"` beside `"type"` at
+the top of the file, else its file name (`core-area.geojson` is "Core area").
+`"label_at": [lng, lat]` beside it says where a story's line to it goes.
+Lowercase words with hyphens suit folder and file names best.
+
+A `.qlr` of the same name, saved from QGIS (*Layer > Save as Layer Definition
+File*), gives the boundary its look: edge colour and width, and its fill if it
+has one. Use *Single symbol* (a *Categorized* style gives its first category's
+look). Without one, the boundary is outlined in the next of the map's colours.
 
 From QGIS: *Export*, *Save Features As*, format GeoJSON, CRS EPSG:4326. Or:
 

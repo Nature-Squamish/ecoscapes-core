@@ -161,6 +161,14 @@ def readable(path: Path, name: str):
     if path.is_dir():
         return None
     text = path.read_text(encoding="utf-8", errors="replace")
+    if name == "boundaries/":
+        bad = []
+        for f in sorted(path.rglob("*.geojson")):
+            try:
+                json.loads(f.read_text(encoding="utf-8"))
+            except json.JSONDecodeError as e:
+                bad.append(f"{f.relative_to(path)} (not JSON: {e.msg}, line {e.lineno})")
+        return "; ".join(bad) or None
     if name.endswith((".json", ".geojson")):
         try:
             data = json.loads(text)

@@ -79,7 +79,7 @@ type Config = {
   study: Shape;
   grid: Grid | null;
   report: string;
-  boundaries: { id: string; name: string; shape: Shape }[];
+  boundaries: { id: string; name: string; folder?: string; style?: { color: string | null; width: number | null; fill: string | null; fillOpacity: number }; shape: Shape }[];
 };
 
 export const el = document.getElementById('map')!;

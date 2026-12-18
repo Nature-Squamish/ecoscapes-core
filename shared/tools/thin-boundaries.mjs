@@ -11,6 +11,8 @@
 // Only that import: the map and the counting (shared/lib/study-area.ts) read
 // the file as it is.
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { mergedBoundaries } from './boundary-folders.mjs';
 
 /** The ids a story can name: the keys of BOUNDARY_NAMES, read from its file
  *  (TypeScript, so not imported here). */
@@ -73,7 +75,10 @@ export default function thinBoundariesPlugin() {
       const [file, query = ''] = id.split('?');
       if (!query.split('&').includes('thin') || !file.endsWith('boundaries.geojson')) return null;
       this.addWatchFile?.(file);
-      return `export default ${JSON.stringify(thinBoundaries(readFileSync(file, 'utf8')))};`;
+      // With the boundaries/ folder's files, which a story can name too.
+      const { text, read } = mergedBoundaries(readFileSync(file, 'utf8'), path.dirname(file));
+      read.forEach((f) => this.addWatchFile?.(f));
+      return `export default ${JSON.stringify(thinBoundaries(text))};`;
     },
   };
 }

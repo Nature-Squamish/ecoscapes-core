@@ -127,7 +127,7 @@ const dashLayers = () => {
 let dashAt = 'view';
 const areaOptions = (): DashArea[] => [
   { value: 'view', label: 'This view' },
-  ...config.boundaries.map((b) => ({ value: `b:${b.id}`, label: b.name })),
+  ...config.boundaries.map((b) => ({ value: `b:${b.id}`, label: b.name, group: b.folder })),
   ...(areaParam() ? [{ value: 'drawn', label: areaName() || 'Area I drew' }] : []),
   { value: 'draw', label: 'Draw an area…' },
 ];
