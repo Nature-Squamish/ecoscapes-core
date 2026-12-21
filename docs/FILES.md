@@ -22,6 +22,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `src/pages/[galleries]/review.astro` | /galleries/review/: the photos people have added at the posts, waiting for a yes (site/ReviewPage.astro). |
 | `src/pages/[story]/[slug].astro` | /story/&lt;name>/: a tour on its own page (portal/HomePage.astro). |
 | `src/pages/[story]/index.astro` | /story/: the stories on a map (portal/StoriesMapPage.astro). |
+| `src/pages/ecoprofile/[report].astro` | /ecoprofile/everything/: the "Everything we know" report, and the map's other layer reports. |
 | `src/pages/index.astro` | /: Home where the portal has home/home.md, else its tour called home (story/home/home.md), else the Map. |
 | `src/pages/manifest.webmanifest.ts` | The install-as-app manifest, made at build from the portal: its names (portal.md's app:) and the colour behind the splash screen and in the phone's bar (the brand's bg). |
 | `src/pages/map-docs.json.ts` | The documentation's words for the Map's layers (/map-docs.json), read by the legend's (i) when it is first opened. |
@@ -34,6 +35,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | File | What it does |
 | --- | --- |
 | `map/MapPage.astro` | The whole /map/ page. |
+| `map/lib/area-dialog.ts` | The dialog for choosing the area a report is on: draw it, upload a shape, the one already on the map, or a boundary EcoScapes has; and what to call it. |
 | `map/lib/area-file.ts` | Reads an area from a file someone uploads -- GeoJSON, KML or KMZ, or a zipped shapefile -- into the shape the area reports count inside, in longitude and latitude whatever projection it came in, thinned if it has more corners than a link can carry. |
 | `map/lib/area.ts` | Drawing an area on the map -- a site, a watershed, anywhere -- for a report on what EcoScapes knows about it; or uploading one from a file, or picking a boundary EcoScapes has (the whole study area, the biosphere region, the Squamish Estuary, the District of Squamish). |
 | `map/lib/dashboard-png.ts` | The dashboard's Export as PNG: a picture of each indicator's chart, with the EcoScapes logo and "Created with EcoScapes" at its foot. |
@@ -43,6 +45,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `map/lib/lens.ts` | The old lens: a circle dragged over the map that shows another layer through it. |
 | `map/lib/map-themes.ts` | Reads a portal's MAP_THEMES.md: the preset map views shown as cards on the map's search page. |
 | `map/lib/measure.ts` | Measuring a distance on the map: click points along a route, and the length of the line through them is shown at its end. |
+| `map/lib/reports-dialog.ts` | The Area report button's dialog: preset reports and a custom one on the left, the indicators of the one picked on the right, and one button to go on to choosing the area. |
 | `map/lib/web-graph.ts` | The web as an explorable graph: every map a dot, pulled together by its links, to pan, zoom, pick and follow. |
 | `map/lib/web-network.ts` | The web as a network of themes: each ontology theme one big node, the strongest links between themes as ribbons, and a click opens a theme into its maps. |
 | `map/lib/web-space-floating.ts` | The floating-nodes 3D web (press W on the 3D view): every map a node in open space, no threads at rest, its threads lit on pointing. |
@@ -149,6 +152,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | File | What it does |
 | --- | --- |
 | `ecoprofile/ReportPage.astro` | The Biodiversity Profile Report for an area drawn on the map, at /ecoprofile/#area=...: its template (&lt;portal>/reports/) read and checked here, when the site is built, and filled in for the area in the browser -- nothing about the area leaves it. |
+| `ecoprofile/lib/everything.ts` | Writes the "Everything we know" report template -- a section for every layer that can be counted, in the report template's own format -- from the portal's layers and documentation, so it never drifts from them. |
 | `ecoprofile/lib/paired.ts` | Reads a two-measure class's label ("Low Resilience/Med Criticality") into its halves. |
 | `ecoprofile/lib/pdf.ts` | The report as a PDF file, made in the browser: its cover and then its pages, each drawn as a picture of the paper report (modern-screenshot) and put on a US Letter page (jsPDF), with a line at the foot of each. |
 | `ecoprofile/lib/render.ts` | Fills a report template in for one area, in the browser: counts each layer it names inside the area (and across the study area, to compare), then writes its words, numbers and charts, and leaves a place for each map. |
@@ -191,6 +195,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/lib/leave.ts` | The 'Are you sure you want to leave the map?' question. |
 | `shared/lib/map-names.ts` | The names on the map's ground (peaks and their heights, valleys, rivers, lakes, glaciers, villages), each kind switched on or off in the Map view. |
 | `shared/lib/map-sheet.ts` | Saving a map as a picture: the view as it is, or a finished map with its keys. |
+| `shared/lib/map-tips.ts` | Tips and features of the EcoScapes map, each with the icon of the button it is about, for the ticker shown while a report is made. |
 | `shared/lib/map-tools-markup.ts` | The markup of the map's basic buttons (map-tools.ts), for a page's server side as well as its script. |
 | `shared/lib/map-tools.ts` | The map's basic buttons, the same on every map page: zoom, move, 3D, light map, save. |
 | `shared/lib/map-view.ts` | The Map view panel's parts, shared by the Map and the stories: the satellite picture, its shading, the names' ticks and the panel's buttons. |
