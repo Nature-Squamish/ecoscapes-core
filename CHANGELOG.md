@@ -2,6 +2,20 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.16.4 (2026-12-21)
+
+- **My setups in the Data Sandbox.** Save a map you've made under a name and open it again later. Setups stay in the visitor's own browser, and download as a file to keep or to move to another computer. Nothing for a portal to do.
+- **Compare two setups side by side.** A new button in the Data Sandbox puts two maps next to each other that move together, with the area that's a good fit on one, the other, or both. Start from a copy of your map, one of My setups or an example. Links carry the comparison. It needs a window at least 1,024 pixels wide. Nothing for a portal to do.
+- Area figures in the Data Sandbox may move very slightly (by about 4 km² in 1,749 in our test): the live map now uses the same rounding as its links.
+- **What if we built here?** Sketch a site or a road in the Data Sandbox, choose how far its effects could reach, and see the good fit lost, the change in score, and how much of each mapped corridor it meets. Links, setups and comparisons carry the sketch. It's for comparing ideas, not a forecast. For a portal: say how each layer reacts with `sandbox.built`, and mark corridors with `sandbox.corridor`, in `layers.json` (docs/CONTENT.md). Without them a sketch changes nothing. The Nature Squamish portal has them set.
+- **Area reports start from one button.** Select report area opens a single dialog to draw a place, upload one or pick a boundary, with a name that shows in the report. Then Generate report. "Everything we know" is a new report that covers every indicator, and "Reading the map" headings now name the section they belong to.
+- **Faster reports.** Maps are drawn at the same time and zoomed in less, and Safari waits less between steps. The loader shows tips about the map while you wait, with a Run in background button and a Cancel. Deleting the area cancels a running report.
+- **Layer info shows the map.** The All maps picker's info card shows the layer's picture next to its details, with an Open on map button.
+- **Phones.** The Reports blob has a Summary button that opens the Dashboard tab.
+- **Add a layer to get started.** An empty map shows a button that opens the search, only while you are on the Map tab.
+- **Boundaries.** A Focus on this boundary switch replaces the drop-down, and takes effect when you press Apply.
+- **Comment on the map.** Interpret gets a third tool, Comment: click the map where the comment is about. It shows only where a portal takes comments (`comments:` in `portal.md`).
+
 ## v2.16.3 (2026-12-18)
 
 - Pick a boundary's colour in the Boundaries dialog, and Focus sits in the dialog's footer
