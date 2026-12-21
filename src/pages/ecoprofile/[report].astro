@@ -1,0 +1,13 @@
+---
+// In short: /ecoprofile/everything/: the "Everything we know" report, and the map's other layer reports.
+// The same report page as /ecoprofile/ (ecoprofile/ReportPage.astro), its template written from
+// the portal's layers (ecoprofile/lib/everything.ts) instead of read from reports/. The map's preset
+// and custom reports are this page with #layers=a,b,c: only those layers. Only when the portal has
+// EcoProfiles on (shared/modules.mjs).
+import ReportPage from '../../../ecoprofile/ReportPage.astro';
+import { on } from '../../../shared/lib/portal';
+
+export const getStaticPaths = () => (on('ecoprofile') ? [{ params: { report: 'everything' } }] : []);
+---
+
+<ReportPage everything />

@@ -38,7 +38,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `map/lib/area.ts` | Drawing an area on the map -- a site, a watershed, anywhere -- for a report on what EcoScapes knows about it; or uploading one from a file, or picking a boundary EcoScapes has (the whole study area, the biosphere region, the Squamish Estuary, the District of Squamish). |
 | `map/lib/dashboard-png.ts` | The dashboard's Export as PNG: a picture of each indicator's chart, with the EcoScapes logo and "Created with EcoScapes" at its foot. |
 | `map/lib/dashboard.ts` | The Map's dashboard: figures for an area of interest (the view, a preset boundary or one drawn), for indicators the reader picks. |
-| `map/lib/explore.ts` | The map's front door: one question and a forgiving search box, plus the two other ways in. |
+| `map/lib/explore.ts` | The map's front door: one question and a forgiving search box, plus the other ways in. |
 | `map/lib/gpx.ts` | A GPX file (a track, route or waypoints from a GPS app) drawn on the Map. |
 | `map/lib/lens.ts` | The old lens: a circle dragged over the map that shows another layer through it. |
 | `map/lib/map-themes.ts` | Reads a portal's MAP_THEMES.md: the preset map views shown as cards on the map's search page. |

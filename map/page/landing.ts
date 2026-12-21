@@ -17,7 +17,7 @@ import { only, relook, setLook, shownKey } from './colours';
 import { tagKey, wireTags, type TagLayer } from '../../shared/story/tags';
 import { closeSheet, openSheet, showDocs, setOpacity, sheet, sheetFor, years } from './legend';
 import { setFollowing } from './follow';
-import { closeWeb, lensBtn, openWeb, roleColour, whereOf } from './start';
+import { closeWeb, lensBtn, roleColour, whereOf } from './start';
 import { gpx, ruler } from './tools';
 
 // ---- Preset views (MAP_THEMES.md) -----------------------------------------
@@ -232,7 +232,6 @@ export const search = explore({
     map.flyTo({ center: [p.lng, p.lat], zoom: Math.max(map.getZoom(), 12.5), duration: 1800, essential: true });
   },
   onRemove: (id) => setLayer(id, false),
-  onWeb: () => openWeb(),
   themes: config.mapThemes.map((t) => ({
     id: t.id,
     title: t.title,

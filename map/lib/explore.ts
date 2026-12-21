@@ -1,9 +1,9 @@
 // In short: The map's front door: one question and a forgiving search box, plus the
-// two other ways in.
+// other ways in.
 /** Where the map starts when it opens with nothing on: the map dimmed, and
  *  over it one question -- "What do you want to explore?" -- with a search
- *  box whose hint turns through things to try, and beside it the two other
- *  way in: the web of every map and how they connect.
+ *  box whose hint turns through things to try, and beside it another way
+ *  in: every layer in a list, to tick and add.
  *
  *  The search is forgiving, so that almost anything typed finds something:
  *  a layer's name, its short name, its classes ("coniferous" is land cover),
@@ -126,9 +126,6 @@ export function explore(opts: {
   /** The maps on now, and one taken off from the roster. */
   current: () => string[];
   onRemove: (id: string) => void;
-  /** The web of every map and its connections: opened on its own, the
-   *  landing giving way to it. */
-  onWeb: () => void;
   /** Preset views (MAP_THEMES.md), as cards under the search; one picked,
    *  the map set to it and the landing giving way. */
   themes: { id: string; title: string; about: string; colours: string[]; preview?: string; layers: { name: string; colour: string }[] }[];
@@ -222,14 +219,11 @@ export function explore(opts: {
     // "Try" stays; only the thing to try turns, in its quotes.
     `<span class="ex-hint" aria-hidden="true">Try <span class="ex-try"></span></span>` +
     `</div>` +
-    // Each opens out, with its words, over the search's room as it is
-    // pointed at (see the row's data-wide, below).
-    `<button class="step ex-mode" type="button" data-mode="web" aria-label="The Web">` +
-    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5C11 9 7 13 4.6 16.3M19.4 16.3C16 14 10 13 4.6 16.3M12 3.5c1 5.5 4.5 9.5 7.4 12.8M3.6 11c5 .5 11.5.5 16.8 0" stroke-width="1.1" /></svg>` +
-    `<span class="ex-label" aria-hidden="true">The Web</span></button>` +
-    // Every map in the collection, to tick and add in one go.
-    `<button class="step ex-all" type="button" aria-haspopup="dialog" aria-label="Choose from all the maps" title="Choose from all the maps">` +
-    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4" /><path d="m3 7 2 2 4-4" /><path d="M13 6h8" /><path d="M13 12h8" /><path d="M13 18h8" /></svg></button>` +
+    // Opens out, with its words, over the search's room as it is pointed at
+    // (see the row's data-wide, below). Every map in the collection, to tick and add in one go.
+    `<button class="step ex-all" type="button" data-mode="all" aria-haspopup="dialog" aria-label="Choose from all the layers">` +
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4" /><path d="m3 7 2 2 4-4" /><path d="M13 6h8" /><path d="M13 12h8" /><path d="M13 18h8" /></svg>` +
+    `<span class="ex-label" aria-hidden="true">All Layers</span></button>` +
     `</div>` +
     `<ul class="ex-results" id="ex-results" role="listbox" aria-label="Maps" hidden></ul>` +
     // What has been put on so far, to keep adding to, and Go to see it.
@@ -553,12 +547,10 @@ export function explore(opts: {
     if (li.dataset.place) return take(items[Number(li.dataset.place)]);
     pick(li.dataset.id!);
   });
-  // Pointed at (or reached by the keyboard), a mode opens out to the
+  // Pointed at (or reached by the keyboard), the layers button opens out to the
   // search's width with its words, and the search draws in to a circle. It
-  // stays that way until another is pointed at -- the other mode, or the
-  // search's circle, which opens the search again -- rather than springing
-  // back as the pointer leaves: the row moves under the pointer as it
-  // changes, and a spring back had it flicking to and fro.
+  // closes again when the pointer leaves it (or focus does), or when the search's
+  // circle is pointed at, which opens the search again.
   const row = root.querySelector<HTMLElement>('.ex-row')!;
   const box = root.querySelector<HTMLElement>('.ex-box')!;
   const widen = (mode?: string) => {
@@ -569,10 +561,11 @@ export function explore(opts: {
     // lit edge.
     if (mode && document.activeElement === input) input.blur();
   };
-  root.querySelectorAll<HTMLButtonElement>('.ex-mode').forEach((b) => {
-    // The web opens on its own, over the map.
-    b.addEventListener('click', () => opts.onWeb());
+  root.querySelectorAll<HTMLButtonElement>('.ex-all').forEach((b) => {
     b.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && widen(b.dataset.mode));
+    // Closes again as the pointer leaves, unless the keyboard is holding it open.
+    b.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && !b.matches(':focus-visible') && widen());
+    b.addEventListener('blur', () => widen());
     b.addEventListener('focus', () => b.matches(':focus-visible') && widen(b.dataset.mode));
   });
   box.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && widen());
@@ -611,9 +604,7 @@ export function explore(opts: {
       root.classList.remove('leaving');
     }, 220);
   }
-  /** Up over the map. `modes` false for the search alone -- opened from its
-   *  own button, the Web having a button of its own beside it -- and the
-   *  Web as a way in only when the map opens fresh. */
+  /** Up over the map. */
   function open(modes = true) {
     clearTimeout(hiding);
     root.classList.remove('leaving');

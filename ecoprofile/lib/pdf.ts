@@ -129,10 +129,13 @@ export async function reportPdf(cover: HTMLElement | null, page: HTMLElement, ti
   const css = await fontCss().catch(() => '');
   const font = css ? { cssText: css } : undefined;
   // Safari loads a drawing's fonts late, and draws without them if it's
-  // hurried: more time between its redraws, and a small drawing first, in
-  // the font, to have it ready before the pages.
+  // hurried: a small drawing first, in the font, to have it ready before the
+  // pages. (Safari redraws each finished drawing once for every picture in
+  // it, a pause before each: at 500 ms, 60 maps in a drawing was half a
+  // minute a drawing and the report minutes. The redraws still add up to
+  // seconds at 100 ms, time enough for the fonts.)
   const safari = /^((?!chrome|chromium|android).)*safari/i.test(navigator.userAgent);
-  const slow = safari ? { drawImageInterval: 500 } : {};
+  const slow = safari ? { drawImageInterval: 100 } : {};
   if (safari && font) {
     const warm = Object.assign(document.createElement('p'), { textContent: 'EcoScapes Biodiversity Profile Report 0123456789' });
     warm.style.cssText = 'position:fixed;left:0;top:0;margin:0;font:600 14px var(--brand-font);';

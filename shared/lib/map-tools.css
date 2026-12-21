@@ -229,6 +229,22 @@
       linear-gradient(var(--g), var(--g)) var(--o) calc(var(--s) * 2.1 + var(--o) - var(--s) * 0.35) / calc(var(--s) * 1.05) calc(var(--s) * 0.7) no-repeat;
   }
 }
+/* Three buttons on every screen (`all`: the Interpret pair with Comment). They are spaced like the tool column they leave (--st, a button and its gap), standing half a step off it: the main button sits between the lowest two. */
+.pair.three.all { --st: calc(var(--s) + 10px); }
+.pair.three.all .pair-out > :nth-child(1) { top: calc(var(--st) * -1.5); --fy: calc(var(--st) * 1.5); }
+.pair.three.all .pair-out > :nth-child(2) { top: calc(var(--st) * -0.5); --fy: calc(var(--st) * 0.5); }
+.pair.three.all .pair-out > :nth-child(3) { top: calc(var(--st) * 0.5); --fy: calc(var(--st) * -0.5); }
+.pair.three.all .pair-out::before {
+  top: calc(var(--st) * -1.5 - var(--p)); height: calc(var(--st) * 2 + var(--s) + var(--p) * 2);
+  background:
+    radial-gradient(circle at var(--o) var(--o), var(--g) var(--r), transparent calc(var(--r) + 0.5px)),
+    radial-gradient(circle at var(--o) calc(var(--st) + var(--o)), var(--g) var(--r), transparent calc(var(--r) + 0.5px)),
+    radial-gradient(circle at var(--o) calc(var(--st) * 2 + var(--o)), var(--g) var(--r), transparent calc(var(--r) + 0.5px)),
+    radial-gradient(circle at calc(var(--s) * 1.05 + var(--o)) calc(var(--st) * 1.5 + var(--o)), var(--g) var(--r), transparent calc(var(--r) + 0.5px)),
+    linear-gradient(var(--g), var(--g)) calc(var(--o) - var(--s) * 0.375) var(--o) / calc(var(--s) * 0.75) calc(var(--st) * 2) no-repeat,
+    linear-gradient(var(--g), var(--g)) var(--o) calc(var(--st) * 1.5 + var(--o) - var(--s) * 0.35) / calc(var(--s) * 1.05) calc(var(--s) * 0.7) no-repeat;
+}
+.pair.three.all .pair-out::after { top: calc(var(--st) * -1.5); height: calc(var(--st) * 2 + var(--s)); }
 /* Four buttons (the Map view with boundaries): the same column, the main
    button level with the lowest two, so the top one stands 3.375 buttons up. */
 .pair.four .pair-out > :nth-child(1) { top: calc(var(--s) * -3.375); --fy: calc(var(--s) * 3.375); }

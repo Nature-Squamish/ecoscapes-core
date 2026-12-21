@@ -46,6 +46,8 @@ export type AreaOpts = {
   /** Boundaries to pick from, ready drawn: the biosphere region, the Squamish
    *  Estuary, the District of Squamish. */
   boundaries: { id: string; name: string; folder?: string; shape: Shape }[];
+  /** The button pressed: opens the Reports dialog. */
+  empty: () => void;
 };
 
 const SRC = 'area';
@@ -117,7 +119,9 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
   let pts: LngLat[] = [];
   /** An area uploaded or picked, in place of corners drawn. */
   let fixed: { shape: Shape; name: string } | null = null;
-  let drawing = false, done = false, open = false;
+  let drawing = false, done = false;
+  /** What the reader called an area drawn, or uploaded (over its file's own name). */
+  let given = '';
   let pointer: LngLat | null = null;
   let handles: maplibregl.Marker[] = [];
   let sizing = 0;
@@ -234,6 +238,7 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
     fixed = null;
     pts = [];
     done = false;
+    given = '';
     placeHandles();
     redraw();
     render();
@@ -271,37 +276,28 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
   });
 
   // ---- The panel -----------------------------------------------------------
-  function render() {
+  /** The share of a shape that lies in the study area (0 to 1). */
+  function shareOf(s: Shape) {
+    const all = pointsIn([s], o.grid), inside = pointsIn([s, o.study], o.grid);
+    // Too small to hold many sample points: the study area's share of it
+    // from its corners alone (all in, or not).
+    return all >= 20 ? inside / all : pointsIn([o.study], { ...o.grid, ...middleOf(s) }) ? 1 : 0;
+  }
+  /** The report on the area now there is one; or why there isn't. */
+  function reportNow() {
     const s = shape();
-    let html = '<p class="pop-title">Area report <span class="area-beta" title="Still being tested: check the numbers before relying on them">Beta</span></p>';
-    if (drawing) {
-      html +=
-        `<p class="area-note">${pts.length ? `${pts.length} corner${pts.length === 1 ? '' : 's'}. ` : ''}Click the map for each corner; click the first again, or Finish, to close it. Backspace takes one back.</p>` +
-        `<div class="area-row"><button type="button" data-area="finish"${pts.length < 3 ? ' disabled' : ''}>Finish</button><button type="button" data-area="cancel">Cancel</button></div>`;
-    } else if (s) {
-      const ha = hectares(s);
-      if (fixed) html += `<p class="area-name">${esc(fixed.name)}</p>`;
-      const all = pointsIn([s], o.grid), inside = pointsIn([s, o.study], o.grid);
-      // Too small to hold many sample points: the study area's share of it
-      // from its corners alone (all in, or not).
-      const share = all >= 20 ? inside / all : pointsIn([o.study], { ...o.grid, ...middleOf(s) }) ? 1 : 0;
-      html +=
-        `<p class="area-size"><b>${size(ha)}</b><span>${pct((ha * share) / studyHa)} of the study area</span></p>` +
-        // Most often the sea: the study area stops at the shore.
-        (share > 0 && share < 0.995 ? `<p class="area-note">${pct(share)} of it is in the study area, which stops at the shoreline; the report counts only that part.</p>` : '') +
-        (share === 0 ? '<p class="area-note">It lies outside the study area, so there is nothing to report on.</p>' : '') +
-        (overlapping(s) ? '<p class="area-note">Some of its parts lie over each other: the ground they share is counted once.</p>' : '') +
-        (fixed ? '' : '<p class="area-note">Drag a corner to move it.</p>') +
-        `<button type="button" class="area-go" data-area="report"${share === 0 ? ' disabled' : ''}>Make the report<small>Read it here, and save it as a PDF</small></button>` +
-        `<div class="area-row"><button type="button" data-area="start">${fixed ? 'Draw' : 'Redraw'}</button><button type="button" data-area="upload">Upload</button><button type="button" data-area="clear">Clear</button></div>`;
-    } else {
-      html +=
-        '<p class="area-note">Draw an area on the map -- a site, a watershed, anywhere in the study area -- or upload one, for a report on what EcoScapes knows about it. It stays in your browser.</p>' +
-        '<button type="button" class="area-go" data-area="start">Draw an area</button>' +
-        '<button type="button" class="area-up" data-area="upload">Upload a shape<small>GeoJSON, KML or KMZ, or a zipped shapefile</small></button>' +
-        (o.boundaries.length ? `<p class="area-or">Or a boundary</p>${o.boundaries.map((b, k) => (b.folder && b.folder !== o.boundaries[k - 1]?.folder ? `<p class="area-folder">${esc(b.folder)}</p>` : '') + `<button type="button" class="area-pick" data-area="pick" data-id="${esc(b.id)}">${esc(b.name)}</button>`).join('')}` : '');
-    }
-    menu.innerHTML = html;
+    if (!s) return;
+    if (shareOf(s) === 0) return o.say('That area lies outside the study area, so there is nothing to report on.');
+    o.report(param(), fixed?.name || given);
+  }
+  /** While drawing: a small hint with Finish and Cancel. Otherwise nothing: the dialog does the rest. */
+  function render() {
+    menu.hidden = !drawing;
+    btn.setAttribute('aria-expanded', String(drawing));
+    if (!drawing) return void (menu.innerHTML = '');
+    menu.innerHTML =
+      `<p class="area-note">${pts.length ? `${pts.length} corner${pts.length === 1 ? '' : 's'}. ` : ''}Click the map for each corner; click the first again, or Finish, to close it. Backspace takes one back.</p>` +
+      `<div class="area-row"><button type="button" data-area="finish"${pts.length < 3 ? ' disabled' : ''}>Finish</button><button type="button" data-area="cancel">Cancel</button></div>`;
   }
   /** A grid of one point at a shape's middle, for a shape too small for the
    *  sample to say whether it's in the study area. */
@@ -314,17 +310,8 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
   menu.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('[data-area]');
     if (!b || b.disabled) return;
-    const what = b.dataset.area;
-    if (what === 'start') start();
-    else if (what === 'finish') finish();
-    else if (what === 'clear') clear();
-    else if (what === 'cancel') cancel();
-    else if (what === 'report') open && o.report(param(), fixed?.name ?? '');
-    else if (what === 'upload') file.click();
-    else if (what === 'pick') {
-      const pick = o.boundaries.find((x) => x.id === b.dataset.id);
-      if (pick) put(pick.shape, pick.name);
-    }
+    if (b.dataset.area === 'finish') finish();
+    else if (b.dataset.area === 'cancel') cancel();
   });
 
   // ---- Uploaded or picked ------------------------------------------------------
@@ -339,7 +326,7 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
     if (!f) return;
     try {
       const { shape: s, name } = await readAreaFile(f);
-      put(s, name);
+      put(s, given || name);
     } catch (e) {
       o.say(String((e as Error).message ?? e));
     }
@@ -370,18 +357,10 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
   }
   const param = () => (fixed ? encodeShape(fixed.shape) : done && pts.length >= 3 ? encode(pts) : '');
   const esc = (t: string) => t.replace(/[&<>"]/g, (c) => `&${({ '&': 'amp', '<': 'lt', '>': 'gt', '"': 'quot' } as Record<string, string>)[c]};`);
-  function show(on: boolean) {
-    open = on;
-    menu.hidden = !on;
-    btn.setAttribute('aria-expanded', String(on));
-    if (on) {
-      o.opening();
-      render();
-    } else if (drawing) cancel();
-  }
-  btn.addEventListener('click', () => show(!open));
-  // Escape: drawing given up, or else the panel put away.
-  addEventListener('keydown', (e: KeyboardEvent) => e.key === 'Escape' && (drawing ? cancel() : open && show(false)));
+  /** The button: drawing is given up; otherwise the dialog opens (o.empty). */
+  btn.addEventListener('click', () => (drawing ? cancel() : o.empty()));
+  // Escape: drawing given up.
+  addEventListener('keydown', (e: KeyboardEvent) => e.key === 'Escape' && drawing && cancel());
 
   // ---- The address -----------------------------------------------------------
   /** From a link: the area it carries, drawn and shown; one with a name, or
@@ -389,15 +368,16 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
   function load(param: string | null, name: string | null = null) {
     const s = param ? decodeShape(param) : [];
     if (!s.length) return;
-    if (name || s.length > 1 || s[0].length > 1) {
+    // A name on one plain ring that is no boundary's: an area drawn and named.
+    const drawnNamed = !!name && s.length === 1 && s[0].length === 1 && !o.boundaries.some((b) => b.name === name);
+    if (!drawnNamed && (name || s.length > 1 || s[0].length > 1)) {
       put(s, name || 'The area uploaded', false);
-      if (map.loaded()) show(true);
-      else map.once('load', () => show(true));
       return;
     }
+    given = drawnNamed ? name! : '';
     pts = s[0][0].slice(0, -1) as LngLat[];
     done = true;
-    const go = () => (addLayers(), redraw(), placeHandles(), show(true));
+    const go = () => (addLayers(), redraw(), placeHandles());
     if (map.loaded()) go();
     else map.once('load', go);
   }
@@ -408,7 +388,9 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
     /** For the address: the area's corners, encoded; '' with none. */
     param,
     /** The area's name, for the address: '' for one drawn. */
-    name: () => fixed?.name ?? '',
+    name: () => fixed?.name || given,
+    /** What to call an area drawn or uploaded (a report's heading); '' for no name. */
+    setName: (n: string) => ((given = n), o.changed()),
     load,
     /** A boundary picked by its id, as if from the menu: false if there's none. */
     pick: (id: string) => {
@@ -416,8 +398,16 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
       if (b) put(b.shape, b.name);
       return !!b;
     },
+    /** The area taken off the map. */
+    clear,
+    /** Start drawing. */
+    draw: start,
+    /** The report on the area now there is (the page's Generate report). */
+    reportNow,
+    /** Ask for a file (from a click). */
+    upload: () => file.click(),
     shape,
     /** Put away, as the map's other menus are when one opens. */
-    close: () => open && show(false),
+    close: () => drawing && cancel(),
   };
 }

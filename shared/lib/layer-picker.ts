@@ -13,13 +13,6 @@ const bits = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 /** The "Works well with" bar of pills, built but held back for now: the stars in the list say it. */
 const SHOW_WITH = false;
 
-/** The Focus choice's options: those in no folder, then a group for each folder. */
-const focusOptions = (f: { options: { id: string; name: string; group?: string }[]; value: string }) => {
-  const one = (b: { id: string; name: string }) => `<option value="${esc(b.id)}"${b.id === f.value ? ' selected' : ''}>${esc(b.name)}</option>`;
-  const groups = [...new Set(f.options.map((b) => b.group).filter(Boolean))] as string[];
-  return f.options.filter((b) => !b.group).map(one).join('') + groups.map((g) => `<optgroup label="${esc(g)}">${f.options.filter((b) => b.group === g).map(one).join('')}</optgroup>`).join('');
-};
-
 const STYLE = `
 .lp { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(0, 0, 0, 0.55); font-family: inherit; }
 /* The foot clear of the version line (--ver-h) and a phone's or iPad's home bar, so Cancel and Add to map aren't under them. */
@@ -59,9 +52,18 @@ const STYLE = `
 .lp-with button:hover, .lp-with button:focus-visible { border-color: var(--accent, #fc3); outline: none; }
 .lp-with button i { width: 0.55rem; height: 0.55rem; border-radius: 50%; }
 .lp-with button::before { content: '+'; color: var(--accent, #fc3); font-weight: 700; }
-.lp-focus { display: flex; align-items: center; gap: 0.6rem; margin-right: 0.4rem; font-size: 0.85rem; color: var(--ink-dim, #aab); }
-.lp-focus select { flex: 0 1 18rem; min-width: 0; padding: 0.3rem 0.5rem; border: 1px solid var(--line, rgba(255,255,255,.2)); border-radius: 0.6rem; background: rgba(255, 255, 255, 0.05); color: var(--ink, #fff); font: inherit; }
-.lp-focus select option, .lp-focus select optgroup { color: #000; }
+.lp-focus { display: flex; align-items: center; gap: 0.6rem; margin-right: auto; font-size: 0.88rem; color: var(--ink-dim, #aab); cursor: pointer; user-select: none; }
+.lp-focus input { position: absolute; opacity: 0; pointer-events: none; }
+.lp-sw { position: relative; flex: none; width: 2.4rem; height: 1.35rem; border-radius: 999px; background: rgba(255,255,255,.18); transition: background 0.15s; }
+.lp-sw::after { content: ''; position: absolute; top: 0.17rem; left: 0.17rem; width: 1.01rem; height: 1.01rem; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+.lp-focus input:checked + .lp-sw { background: var(--accent, #fc3); }
+.lp-focus input:checked + .lp-sw::after { transform: translateX(1.05rem); background: var(--bg, #0b1620); }
+.lp-focus input:focus-visible + .lp-sw { outline: 2px solid var(--ink, #fff); outline-offset: 2px; }
+.lp-focus svg { flex: none; width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.lp-focus .eye-on { display: none; }
+.lp-focus input:checked ~ .eye-on { display: block; color: var(--accent, #fc3); }
+.lp-focus input:checked ~ .eye-off { display: none; }
+.lp-focus input:checked ~ span:last-child { color: var(--ink, #fff); }
 .lp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.7rem; padding: 0.7rem 1.1rem; border-top: 1px solid var(--line, rgba(255,255,255,.2)); }
 .lp-count { margin-right: auto; font-size: 0.85rem; color: var(--ink-dim, #aab); }
 .lp-cancel { appearance: none; padding: 0.5rem 1rem; border: 0; background: none; color: var(--ink-dim, #aab); font: inherit; font-size: 0.9rem; cursor: pointer; }
@@ -116,6 +118,15 @@ const STYLE = `
 }
 `;
 
+/** Puts the dialog's styles on the page, once: other dialogs (the Map's Reports) borrow its look. */
+export function ensurePickerStyle() {
+  if (document.getElementById('lp-style')) return;
+  const st = document.createElement('style');
+  st.id = 'lp-style';
+  st.textContent = STYLE;
+  document.head.append(st);
+}
+
 /** The list up over the page (`host`, or the body): ticks added with the button, `onAdd` told which. Layers in `on` are ticked and fixed. */
 export function openLayerPicker(o: {
   layers: PickLayer[];
@@ -126,8 +137,8 @@ export function openLayerPicker(o: {
   onAdd: (ids: string[]) => void;
   /** Given, the ones in `on` can be unticked too, and the button then also tells it which were taken off (boundaries). */
   onRemove?: (ids: string[]) => void;
-  /** Given, a "Focus" choice in the foot: one of `options` (by folder, if `group` says) or none (""), told at once when changed. */
-  focus?: { options: { id: string; name: string; group?: string }[]; value: string; onChange: (id: string) => void };
+  /** Given, a "Focus on this boundary" switch in the foot (an eye, struck through when off): dims everything outside the boundary. Changing it lights up the button; told when that is pressed (after the ticks), not before. */
+  focus?: { on: boolean; onChange: (on: boolean) => void };
   /** The button's words ("Add to map"). */
   addLabel?: string;
   /** The title ("All maps"), the search box's words ("Search the maps") and what's said when none match ("No maps match."). */
@@ -142,12 +153,7 @@ export function openLayerPicker(o: {
   /** The maps that connect with one (the web's links): those of the maps picked are offered in a "Works well with" bar. */
   related?: (id: string) => string[];
 }) {
-  if (!document.getElementById('lp-style')) {
-    const st = document.createElement('style');
-    st.id = 'lp-style';
-    st.textContent = STYLE;
-    document.head.append(st);
-  }
+  ensurePickerStyle();
   // Each chapter its own column, its sections under it.
   const groups = new Map<string, Map<string, PickLayer[]>>();
   for (const l of o.layers) {
@@ -188,15 +194,20 @@ export function openLayerPicker(o: {
       .join('') +
     `<p class="lp-none" hidden>${esc(o.noneLabel ?? 'No maps match.')}</p></div>` +
     (o.related && SHOW_WITH ? `<div class="lp-with" hidden><span>Works well with</span><ul></ul></div>` : '') +
-    `<div class="lp-foot">` + (o.focus ? `<label class="lp-focus"><span>Focus</span><select aria-label="Focus on a boundary: dim everything outside it"><option value="">None</option>${focusOptions(o.focus)}</select></label>` : '') + `<span class="lp-count" aria-live="polite"></span><button type="button" class="lp-cancel" data-x>Cancel</button>` +
+    `<div class="lp-foot">` + (o.focus ? `<label class="lp-focus"><input type="checkbox" role="switch"${o.focus.on ? ' checked' : ''} aria-label="Focus on this boundary: dim everything outside it" /><span class="lp-sw" aria-hidden="true"></span>` +
+      `<svg class="eye-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>` +
+      `<svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>` +
+      `<span>Focus on this boundary</span></label>` : '') + `<span class="lp-count" aria-live="polite"></span><button type="button" class="lp-cancel" data-x>Cancel</button>` +
     `<button type="button" class="lp-add" disabled>${esc(o.addLabel ?? 'Add to map')}</button></div></div>`;
   (o.host ?? document.body).append(el);
   const add = el.querySelector<HTMLButtonElement>('.lp-add')!, count = el.querySelector<HTMLElement>('.lp-count')!;
   const ticked = () => [...el.querySelectorAll<HTMLInputElement>('.lp-pick input:checked:not(:disabled)')].map((i) => i.value).filter((v) => !o.on.has(v));
   const dropped = () => (o.onRemove ? [...el.querySelectorAll<HTMLInputElement>('.lp-pick input:not(:checked)')].map((i) => i.value).filter((v) => o.on.has(v)) : []);
+  const focusSw = el.querySelector<HTMLInputElement>('.lp-focus input');
+  const focusChanged = () => !!o.focus && !!focusSw && focusSw.checked !== o.focus.on;
   const sync = () => {
     const n = ticked().length, off = dropped().length;
-    add.disabled = !n && !off;
+    add.disabled = !n && !off && !focusChanged();
     // A star by the maps that work well with the ones picked (or already on).
     if (o.related) {
       const near = new Set([...o.on, ...ticked()].flatMap((id) => o.related!(id)));
@@ -223,8 +234,6 @@ export function openLayerPicker(o: {
   el.addEventListener('change', (e) => {
     const col = (e.target as Element).closest<HTMLInputElement>('.lp-swatch');
     if (col) return o.onColour?.(col.dataset.col!, col.value);
-    const pick = (e.target as Element).closest<HTMLSelectElement>('.lp-focus select');
-    if (pick) return o.focus?.onChange(pick.value);
     sync();
   });
   sync();
@@ -272,10 +281,11 @@ export function openLayerPicker(o: {
     if (t === el || t.closest('[data-x]')) close();
   });
   add.addEventListener('click', () => {
-    const ids = ticked(), gone = dropped();
+    const ids = ticked(), gone = dropped(), focusNow = focusChanged() ? focusSw!.checked : null;
     close();
     if (gone.length) o.onRemove?.(gone);
     o.onAdd(ids);
+    if (focusNow !== null) o.focus!.onChange(focusNow);
   });
   // Not on a touch screen: the search taking the focus would bring the keyboard up over the list.
   if (!matchMedia('(pointer: coarse)').matches) find.focus({ preventScroll: true });

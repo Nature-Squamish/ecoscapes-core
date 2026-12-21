@@ -77,6 +77,9 @@ function bytesOf(s: Sample) {
   return p;
 }
 
+/** A sample's bytes, a byte a point, row by row (fetched once): for drawing the layer small. */
+export const sampleBytes = bytesOf;
+
 /** Two rows of spans as one: everything in either. */
 function either(a: number[], b: number[]) {
   if (!a.length) return b;

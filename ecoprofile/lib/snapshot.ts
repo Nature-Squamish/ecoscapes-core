@@ -16,6 +16,8 @@ export type ShotOpts = { layers: Record<string, ReportLayer>; basemap: string; g
 
 const NAVY = [11, 69, 119], GREEN = [31, 92, 52];
 const PROTECTED = __PROTECTED_LAYER__;
+/** The closest a layer map is drawn: the data's pixels are 30 m, so closer shows the same blocks, larger, from many times the tiles (a small area drawn 58 times took minutes). */
+const LAYER_ZOOM = 13;
 
 /** A layer drawn over another as lines only: protected areas hatched, as the
  *  poster has them, anything else edged. pmline://<file>#hatch|edge/z/x/y
@@ -155,9 +157,17 @@ const LOCATOR = { w: 900, h: 1050 };
 /** A map added at the report's end: a page of its own, square, so the first
  *  fits under its section's heading with its key. */
 const PAGE = { w: 900, h: 900 };
+/** The maps drawn at once, each on a hidden map of its own taking asks from one shared queue: a few at a time
+ *  (the waits are for tiles, not the processor), no more than a phone's graphics can hold. A report of dozens
+ *  of maps (Everything We Know) took as long as each one waiting for the last. */
+const WORKERS = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) >> 1));
 export async function snapshots(asks: MapAsk[], o: ShotOpts, put: (k: number, url: string, callout?: Callout) => void) {
   if (!asks.length) return;
   setUp();
+  const queue = asks.entries();
+  await Promise.all(Array.from({ length: Math.min(WORKERS, asks.length) }, () => shoot(queue, o, put)));
+}
+async function shoot(queue: IterableIterator<[number, MapAsk]>, o: ShotOpts, put: (k: number, url: string, callout?: Callout) => void) {
   const valueUrl = (l: ReportLayer) => {
     const key = `${abs(l.src)}#own`;
     if (!tables.has(key)) tables.set(key, ownTable(l));
@@ -200,7 +210,7 @@ export async function snapshots(asks: MapAsk[], o: ShotOpts, put: (k: number, ur
       for (const id of ['r-mask-fill', 'r-edge', 'r-study-line', 'r-area-fill']) if (map.getLayer(id)) map.removeLayer(id);
     };
 
-    for (const [k, a] of asks.entries()) {
+    for (const [k, a] of queue) {
       clear();
       if (a.locator) {
         // The whole study area, large, the area in it; then the area close up.
@@ -261,7 +271,7 @@ export async function snapshots(asks: MapAsk[], o: ShotOpts, put: (k: number, ur
         map.addLayer({ id: 'r-mask-fill', type: 'fill', source: 'r-mask', paint: { 'fill-color': '#ffffff', 'fill-opacity': a.page ? 0.25 : 0.72 } });
         if (a.page) map.addLayer({ id: 'r-halo', type: 'line', source: 'r-area', paint: { 'line-color': '#ffffff', 'line-width': 6, 'line-opacity': 0.9 } });
         map.addLayer({ id: 'r-edge', type: 'line', source: 'r-area', paint: { 'line-color': '#0b4577', 'line-width': a.page ? 2.6 : 2.5 } });
-        map.fitBounds(boxOf(o.area), { padding: a.page ? 70 : 40, duration: 0, maxZoom: 15 });
+        map.fitBounds(boxOf(o.area), { padding: a.page ? 70 : 40, duration: 0, maxZoom: LAYER_ZOOM });
       }
       await settle();
       put(k, map.getCanvas().toDataURL('image/jpeg', 0.9));

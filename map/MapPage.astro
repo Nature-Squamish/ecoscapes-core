@@ -423,6 +423,9 @@ const header = orgHeader();
     <!-- The way to the other parts of EcoScapes, in the other top corner. -->
     <SiteMenu here="map" class="map-menu" />
 
+    <!-- Shown while no map is on (page/legend.ts): a way in, opening the search. -->
+    <button class="start-btn" id="start-btn" type="button" hidden>Add a layer to get started</button>
+
     <!-- Under the Bear's pill: the tour and the keys (with a mouse and a
          keyboard only), then the credits. -->
     <div class="foot-left">
@@ -600,7 +603,7 @@ const header = orgHeader();
         <!-- An area for a report: drawn on the map, its size and share of the
              study area shown here, then the report on it (lib/area.ts). -->
         <div class="pop-wrap area-wrap" id="area-wrap">
-          <button class="step way" id="area-btn" data-track="map_tool" data-track-tool="area" type="button" aria-expanded="false" aria-controls="area-menu" aria-label="Area report" title="Area report: draw an area and see what EcoScapes knows about it">
+          <button class="step way" id="area-btn" data-track="map_tool" data-track-tool="area" type="button" aria-expanded="false" aria-controls="area-menu" aria-label="Area report" aria-haspopup="dialog" title="Area report: draw an area and see what EcoScapes knows about it">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M5 7l7-3.5 7 5-2 9.5H7.5z" stroke-dasharray="2.6 2.2" /><circle cx="5" cy="7" r="1.6" fill="currentColor" /><circle cx="12" cy="3.5" r="1.6" fill="currentColor" /><circle cx="19" cy="8.5" r="1.6" fill="currentColor" /><circle cx="17" cy="18" r="1.6" fill="currentColor" /><circle cx="7.5" cy="18" r="1.6" fill="currentColor" />
             </svg>
@@ -650,7 +653,7 @@ const header = orgHeader();
           <span class="way-label" aria-hidden="true">Places</span>
         </button>
       </div>
-      <div class="pair" id="pair-interpret">
+      <div class={portalComments() ? 'pair three all' : 'pair'} id="pair-interpret">
         <div class="pair-out">
         <!-- The inspector: on, a tap on the map drops a pin (and the next moves
              it), and the tag over your dot reads what is at the pin instead. -->
@@ -669,8 +672,18 @@ const header = orgHeader();
           </svg>
           <span class="way-label" aria-hidden="true">Measure</span>
         </button>
+        <!-- Only where the portal takes comments (portal.md's comments:): on, the next click on the map opens the comment box for that place. -->
+        {portalComments() && (
+          <button class="step way" id="comment-btn" data-track="map_tool" data-track-tool="comment" type="button" aria-pressed="false" aria-label="Comment on the map" title="Comment: click the map where you want to leave a comment">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <!-- Lucide "message-square-plus" (ISC licence: README.md, Licence) -->
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /><line x1="12" x2="12" y1="7" y2="13" /><line x1="9" x2="15" y1="10" y2="10" />
+            </svg>
+            <span class="way-label" aria-hidden="true">Comment</span>
+          </button>
+        )}
         </div>
-        <button class="step way pair-main" type="button" aria-expanded="false" aria-controls="pair-interpret" aria-label="Interpret" title="Interpret: see what is at a place, or measure a distance">
+        <button class="step way pair-main" type="button" aria-expanded="false" aria-controls="pair-interpret" aria-label="Interpret" title="Interpret: see what is at a place, measure a distance, or comment on the map">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><!-- Lucide "scan-search" (ISC licence: README.md, Licence) --><path d="M3 7V5a2 2 0 0 1 2-2h2" /><path d="M17 3h2a2 2 0 0 1 2 2v2" /><path d="M21 17v2a2 2 0 0 1-2 2h-2" /><path d="M7 21H5a2 2 0 0 1-2-2v-2" /><circle cx="12" cy="12" r="3" /><path d="m16 16-1.9-1.9" /></svg>
           <span class="way-label" aria-hidden="true">Interpret</span>
         </button>
@@ -742,10 +755,14 @@ const header = orgHeader();
         <!-- Every map off, back to the base map alone: the web put away too,
              but not the landing. On a phone, above the
              chevron. -->
+        <div class="clear-wrap">
         <button class="step way" id="clear-btn" type="button" aria-label="Clear the maps" title="Clear all maps, back to the base map">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5h16M9.5 6.5V4.5h5v2M6.5 6.5l1 13.5h9l1-13.5M10 10.5v6M14 10.5v6" /></svg>
           <span class="way-label" aria-hidden="true">Clear</span>
         </button>
+        <!-- Only while there is an area on the map (page/area.ts): takes just that away, in line with the bin. -->
+        <span class="area-acts"><button id="area-go-btn" type="button" title="Make the report on this area" hidden>Generate report</button><button id="area-clear-btn" type="button" aria-label="Delete the area" title="Delete the drawn area, leaving the maps" hidden>Delete area</button></span>
+        </div>
       <!-- A phone's, at the foot: folds the column away but for the
            search, and back. -->
       <button class="step side-fold" id="side-fold" type="button" aria-expanded="true" aria-controls="map-side" aria-label="Hide the controls" title="Hide the controls">
@@ -798,7 +815,7 @@ const header = orgHeader();
   /* As the rest of the site looks (shared/story/story.css, site/site-theme.css):
      deep navy, Poppins, the yellow for what is picked and the one thing to do
      next. Every panel and button here reads these, so this is the whole theme. */
-  body.no-web #web-btn, body.no-web .ex-mode[data-mode='web'] { display: none !important; }
+  body.no-web #web-btn { display: none !important; }
   /* Framed (?embed): the map, its legend, zoom and credits alone. */
   .embed-open { display: none; }
   body.embed .embed-open {
@@ -1166,7 +1183,7 @@ const header = orgHeader();
     12%, 88% { opacity: 1; }
     100% { opacity: 0; }
   }
-  .explore :global(.ex-mode), .explore :global(.ex-all) {
+  .explore :global(.ex-all) {
     flex: 0 0 var(--round);
     width: auto;
     height: var(--round);
@@ -1180,7 +1197,7 @@ const header = orgHeader();
     background: rgba(var(--glass), 0.92);
     transition: flex-grow var(--ease), gap var(--ease), border-color 0.18s;
   }
-  .explore :global(.ex-mode svg), .explore :global(.ex-all svg) { width: 22px; height: 22px; flex: none; }
+  .explore :global(.ex-all svg) { width: 22px; height: 22px; flex: none; }
   .explore :global(.ex-label) {
     max-width: 0;
     opacity: 0;
@@ -1194,8 +1211,8 @@ const header = orgHeader();
      search draws in to a circle round its glass. */
   .explore :global(.ex-row[data-wide] .ex-box) { flex-grow: 0; border-color: rgba(255, 255, 255, 0.22); }
   .explore :global(.ex-row[data-wide] .ex-box > :not(svg)) { opacity: 0; }
-  .explore :global(.ex-row[data-wide='web'] [data-mode='web']) { flex-grow: 1; gap: 0.7rem; border-color: var(--accent); color: var(--accent); }
-  .explore :global(.ex-row[data-wide='web'] [data-mode='web'] .ex-label) { max-width: 20rem; opacity: 1; transition-delay: 0s, 0.12s; }
+  .explore :global(.ex-row[data-wide='all'] .ex-all) { flex-grow: 1; gap: 0.7rem; border-color: var(--accent); color: var(--accent); }
+  .explore :global(.ex-row[data-wide='all'] .ex-all .ex-label) { max-width: 20rem; opacity: 1; transition-delay: 0s, 0.12s; }
   .explore :global(.ex-card:has(.ex-row[data-wide]) .ex-results) { visibility: hidden; }
   /* The landing scrolls if it is taller than the screen. */
   .explore { overflow-y: auto; }
@@ -1209,8 +1226,7 @@ const header = orgHeader();
   /* The preset views (MAP_THEMES.md): cards under the search. Out of the way
      while a search has results to show. */
   .explore :global(.ex-themes) { display: grid; gap: 0.6rem; margin-top: auto; }
-  .explore :global(.ex-card:has(.ex-results:not([hidden])) .ex-themes),
-  .explore :global(.ex-card:has(.ex-row[data-wide]) .ex-themes) { display: none; }
+  .explore :global(.ex-card:has(.ex-results:not([hidden])) .ex-themes) { display: none; }
   .explore :global(.ex-themes-head) { margin: 0; text-align: center; font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); }
   /* A row the cards slide along: the viewport clips it (with a little room for a card's lift). */
   .explore :global(.ex-viewport) {
@@ -1382,7 +1398,7 @@ const header = orgHeader();
     .explore :global(.ex-box) { min-height: 40px; }
     .explore :global(.ex-box > svg) { width: 16px; height: 16px; }
     .explore :global(.ex-input), .explore :global(.ex-hint) { font-size: 0.85rem; }
-    .explore :global(.ex-mode svg), .explore :global(.ex-all svg) { width: 17px; height: 17px; }
+    .explore :global(.ex-all svg) { width: 17px; height: 17px; }
     .explore :global(.ex-themes) { gap: 0.4rem; }
     .explore :global(.ex-themes-head) { font-size: 0.62rem; }
     .explore :global(.ex-theme-list) { gap: 0.6rem; }
@@ -1689,7 +1705,6 @@ const header = orgHeader();
   .explore :global(.ex-all:hover) { border-color: var(--ink-dim); }
 
   /* Opened from the Search button: the search alone. */
-  .explore.search-only :global(.ex-mode) { display: none; }
   .explore :global(.ex-results) {
     list-style: none;
     margin: -0.4rem 0 0;
@@ -1727,6 +1742,14 @@ const header = orgHeader();
   /* Clear: a bin, in red, since it takes every map off. */
   #clear-btn { color: var(--danger); }
   #clear-btn:hover:not(:disabled) { border-color: var(--danger); }
+  /* Delete area: a small word button to the bin's left, on the same line. */
+  .clear-wrap { position: relative; }
+  .area-acts { position: absolute; right: calc(100% + 0.5rem); top: 50%; transform: translateY(-50%); display: flex; gap: 0.5rem; }
+  .area-acts button { padding: 0.4rem 0.8rem; border: 1px solid var(--danger); border-radius: 999px; background: rgba(var(--glass, 5, 12, 18), 0.92); color: var(--danger); font: inherit; font-size: 0.78rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+  .area-acts button:hover { background: var(--danger); color: #fff; }
+  .area-acts button[hidden] { display: none; }
+  .area-acts #area-go-btn { padding: 0.45rem 1rem; border-color: var(--accent, #fc3); background: var(--accent, #fc3); color: var(--bg, #0b1620); }
+  .area-acts #area-go-btn:hover { background: var(--accent, #fc3); filter: brightness(1.1); color: var(--bg, #0b1620); }
 
   /* ---- Compare ------------------------------------------------------------
      Two maps on: the focus (under) and the connection (on top). The focus
@@ -2289,6 +2312,13 @@ const header = orgHeader();
      credits. No keyboard on a touch screen, and the tour is a computer's,
      so neither there. */
   .map-page { --left-foot: calc(3 * (46px + 0.6rem)); }
+  .start-btn { position: absolute; z-index: 4; left: 50%; bottom: calc(1.2rem + var(--foot)); transform: translateX(-50%); max-width: calc(100% - 7rem); padding: 0.65rem 1.4rem; border: 0; border-radius: 999px; background: var(--accent, #fc3); color: var(--bg, #0b1620); font: inherit; font-size: 0.92rem; font-weight: 600; white-space: nowrap; cursor: pointer; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4); }
+  .start-btn:hover { filter: brightness(1.08); }
+  /* Only on the map itself: not over the opening page or the search, another tab, a report, a list or a card. */
+  .start-btn[hidden], .map-page.analysing .start-btn, .sheet-open .start-btn,
+  .map-page:has(#explore:not([hidden])) .start-btn, .map-page:has(#dash:not([hidden])) .start-btn,
+  .map-page:has(#view-tabs [data-tab]:not([data-tab="map"])[aria-selected="true"]) .start-btn,
+  :global(body:has(.lp, dialog[open], .help-tour)) .start-btn { display: none; }
   .foot-left {
     position: absolute;
     z-index: 4;
@@ -2323,6 +2353,18 @@ const header = orgHeader();
   .info.info-docs[open] { display: flex; flex-direction: column; }
   .info.info-docs .info-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .info.info-docs :global(.doc-panel) { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.3rem; }
+  /* A layer's words, with the layer over the whole study area as a panel down the card's left edge. */
+  .info.info-docs { width: min(72rem, calc(100vw - 2rem)); height: min(42rem, calc(var(--map-h) - 2rem)); }
+  .info :global(.doc-layout) { flex: 1; min-height: 0; display: flex; }
+  .info :global(.doc-main) { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  .info :global(.doc-map) { flex: none; display: flex; flex-direction: column; width: 28rem; box-sizing: border-box; margin: -1.6rem 1.8rem -1.4rem -1.7rem; padding: 1.4rem 1.2rem 1rem; border-right: 1px solid var(--line); background: rgba(255, 255, 255, 0.03); }
+  .info :global(.doc-map[hidden]) { display: none; }
+  .info :global(.doc-map canvas) { flex: 1; min-height: 0; width: 100%; object-fit: contain; image-rendering: pixelated; }
+  .info :global(.doc-open) { align-self: center; margin-top: 0.7rem; padding: 0.45rem 1.2rem; border: 0; border-radius: 999px; background: var(--accent, #fc3); color: var(--bg, #0b1620); font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+  .info :global(.doc-open:hover) { filter: brightness(1.1); }
+  .info :global(.doc-map figcaption) { margin-top: 0.6rem; font-size: 0.7rem; color: var(--ink-dim); text-align: center; }
+  @media (max-width: 58rem) { .info :global(.doc-map) { width: 16rem; } }
+  @media (max-width: 44rem) { .info :global(.doc-map) { display: none; } }
   .info :global(.doc-tabs) { display: flex; gap: 0.25rem; margin: 0 0 1rem; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: none; }
   .info :global(.doc-tabs button) { flex: none; padding: 0.5rem 0.65rem 0.45rem; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ink-dim); font: 600 0.8rem/1 inherit; letter-spacing: 0.04em; cursor: pointer; }
   .info :global(.doc-tabs button:hover) { color: var(--ink); }
@@ -2633,7 +2675,7 @@ const header = orgHeader();
       -webkit-tap-highlight-color: transparent;
     }
     .view-tabs button[aria-selected='true'] { background: var(--accent); color: var(--bg); font-weight: 600; }
-    #summary-btn, #learn-btn, .tilt-wrap, #credits-btn { display: none; }
+    #learn-btn, .tilt-wrap, #credits-btn { display: none; }
     /* The legend is a tab; its folded pill and the credits button are put away. */
     .legend:has(#legend-toggle[aria-expanded='false']):not(:has(.lifting)) { display: none; }
     .map-page { --left-foot: 0px; }
@@ -3239,11 +3281,11 @@ const header = orgHeader();
   /* A tool rather than a control: dashed, so it does not read as part of the
      page a visitor would see. */
   .place-me { border-style: dashed; }
-  #inspect-btn[aria-pressed='true'], #measure-btn[aria-pressed='true'] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+  #inspect-btn[aria-pressed='true'], #measure-btn[aria-pressed='true'], #comment-btn[aria-pressed='true'] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
   /* The old ground held over the new as a picture while it draws (Day or night). */
   :global(.base-fade) { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity 0.7s ease; }
   :global(.base-fade.gone) { opacity: 0; }
-  .inspecting :global(.maplibregl-canvas) { cursor: crosshair; }
+  .inspecting :global(.maplibregl-canvas), .commenting :global(.maplibregl-canvas) { cursor: crosshair; }
   /* The inspector's pin: a drop in the accent, its point on the spot. */
   :global(.probe-pin) { width: 30px; height: 40px; cursor: grab; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55)); }
   :global(.probe-pin svg) { display: block; width: 100%; height: 100%; }
@@ -3285,6 +3327,7 @@ const header = orgHeader();
   .pair { --up: calc(var(--s) * 0.675 + 3px); }
   .pair.four { --up: calc(var(--s) * 3.375 + 3px); }
   @media (min-width: 56.25rem) { .pair.three { --up: calc(var(--s) * 2.1 + 3px); } }
+  .pair.three.all { --up: calc((var(--s) + 10px) * 1.5 + 3px); }
   .pair.open:not(.closing) > .pair-main:not(#adv-btn) .way-label {
     top: auto; left: auto; bottom: calc(100% + var(--up) + 8px); right: calc(var(--s) * 1.05 - 4px);
     opacity: 1; visibility: visible; transform: none;

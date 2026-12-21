@@ -373,7 +373,7 @@ const more = () => {
   return parts ? `<span class="ht-more"><span class="ht-more-in">${parts}${comment}</span></span>` : '';
 };
 /** The comment box for a place, with the layers on (and the year one is at), the camera and the address. */
-function commentHere(at: LngLat, c: NonNullable<typeof config.comments>) {
+export function commentHere(at: LngLat, c: NonNullable<typeof config.comments>) {
   const through = years.active();
   const ctr = map.getCenter();
   openCommentBox(c.url, c.contact, {

@@ -278,7 +278,7 @@ export function writeAddress() {
     boundaryColour.size ? `bcolor=${[...boundaryColour].map(([id, c]) => `${id}:${c.slice(1)}`).join(',')}` : '',
     areaParam() ? `area=${encodeURIComponent(areaParam())}` : '',
     measureParam() ? `measure=${encodeURIComponent(measureParam())}` : '',
-    areaName() ? `name=${encodeURIComponent(areaName())}` : '',
+    areaParam() && areaName() ? `name=${encodeURIComponent(areaName())}` : '',
   ].filter(Boolean);
   const q = new URLSearchParams(location.search);
   q.delete('layers');

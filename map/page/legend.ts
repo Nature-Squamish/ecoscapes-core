@@ -11,7 +11,11 @@ import { abs, esc } from '../../shared/lib/save';
 import { BASEMAP_CREDIT } from '../../shared/lib/terrain';
 import { splitLook } from '../../shared/lib/palettes';
 import { config, el, type Layer, embed } from './setup';
-import { fewer, groupsOf, looks, only, relook, saveAddress, setFewer, setLook, shownKey, themesFor, toggleOnly } from './colours';
+import { fewer, groupsOf, looks, only, relook, saveAddress, setFewer, setLook, shownKey, specOf, themesFor, toggleOnly } from './colours';
+import { sampleBytes, type Sample } from '../../shared/lib/area-count';
+import { classTable } from '../../shared/story/chart';
+import { ownTable } from '../../shared/lib/value-tiles';
+import { pixel } from '../../shared/lib/mercator';
 import { map } from './address';
 import { byStack, cmpSoon, fadeHeld, legendStale, setFadeHeld, setLegendStale, shownOpacity, state, swatch } from './layers';
 import { syncLight } from './light';
@@ -168,6 +172,9 @@ export function renderLegend() {
   const lensId = lensUi?.showing();
   const on = legendLayers();
   legendEl.hidden = on.length === 0;
+  // No map on: a button to get started (it opens the search).
+  const start = document.getElementById('start-btn');
+  if (start) start.hidden = on.length > 0;
   legendDots.innerHTML = on.map((l) => `<i style="background:${esc(swatch(l))}"></i>`).join('');
   // A long key scrolls: drawn again, it stays where it was scrolled to.
   const scrolled = legendBody.scrollTop;
@@ -462,9 +469,78 @@ function docsHtml(name: string, d: LayerDoc, hosting: string, id: string) {
       (p.relevance.length ? `<h3>Relevance</h3>${paras(p.relevance)}` : '') +
       (p.connections.length ? `<h3>Connections</h3><dl class="doc-conn">${p.connections.map((c) => `<dt>${esc(c.label)}</dt><dd>${c.items.map(esc).join(', ')}</dd>`).join('')}</dl>` : '')]);
   }
-  return `<h2>${esc(name)}</h2>` +
+  return `<div class="doc-layout"><figure class="doc-map" data-doc-map="${esc(id)}" hidden></figure><div class="doc-main"><h2>${esc(name)}</h2>` +
     `<div class="doc-tabs" role="tablist">${tabs.map(([, label], i) => `<button type="button" role="tab" data-doc-tab="${i}" aria-selected="${i === 0}">${esc(label)}</button>`).join('')}</div>` +
-    tabs.map(([, , html], i) => `<div class="doc-panel" role="tabpanel" data-doc-panel="${i}"${i ? ' hidden' : ''}>${html}</div>`).join('');
+    tabs.map(([, , html], i) => `<div class="doc-panel" role="tabpanel" data-doc-panel="${i}"${i ? ' hidden' : ''}>${html}</div>`).join('') + '</div></div>';
+}
+/** The layer over the whole study area, small, in its own colours, beside its words: from its area sample (a byte
+ *  a point, the same grid for every layer), so nothing is loaded but that one file. Classes and categories only. */
+async function drawDocMap(id: string) {
+  const l = config.layers.find((x) => x.id === id) as (Layer & { sample?: Sample }) | undefined;
+  const fig = infoBody.querySelector<HTMLElement>(`[data-doc-map="${CSS.escape(id)}"]`);
+  if (!l?.sample || !fig) return;
+  // Classes and categories by their legend; a continuous layer (a ramp) by its makers' own colours, byte by byte.
+  const byLegend = l.kind === 'classes' || l.kind === 'categories';
+  try {
+    const data = await sampleBytes(l.sample);
+    if (!fig.isConnected) return;
+    const spec = specOf(id, false);
+    const table = byLegend ? classTable({ ...spec, name: l.name }) : null;
+    const own = byLegend ? null : ownTable(spec);
+    const rgb = spec.legend.map((k) => {
+      const m = /^#([0-9a-f]{6})$/i.exec(k.colour);
+      const n = m ? parseInt(m[1], 16) : 0x7d8a94;
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    });
+    const { w, h } = l.sample;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', `${l.name} across the whole study area`);
+    const img = new ImageData(w, h);
+    for (let i = 0; i < w * h; i++) {
+      if (table) {
+        const c = table[data[i]];
+        if (c < 0 || !rgb[c]) continue;
+        img.data.set([...rgb[c], 255], i * 4);
+      } else if (own && own[data[i] * 4 + 3]) img.data.set([own[data[i] * 4], own[data[i] * 4 + 1], own[data[i] * 4 + 2], 255], i * 4);
+    }
+    const ctx = canvas.getContext('2d')!;
+    ctx.putImageData(img, 0, 0);
+    // The study area's edge over it: each ring through the sample's own grid (a point at its pixel's middle).
+    const s = l.sample, n = 2 ** s.z * 256;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = Math.max(2, w / 220);
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (const poly of config.study) {
+      for (const ring of poly) {
+        ring.forEach(([lng, lat], k) => {
+          const [px, py] = pixel(lng, lat, n);
+          const x = (px - s.x0) / s.step, y = (py - s.y0) / s.step;
+          if (k) ctx.lineTo(x, y);
+          else ctx.moveTo(x, y);
+        });
+        ctx.closePath();
+      }
+    }
+    ctx.stroke();
+    // Open on map: the layer put on the map and the windows put away (the list it was opened from too).
+    const open = Object.assign(document.createElement('button'), { type: 'button', className: 'doc-open', textContent: 'Open on map' });
+    open.addEventListener('click', () => {
+      setLayer(id, true);
+      tickRow(id, true);
+      info.close();
+      document.querySelector<HTMLElement>('.lp [data-x]')?.click();
+      // From the opening page, as Jump straight in does.
+      document.querySelector<HTMLElement>('.ex-skip')?.click();
+    });
+    fig.replaceChildren(canvas, Object.assign(document.createElement('figcaption'), { textContent: 'The whole study area' }), open);
+    fig.hidden = false;
+  } catch {
+    // Not drawn: the words stand without it.
+  }
 }
 export async function showDocs(id: string, name: string) {
   const key = `doc:${id}`;
@@ -472,7 +548,10 @@ export async function showDocs(id: string, name: string) {
   if (infoFor !== key) return;
   try {
     const { docs, of } = await loadDocs();
-    if (infoFor === key) infoBody.innerHTML = docsHtml(name, docs[of[id]], hostingOf(id), id);
+    if (infoFor === key) {
+      infoBody.innerHTML = docsHtml(name, docs[of[id]], hostingOf(id), id);
+      void drawDocMap(id);
+    }
   } catch {
     if (infoFor === key) infoBody.innerHTML = `<h2>${esc(name)}</h2><p>Couldn't read its description just now.</p>`;
   }
@@ -544,5 +623,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== '?' || e.metaKey || e.ctrlKey || e.altKey || t.closest('input:not([type="range"]), textarea, select, [contenteditable]')) return;
   showKeys();
 });
+
+// Add a layer to get started: the search opens.
+document.getElementById('start-btn')?.addEventListener('click', () => document.getElementById('search-btn')?.click());
 
 // Set from other modules (an import can be read, not written to).

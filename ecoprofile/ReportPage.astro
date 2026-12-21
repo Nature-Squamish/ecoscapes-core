@@ -20,19 +20,37 @@ import { join } from 'node:path';
 import { getEntry } from 'astro:content';
 import Shell from '../shared/layouts/Shell.astro';
 import { asset, tile } from '../shared/lib/paths';
-import { COUNT_GRID, mapLayers } from '../shared/lib/layers';
+import { COUNT_GRID, LAYERS, mapLayers } from '../shared/lib/layers';
 import { studyArea } from '../shared/lib/study-area';
-import { wordsUnder } from '../portal/lib/docs';
+import { docsFor, wordsUnder } from '../portal/lib/docs';
+import themesJson from '@portal/themes.json';
 import targetsJson from '@portal/targets.json';
 import { LOGO, OWN_LOGO, portalFile, portalRel } from '../shared/lib/portal';
+import { everythingTemplate, pickLayers, type EverythingLayer } from './lib/everything';
 import { checkNames, classesOf, readTemplate, type Block, type Problem } from './lib/template';
 import release from '../shared/content/version.json';
 
-const FILE = portalRel('reports/biodiversity-profile.md');
+// Two reports: the portal's own (reports/biodiversity-profile.md), or "Everything we know" (`everything`: its
+// template written from the layers, ./lib/everything.ts).
+const { everything = false } = Astro.props as { everything?: boolean };
+const FILE = everything ? 'the generated Everything We Know template' : portalRel('reports/biodiversity-profile.md');
 const fail = (p: Problem) => {
   throw new Error(`${FILE}:${p.line}: ${p.message}`);
 };
-const r = readTemplate(readFileSync(portalFile('reports/biodiversity-profile.md'), 'utf8'));
+/** Every layer that can be counted, with its theme and the documentation's words on it. */
+const everyLayer = (): EverythingLayer[] => {
+  const meta = docsFor(LAYERS.filter((e) => e.map));
+  const themeName = (id: string) => (themesJson as { id: string; name: string }[]).find((t) => t.id === id)?.name ?? 'Other';
+  return mapLayers()
+    .filter((l) => (l.kind === 'classes' || l.kind === 'categories') && l.sample && !l.stream)
+    .map((l) => {
+      const heading = meta[l.id]?.name;
+      const w = heading ? wordsUnder(heading) : null;
+      const parts = (['context', 'relevance', 'methods'] as const).filter((p) => w?.[p].length);
+      return { id: l.id, name: l.name, theme: themeName(l.theme), about: l.about, ...(heading && parts.length ? { docs: { heading, parts: [...parts] } } : {}) };
+    });
+};
+const r = readTemplate(everything ? everythingTemplate(everyLayer()) : readFileSync(portalFile('reports/biodiversity-profile.md'), 'utf8'));
 if (r.problems.length) fail(r.problems[0]);
 const s = r.settings!;
 
@@ -155,6 +173,7 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
     <span class="r-title"><b>Area analysis <span class="r-beta" title="Still being tested: check the numbers before relying on them">Beta</span></b><span class="r-state" id="r-state" role="status">Counting the area…</span></span>
     <span class="r-brief-tools"><button type="button" id="r-choose" aria-pressed="false">Choose what shows</button><button type="button" id="r-full">Full report</button></span>
     <span class="r-folds" id="r-folds" hidden><button type="button" data-folds="open">Open all</button><button type="button" data-folds="close">Close all</button></span>
+    <button class="r-focus" id="r-focus" type="button" aria-pressed="true" title="Fade the map outside the area, for contrast" hidden>Focus</button>
     <button class="r-theme" id="r-theme" type="button" title="Switch between a dark and a light page (the PDF is always white)">Light</button>
     <button class="r-print" id="r-print" type="button" disabled>Save as PDF</button>
     <button class="r-close" id="r-close" type="button" aria-label="Close the analysis" title="Close the analysis" hidden>
@@ -182,7 +201,7 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
     <div id="r-body"><div class="r-loader"><div class="r-pixels" aria-hidden="true">{PIXELS.map((c, i) => <i style={`--c:${c};--i:${i}`} />)}</div><p class="r-loader-msg" role="status">Counting the pixels</p><p class="r-loader-sub"></p></div></div>
   </main>
   <!-- While the PDF is made: the same loader, over the report. -->
-  <div class="r-busy" id="r-busy" hidden><div class="r-loader"><div class="r-pixels" aria-hidden="true">{PIXELS.map((c, i) => <i style={`--c:${c};--i:${i}`} />)}</div><p class="r-loader-msg" role="status">Opening a fresh copy</p><p class="r-loader-sub"></p></div></div>
+  <div class="r-busy" id="r-busy" hidden><div class="r-loader"><div class="r-pixels" aria-hidden="true">{PIXELS.map((c, i) => <i style={`--c:${c};--i:${i}`} />)}</div><p class="r-loader-msg" role="status">Opening a fresh copy</p><p class="r-loader-sub"></p><p class="r-loader-note" hidden>Safari makes reports more slowly than Chrome.</p><div class="r-busy-acts"><button type="button" data-bg>Run in background</button><button type="button" data-cancel>Cancel</button></div></div></div>
   <!-- The panel's foot: the report as a PDF, made out of sight. -->
   <footer class="r-foot" id="r-foot" hidden>
     <button class="r-save" id="r-save" type="button" disabled>Save report<small id="r-save-say">The full report, as a PDF</small></button>
@@ -230,11 +249,20 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
     30%, 62% { opacity: 1; transform: scale(1); }
     80% { opacity: 0.15; transform: scale(0.6); }
   }
-  .r-loader-msg { margin: 0; font-size: 15px; font-weight: 600; color: var(--brand-panel); transition: opacity 0.25s, transform 0.25s; }
+  .r-loader-msg { display: flex; align-items: center; justify-content: center; gap: 12px; max-width: 30rem; min-height: 3.4em; margin: 0; font-size: 14px; font-weight: 500; line-height: 1.45; color: var(--brand-panel); transition: opacity 0.25s, transform 0.25s; }
+  .r-loader-msg svg { flex: none; width: 26px; height: 26px; padding: 6px; border-radius: 50%; background: rgba(11, 69, 119, 0.1); box-sizing: content-box; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .r-loader-msg b { font-weight: 700; }
+  .r-loader-note { margin: 4px 0 0; font-size: 12px; font-style: italic; color: #778; }
   .r-loader-msg.out { opacity: 0; transform: translateY(4px); }
   .r-loader-sub { margin: 0; min-height: 1.4em; font-size: 12px; color: #778; }
   .r-busy { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(255, 255, 255, 0.92);}
   .r-busy[hidden] { display: none; }
+  .r-busy-acts { display: flex; gap: 8px; margin-top: 10px; }
+  .r-busy-acts button { padding: 6px 14px; border: 1px solid currentColor; border-radius: 999px; background: none; color: var(--brand-panel); font: inherit; font-size: 12.5px; cursor: pointer; }
+  .r-busy-acts button:hover { background: rgba(11, 69, 119, 0.1); }
+  .r-panel .r-busy-acts button { color: var(--ink); }
+  .r-panel .r-busy-acts button:hover { background: rgba(255, 255, 255, 0.1); }
+  .r-loader-note[hidden] { display: none; }
   @media (prefers-reduced-motion: reduce) { .r-pixels i { animation: none; opacity: 0.7; transform: none; } .r-loader-msg { transition: none; } }
   .r-page h1 { margin: 18px 0 2px; font-size: 26px; line-height: 1.2; font-weight: 700; color: var(--brand-panel); }
   .r-page h2 { margin: 16px 0 8px; padding: 6px 12px; background: var(--brand-button); color: #fff; font-size: 16px; font-weight: 600; border-radius: 3px; }
@@ -313,6 +341,8 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
   .r-page h3 { margin: 16px 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brand-button); }
   .r-page h3:first-child { margin-top: 10px; }
   .r-page h3 { break-after: avoid; }
+  /* The section a map or chart heading belongs to, above it. */
+  .r-of { display: block; margin-bottom: 3px; font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; color: #5d6b78; }
   .r-map + p { break-before: avoid; }
 
   .r-map { margin: 12px 0 16px; break-inside: avoid; }
@@ -460,6 +490,8 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
      a third of the screen wide. Never printed: the PDF comes from print=1. */
   .r-panel, .r-panel body { height: 100%; overflow: hidden; background: var(--bg); }
   .r-panel .r-loader-msg { color: var(--ink); }
+  .r-panel .r-loader-msg svg { background: rgba(255, 255, 255, 0.1); }
+  .r-panel .r-loader-note { color: var(--ink-dim); }
   .r-panel .r-chip { background: var(--bg-lift); border-color: var(--line); color: var(--ink); }
   .r-panel .r-chip.on { border-color: var(--accent); color: var(--accent); background: rgba(127, 209, 166, 0.12); }
   .r-panel .r-extra-search input { background: var(--bg); border-color: var(--line); color: var(--ink); }
@@ -486,6 +518,9 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
   .r-panel .r-folds button:hover, .r-panel .r-close:hover { background: var(--bg-lift); border-color: var(--accent); }
   .r-panel .r-close { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 50%; }
   .r-panel .r-close[hidden] { display: none; }
+  .r-panel .r-focus { padding: 5px 10px; border: 1px solid var(--line); border-radius: 9px; background: none; color: var(--ink); font: inherit; font-size: 11.5px; cursor: pointer; }
+  .r-panel .r-focus[hidden] { display: none; }
+  .r-panel .r-focus[aria-pressed="true"] { border-color: var(--accent); background: var(--bg-lift); }
   .r-panel .r-close svg { width: 14px; height: 14px; }
   .r-panel .r-page { flex: 1; overflow-y: auto; width: auto; margin: 0; padding: 4px 16px 24px; background: none; box-shadow: none; color: var(--ink); font-size: 13px; scrollbar-color: var(--line) transparent; }
   .r-panel .r-page h1 { margin: 14px 0 0; font-size: 19px; color: var(--ink); }
@@ -662,7 +697,9 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
     .r-dark .r-head { border-bottom-color: #2a4a63; }
     .r-dark .r-head span, .r-dark .r-wait, .r-dark .r-loader-sub { color: #93a8b8; }
     .r-dark .r-loader-msg { color: #e2eaf0; }
+    .r-dark .r-loader-msg svg { background: rgba(255, 255, 255, 0.1); }
     .r-dark .r-busy { background: rgba(7, 21, 33, 0.9); }
+    .r-dark .r-busy-acts button { color: #e2eaf0; }
     .r-dark .r-page h1 { color: #fff; }
     .r-dark .r-page h1 + h2 { color: var(--brand-accent); }
     .r-dark .r-page b { color: #fff; }
@@ -755,6 +792,8 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
     m.download(file, m.pdfName(title));
   };
   import { hectares, type Shape } from '../shared/lib/area-count';
+  import { pickLayers } from './lib/everything';
+  import { TIPS } from '../shared/lib/map-tips';
 
   type LngLat = [number, number];
   const el = document.getElementById('report')!;
@@ -764,6 +803,16 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
   const print = document.getElementById('r-print') as HTMLButtonElement;
   const folds = document.getElementById('r-folds')!;
   const q = new URLSearchParams(location.hash.slice(1));
+  // Everything We Know, cut to some of its layers (#layers=a,b,c) and named (#title=): the map's preset and custom reports.
+  const only = (q.get('layers') ?? '').split(',').filter(Boolean);
+  if (only.length) {
+    cfg.report.blocks = pickLayers(cfg.report.blocks, new Set(only));
+    if (q.get('title')) {
+      cfg.report.title = q.get('title')!;
+      document.querySelectorAll('h1').forEach((h) => (h.textContent = cfg.report.title));
+      document.title = `${cfg.report.title} · EcoScapes`;
+    }
+  }
   const shape = decodeShape(q.get('area') ?? '');
   const name = q.get('name') || 'The area drawn';
   // Which of the three: the map's analysis panel, the paper report made out
@@ -779,35 +828,30 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
     document.querySelectorAll('.r-loader-sub').forEach((p) => (p.textContent = text));
     if (printing) tell({ progress: text });
   };
-  // ---- The loader's lines ----------------------------------------------------
-  // A new one every couple of seconds while it shows, faded across.
-  const LINES = {
-    count: ['Counting the pixels', 'Weighing up the wetlands', 'Tracing the corridors', 'Checking the protected areas', 'Sorting the land cover', 'Tallying the targets', 'Building the gauges', 'Drafting the text'],
-    pdf: [
-      'Opening a fresh copy', 'Drawing the maps', 'Moving the cat off my keyboard', 'Framing the call-out',
-      'Was that Sasquatch?', 'Setting the type', "Oooh, I just heard a Say's Phoebe!", 'Laying out the pages',
-      'Sharpening the coloured pencils', 'Waiting for the bear to cross', 'Numbering the pages',
-      'Refilling the thermos', 'Asking a raven to hop off the map', 'Binding the PDF',
-    ],
-  };
-  function rotate(loader: Element, lines: string[]) {
+  // ---- The loader's tips -------------------------------------------------------
+  // A tip about the map every few seconds while it shows, faded across, the
+  // icon of the button it's about beside it (shared/lib/map-tips.ts). Each
+  // loader starts at a different one, so the two aren't the same in step.
+  const tipHtml = (t: { text: string; icon?: string }) =>
+    `${t.icon ? `<svg viewBox="0 0 24 24" aria-hidden="true">${t.icon}</svg>` : ''}<span>${t.text}</span>`;
+  function rotate(loader: Element, from: number) {
     const msg = loader.querySelector('.r-loader-msg')!;
-    let k = 0;
-    msg.textContent = lines[0];
+    let k = from % TIPS.length;
+    msg.innerHTML = tipHtml(TIPS[k]);
     const id = setInterval(() => {
       if (!loader.isConnected) return clearInterval(id);
       if (loader.closest('[hidden]')) return;
-      k = (k + 1) % lines.length;
+      k = (k + 1) % TIPS.length;
       msg.classList.add('out');
       setTimeout(() => {
-        msg.textContent = lines[k];
+        msg.innerHTML = tipHtml(TIPS[k]);
         msg.classList.remove('out');
       }, 250);
-    }, 2200);
+    }, 5000);
     return () => clearInterval(id);
   }
   const counting = body.querySelector('.r-loader');
-  if (counting) rotate(counting, LINES.count);
+  if (counting) rotate(counting, Math.floor(Math.random() * TIPS.length));
   /** The PDF's loader over the report, while it's made (not in the copy made
    *  out of sight: nobody sees it). */
   const busyEl = document.getElementById('r-busy')!;
@@ -818,7 +862,9 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
     busyEl.hidden = !on;
     if (on) {
       busyEl.querySelector('.r-loader-sub')!.textContent = '';
-      stopBusy = rotate(busyEl.querySelector('.r-loader')!, LINES.pdf);
+      stopBusy = rotate(busyEl.querySelector('.r-loader')!, Math.floor(Math.random() * TIPS.length));
+      // Safari redraws each picture many times over: said, so the wait isn't a surprise.
+      busyEl.querySelector<HTMLElement>('.r-loader-note')!.hidden = !/^((?!chrome|chromium|android).)*safari/i.test(navigator.userAgent);
     }
   }
   if (panel) {
@@ -827,6 +873,18 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
     c.addEventListener('click', () => tell({ close: true }));
     addEventListener('keydown', (e: KeyboardEvent) => e.key === 'Escape' && !(e.target as Element).closest?.('input') && tell({ close: true }));
     document.getElementById('r-foot')!.hidden = false;
+    // Focus: the map faded outside the area (the map does it; this keeps the choice).
+    const focus = document.getElementById('r-focus')!;
+    focus.hidden = false;
+    const FOCUS = 'ecoscapes:report-focus';
+    const wasOn = () => { try { return localStorage.getItem(FOCUS) !== 'off'; } catch { return true; } };
+    focus.setAttribute('aria-pressed', String(wasOn()));
+    focus.addEventListener('click', () => {
+      const on = focus.getAttribute('aria-pressed') !== 'true';
+      focus.setAttribute('aria-pressed', String(on));
+      try { localStorage.setItem(FOCUS, on ? 'on' : 'off'); } catch { /* private mode */ }
+      tell({ focus: on });
+    });
     // The map moved the area (or a new one): counted again from the top.
     addEventListener('hashchange', () => location.reload());
   }
@@ -965,6 +1023,28 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
     frame.src = `${paper}&print=1`;
     document.body.append(frame);
   }
+  /** The export given up: its hidden copy taken down (and with it all it was doing), the button as it was. */
+  function cancelSave() {
+    wanted = false;
+    frame?.remove();
+    frame = null;
+    frameFor = '';
+    file = null;
+    save.disabled = false;
+    saveSay.textContent = 'The full report, as a PDF';
+    busy(false);
+  }
+  // Run in background: the cover put away so the reader can carry on; the file is still saved the moment it's made.
+  busyEl.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-bg], [data-cancel]');
+    if (!b) return;
+    if (b.hasAttribute('data-cancel')) cancelSave();
+    else busy(false);
+  });
+  // The map closed the report (the area deleted, say): nothing left to make.
+  addEventListener('message', (e) => {
+    if (e.origin === location.origin && e.source === window.parent && e.data?.ecoscapesCancel) cancelSave();
+  });
   save.addEventListener('click', () => {
     if (frameFor === paper && file) return void savePdf(file, pdfTitle());
     wanted = true;
@@ -1061,6 +1141,22 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
         const b = (e.target as Element).closest<HTMLElement>('[data-show]');
         if (b) show(Number(b.dataset.show));
       });
+      // Scrolling: the map of the part being read is on the map, a moment after the scrolling stops. The part
+      // is the last map above a line a third of the way down the panel (the first one in view, near the top).
+      const scroller = document.querySelector<HTMLElement>('.r-page');
+      let settle = 0;
+      const follow = () => {
+        if (!scroller) return;
+        const box = scroller.getBoundingClientRect(), line = box.top + box.height / 3;
+        let pick = -1;
+        for (const f of body.querySelectorAll<HTMLElement>('[data-map]')) {
+          const r = f.getBoundingClientRect();
+          if (!r.height || r.bottom < box.top || r.top > box.bottom) continue;
+          if (pick < 0 || r.top <= line) pick = Number(f.dataset.map);
+        }
+        if (pick >= 0 && pick !== showing) show(pick);
+      };
+      scroller?.addEventListener('scroll', () => (clearTimeout(settle), (settle = window.setTimeout(follow, 250))), { passive: true });
       // A section opened: its map on the map. (toggle doesn't bubble.)
       body.addEventListener(
         'toggle',
@@ -1151,11 +1247,13 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
       const todo = maps.map((a, k) => ({ a, k })).filter(({ a }) => !drawn.has(sig(a)));
       if (!todo.length) return;
       say('Drawing the maps…');
+      // Drawn a few at a time, so not in order: the count is of those done.
+      let done = 0;
       await (await snap()).snapshots(todo.map((t) => t.a), { layers: cfg.report.layers, basemap: cfg.basemap, glyphs: cfg.glyphs, limit: cfg.limit, study: cfg.report.study, area }, (j, url, callout) => {
         const { a, k } = todo[j];
         drawn.set(sig(a), { url, callout });
         fill(k, url, callout);
-        say(`Drawing the maps… ${j + 1} of ${todo.length}`);
+        say(`Drawing the maps… ${++done} of ${todo.length}`);
       });
     }
     // A map added at the end, or taken out: the report written again, the

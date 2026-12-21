@@ -17,10 +17,12 @@ import { setLayer } from './lens';
 import { setOpacity, showDocs } from './legend';
 import { search } from './landing';
 import { say } from './here';
-import { inspect, inspecting, ruler } from './tools';
+import { comment, inspect, inspecting, ruler } from './tools';
 import { ground } from '../../shared/story/chart';
 import { exportCharts } from '../lib/dashboard-png';
 import { chooserHtml, dashboardHtml, type DashArea, type DashLayer, type DashView } from '../lib/dashboard';
+import { openReportsDialog, PRESETS, type ReportChoice } from '../lib/reports-dialog';
+import { openAreaDialog } from '../lib/area-dialog';
 import { countAll, type Shape, type Source } from '../../shared/lib/area-count';
 import { forgetReader, readerFor } from '../../shared/lib/pmtiles';
 import { abs } from '../../shared/lib/save';
@@ -43,23 +45,67 @@ let reportTargets = '';
 let beforeReport: string[] | null = null;
 let reportShown: string[] = [];
 let reportOpacity = new Map<string, number>();
+/** The report on show: the portal's own (30x30), or Everything We Know (/ecoprofile/everything/), cut to some of its layers and named. */
+type Variant = { layers: string[]; title: string } | null;
+let reportVariant: Variant = null;
+const variantKey = () => (reportVariant ? `${reportVariant.title}|${reportVariant.layers.join(',')}` : '');
 const reportSrc = (area: string, name: string) =>
-  `${config.report}#area=${encodeURIComponent(area)}${name ? `&name=${encodeURIComponent(name)}` : ''}${reportTargets ? `&t=${encodeURIComponent(reportTargets)}` : ''}&embed=1`;
+  `${reportVariant ? `${config.report.replace(/\/?$/, '/')}everything/` : config.report}#area=${encodeURIComponent(area)}${name ? `&name=${encodeURIComponent(name)}` : ''}` +
+  (reportVariant ? `${reportVariant.layers.length ? `&layers=${reportVariant.layers.join(',')}` : ''}&title=${encodeURIComponent(reportVariant.title)}` : reportTargets ? `&t=${encodeURIComponent(reportTargets)}` : '') +
+  '&embed=1';
+// ---- Focus: the map faded to dark outside the area ---------------------------------
+// While a report is open, everything outside its area is veiled (as the Boundaries
+// dialog's Focus does for a boundary), for contrast. The report's Focus button turns
+// it off and on (kept in this browser).
+const VEIL = 'area-veil';
+const FOCUS_KEY = 'ecoscapes:report-focus';
+const focusOn = () => {
+  try { return localStorage.getItem(FOCUS_KEY) !== 'off'; } catch { return true; }
+};
+const WORLD = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
+/** The veil over all but `area` (an encoded shape); none for '' or with Focus off. */
+function veil(area: string) {
+  quietly(() => {
+    const shape = area && focusOn() ? decodeShape(area) : null;
+    if (!shape || !shape.length) {
+      if (map.getLayer(VEIL)) map.removeLayer(VEIL);
+      if (map.getSource(VEIL)) map.removeSource(VEIL);
+      return;
+    }
+    // The area's outer edges are the holes; an island in it is a veil again.
+    const coordinates = [[WORLD, ...shape.map((p) => p[0])], ...shape.flatMap((p) => p.slice(1)).map((h) => [h])];
+    const data = { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates } } as GeoJSON.Feature;
+    const src = map.getSource(VEIL) as maplibregl.GeoJSONSource | undefined;
+    if (src) return src.setData(data);
+    map.addSource(VEIL, { type: 'geojson', data });
+    map.addLayer({ id: VEIL, type: 'fill', source: VEIL, paint: { 'fill-color': '#02070b', 'fill-opacity': 0.78 } }, map.getLayer('area-fill') ? 'area-fill' : undefined);
+  });
+}
+// A layer switched on later goes above it; put it back under the area's own outline.
+map.on('styledata', () => {
+  if (!map.getLayer(VEIL)) return;
+  const order = map.getLayersOrder();
+  if (order.slice(order.indexOf(VEIL) + 1).some((l) => !l.startsWith('area-') && !l.startsWith('boundary-'))) map.moveLayer(VEIL, map.getLayer('area-fill') ? 'area-fill' : undefined);
+});
 /** The map's frame round the area, in the room the panel leaves. */
 function fitArea(area: string) {
   const pts = decodeShape(area).flatMap((p) => p[0]);
   if (pts.length < 3) return;
   const b = new maplibregl.LngLatBounds(pts[0], pts[0]);
   for (const p of pts) b.extend(p);
-  map.fitBounds(b, { padding: { top: 70, bottom: 70, left: 90, right: 90 }, duration: 700, maxZoom: 14 });
+  // To the area's own edges: a parcel fills the room the panel leaves (a whole district still stops at its size).
+  map.fitBounds(b, { padding: { top: 50, bottom: 50, left: 50, right: 50 }, duration: 700, maxZoom: 18 });
 }
-function openReport(area: string, name: string) {
-  if (area + name !== reportFor + reportName) {
+function openReport(area: string, name: string, variant: Variant = null) {
+  const was = variantKey();
+  reportVariant = variant;
+  if (area + name !== reportFor + reportName || variantKey() !== was) {
     reportFor = area;
     reportName = name;
     reportFrame.src = reportSrc(area, name);
     track('map_report_made');
   }
+  veil(area);
   areaClose();
   search.close();
   if (analysis.hidden) {
@@ -69,6 +115,7 @@ function openReport(area: string, name: string) {
   }
   fitArea(area);
   reportFrame.focus();
+  showAreaClear();
 }
 // ---- The dashboard ---------------------------------------------------------------
 // The Summary button: a small box of figures for what's on screen -- the
@@ -226,7 +273,12 @@ map.on('moveend', () => {
 });
 // The maps on changed (no event for it): looked for now and then while it's open.
 setInterval(() => dashOpen && dashSig() !== dashWas && drawDash(), 800);
-dashBtn?.addEventListener('click', () => setDash(!dashOpen));
+// A phone: Summary opens the Dashboard tab, as pressing the tab does (the other tabs step aside for it); back to the Map tab if it's open.
+dashBtn?.addEventListener('click', () => {
+  const tab = phone.matches ? viewTabs?.querySelector<HTMLElement>(`[data-tab="${dashOpen ? 'map' : 'dash'}"]`) : null;
+  if (tab) tab.click();
+  else setDash(!dashOpen);
+});
 viewTabs?.addEventListener('click', (e) => {
   const t = (e.target as Element).closest<HTMLElement>('[data-tab]');
   // Learn is landing.ts's; the dashboard page only steps aside for it.
@@ -312,9 +364,13 @@ addEventListener('keydown', (e: KeyboardEvent) => e.key === 'Escape' && dashOpen
 function closeReport() {
   if (analysis.hidden) return;
   analysis.hidden = true;
+  // An export still being made in the report is given up: its area is gone.
+  reportFrame.contentWindow?.postMessage({ ecoscapesCancel: true }, location.origin);
   mapPage.classList.remove('analysing');
   map.resize();
+  veil('');
   showForReport(null);
+  showAreaClear();
 }
 /** The analysis's layers on the map, bottom first, the one `over` them at
  *  half strength to see through; null puts back what was on before. */
@@ -357,6 +413,7 @@ addEventListener('message', (e) => {
   if (d.close) closeReport();
   if (d.show) showForReport(d.show);
   if (typeof d.targets === 'string') reportTargets = d.targets;
+  if (typeof d.focus === 'boolean') veil(d.focus ? reportFor : '');
 });
 // The report's X, heard here as well: the frame is the site's own page, so
 // its clicks can be listened to directly. Messages alone weren't always
@@ -372,8 +429,17 @@ addEventListener('keydown', (e: KeyboardEvent) => e.key === 'Escape' && !analysi
 /** The area moved while it's being analysed: counted again, a moment
  *  after the last change. */
 let recount = 0;
+/** The Delete area button: there while an area is on the map. */
+const areaClearBtn = document.getElementById('area-clear-btn');
+const showAreaClear = () => {
+  if (areaClearBtn) areaClearBtn.hidden = !areaParam();
+  // Generate report: an area on the map, and no report open on it.
+  const go = document.getElementById('area-go-btn');
+  if (go) go.hidden = !areaParam() || !analysis.hidden;
+};
 function areaChanged() {
   saveAddress();
+  showAreaClear();
   if (analysis.hidden) return;
   clearTimeout(recount);
   recount = window.setTimeout(() => {
@@ -384,7 +450,24 @@ function areaChanged() {
       reportName = name;
       reportFrame.src = reportSrc(now, name);
     }
+    veil(now);
   }, 600);
+}
+
+/** The report the Area report dialog chose, for when its area is ready: the portal's 30x30 report, or a report
+ *  from the layers' template (Everything We Know: all of it, a preset's layers or the custom ones). The dashboard
+ *  is the quick look; these are the detailed reports. */
+let pending: ReportChoice = { kind: 'preset', id: '30x30' };
+function makeReport(area: string, name: string) {
+  const what = pending;
+  pending = { kind: 'preset', id: '30x30' };
+  if (what.kind === 'preset' && what.id === '30x30') return openReport(area, name);
+  const preset = what.kind === 'preset' ? PRESETS.find((p) => p.id === what.id) : null;
+  const can = config.layers.filter(countable).map((l) => l.id);
+  // An empty list is all of them.
+  const layers = what.kind === 'custom' ? what.layers : preset?.all ? [] : (preset?.ids ?? []).filter((id) => can.includes(id));
+  if (!layers.length && !preset?.all) return say("This portal doesn't have the layers for that report.");
+  openReport(area, name, { layers, title: preset?.name ?? 'Custom report' });
 }
 
 // ---- The area -------------------------------------------------------------
@@ -392,25 +475,59 @@ function areaChanged() {
 // Opening it puts the other menus and the inspector away; the area is kept
 // in the address, so a link opens it again.
 if (config.grid && config.report) {
+  /** The Area report button: the reports to pick from, then (the first put away) where. */
+  const chooseReport = () =>
+    openReportsDialog({
+      indicators: config.layers.filter(countable).map((l) => ({ id: l.id, name: l.name, about: l.about, doc: config.docs.ids.includes(l.id), group: config.themes.find((t) => t.id === l.theme)?.name ?? 'Other' })),
+      onInfo: showDocs,
+      returnFocus: document.getElementById('area-btn'),
+      choose: (report) => {
+        pending = report;
+        openAreaDialog({
+          boundaries: config.boundaries,
+          drawn: areaParam() ? areaName() || 'The area I drew' : undefined,
+          named: areaName() || undefined,
+          returnFocus: document.getElementById('area-btn'),
+          back: chooseReport,
+          choose: (at) => {
+            // Draw, upload and a boundary go to the map; its Generate report makes the report.
+            if (at.at !== 'boundary') area.setName(at.name ?? '');
+            if (at.at === 'draw') area.draw();
+            else if (at.at === 'upload') area.upload();
+            else if (at.at === 'boundary') area.pick(at.id);
+            else makeReport(areaParam(), areaName());
+          },
+        });
+      },
+    });
   const area = areaTool(map, document.getElementById('area-btn')!, document.getElementById('area-menu')!, {
     study: config.study,
     grid: config.grid,
     say,
     changed: areaChanged,
-    report: openReport,
+    report: (a, n) => makeReport(a, n),
     boundaries: config.boundaries,
+    // No area yet: the Area report button opens a dialog to pick or start one.
+    empty: () => chooseReport(),
     opening: () => {
       search.close();
       showSave(false);
       if (inspecting) inspect(false);
+      comment(false);
       ruler.stop();
     },
   });
   setAreaParam(area.param);
   setAreaName(area.name);
   setAreaClose(area.close);
+  document.getElementById('area-go-btn')?.addEventListener('click', () => area.reportNow());
+  areaClearBtn?.addEventListener('click', () => {
+    area.clear();
+    closeReport();
+  });
   const h = new URLSearchParams(location.hash.slice(1));
   area.load(h.get('area'), h.get('name'));
+  showAreaClear();
   // A link to a boundary's report (#pick=squamish-estuary&report), as a
   // story's last card gives: the boundary picked and its report opened.
   const picked = h.get('pick');

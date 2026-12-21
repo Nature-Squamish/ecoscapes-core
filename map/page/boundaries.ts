@@ -91,10 +91,11 @@ if (button && list.length) {
       noneLabel: 'No boundaries match.',
       addLabel: 'Apply',
       returnFocus: button,
+      // Focus on this boundary: the one applied last (the one the map is framed on); pressed with Apply.
       focus: {
-        options: list.map((b) => ({ id: b.id, name: b.name, group: b.folder })),
-        value: boundaryFocus.id,
-        onChange: (id) => {
+        on: !!boundaryFocus.id,
+        onChange: (yes) => {
+          const id = yes ? [...on].pop() ?? '' : '';
           boundaryFocus.id = id;
           dim(id);
           writeAddress();
@@ -105,6 +106,7 @@ if (button && list.length) {
         ids.forEach((id) => {
           on.delete(id);
           undraw(id);
+          if (boundaryFocus.id === id) (boundaryFocus.id = ''), undim();
         });
         writeAddress();
       },
@@ -113,6 +115,11 @@ if (button && list.length) {
           on.add(id);
           draw(id);
         });
+        // Focus already on: a boundary applied is the one focused.
+        if (ids.length && boundaryFocus.id) {
+          boundaryFocus.id = ids[ids.length - 1];
+          dim(boundaryFocus.id);
+        }
         writeAddress();
         if (ids.length) frame(ids[ids.length - 1]);
       },

@@ -138,7 +138,8 @@ for up to a day. The edge only keeps them on a custom domain.
 
 `comments:` in `portal.md` (`contact:` under it is the email address the box's
 "get in touch" writes to) puts an *Add a comment* button in What's
-here on a story's map and the Map page. Comments are kept apart from the
+here on a story's map and the Map page, and a *Comment* tool under *Interpret* on the Map page
+(click the map where the comment is about). Comments are kept apart from the
 photos, in a bucket of their own. Once, in Cloudflare:
 
 1. *R2*, *Create bucket*: say `<portal>-comments`.

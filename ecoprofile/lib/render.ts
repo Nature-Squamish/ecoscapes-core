@@ -588,6 +588,7 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
       const out: string[] = [];
       let open: '' | 'section' | 'details' = '';
       let folds = 0;
+      let ofSection = '';
       // A chart straight before the documentation's words, or a paragraph
       // reading it: side by side.
       const beside = ['bars', 'grid', 'value-by'];
@@ -607,6 +608,7 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
           // section but those `unfolded` is a focus, folded until opened, with
           // its gauge's reading beside its heading.
           if (b.level === 2 && !(i > 0 && bs[i - 1].kind === 'heading' && (bs[i - 1] as { level: number }).level === 1)) {
+            ofSection = h;
             if (open) out.push(`</div></${open}>`);
             if (cfg.unfolded.includes(b.text)) {
               out.push(`<section class="r-section"><h2>${h}</h2><div>`);
@@ -624,7 +626,10 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
             }
             continue;
           }
-          out.push(`<h${b.level}>${h}</h${b.level}>`);
+          // A map's or chart's heading says which section it belongs to: on
+          // a page of its own, it would otherwise read as something new.
+          const of = b.level === 3 && ofSection && /^Reading the (map|chart)$/i.test(b.text.trim()) ? `<span class="r-of">${ofSection}</span>` : '';
+          out.push(`<h${b.level}>${of}${h}</h${b.level}>`);
         } else if (b.kind === 'para' && b.text.startsWith('|')) out.push(await table(b.text, b.line));
         else if (b.kind === 'para' && b.text.split('\n').some((l) => LIST_ITEM.test(l))) out.push(await listed(b.text, b.line));
         else if (b.kind === 'para') out.push(`<p>${await words(b.text, b.line)}</p>`);

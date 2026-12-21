@@ -22,7 +22,7 @@ import { setFollowing } from './follow';
 import { search } from './landing';
 import { setLayer } from './lens';
 import { layersAsked, state } from './layers';
-import { lookChanged, openTag, setLookChanged, setTag, setTagShown, tag, tagShown, updateHere } from './under-you';
+import { commentHere, lookChanged, openTag, setLookChanged, setTag, setTagShown, tag, tagShown, updateHere } from './under-you';
 import { showSave } from './save';
 
 // ---- The inspector ---------------------------------------------------------
@@ -71,7 +71,7 @@ const setProbe = (at: LngLat | null) => {
   }
 };
 export const inspect = (on: boolean) => {
-  if (on) ruler.stop();
+  if (on) (ruler.stop(), comment(false));
   inspecting = on;
   inspectBtn.setAttribute('aria-pressed', String(on));
   el.classList.toggle('inspecting', on);
@@ -111,6 +111,7 @@ export const ruler = measureTool(map, document.getElementById('measure-btn')!, {
   changed: saveAddress,
   opening: () => {
     if (inspecting) inspect(false);
+    comment(false);
     areaClose();
     search.close();
     showSave(false);
@@ -125,6 +126,38 @@ map.on('click', (e) => {
 });
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && inspecting) inspect(false);
+});
+
+// ---- Comment ---------------------------------------------------------------
+// Plain version: Comment (only where the portal takes comments): on, the next
+// click on the map opens the comment box for that place (shared/lib/comment-box.ts),
+// and the tool is off again. Like Inspect and Measure it takes the map's clicks,
+// so each puts the others away.
+export let commenting = false;
+const commentBtn = document.getElementById('comment-btn');
+export function comment(on: boolean) {
+  if (!commentBtn || on === commenting) return;
+  if (on) {
+    if (inspecting) inspect(false);
+    ruler.stop();
+    areaClose();
+    search.close();
+  }
+  commenting = on;
+  commentBtn.setAttribute('aria-pressed', String(on));
+  el.classList.toggle('commenting', on);
+  if (on) say('Click the map where you want to leave a comment.');
+  else toast.hidden = true;
+}
+commentBtn?.addEventListener('click', () => comment(!commenting));
+map.on('click', (e) => {
+  if (!commenting || !config.comments) return;
+  const at: LngLat = [e.lngLat.lng, e.lngLat.lat];
+  comment(false);
+  commentHere(at, config.comments);
+});
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && commenting) comment(false);
 });
 
 // ---- The basic tools, and Advanced -----------------------------------------
@@ -173,6 +206,7 @@ addEventListener('resize', fitAdvanced);
 for (const [id, off, on] of [
   ['inspect-btn', 'Inspect', 'Stop inspecting'],
   ['measure-btn', 'Measure', 'Stop measuring'],
+  ['comment-btn', 'Comment', 'Stop commenting'],
   ['gpx-btn', 'GPX', 'Hide GPX'],
   ['summary-btn', 'Summary', 'Hide summary'],
 ] as const) {
