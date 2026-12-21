@@ -2,6 +2,16 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.16.5 (2026-12-21)
+
+- **A welcome page for every story.** The title, a short intro, the parts and the reader question, with no narration. The story then starts on its opening card, which is read aloud. For a portal: add `intro:` lines above a story's first heading (or use the Director's Intro row); without them the welcome shows the first card's words.
+- **Narration in the Story Director.** Make a card's narration in the browser, upload your own recording with its captions, or record every card at once. A portal's `pronunciations.txt` says how local names are read.
+- **Photos in the Director.** A photo shows in the text as a small chip. Click it to set what it shows, the credit and the caption, and drag it between paragraphs.
+- **Director tidying.** The legend timing is on the Map tab, Sound is just the narration, and the preview is greyed out with "Refreshing…" while it redraws.
+- **Photos open full screen.** Card photos have a full-screen icon.
+- **Phones.** One button goes round the captions, colour key, photos and chart, and names what the next tap shows.
+- **One guide card.** Stories and the map offer the narration and a screen tour from one small card that can be put away.
+
 ## v2.16.4 (2026-12-21)
 
 - **My setups in the Data Sandbox.** Save a map you've made under a name and open it again later. Setups stay in the visitor's own browser, and download as a file to keep or to move to another computer. Nothing for a portal to do.
