@@ -2,6 +2,10 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.16.6 (2026-12-21)
+
+- Pronunciation list: a word matches either apostrophe
+
 ## v2.16.5 (2026-12-21)
 
 - **A welcome page for every story.** The title, a short intro, the parts and the reader question, with no narration. The story then starts on its opening card, which is read aloud. For a portal: add `intro:` lines above a story's first heading (or use the Director's Intro row); without them the welcome shows the first card's words.
