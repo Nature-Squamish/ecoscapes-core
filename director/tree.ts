@@ -25,9 +25,6 @@ export type TreeCtx = {
 
 const PART_COLOURS = ['#FDD205', '#8FAD3D', '#8AC3C7'];
 const CHEV = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-/** Lucide "volume-2" (ISC licence). */
-const SPEAKER = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="Clip out of date"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg>';
-const SHORT: Record<B.Kind, string> = { part: '', chapter: '', section: '', look: 'look', pinned: 'pin' };
 
 export function createTree(el: HTMLElement, x: TreeCtx) {
   const FOLDED = 'ecoscapes-director-folded';
@@ -107,11 +104,9 @@ export function createTree(el: HTMLElement, x: TreeCtx) {
           `<button type="button" role="option" draggable="true" class="row ${c.kind}${off ? ' off' : ''}${stepLine(cards, c) === shown && c.kind !== 'pinned' ? ' shown' : ''}" data-n="${c.n}" aria-selected="${c.n === sel}"${kids ? ` aria-expanded="${!shut}"` : ''} style="--lvl:${B.KINDS.indexOf(c.kind)}${cols[c.n] ? `;--part:${cols[c.n]}` : ''}" title="${esc(kindName(c))}: ${esc(c.name)}">` +
           (kids ? `<span class="chev${shut ? '' : ' open'}" data-chev title="${shut ? 'Show' : 'Hide'} the cards inside">${CHEV}</span>` : '<span class="chev"></span>') +
           `<span class="nm">${esc(c.name)}</span>` +
-          (SHORT[c.kind] ? `<span class="k">${SHORT[c.kind]}</span>` : '') +
           (shut ? `<span class="kids">${kidsOf(c)}</span>` : '') +
-          (x.stale(c) ? `<span class="stale" title="Its narration clip is out of date">${SPEAKER}</span>` : '') +
-          (x.bad(c) ? '<span class="bad" title="Needs fixing"></span>' : '') +
-          '<span class="here" title="On screen now"></span></button>'
+          (x.bad(c) || x.stale(c) ? `<span class="bad" title="${x.bad(c) ? 'Needs fixing' : 'Its narration clip is out of date'}"></span>` : '') +
+          '</button>'
         );
       })
       .join('');

@@ -71,19 +71,24 @@ Write stories in the Story Director, `/director/` (with `npm run dev`, or
 on the deployed site). The story's cards are down the left: pick one to edit
 it, drag one (with its child cards) to move it, **+ Add a card** for a part,
 chapter, section, closer look or pinned card. The story is in the middle, as
-readers will see it, kept on the card you're working on. The card picked is
-on the right: its text (the main text, with a word count, or its
-Presentation text, the one line Present mode shows), its map (layers, each
-with its year, opacity and colours) or a post's 360° photo in its place, its view, what marks its place (a pin
-or an area), and More options (a chart, turning, photos, Hide). Frame a
-card's view on the map itself: **Frame it**, move the map, then **Use this
-view** (`X`). Every change is made to the story file, which **Edit with:
-Markdown** (`E`) shows to edit by hand; notes in `<!-- -->` are kept. **View
-as** shows the story as on a computer with every tool (**Desktop**), in
-**Story view** at laptop or **Phone** size, or as Present mode does
-(**Presentation**); framing a view goes back to Desktop. The chip beside
-them says whether the story is up to date, refreshing, or has errors (a map
-layer the site doesn't have is one); a click refreshes it. Work is kept in
+readers will see it, kept on the card you're working on, and changes show
+in it as you make them. The card picked is on the right, under five tabs:
+**Words** (on the card, with a word count; **Presenting**, the one line
+Present mode shows; **Spoken**, the narration; references and "Interpret this
+layer"), **Map** (layers, each with its year, opacity and colours, or a post's
+360° photo in its place; and the legend's timing, with how long a card with no
+recording shows), **View** (its view, and what marks its place: a pin
+or an area), **Sound** (its narration) and **More** (a chart, turning, photos, Hide). Frame a card's view on
+the map itself: **Frame it**, move the map, then **Use this view** (`X`). The
+bar above has the story's name, the arrows from card to card, **Desktop**
+(1920 × 1080), **iPad** or **Phone** (the last two turn with the rotate button) and **Story** or **Explore** to see it each way, at that screen's
+shape (phones have only Story view), **Preview**, and **⋯** for the
+rest: other stories, **Download**, **Edit as Markdown** (`E`, to edit the file
+by hand; notes in `<!-- -->` are kept), **Present mode**, the draft stamp, the
+stories page, a 360° site opening, copying or deleting the card, the Story
+Viewer and Help. The chip by the name says whether the story is up to date,
+refreshing, or has errors (a map layer the site doesn't have is one); a click
+refreshes it. Work is kept in
 the browser as it's written, with earlier versions under **Stories** (up
 to 20, fewer for a long story, so they leave room in the browser);
 **Download** gives the file, or, when the story has photos or videos added
@@ -130,39 +135,36 @@ notes, for the writer to add.
   `story/home/` is also the portal's first page, at `/`, in a portal
   without its own Home (the director's download is named after the story's
   title: rename the folder and its file).
-  A tour's page opens on a welcome screen, ahead of its first card: what
-  EcoScapes is, the story's name and the words of its first card, Start the
-  Story, More Stories and (in the Explore view, below) Quick Start Guide, the
-  help tour, beside the story's
-  overview (which scrolls when it's long): its parts in order, each
-  with its chapters' names (with none, its first sentence) and a way straight
-  there. It stands in for a title card (an opening with `{#ROOT}`), so the
-  story starts at the card after. A Back to welcome page button by the story's name goes
-  back to it from anywhere, and the story ends on the other stories and the
-  list of them all. It's made from the story itself, so there's nothing to write; its film is the portal's
-  `home/film.mp4` or `home/backdrop.mp4`, where it has one. A link to the
-  first card opens on it, a link to any later card goes straight there, and
-  Home, the director's preview and phones don't show it.
-  Every story with an opening card, a site too, has the home story's welcome:
-  the story's name as the headline ("An EcoScapes Story" small above it),
-  the opening card's words under it, about how long the story takes (and
-  "narrated" where its cards have `audio:`), then a row of two cards: a third
-  of it a **Narrate this page** button (pressed, it turns into a small player in
-  its card), the rest a small story bar with a piece for each part to jump to
-  (left out for a story with one part); and More stories. Every story's welcome, the home story's too, asks **Which
+  A tour's page opens on a welcome screen, ahead of its first card: the
+  story's name ("An EcoScapes Story" small above it), its **intro**, about how
+  long it takes (and "narrated" where its cards have `audio:`), a small story
+  bar with a piece for each part to jump to (left out for a story with one
+  part), and the choice below. The intro is written above the first heading,
+  an `intro:` line to a paragraph (`intro: What the story is about.`; bold,
+  italics and links work), or in the Story Director's **Intro** row. Without
+  one the welcome shows the first card's words. Nothing on the welcome is read
+  aloud: the story starts on its opening card (`{#ROOT}`), which is narrated
+  like any other. A Back to welcome page button by the story's name goes back
+  to it from anywhere, and the story ends on the other stories and the list of
+  them all. Its film is the portal's `home/film.mp4` or `home/backdrop.mp4`,
+  where it has one. A link to the first card opens on the welcome, a link to
+  any later card goes straight there, and Home, the director's preview and
+  phones don't show it.
+  The Intro row also has the credit lines below (Written by, Narrated by and
+  the second voice).
+  Every story's welcome, the home story's too, asks **Which
   best describes you?**: new to maps and ecology (Read), knows them (Explore),
   uses maps to make decisions, or a researcher (the map and the data offered
-  first, with the story still a press away). The answer is remembered and
+  first, with the story still a press away). Until one is picked, a line under
+  them says to choose one to continue. The answer is remembered and
   marked next time, and the story's end page offers what suits it: Resources
   and more stories; the Map and more stories; the Map and the documentation; or
   the data and the Map's methods. Keep the line to one claim a newcomer should care about, and the
   words under it to two or three short sentences.
   A reader who scrolls past the welcome without pressing one of its ways in
-  (so the browser won't play sound) is asked, as they land in the story, if
-  they'd like it narrated: **Start audio tour**, or **I'll read it myself**.
-  After Part 1, if the narration is off (declined, or paused by hand), a small
-  note asks **Are you sure you don't want narration?** once a story. Only a
-  story with narration asks.
+  (so the browser won't play sound) is offered the narration by the guide's
+  card, and once more at Part 2 if they still aren't listening ("The guide",
+  under Read and Explore below). Only a story with narration offers it.
   A portal can give the story in `story/home/` a landing screen ahead of
   its welcome, in `home/landing.md`: `title:`, `text:` and up to a few
   `cards:` (each `title:`, `text:`, `link:`, and `icon:` of book, map,
@@ -190,7 +192,7 @@ notes, for the writer to add.
   photos). That list, the galleries and the Map wear the header as well.
   A story's card on the stories list shows the `cover.jpg` (or `cover.webp`)
   in its folder, about 16 by 10; without one, its first photo. In the Story
-  Director, the Story page chip's **Use this view** takes the preview's map as a
+  Director, **⋯** → **Story page** → **Use this view** takes the preview's map as a
   960 × 600 `cover.jpg` (the area on it too), names it in a `cover:` line above
   the first heading, and puts it in the download.
   `footer.md`, in the portal's own folder, gives the pages that scroll (the
@@ -201,12 +203,12 @@ notes, for the writer to add.
   `- Link name: a line about it` for any link wanting one (a story chapter's
   line comes from after the colon in its name).
   A `draft: yes` line above the first heading stamps the story "DRAFT STORY -
-  THIS IS NOT FINAL CONTENT" along the bottom (the Director's Draft story
-  switch writes it).
+  THIS IS NOT FINAL CONTENT" along the bottom (the Director's **⋯** → Draft
+  stamp writes it).
   Every story has a card on the list at `/story/`, unless a `listed: no`
   line sits above its first heading (its page stays up, for those sent it).
   A `category: Start here` line there puts its card in that row of the list
-  (the Director's Story page chip writes both). Stories with the same
+  (the Director's **⋯** → Story page writes both). Stories with the same
   category share a row, the rows run A to Z, and those with none come last
   as "More stories". Without any category, every story is in one row.
   For a pin on the Map, with a card that floats open over it, add above the
@@ -645,10 +647,10 @@ until then the old recording plays, the build's log says so, and it says too
 of a recording no card goes by (a renamed card). An `audio:` line names a
 clip of any other name.
 
-**The welcome.** A recording for the title card (`{#ROOT}`), named like any
-other (`narration-regional-biodiversity-root.mp3`, with its `.vtt`), reads the
-welcome screen. It's tried as the page opens; where the browser wants a press
-first, the play button on the welcome's player does it.
+**The opening card.** A recording for the title card (`{#ROOT}`), named like
+any other (`narration-regional-biodiversity-root.mp3`, with its `.vtt`), is
+read as the story starts. The welcome screen before it is silent. A site's
+photo, standing in for that card on a phone, plays it on a small player.
 
 **Highlighting the key in time.** A `legend:` line under a card's `map:` picks
 out entries of that map's key while the card is narrated, each from one second
@@ -661,16 +663,65 @@ legend: Moderate 3-8, High 8-12
 
 Here Moderate shows alone from 3 to 8 seconds, then High until 12, then the
 whole map again. Entries whose times overlap show together. Names are as the
-key has them (capitals don't matter). Without a recording the line does
-nothing; the build's log names an entry the map's key hasn't got. A reader can
+key has them (capitals don't matter). Without a recording, these seconds count
+from the card's `hold:` time (below), and the line does nothing if the card
+has neither; the build's log names an entry the map's key hasn't got. A reader can
 also press any entry of a key to pick it out. To find the seconds, press **U** on the
 story and tick **Narration seconds**: the card's time shows in the corner as
 it plays.
 
-The Director times these for you: on a card with a recording and a map with a
-key, the Narration tab has **Highlight the legend**. Play, and press a class as
-the voice names it; press the next to switch, or the same one to stop. The
-times can be typed over, and the `legend:` line is written for you.
+The Director times these for you: on a card with a map that has a key, the
+**Map** tab has **Highlight the legend**, under Timing, once the card has a recording or a
+time to show it for. Pick a class and it gets a row on a timeline as long as
+that: drag the ends of its bar (or the whole bar) to when it comes on and goes
+off, or press **+** for another time. Arrow keys move an end a second at a
+time. Years are timed the same way, and the `legend:` and `years-at:` lines are
+written for you.
+
+**Timing the legend.** The Map tab's **Play** works the preview's own
+player, so the map shows each highlight as it comes. Pause where you want one
+to start, drag its bar to the playhead (it snaps), and play on.
+
+**Making narration in the Director.** A card's Sound tab has **Make
+narration**, or **Record again** where it has a clip. The voice is Kokoro, read a little slower than its own pace (0.9), run
+in the browser: about 330 MB is fetched the first time, and a card takes a
+little while to read. The clip is kept with the story's photos, goes in the
+download, and the card gets its `audio:` and `cues:` lines. A recording made
+elsewhere keeps its file: the new clip has a name of its own, and taking the
+`audio:` line out brings the recording back.
+**Upload a recording**, under it, is for one you made yourself: pick the audio
+file and its `.vtt` together. The card gets its `audio:` line, and from the
+`.vtt` its `narration:` and `cues:` lines; both files go in the download and
+with **Save to portal**.
+**Record all narration** in the ⋯ menu does every card in turn, and can be
+stopped between cards. Keep the tab open while it runs.
+
+Words the voice says wrongly go in the portal's `pronunciations.txt`, one to
+a line, `word = sounds` (IPA, as Kokoro writes it) or `word = ~respelling`;
+In a card's `narration:` the word in square brackets, followed by its sounds
+between slashes in round ones, does that one place only. The Director
+starts from that file, and keeps changes made there in the browser.
+
+**A card with no recording: `hold:`.** A card with no narration can be given
+a time, in whole seconds (1 to 600):
+
+```markdown
+map: human-footprint
+hold: 12
+legend: Moderate 3-8, High 8-12
+```
+
+With Auto on, the story moves on to the next card by itself after that time,
+as it does when a recording ends. The card's `legend:` and `years-at:` seconds
+count from the moment it comes up, just as they do against a recording, so a
+card with no voice can still walk through its key. Leave `hold:` out and the
+card stays until the reader moves on. A recording, where there is one, always
+takes the place of `hold:`. A reader sees the card's time in the player, as
+for a recording. In the Director, a card with no recording has
+**Show this card for … seconds** on its Sound tab;
+the key's highlights are timed there with the same buttons as for a recording,
+playing the card's time instead of its voice. Exporting to video holds the card
+for its `hold:` time too.
 
 **Holding the years in time.** On a map with years, a `years-at:` line holds it
 at a year while the narration says it, counted in seconds as `legend:` is.
@@ -688,8 +739,7 @@ Director, the same panel as the legend's has a button for each year.
 
 **A second voice.** Put a second recording of a card beside the first, named
 with `-voice2` (`narration-title.mp3` and `narration-title-voice2.mp3`, each
-with its `.vtt`), and the story offers **Voice 1 / Voice 2**: on the welcome,
-in the player and in the ⋯ menu. The reader's choice is remembered. A card
+with its `.vtt`), and the story offers **Voice 1 / Voice 2**: in the player and in the ⋯ menu. The reader's choice is remembered. A card
 without a second recording is read in the first voice.
 
 **In the Story Director**, a card's Text, **Narration** tab is where the
@@ -748,11 +798,28 @@ older `home/intro.md` still serves Story view). Add `?intro` to the story's
 address to hear it again. In the Story Director, **Before
 the story starts** (under **Stories**) edits the Story view one.
 
-**The tour offered.** In Explore view, on a computer, a first-time visitor is
-asked whether they'd like the Quick Start Guide, after the intro (or on the
-first opening card where there's none). **Not now** says where to find it: the
-button at the bottom right, or the **?** key. It's asked once in each browser,
-and again with `?intro`.
+**The guide.** A small card at the foot of the page that offers the narration
+and a tour of the screen, on stories and the Map. It never dims or holds the
+page. There's nothing to write for it; its rules are in `shared/lib/guide.ts`:
+
+- **First visit.** On a story, a moment after the reader settles on their first
+  card (after the intro, where there is one): **Listen**, if the narration isn't
+  playing, and **Show me around**. On the Map, once they've closed the opening
+  search and had a few seconds: **Audio tour** or **At my own pace**.
+- **One reminder.** At Part 2 of a story, if they still aren't listening; on the
+  Map, after about four minutes of use.
+- **Put away** (the ×, or a tour left early), it shrinks into the help button,
+  which says where to find it, and nothing more is offered that visit, on
+  stories or the Map, in any tab. A visit ends after four hours away. After
+  three visits that end that way it isn't offered again.
+- **Finished**, a tour isn't offered again on that kind of page.
+- **Left alone**, the card goes after 40 seconds, and that isn't a no.
+- **Any time**, the Quick Start Guide button (a **?** at the end of Story view's
+  bar) and the **?** key open the same card.
+
+There are three tours: Story view's short one, Explore view's and the Map's.
+Each can be heard or read, with a button to turn the sound on or off as it goes.
+Phones have no tour, so there the card offers only the narration.
 
 **The quick reference.** On a computer's screen, **H** dims the page and labels
 every part showing, on a story and on the Map, for someone who has forgotten
@@ -764,9 +831,12 @@ map has the screen, with no card. The words are captions in small type over its
 foot (a sentence at a time: the one being said while its narration plays; with
 no voice, a tap on the words shows the next; a thin card at their foot names the map's
 layers that are on, on a computer's captions too), and under them one row that stays
-as it is: Back, play, replay, the colour key, photos and chart, More and Next. The
+as it is: Back, play, replay, one button for what's over the row, More and Next. The
 card's number and the time left (2 of 13 · 5:55 left) are small at the top right of the captions.
-The key, photos and chart, and More each open a small panel over the row: the
+A press on that button goes round the words, the colour key, the card's photos and
+its chart (skipping what the card hasn't got), and it names what the next press
+brings up (Key, Photo, Chart, Text). Each card starts on its words. The key, photos,
+chart and More each take the captions' place in a small panel over the row: the
 key to what's on the map; and Explore view (a computer), Auto play, References,
 Reduce map detail, and on a phone Back to welcome page, with a note that the voice
 is AI-generated. On a computer a round house button at the left of the row is the way back
@@ -774,8 +844,8 @@ to the welcome page. A swipe goes on or back, and a
 line of parts runs across the top. The camera sits further back than a card's
 saved view, so the narrower screen still takes it in. Closer looks are walked through in turn, as
 on a computer, each with its caption and clip; one with a picture or video
-shows its pop-up too. The photos and chart button lights when the card has a
-photo, a video or a chart to see (with a ✨ until it's opened); a chart's bars
+shows its pop-up too. The one button has a ✨ while the card has a photo, a video
+or a chart not yet opened; a chart's bars
 pick out the map as ever. A phone has this one view: no Explore view.
 
 #### Presenting a story
@@ -829,7 +899,7 @@ becomes the **presenter's notes**. Move the slides to the projector and press
   `?present` on the end of the story's address); **P** leaves it.
 
 Write a `present:` line for any card whose title alone doesn't say enough
-(in the Story Director: Text, **Presentation text**). A card without one
+(in the Story Director: Words, **Presenting**). A card without one
 shows its title, and its text is still in the notes.
 
 #### Export to video
@@ -843,8 +913,8 @@ cutting up into a reel or a post. On a computer, on the story's page, press
   recording is held while it plays, and the recording is laid into the video
   beside it, so the sound and the picture stay together. Years that the
   narration holds (`years-at:`) and key highlights (`legend:`) follow the
-  recording. A card with no recording is held for a few seconds (5 by
-  default; the window offers 3, 5, 8 and 12). A card with nothing else moving
+  recording. A card with no recording is held for its `hold:` time, else
+  for a few seconds (5 by default; the window offers 3, 5, 8 and 12). A card with nothing else moving
   creeps slowly in, and a card with a slow turn turns.
 - The video is the map only: the card's words aren't drawn on it, so words can
   be added in an editing program. Closer looks and their pins aren't filmed,

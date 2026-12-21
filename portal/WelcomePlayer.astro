@@ -1,14 +1,14 @@
 ---
-// In short: The welcome's narration player: play or pause, start again, and
+// In short: A site photo's narration player: play or pause, start again, and
 // how far through, and which of two voices where the story has two. Shown where
 // the title card has a recording; story-page.ts plays it, and stops it as the
 // story begins.
-// `second`: the welcome itself is recorded twice; `two`: some of the story is.
-interface Props { src: string; second?: boolean; two?: boolean; /** Without its "Narrate this page" label, for WelcomeRow's card. */ bare?: boolean }
-const { src, second, two, bare } = Astro.props;
+// `second`: the card itself is recorded twice; `two`: some of the story is.
+interface Props { src: string; second?: boolean; two?: boolean }
+const { src, second, two } = Astro.props;
 ---
-{!bare && <p class="welcome-narrate">Narrate this page</p>}
-<div class="welcome-player" data-audio={src} data-second={second ? '2' : undefined} hidden={bare || undefined}>
+<p class="welcome-narrate">Narrate this page</p>
+<div class="welcome-player" data-audio={src} data-second={second ? '2' : undefined}>
   <button type="button" class="wp-play" aria-label="Play the welcome">
     <svg class="wp-go" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3" /></svg>
     <svg class="wp-stop" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h3v16H7zM14 4h3v16h-3z" /></svg>

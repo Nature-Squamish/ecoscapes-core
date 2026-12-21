@@ -2807,6 +2807,8 @@ const header = orgHeader();
      along the foot, as wide as the legend above it, which grows down to it. */
   @media (min-width: 56.25rem) and (min-height: 30.01rem) {
     .map-page { --left-foot: calc(52px + 0.6rem); }
+    /* The guide's card (shared/lib/guide.css): beside the legend, not over it. */
+    :global(:root) { --guide-side: 21rem; --guide-foot: calc(1rem + var(--foot, 0px)); }
     .map-page .foot-left {
       left: 1rem;
       width: 19rem;

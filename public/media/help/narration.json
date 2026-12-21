@@ -2,7 +2,7 @@
   "cards": {
     "map-1": {
       "file": "map-1.m4a",
-      "words": "b7fd3e460437",
+      "words": "6f30eee13674",
       "voice": "kokoro af_heart"
     },
     "map-2": {
@@ -22,17 +22,17 @@
     },
     "map-6": {
       "file": "map-6.m4a",
-      "words": "2f192fc61dd1",
+      "words": "098bbd4aadf9",
       "voice": "kokoro af_heart"
     },
     "map-7": {
       "file": "map-7.m4a",
-      "words": "d945eec1208d",
+      "words": "df1cd954800d",
       "voice": "kokoro af_heart"
     },
     "map-8": {
       "file": "map-8.m4a",
-      "words": "571d18d92724",
+      "words": "22a00d0d4866",
       "voice": "kokoro af_heart"
     },
     "map-9": {
@@ -57,12 +57,12 @@
     },
     "story-2": {
       "file": "story-2.m4a",
-      "words": "ec659cbc89a7",
+      "words": "8f4f291cdae6",
       "voice": "kokoro af_heart"
     },
     "story-3": {
       "file": "story-3.m4a",
-      "words": "537f122ce3cb",
+      "words": "8ff2cfb1d32f",
       "voice": "kokoro af_heart"
     },
     "story-4": {
@@ -102,12 +102,12 @@
     },
     "story-11": {
       "file": "story-11.m4a",
-      "words": "96b747506bc1",
+      "words": "48ba69af6600",
       "voice": "kokoro af_heart"
     },
     "story-12": {
       "file": "story-12.m4a",
-      "words": "571d18d92724",
+      "words": "5f1d9c01ae66",
       "voice": "kokoro af_heart"
     },
     "story-13": {
@@ -118,6 +118,36 @@
     "story-14": {
       "file": "story-14.m4a",
       "words": "9148d03d0dc7",
+      "voice": "kokoro af_heart"
+    },
+    "map-4": {
+      "file": "map-4.m4a",
+      "words": "b226058cf65a",
+      "voice": "kokoro af_heart"
+    },
+    "read-1": {
+      "file": "read-1.m4a",
+      "words": "3c9361a28def",
+      "voice": "kokoro af_heart"
+    },
+    "read-2": {
+      "file": "read-2.m4a",
+      "words": "77a488efff1a",
+      "voice": "kokoro af_heart"
+    },
+    "read-3": {
+      "file": "read-3.m4a",
+      "words": "33b6ecd77ff1",
+      "voice": "kokoro af_heart"
+    },
+    "read-4": {
+      "file": "read-4.m4a",
+      "words": "d0c073af7679",
+      "voice": "kokoro af_heart"
+    },
+    "read-5": {
+      "file": "read-5.m4a",
+      "words": "e5683b42b157",
       "voice": "kokoro af_heart"
     }
   }

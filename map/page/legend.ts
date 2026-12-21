@@ -608,21 +608,16 @@ const KEYS: [string, string][] = [
   ['S', 'Smooth edges: round off the square pixels when zoomed right in'],
   ['Esc', 'Close what is open'],
   ['H', 'Label everything on screen'],
-  ['?', 'These shortcuts'],
+  ['?', 'Quick Start Guide'],
   ['← ↑ → ↓', 'Move the map (click it first)'],
   ['+ −', 'Zoom in and out'],
   ['Shift + ←→', 'Turn the map'],
   ['Shift + ↑↓', 'Tilt it into 3D and back'],
 ];
-const showKeys = () => {
+export const showKeys = () => {
   openInfo('keys', `<h2 id="info-title">Keyboard shortcuts</h2><ul class="keys">${KEYS.map(([k, what]) => `<li><kbd>${k}</kbd><span>${what}</span></li>`).join('')}</ul>`);
 };
 document.getElementById('keys-btn')!.addEventListener('click', showKeys);
-document.addEventListener('keydown', (e) => {
-  const t = e.target as HTMLElement;
-  if (e.key !== '?' || e.metaKey || e.ctrlKey || e.altKey || t.closest('input:not([type="range"]), textarea, select, [contenteditable]')) return;
-  showKeys();
-});
 
 // Add a layer to get started: the search opens.
 document.getElementById('start-btn')?.addEventListener('click', () => document.getElementById('search-btn')?.click());

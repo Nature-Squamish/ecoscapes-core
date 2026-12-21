@@ -11,6 +11,7 @@ import { studyStyle } from '../../shared/lib/study-style';
 import { abs } from '../../shared/lib/save';
 import { PALETTES, splitLook } from '../../shared/lib/palettes';
 import { config, el, embed, type LngLat } from './setup';
+import { trackError } from '../../shared/lib/track';
 
 // ---- The address ---------------------------------------------------------
 // Plain version: The web address remembers what you've got on screen (layers,
@@ -99,5 +100,7 @@ export const map = new maplibregl.Map({
   maxTileCacheSize: 96,
   style: studyStyle({ basemap: abs(config.basemap), glyphs: abs(config.glyphs), limit: config.limit }),
 });
+// Counted (shared/lib/track.ts): what the map couldn't load or draw.
+map.on('error', (e) => (console.error(e.error), trackError('map', e.error)));
 // In dev only, the map to the console, for looking into what is drawn.
 if (import.meta.env.DEV) (window as unknown as { __map: maplibregl.Map }).__map = map;

@@ -14,6 +14,7 @@
  *  nothing. */
 
 import { openLayerPicker } from '../../shared/lib/layer-picker';
+import { trackOnce } from '../../shared/lib/track';
 
 export type ExploreLayer = {
   id: string;
@@ -284,6 +285,12 @@ export function explore(opts: {
       )
       .join('');
   };
+  // Counted (shared/lib/track.ts): how readers get going from the opening
+  // screen, their first choice only, and only when the Map opened on it.
+  let opening = opts.open;
+  const started = (how: string) => {
+    if (opening) trackOnce('map_start', { how }, 'first');
+  };
   chipsEl.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('[data-off]');
     if (!b) return;
@@ -293,6 +300,7 @@ export function explore(opts: {
   });
   root.querySelectorAll<HTMLElement>('.ex-theme').forEach((b) =>
     b.addEventListener('click', () => {
+      started(`curated: ${b.dataset.theme}`);
       opts.onTheme(b.dataset.theme!);
       close();
     }),
@@ -367,13 +375,15 @@ export function explore(opts: {
       related: opts.related,
       returnFocus: fromCard ? root.querySelector<HTMLElement>('.ex-all') : (document.getElementById('all-btn') as HTMLElement | null),
       onAdd: (ids) => {
+        if (fromCard) started('all layers');
         for (const id of ids) opts.onPick(id);
         if (fromCard) close();
       },
     });
   };
   root.querySelector('.ex-all')!.addEventListener('click', () => openAll(true));
-  root.querySelector('.ex-skip')!.addEventListener('click', () => close());
+  root.querySelector('.ex-skip')!.addEventListener('click', () => (started('jump straight in'), close()));
+  root.addEventListener('click', (e) => (e.target as Element).closest('.ex-tour') && started('quick start guide'), true);
 
   // ---- The question's first word, turning -----------------------------------
   // Rolled down, a letter at a time from the first: the old word's letters
@@ -495,6 +505,7 @@ export function explore(opts: {
    *  kept up for the next, emptied. One already on stays as it is. */
   const pick = (id: string) => {
     if (roster.includes(id)) return;
+    started('search');
     if (!opts.onPick(id)) return close();
     input.value = '';
     syncHint();
@@ -514,6 +525,7 @@ export function explore(opts: {
    *  layer is still to be found to see anything there -- the box emptied
    *  for it, and the line under it saying where the map now is. */
   const goTo = (p: (typeof opts.places)[number]) => {
+    started('place search');
     opts.onPlace(p);
     subEl.textContent = `At ${p.name} · keep adding layers by searching for more`;
     subEl.hidden = false;
@@ -595,6 +607,7 @@ export function explore(opts: {
   let hiding: ReturnType<typeof setTimeout> | undefined;
   function close() {
     if (root.hidden) return;
+    opening = false;
     root.classList.add('leaving');
     turning(false);
     asking(false);
@@ -626,7 +639,10 @@ export function explore(opts: {
     // question before it has been read.
     if (matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true });
   }
-  if (opts.open) open(true);
+  if (opts.open) {
+    open(true);
+    trackOnce('map_start', { how: 'shown' }, 'shown');
+  }
   else root.hidden = true;
 
   return {

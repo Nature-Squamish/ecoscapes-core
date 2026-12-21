@@ -432,7 +432,10 @@ body.charts-off .chart-toggle { position: static; }
    own controls, a credit under each; a card holding one a little wider. */
 .media { margin: 2px 0 12px; }
 .media video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; background: #000; object-fit: contain; cursor: pointer; }
-.media-zoom { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.media-zoom { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+/* That it opens full screen: Lucide "maximize" (ISC) in the corner. */
+.media-zoom::after { content: ''; position: absolute; right: 8px; bottom: 8px; width: 30px; height: 30px; border-radius: 8px; background: rgba(6, 15, 24, 0.75) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3'/%3E%3C/svg%3E") center / 18px no-repeat; pointer-events: none; }
+.media-zoom:hover::after, .media-zoom:focus-visible::after { background-color: rgba(6, 15, 24, 0.95); }
 .media-zoom img { display: block; width: 100%; height: auto; max-height: 320px; object-fit: cover; border-radius: 8px; }
 .media-zoom:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; border-radius: 8px; }
 .media figcaption { margin-top: 5px; font-size: 11.5px; line-height: 1.4; color: var(--ink-dim); }
@@ -623,12 +626,12 @@ p.caption { margin-top: -4px; }
    reads Next, over no fade. */
 .stack.has-more > .card { padding-bottom: 52px; }
 .stack.at-end > .card-more { background: none; }
-.card-more button, .wo-more button {
+.card-more button {
   display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px 4px 12px; border-radius: 30px; pointer-events: auto; cursor: pointer;
   border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(6, 15, 24, 0.85); color: var(--ink); font: 600 12px/1.2 var(--brand-font);
 }
-.card-more button:hover, .wo-more button:hover { border-color: #fff; }
-.card-more svg, .wo-more svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.card-more button:hover { border-color: #fff; }
+.card-more svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 @media (prefers-reduced-motion: reduce) { .card-more { transition: none; } }
 :is(.card, .look-panel, .arc-pop)::-webkit-scrollbar { display: none; }
 .card .doc { margin: 4px 0 14px; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 10px; }
@@ -1374,28 +1377,6 @@ body.story-page.site-nav .wp-nav { display: block; }
 .hero-go.button.gold:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .hero-go svg { flex: none; width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s ease; }
 .hero-go:hover svg { transform: translateX(4px); }
-/* Scrolled in from the welcome without a press (so no sound yet): asked how to go on. */
-.story-gate { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 20px; background: rgba(7, 15, 22, 0.6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); overscroll-behavior: contain; touch-action: none; }
-.gate-card { width: min(100%, 440px); box-sizing: border-box; padding: 24px 24px 20px; border-radius: 18px; border: 1px solid var(--line); background: rgba(var(--glass), 0.96); text-align: center; color: #fff; }
-.gate-card h2 { margin: 0 0 10px; font-size: 21px; font-weight: 700; line-height: 1.25; color: #fff; text-wrap: balance; }
-.gate-card p { margin: 0 0 18px; font-size: 16px; line-height: 1.5; color: #dde7ec; }
-.gate-ways { display: grid; justify-items: center; gap: 14px; }
-.gate-ways .button { width: 100%; margin: 0; }
-.gate-ways .button.gold { background: var(--gold); color: var(--brand-on-accent); border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
-.gate-ways .button.gold:hover { background: var(--gold); color: var(--brand-on-accent); filter: brightness(1.08); }
-.gate-ways .button.gold:focus-visible, .gate-link:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-.gate-link { padding: 4px 6px; border: 0; background: none; font: 600 14px/1.2 var(--brand-font); color: var(--ink-dim); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.gate-link:hover { color: #fff; }
-body.gated { overflow: hidden; }
-/* The quiet question after Part 1, up under the parts line. */
-.story-nudge { position: fixed; z-index: 34; left: 50%; top: calc(var(--nav-h, 0px) + 40px); display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 28px); box-sizing: border-box; padding: 8px 8px 8px 16px; border-radius: 999px; border: 1px solid var(--line); background: rgba(var(--glass), 0.94); color: #fff; font: 600 13px/1.3 var(--brand-font); transform: translateX(-50%); animation: nudge-in 0.4s ease; transition: opacity 0.4s ease; }
-.story-nudge.going { opacity: 0; }
-.story-nudge button { flex: none; border: 0; border-radius: 999px; cursor: pointer; font: inherit; }
-.story-nudge .nudge-go { padding: 7px 14px; background: var(--gold); color: var(--brand-on-accent); font-weight: 800; }
-.story-nudge .nudge-no { width: 28px; height: 28px; padding: 0; background: none; color: var(--ink-dim); font-size: 18px; line-height: 1; }
-.story-nudge .nudge-no:hover { color: #fff; }
-@keyframes nudge-in { from { opacity: 0; transform: translate(-50%, -8px); } }
-@media (prefers-reduced-motion: reduce) { .story-nudge { animation: none; } }
 /* Moving on from the first screen: its words ease up and away as the page glides down. */
 .home-hero .hero-text { transition: opacity 0.3s ease, transform 0.3s ease; }
 .home-hero.leaving .hero-text { opacity: 0; transform: translateY(-22px); }
@@ -1417,56 +1398,17 @@ body.gated { overflow: hidden; }
 .welcome-lead { margin: 0 auto; max-width: 560px; font-size: clamp(15px, 1.4vw, 18px); line-height: 1.6; color: #dde7ec; }
 .welcome-kicker { margin: 34px 0 4px; font-size: 12px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim); }
 .welcome h1 + .welcome-kicker { margin-top: 6px; }
-/* A story's own welcome: the question over its intro, smaller than the story's name. */
-.welcome-words h1 { font-size: clamp(22px, 2.4vw, 34px); }
-.welcome-story { margin: 0; font-size: clamp(20px, 2.2vw, 28px); font-weight: 700; line-height: 1.3; color: var(--gold); }
-.welcome-opening { margin: 10px auto 0; max-width: 560px; font-size: clamp(14px, 1.15vw, 16px); line-height: 1.6; color: #dde7ec; }
 .welcome-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; margin-top: 30px; }
 .welcome-actions .button { margin: 0; }
-/* The story's overview: its parts in order down a line, each saying what's in
-   it, and each a way straight there. */
-.welcome-overview { position: relative; display: flex; flex-direction: column; box-sizing: border-box; width: min(100%, 34rem, calc(100dvh - 170px)); min-width: min(100%, 17rem); aspect-ratio: 1; margin: 40px auto 0; padding: 20px 14px 10px; border-radius: 18px; border: 1px solid var(--line); background: rgba(var(--glass), 0.86); text-align: left; }
-.welcome-overview h3 { margin: 0 10px; font-size: 18px; font-weight: 800; color: #fff; }
-.welcome-overview > p { margin: 2px 10px 10px; font-size: 13px; color: var(--ink-dim); }
-.welcome-overview ol { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; margin: 0; padding: 0; list-style: none; }
-/* More parts below: the story cards' fade and Scroll pill, over its foot. */
-.wo-more { position: absolute; left: 0; right: 0; bottom: 0; height: 72px; display: flex; justify-content: center; align-items: flex-end; box-sizing: border-box; padding-bottom: 12px; pointer-events: none; border-radius: 0 0 17px 17px; background: linear-gradient(to bottom, transparent, rgba(6, 15, 24, 0.95) 70%); opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0.25s; }
-.welcome-overview.has-more .wo-more { opacity: 1; visibility: visible; }
-.welcome-overview li { position: relative; }
-.welcome-overview li:not(:last-child)::before { content: ''; position: absolute; left: 23px; top: 38px; bottom: -8px; width: 2px; background: var(--line); }
-.welcome-overview a { display: grid; grid-template-columns: 28px 1fr 18px; column-gap: 14px; align-content: start; padding: 8px 10px; border-radius: 12px; color: #fff; text-decoration: none; }
-.welcome-overview a:hover, .welcome-overview a:focus-visible { background: var(--bg-lift); }
-.welcome-overview b { grid-row: 1 / span 2; width: 28px; height: 28px; box-sizing: border-box; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--c); font-size: 12px; }
-.wo-name { grid-column: 2; font-size: 15px; font-weight: 700; line-height: 1.35; align-self: center; min-height: 28px; display: flex; align-items: center; }
-.wo-inside { grid-column: 2; font-size: 12.5px; line-height: 1.45; color: var(--ink-dim); }
-.welcome-overview i { grid-column: 3; grid-row: 1 / span 2; align-self: center; font-style: normal; color: var(--c); opacity: 0.45; transition: transform 0.2s, opacity 0.2s; }
-.welcome-overview a:hover i { opacity: 1; transform: translateX(3px); }
-/* Wide enough: the welcome on the left, the overview beside it. */
-@media (min-width: 1000px) {
-  .welcome-in.has-overview { width: min(100%, 1200px); display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; align-items: start; }
-  .has-overview .welcome-words { text-align: left; }
-  .has-overview .welcome-lead, .has-overview .welcome-opening { margin-left: 0; }
-  /* The headline's capitals level with the top of the overview. */
-  .has-overview h1 { margin-top: -0.16em; }
-  .has-overview .welcome-actions { justify-content: flex-start; gap: 10px; }
-  .has-overview .welcome-actions .button { padding-inline: 18px; font-size: 13px; }
-  /* The overview as tall as the words beside it, its list scrolling if it
-     must: it takes its height from them and never adds to it. */
-  .has-overview .welcome-overview { margin-top: 0; justify-self: end; align-self: stretch; width: min(100%, 34rem); aspect-ratio: auto; contain: size; }
-  .has-overview .welcome-words > :last-child { margin-bottom: 0; }
-}
 /* A short window: smaller words, so the buttons stay on screen. */
 @media (max-height: 900px) and (min-width: 901px) {
   .welcome { padding: 82px 20px 20px; }
-  .welcome h1, .welcome-words h1 { margin-bottom: 10px; font-size: 26px; }
-  .welcome-lead, .welcome-opening { font-size: 13px; line-height: 1.45; }
-  .welcome-opening { margin-top: 6px; }
+  .welcome h1 { margin-bottom: 10px; font-size: 26px; }
+  .welcome-lead { font-size: 13px; line-height: 1.45; }
   .welcome-kicker { margin: 16px 0 2px; font-size: 11px; }
-  .welcome-story { font-size: 20px; }
   .welcome-actions { margin-top: 16px; }
 }
-/* Led by the story's one claim (its opening's present: line): one idea, one
-   button in, the parts a quiet row under it, the way to the rest quieter still. */
+/* The story's name and its intro: words, the parts a quiet row under them. */
 .welcome-claim { width: min(100%, 900px); text-align: center; }
 .welcome-claim .welcome-kicker { margin: 0 0 14px; color: var(--gold); }
 .welcome-claim h1 { margin: 0 0 20px; font-size: clamp(34px, 4.6vw, 64px); line-height: 1.08; text-wrap: balance; }
@@ -1503,7 +1445,11 @@ body:not(.in-story) .story-welcome { display: none; }
 .story-top > * { pointer-events: auto; }
 .story-top img { display: block; width: 150px; height: auto; }
 .story-top .story-name { padding-left: 18px; border-left: 1px solid rgba(255, 255, 255, 0.3); font: 700 13px/1.2 var(--brand-font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink); }
-@media (max-width: 900px) { .story-top .story-name { display: none; } }
+@media (max-width: 900px) {
+  .story-top .story-name { display: none; }
+  /* Solid on a phone, where the fade alone is lost over the map. */
+  .story-top { background: rgba(var(--glass), 0.94); border-bottom: 1px solid var(--line); }
+}
 /* The menu of EcoScapes' parts (shared/components/SiteMenu.astro), at its far end. */
 .story-top .story-menu { margin-left: auto; }
 /* Director mode's controls are in the director's panel, not over the map. */
@@ -1592,15 +1538,9 @@ body.present-idle, body.present-idle * { cursor: none !important; }
 .button.tour-sample { position: fixed; z-index: 45; margin: 0; visibility: hidden; pointer-events: none; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6); }
 .button.tour-sample.on { visibility: visible; }
 
-/* The tour offered, once: the How we Present box, narrow. */
-.guide-offer .guide-in { width: min(460px, 100%); padding: 28px 28px 24px; text-align: center; }
-.guide-offer h2 { font-size: 24px; }
-.guide-offer .guide-in:focus { outline: none; }
-.guide-offer p { margin: 0 0 10px; font-size: 15px; line-height: 1.5; }
-.guide-offer .offer-later { font-size: 13px; color: var(--ink-dim); }
-.guide-offer p.offer-time { margin: 12px 0 0; font-size: 13px; color: var(--ink-dim); }
-.guide-offer .offer-go { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 18px; }
-.sb-help.here { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 0 4px color-mix(in srgb, var(--gold) 45%, transparent); }
+/* The guide's card (shared/lib/guide.css) stands at the right, clear of the map's buttons. */
+body.story-page { --guide-foot: 34px; }
+body.story-page:not(.reading) { --guide-side: 84px; }
 
 /* A story marked draft: yes, stamped across the top, only once the story is
    on screen (never on the welcome or Home's hero). Centred on the screen; a
@@ -1719,6 +1659,9 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
 .who-go { grid-area: 1 / 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 320px); justify-content: center; align-items: start; gap: 8px; }
 /* Unpicked ones keep their room (over the site's [hidden] rule), unseen. */
 .who-ways > .who-go[hidden] { display: grid !important; visibility: hidden; }
+/* Until one's picked, what to do, in the same place. */
+.who-pick { grid-area: 1 / 1; place-self: center; margin: 0; font: 600 14px/1.4 var(--brand-font); color: var(--gold); text-align: center; text-wrap: balance; }
+.who-row:has(.who[aria-pressed="true"]) + .who-ways .who-pick { visibility: hidden; }
 .who-go .button { margin: 0; text-align: center; justify-content: center; }
 .who-go .hero-go { padding: 10px 30px; font-size: 16px; gap: 8px; }
 /* A link that leaves the site: its icon, after the words. */
@@ -1732,7 +1675,7 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
    colour key, More, Next). The key and More each bring up a small panel over
    it. A line of parts runs across the top (read-view.ts). */
 /* The phone's own: not on a computer (two classes, to beat the bar's buttons). */
-.read-segs, .read-count, .read-cap, .read-panel, .read-bar .ra-more, .read-bar .key-chip, .read-bar .ra-media { display: none; }
+.read-segs, .read-count, .read-cap, .read-panel, .read-bar .ra-more, .read-bar .ra-view { display: none; }
 /* A computer: the same one row as a phone's, under the card. Back, play,
    replay, where you are, More and Next, with the narration's line along its
    top. More holds the rest. */
@@ -1909,21 +1852,20 @@ body.intro-in :is(.beat.now > *, .read-cap) { animation: intro-in 0.8s ease both
   .read-bar svg { width: 14px; height: 14px; }
   .read-bar .read-back { order: 1; }
   /* Narrow enough to stay on the row even when it says Resume. */
-  .read-bar .read-next { order: 3; padding-inline: 8px; }
-  .read-bar .ra-replay, .read-bar .ra-more, .read-bar .key-chip, .read-bar .ra-media { order: 2; display: inline-flex; justify-content: center; width: 36px; height: 36px; min-height: 36px; padding: 0; }
+  .read-bar .read-next { order: 3; min-height: 36px; padding-inline: 10px; }
+  .read-bar .ra-replay, .read-bar .ra-more { order: 2; display: inline-flex; justify-content: center; width: 36px; height: 36px; min-height: 36px; padding: 0; }
   .read-bar .ra-play { margin: 0 -2px; }
-  .read-bar .ra-replay svg, .read-bar .ra-more svg, .read-bar .key-chip svg, .read-bar .ra-media svg { width: 17px; height: 17px; }
-  .read-bar .key-chip svg, .read-bar .ra-media svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .read-bar .key-chip:disabled, .read-bar .ra-media:disabled { opacity: 0.35; }
-  .read-bar .ra-media:not(:disabled) { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); color: var(--gold); }
-  /* Not opened yet: a faint ring and a sparkle, gently pulsing, to say
-     there's something to tap. Opened, the ring is solid. */
-  .read-bar .ra-media.unseen { position: relative; border-color: color-mix(in srgb, var(--gold) 45%, transparent); box-shadow: none; }
-  .ra-media.unseen::after { content: '✨'; position: absolute; top: -6px; right: -7px; font-size: 16px; line-height: 1; pointer-events: none; animation: ra-sparkle 1.1s ease-in-out infinite alternate; }
+  .read-bar .ra-replay svg, .read-bar .ra-more svg, .read-bar .ra-view svg { width: 17px; height: 17px; }
+  /* The one button for words, key, photos and chart: what a press brings up, named. */
+  .read-bar .ra-view { order: 2; position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 84px; height: 36px; min-height: 36px; padding: 0 10px; border-color: var(--gold); color: var(--gold); }
+  .read-bar .ra-view svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .read-bar .ra-view:disabled { opacity: 0.35; }
+  /* Photos or a chart not opened yet: a sparkle, gently pulsing. */
+  .ra-view.unseen::after { content: '✨'; position: absolute; top: -6px; right: -5px; font-size: 16px; line-height: 1; pointer-events: none; animation: ra-sparkle 1.1s ease-in-out infinite alternate; }
   @keyframes ra-sparkle { from { transform: scale(0.82); opacity: 0.75; } to { transform: scale(1.14); opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) { .ra-media.unseen::after { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .ra-view.unseen::after { animation: none; } }
   /* Back is its arrow alone, to keep the seven to one line. */
-  .read-bar .read-back { font-size: 0; min-width: 36px; }
+  .read-bar .read-back { flex: none; font-size: 0; width: 36px; height: 36px; min-width: 0; min-height: 36px; padding: 0; justify-content: center; border-radius: 50%; }
   .read-bar .read-audio:not([hidden]) { display: contents; }
   /* Where the reader is is small at the captions' top right (.read-count), not a line in the bar. */
   body.reading .read-bar .read-where { display: none; }
@@ -1943,7 +1885,7 @@ body.intro-in :is(.beat.now > *, .read-cap) { animation: intro-in 0.8s ease both
     color: var(--ink); font: 400 13px/1.35 var(--brand-font);
   }
   .read-panel[data-kind="menu"] { padding-block: 2px; }
-  body.in-story.reading:not(.presenting) .read-panel[data-kind="media"] { max-height: 58dvh; }
+  body.in-story.reading:not(.presenting) .read-panel:is([data-kind="media"], [data-kind="chart"]) { max-height: 58dvh; }
   .read-panel figure.media { margin: 0 0 8px; }
   .read-panel figure.media :is(img, video) { display: block; width: 100%; height: auto; max-height: 34dvh; object-fit: contain; border-radius: 8px; }
   .read-panel .media-zoom { display: block; width: 100%; min-height: 0; padding: 0; border: 0; }
@@ -2027,7 +1969,7 @@ body.presenting .story-action { display: none; }
 .key-hint { margin: 8px 0 0; font-size: 11px; color: var(--ink-dim); }
 .key-all { padding: 3px 12px; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 999px; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
 .key-all:hover { border-color: #fff; }
-/* The welcome read aloud: the story's player, the width of its column. */
+/* A site photo's narration player, the width of its column. */
 .welcome-narrate { margin: 28px 0 6px; font-size: 12.5px; color: var(--ink-dim); }
 .welcome-player { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: rgba(var(--glass), 0.86); }
 .welcome-player button { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 50%; background: none; color: #fff; cursor: pointer; }
@@ -2143,28 +2085,14 @@ body.presenting .narration-seconds { display: none; }
 .welcome-player .wp-voices button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.18); color: #fff; }
 
 
-/* The welcome's row: a third narration (a button, then a small player in its card), the rest
-   a small story bar with a piece for each part (portal/WelcomeRow.astro). */
-.welcome-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 10px; width: 100%; margin: 20px 0 0; text-align: left; }
+/* The welcome's row: a small story bar with a piece for each part
+   (portal/WelcomeRow.astro). */
+.welcome-row { width: 100%; margin: 20px 0 0; text-align: left; }
 /* The space under the row is the space between its cards. */
 .welcome-claim .welcome-row + .welcome-who { margin-top: 10px; }
-.welcome-row:not(.has-voice), .welcome-row:not(.has-parts) { grid-template-columns: minmax(0, 1fr); }
-.welcome-row:not(.has-voice):not(.has-parts) { display: none; }
-.welcome-narration, .welcome-bar { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 8px; box-sizing: border-box; min-height: 64px; padding: 10px 14px 12px; border: 1px solid var(--line); border-radius: 18px; background: rgba(var(--glass), 0.86); }
+.welcome-bar { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 8px; box-sizing: border-box; min-height: 64px; padding: 10px 14px 12px; border: 1px solid var(--line); border-radius: 18px; background: rgba(var(--glass), 0.86); }
 .wr-head { margin: 0; font: 800 10px/1 var(--brand-font); letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
-.wn-ask { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; flex: 1; padding: 0; border: 0; background: none; color: #fff; font: 700 13px/1.25 var(--brand-font); text-align: left; cursor: pointer; }
-.wn-ask:hover { color: var(--gold); }
-.wn-ask svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--gold); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.wn-ask[hidden], .welcome-player[hidden] { display: none; }
-/* The player stays on one line in its card: smaller buttons, the time put away where it's narrow. */
-.welcome-narration { container-type: inline-size; }
-.welcome-narration .welcome-player { flex: 1; flex-wrap: nowrap; gap: 8px; padding: 0; border: 0; border-radius: 0; background: none; }
-.welcome-narration .welcome-player button:not(.wp-voices button) { width: 30px; height: 30px; }
-.welcome-narration .wp-track { flex: 1 1 24px; min-width: 24px; }
-.welcome-narration .wp-time { white-space: nowrap; }
-.welcome-narration .wp-voices button { height: 24px; padding: 0 8px; font-size: 10.5px; }
-@container (max-width: 360px) { .welcome-narration .wp-time { display: none; } }
-@container (max-width: 250px) { .welcome-narration .wp-voices { display: none; } }
+.welcome-player[hidden] { display: none; }
 .welcome-bar ol { display: flex; gap: 8px; width: 100%; margin: 0; padding: 0; list-style: none; }
 .welcome-bar li { flex: 1 1 0; min-width: 0; }
 .welcome-bar a { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; row-gap: 6px; align-items: start; color: var(--ink); text-decoration: none; }
@@ -2173,7 +2101,7 @@ body.presenting .narration-seconds { display: none; }
 .welcome-bar span { font: 600 11.5px/1.25 var(--brand-font); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .welcome-bar a:hover i, .welcome-bar a:focus-visible i { transform: scaleY(1.6); }
 .welcome-bar a:hover span, .welcome-bar a:focus-visible span { color: var(--gold); }
-@media (max-width: 900px) { .welcome-row { grid-template-columns: minmax(0, 1fr); } .welcome-narration, .welcome-bar { min-height: 0; padding: 10px 12px; } }
+@media (max-width: 900px) { .welcome-bar { min-height: 0; padding: 10px 12px; } }
 
 /* The welcome with its chooser, kept to one screen. */
 .welcome-claim h1 { margin-bottom: 14px; font-size: clamp(28px, 3.4vw, 46px); }
@@ -2343,10 +2271,13 @@ body.in-story .read-panel[data-kind="menu"] .row-hint { margin: -3px 14px 2px; f
 }
 
 /* Read on a computer: Back to welcome page is a round house button at the left of the bar, with the other controls. The time takes less room to make it. */
-.read-bar .ra-home { display: none; }
+.read-bar :is(.ra-home, .ra-help) { display: none; }
 @media (min-width: 901px) {
   body.reading .read-bar .ra-home { display: inline-flex; flex: none; justify-content: center; align-items: center; order: 0; width: 40px; height: 40px; padding: 0; border-radius: 50%; }
   body.reading .read-bar .ra-home svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+  /* Quick Start Guide: the last of them. */
+  body.reading .read-bar .ra-help { display: inline-flex; flex: none; justify-content: center; align-items: center; order: 9; width: 32px; height: 32px; min-height: 0; padding: 0; border-radius: 50%; }
+  body.reading .read-bar .ra-help svg { width: 16px; height: 16px; stroke-width: 2; }
   body.reading .read-bar { gap: 10px 8px; }
   body.reading .read-bar .read-where { font-size: 11.5px; white-space: normal; text-wrap: balance; line-height: 1.2; }
 }
@@ -2357,6 +2288,13 @@ body.in-story .read-panel[data-kind="menu"] .row-hint { margin: -3px 14px 2px; f
   .read-bar .ra-more, .read-bar .read-back, .read-bar .read-audio .ra-play, .read-bar .read-audio .ra-replay, .read-bar .ra-home { width: 26px; height: 26px; min-height: 0; }
   body.reading .read-bar .ra-home { width: 26px; height: 26px; }
   body.reading .read-bar .ra-home svg { width: 14px; height: 14px; }
+  body.reading .read-bar .ra-help { width: 26px; height: 26px; }
+  body.reading .read-bar { gap: 10px 5px; padding-inline: 10px; }
+  body.reading .read-bar .ra-help svg { width: 14px; height: 14px; }
   .read-bar .read-next { min-height: 26px; height: 26px; font-size: 11px; padding-inline: 10px; }
   .read-bar .read-back svg, .read-bar .ra-more svg, .read-bar .ra-replay svg, .read-bar .ra-home svg { width: 14px; height: 14px; }
 }
+
+/* A photo pressed: the whole window, over the story and its captions. */
+body .lightbox.full { inset: 0; z-index: 90; padding: 44px 24px 18px; border: 0; border-radius: 0; background: rgba(2, 8, 14, 0.97); }
+body:has(.lightbox.full:not([hidden])) .read-cap { visibility: hidden; }

@@ -86,8 +86,8 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `portal/StoriesMapPage.astro` | The list of stories (/story/) as a full-screen map: each story an icon chip on its pin, opening to a card; click it for its numbered stops, joined by a dotted line. |
 | `portal/StoriesPage.astro` | The list of stories, a card each: /story-list/, where phones and tablets are sent from the stories map. |
 | `portal/StoryCredits.astro` | One line on a story's welcome: who wrote it, who narrates it (in the voice the reader has picked), and how long it takes. |
-| `portal/WelcomePlayer.astro` | The welcome's narration player: play or pause, start again, and how far through, and which of two voices where the story has two. |
-| `portal/WelcomeRow.astro` | The welcome's row under its words: a third of it the narration (a button that opens a small player in its card), the rest a small story bar, a piece for each part to jump to. |
+| `portal/WelcomePlayer.astro` | A site photo's narration player: play or pause, start again, and how far through, and which of two voices where the story has two. |
+| `portal/WelcomeRow.astro` | The welcome's row under its words: a small story bar, a piece for each part to jump to. |
 | `portal/WhoChooser.astro` | "Which best describes you?" on a story's welcome, the home story's too. |
 | `portal/lib/docs.ts` | Reads the EcoScapes documentation (the markdown file in the project root) into the levels the home page shows: sections, their topics, each topic's parts, and the data layers under each part. |
 | `portal/lib/graph.ts` | The ontology as a living constellation: every concept a dot, laid out as a radial tree (the root in the middle, the three acts round it, their parts further out), drifting gently. |
@@ -108,13 +108,13 @@ One short file for each, loading its part's page. Square brackets mean a module 
 
 | File | What it does |
 | --- | --- |
-| `director/DirectorPage.astro` | The Story Director: the story's cards down the left, the story itself in the middle as readers will see it, and the card picked down the right -- its text, its map, its view and the rest. |
-| `director/app.ts` | The Story Director's workings: the story file (the one copy, kept as plain text until Edit with: Markdown first opens its editor), saved in this browser as it changes, with earlier versions; the cards (./tree), the card picked (./form) and the story itself (./stage) kept in step with it and each other; framing a card's view on the map; opening, starting and downloading a story, with its site add-on if it has one (./site); and the keys. |
-| `director/form.ts` | The card picked, down the right of the director: its title and words, its map (layers picked from a searchable list, each with its year, opacity and colours), its view (framed on the map itself), what marks its place (a pin or an area) and the rest under More options. |
+| `director/DirectorPage.astro` | The Story Director: the story's cards down the left, the story itself in the middle as readers will see it, and the card picked down the right -- its words, map, view, sound and more, a tab each. |
+| `director/app.ts` | The Story Director's workings: the story file (the one copy, kept as plain text until Edit as Markdown first opens its editor), saved in this browser as it changes, with earlier versions; the cards (./tree), the card picked (./form) and the story itself (./stage) kept in step with it and each other; framing a card's view on the map; opening, starting and downloading a story, with its site add-on if it has one (./site); and the keys. |
+| `director/form.ts` | The card picked, down the right of the director: its title and words, its map (layers picked from a searchable list, each with its year, opacity and colours), its view (framed on the map itself), what marks its place (a pin or an area) and the rest under its More tab. |
 | `director/legend-times.ts` | Timing a card's legend: highlights and years in the Story Director. |
 | `director/lib/build.ts` | The story file as the Build tab sees it -- its cards in order, each with its settings and words -- and the changes the tab makes to it: rename, set a setting, set the map's layers, set the words, add, move and delete a card. |
 | `director/lib/editor.ts` | The story file's editor in the director (CodeMirror): markdown with the headings, settings and notes picked out, the card the preview shows lit, and the few calls the page needs -- the text, changes to it, the line the cursor's on, going to a line. |
-| `director/lib/story-file.ts` | The story file, the one copy, as the director keeps it: plain text until Edit with: Markdown is first opened, then the editor (./editor, CodeMirror), loaded only then. |
+| `director/lib/story-file.ts` | The story file, the one copy, as the director keeps it: plain text until Edit as Markdown is first opened, then the editor (./editor, CodeMirror), loaded only then. |
 | `director/media.ts` | A story's photos and videos in the Story Director: added from a file picker or dropped on a card's words, a photo made about 1600 px wide on the way in (docs/CONTENT.md), kept in this browser (shared/story/local-media.ts) and named in the story as they will be in its media folder. |
 | `director/narration.ts` | A card's narration recording in the Story Director: play it, and say when the card's narration words have changed since it was made. |
 | `director/pages.ts` | The two portal pages that aren't stories, edited in the Story Director: the front page (home/landing.md), its words and cards, and the few words heard before Part 1 in Story view (home/intro-story-view.md), with their clip. |
@@ -186,6 +186,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/lib/coords.ts` | Reads a typed or pasted latitude and longitude. |
 | `shared/lib/goto.ts` | The Map's Locate button card: locate me, or coordinates (a story's button just locates). |
 | `shared/lib/grey.ts` | Reads a map file's picture back as the values it holds, a byte a pixel, and checks they're the values that were built. |
+| `shared/lib/guide.ts` | The guide: when to offer a tour or the narration, the small card that asks, and where to find it after. |
 | `shared/lib/held-clock.js` | A clock that can be stopped, for filming a page a frame at a time. |
 | `shared/lib/help-stops.mjs` | The help tours' stops, for stories and /map: what each part of the screen is, and where. |
 | `shared/lib/help-tour.ts` | The help tour: the page set up with everything showing, and a light moved over its parts. |

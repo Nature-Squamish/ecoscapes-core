@@ -1,5 +1,5 @@
 // In short: The story file, the one copy, as the director keeps it: plain
-// text until Edit with: Markdown is first opened, then the editor
+// text until Edit as Markdown is first opened, then the editor
 // (./editor, CodeMirror), loaded only then. The same few calls either way.
 import type { Change } from './build';
 import type { Editor } from './editor';

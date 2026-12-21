@@ -90,7 +90,7 @@ port (4322, …) and says which.
 | --- | --- |
 | `npm run narrate -- <story.md>` | Draft clips in a computer voice, one for each card of a story, from its own words, and each card's `audio:` line (`shared/tools/narrate.py`; [CONTENT.md](CONTENT.md), Narration). Only cards whose words changed are made again; `--check` lists them, `--force` makes all, `--voice` picks a macOS voice, `--cmd` runs another voice. Each card's captions are timed from its clip (`cues:`, needs ffmpeg); `--cues` only does that, for clips made by hand, and makes none. The Story Director uses `--json` (how each clip stands) and `--folder`. Your own recordings need no command (CONTENT.md, Narration). |
 | `npm run narrate -- <story.md>` with `<clip>.vtt` beside a clip | Takes that card's captions and their times from the subtitle file (CONTENT.md, Narration). |
-| `npm run narrate -- --tour map` | The Map’s audio tour, a clip a stop, into `public/media/help/`. `--tour story` does the same for a story’s Quick Start Guide. |
+| `npm run narrate -- --tour map` | The Map’s audio tour, a clip a stop, into `public/media/help/`. `--tour story` does the same for a story’s tour in Explore view, and `--tour read` for the one in Story view. Run all three after changing the words in `shared/lib/help-stops.mjs`; `--check` lists what’s out of date. |
 
 ## Map layers and data
 

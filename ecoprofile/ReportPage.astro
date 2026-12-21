@@ -1327,6 +1327,8 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
       say('Counting the area…');
       const maps = await write();
       folds.hidden = !sections().length;
+      // For the Map's count of reports that finish (map/page/area.ts).
+      tell({ counted: true });
       const size = `${Math.round(hectares(area)).toLocaleString('en-CA')} ha`;
       if (panel) {
         state.textContent = `${name} · ${size}`;
@@ -1347,6 +1349,7 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
       const p = Object.assign(document.createElement('p'), { className: 'r-wait', textContent: `The report couldn't be made just now (${String((e as Error).message ?? e)}).` });
       body.replaceChildren(p);
       state.textContent = '';
+      tell({ counted: false });
       if (printing) tell({ failed: true });
     }
   }

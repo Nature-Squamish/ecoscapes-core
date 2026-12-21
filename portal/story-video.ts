@@ -34,6 +34,8 @@ type Render = {
   ratio(r: number): void;
   camera(c?: { zoom?: number }): { zoom: number };
   narration(i: number): string | null;
+  /** How long the card is held when it has no recording (hold:), seconds. */
+  hold(i: number): number | null;
   heard(t: number | null): void;
 };
 type Clock = { hold(): void; runFor(ms: number): void };
@@ -231,19 +233,22 @@ async function film(url: string, o: { narrate: boolean; hold: number; host: HTML
         }
       }
       const years = Array.isArray(step.years) ? true : !!step.years;
-      const hold = rec ? Math.max(LEAST_HOLD, rec.duration + AFTER_VOICE) : step.pano ? 2 : o.hold;
+      // No recording, but a time the card asks to be held for (hold:): its timed lines run to it.
+      const asked = rec ? null : r.hold(step.i);
+      const hold = rec ? Math.max(LEAST_HOLD, rec.duration + AFTER_VOICE) : asked ?? (step.pano ? 2 : o.hold);
+      const timed = rec ? rec.duration : asked;
       // Nothing else moving: it creeps in, so the picture isn't dead.
       const creeps = !step.orbit && !years && !step.pano;
       const z0 = creeps ? r.camera().zoom : 0;
       const heldFrames = Math.round(hold * FPS);
       for (let f = 0; f < heldFrames; f++) {
         check();
-        if (rec) r.heard(f / FPS < rec.duration ? f / FPS : null);
+        if (timed) r.heard(f / FPS < timed ? f / FPS : null);
         if (creeps) r.camera({ zoom: z0 + (DRIFT_PER_SECOND * f) / FPS });
         await tick();
         await add();
       }
-      if (rec) r.heard(null);
+      if (timed) r.heard(null);
       await lay(voiceAt, rec);
       spent += performance.now() - began;
       guessedDone += guess(step);

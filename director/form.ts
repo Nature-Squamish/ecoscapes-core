@@ -1,7 +1,7 @@
 // In short: The card picked, down the right of the director: its title and
 // words, its map (layers picked from a searchable list, each with its year,
 // opacity and colours), its view (framed on the map itself), what marks its
-// place (a pin or an area) and the rest under More options. Each change is
+// place (a pin or an area) and the rest under its More tab. Each change is
 // made to the story file through ./build (just the lines it's about), which
 // stays the one copy.
 import * as B from './lib/build';
@@ -18,7 +18,8 @@ import type { Pop, Opt } from './pop';
 import { esc, REGION, store, viewWords, type Config } from './state';
 import { tip } from './tip';
 import { tagPick } from './tagpick';
-import { ACCEPT, addMedia } from './media';
+import { ACCEPT, addMedia, mediaUrl } from './media';
+import { wordsBox, type PhotoTools, type WordsBox } from './words';
 
 export type FormCtx = {
   cfg: Config;
@@ -29,9 +30,13 @@ export type FormCtx = {
   /** A change made to the file; the form drawn again if `form`. */
   make(c: Change | string | null, o?: { form?: boolean; done?: string; view?: boolean }): void;
   note(html: string): void;
+  /** Where the story's photos are served from, for those not kept here. */
+  mediaBase(): string;
   problemsOf(c: B.Card): Problem[];
   /** The card's clip: its line and buttons (./narration). */
   clip(c: B.Card): string;
+  /** When its key's highlights come on, and how long it shows with no clip. */
+  timing(c: B.Card): string;
   /** The card being framed on the map, by its place; -1 none. */
   framingN(): number;
   frame(c: B.Card | null): void;
@@ -50,6 +55,8 @@ const DOWN = ICON('<path d="M12 5v14"/><path d="M6 13l6 6 6-6"/>');
 /** What goes in each part of the form, and what it's for. */
 const HELP = {
   words: 'The main text is what people read on this card. Keep it short. A few sentences is plenty, because the map does a lot of the talking. You can add photos and videos here too.\nThe presentation text is what shows on the map when you present. Your main text becomes your speaker notes.',
+  sound: 'What a reader hears on this card.\nThe words to be read are under Words, then Spoken.',
+  timing: 'Light up parts of the legend as the card is read. With no recording, say how long the card shows for, and time it to that.',
   map: 'Pick the map that sits behind this card. You can stack more than one layer.\nChoose “Its chapter’s” to keep the map from the card above, so a few cards in a row can share the same one.',
   view: 'This is where the camera sits for this card: which place, how close, how tilted and which way it faces.\nThe easiest way to set it is Frame it. Move the map to where you want it, then press Use this view.',
   place: 'Show readers exactly where this closer look is, either with a pin on one spot or an area drawn around it. You can add a label too.',
@@ -60,7 +67,6 @@ const HELP = {
   interpret: 'Optional. A line or two that explains how to read this card’s map: what the colours mean, and what to look for. It shows under the main text with the heading “Interpret this layer”. Leave it blank and nothing is added.\nType < to name a colour from the map’s legend, like <Freshwater>. It shows as a small box in that colour, and readers can click it to see just that colour on the map.',
   more: 'The things you’ll only need now and then: a chart of the map’s numbers, a slow turn of the map, how photos show, and hiding a card.',
 };
-const COPY = ICON('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>');
 const TRASH = ICON('<path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6 7l1 13h10l1-13"/>');
 const CHEV = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
 
@@ -156,34 +162,24 @@ export function createForm(el: HTMLElement, x: FormCtx) {
   // ---- Drawing it ----
   function head(c: B.Card) {
     const up = parentOf(x.cards(), c);
-    return (
-      `<div class="f-head"><span class="f-kind">${kindName(c)}</span>${up ? `<span class="f-where">in ${esc(up.name)}</span>` : ''}<div class="acts">` +
-      `<button type="button" class="ic" data-act="dup" title="Make a copy of this card" aria-label="Copy">${COPY}</button>` +
-      `<button type="button" class="ic danger" data-act="delete" title="Delete this card (and the cards inside it)" aria-label="Delete">${TRASH}</button></div></div>`
-    );
+    return `<div class="f-head"><span class="f-kind">${kindName(c)}</span>${up ? `<span class="f-where">in ${esc(up.name)}</span>` : ''}</div>`;
   }
   function notes(c: B.Card) {
     let h = '';
     const probs = x.problemsOf(c);
     if (probs.length) h += `<div class="f-note warn"><b>${probs.length === 1 ? 'Error' : 'Errors'}</b><ul>${probs.map((p) => `<li>${esc(p.message)}</li>`).join('')}</ul></div>`;
     const over = hiddenBy(x.cards(), c);
-    if (bool(c.set.display) === 'false') h += '<div class="f-note">This card is hidden, so readers won’t see it. To bring it back, untick <b>Hide</b> in More options.</div>';
+    if (bool(c.set.display) === 'false') h += '<div class="f-note">This card is hidden, so readers won’t see it. To bring it back, untick <b>Hide</b> in the More tab.</div>';
     else if (over) h += `<div class="f-note">This card is hidden because “${esc(over.name)}”, the card it sits in, is hidden.</div>`;
     return h;
   }
-  /** A part of the form, folding away under its heading. One open at a time
-   *  (the one last opened, kept from card to card), or, with that switched
-   *  off, each open or shut as it was left. Both remembered here. */
-  const SHUT = 'ecoscapes-director-shut', ONE = 'ecoscapes-director-one-open', OPEN = 'ecoscapes-director-open-sec';
-  const shut = new Set<string>(store.get<string[]>(SHUT, ['more']));
-  let one = store.get(ONE, true);
-  let openOne = store.get(OPEN, 'words');
-  /** The section open on the card being drawn, one at a time: openOne, or Words where the card hasn't it. */
-  let openNow = '';
+  /** A part of the form, under its heading, on the tab that holds it. */
   const sec = (id: string, title: string, help: string, body: string, o: { sum?: string; open?: boolean } = {}) =>
-    `<details class="f-sec" data-sec="${id}"${(one ? id === openNow : o.open || !shut.has(id)) ? ' open' : ''}><summary>${title}${tip(help)}${o.sum ? `<span class="sum">${o.sum}</span>` : ''}</summary>${body}</details>`;
-  /** The sections a card has. */
-  const secsOf = (c: B.Card) => ['words', ...(c.kind === 'chapter' || c.kind === 'section' ? ['interpret'] : []), 'map', ...(c.kind === 'pinned' ? [] : ['view']), ...(c.kind === 'look' || c.kind === 'pinned' ? ['place'] : ['area']), ...(arcOf(c) ? ['arc'] : []), 'more'];
+    `<section class="f-sec" data-sec="${id}"><h3>${title}${tip(help)}${o.sum ? `<span class="sum">${o.sum}</span>` : ''}</h3>${body}</section>`;
+  /** The card panel's tabs, the one last picked kept from card to card. */
+  const TAB = 'ecoscapes-director-tab';
+  const TABS = { words: 'Words', map: 'Map', view: 'View', sound: 'Sound', more: 'More' };
+  let tab = store.get<keyof typeof TABS>(TAB, 'words');
   /** A card's concept, from its heading's number ({#1.1.2}). */
   const conceptOf = (c: B.Card) => c.num?.match(/\{#([^}]+)\}/)?.[1] ?? null;
   /** Its story arc: the ontology's threats and protections for its concept. */
@@ -219,13 +215,13 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     // and closing cards.
     const spoken = c.kind !== 'pinned' && !/#END\b/.test(c.num);
     const seg = '<div class="seg" role="group" aria-label="Which text">' +
-      `<button type="button" data-act="text-main" aria-pressed="${textAs === 'main' || (textAs === 'narration' && !spoken)}">Main text</button>` +
-      `<button type="button" data-act="text-present" aria-pressed="${textAs === 'present'}">Presentation text${c.set.present ? ' <i class="has" title="This card has one"></i>' : ''}</button>` +
-      (!spoken ? '' : `<button type="button" data-act="text-narration" aria-pressed="${textAs === 'narration'}">Narration${c.set.narration ? ' <i class="has" title="This card has one"></i>' : ''}</button>`) + '</div>';
+      `<button type="button" data-act="text-main" aria-pressed="${textAs === 'main' || (textAs === 'narration' && !spoken)}">On the card</button>` +
+      `<button type="button" data-act="text-present" aria-pressed="${textAs === 'present'}">Presenting${c.set.present ? ' <i class="has" title="This card has one"></i>' : ''}</button>` +
+      (!spoken ? '' : `<button type="button" data-act="text-narration" aria-pressed="${textAs === 'narration'}">Spoken${c.set.narration ? ' <i class="has" title="This card has one"></i>' : ''}</button>`) + '</div>';
     if (textAs === 'narration' && spoken)
       return sec('words', 'Text', HELP.words, seg +
         `<textarea class="words present" data-f="narration" spellcheck="true" rows="7" aria-label="The card's narration script" placeholder="Leave blank to read out the card's own words">${esc(c.set.narration ?? '')}</textarea>` +
-        `<div class="wc"><span>What the voice says, and the captions on a phone. The card keeps its own words.</span><b data-wc>${countWords(c.set.narration ?? '')}</b></div>` + x.clip(c));
+        `<div class="wc"><span>What the voice says, and the captions on a phone. The card keeps its own words.</span><b data-wc>${countWords(c.set.narration ?? '')}</b></div>`);
     if (textAs === 'present')
       return sec('words', 'Text', HELP.words, seg +
         `<textarea class="words present" data-f="present" spellcheck="true" rows="3" aria-label="The card's presentation text" placeholder="Leave blank to show just the title">${esc(c.set.present ?? '')}</textarea>` +
@@ -233,15 +229,13 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     return sec('words', 'Text', HELP.words, seg +
       '<div class="fmt" role="toolbar" aria-label="Formatting">' +
       '<button type="button" data-fmt="b" title="Bold"><b>B</b></button><button type="button" data-fmt="i" title="Italic"><i>I</i></button>' +
-      '<button type="button" data-fmt="link" title="Add a link">Link</button><button type="button" data-fmt="photo" title="Add a photo or video">Photo</button>' +
-      '<button type="button" data-fmt="caption" title="Add a caption under a photo">Caption</button></div>' +
-      `<textarea class="words" data-f="words" spellcheck="true" aria-label="The card's text" rows="${Math.min(20, Math.max(11, c.words.split('\n').length + 2))}">${esc(c.words)}</textarea>` +
+      '<button type="button" data-fmt="link" title="Add a link">Link</button><button type="button" data-fmt="photo" title="Add a photo or video">Photo</button></div>' +
+      '<div class="words rich" data-f="words" contenteditable="plaintext-only" role="textbox" aria-multiline="true" spellcheck="true" aria-label="The card\'s text"></div>' +
       `<div class="wc"><span></span><b data-wc>${countWords(c.words)}</b></div>` +
       '<details class="more-help"><summary>Formatting help</summary><ul class="help">' +
       '<li>A blank line starts a new paragraph.</li>' +
       '<li><code>**bold**</code>, <code>*italic*</code>, <code>[link text](https://…)</code> for a link.</li>' +
-      '<li><b>Photo</b> adds a photo or video from your computer, or drop one on the text. It’s kept in this browser and goes in the zip when you download. Written out, it’s a line of its own: <code>![what it shows](file.jpg "credit")</code>.</li>' +
-      '<li>A caption on the line after it: <code>((the caption))</code></li>' +
+      '<li><b>Photo</b> adds a photo or video from your computer, or drop one on the text. Click it in the text to say what it shows and who took it, or to give it a caption. Drag it to move it between paragraphs. It’s kept in this browser and goes in the zip when you download.</li>' +
       '<li>Notes to yourself in <code>&lt;!-- --&gt;</code>: kept, never shown.</li></ul></details>');
   }
   /** References: what the card draws on, a line for each (reference: lines). */
@@ -464,31 +458,31 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     const c = x.picked();
     if (!c) return void (el.innerHTML = '<p class="empty">Pick a card on the left, or add one.</p>');
     const top = el.scrollTop;
-    openNow = !openOne || secsOf(c).includes(openOne) ? openOne : 'words';
-    el.innerHTML = head(c) + `<div class="f-title-row"><input type="text" class="f-title" data-f="name" value="${esc(c.name)}" aria-label="Its title" spellcheck="true" /></div>` + notes(c) + words(c) + interpretSec(c) + referencesSec(c) + panoSec(c) + mapSec(c) + viewSec(c) + placeSec(c) + arcSec(c) + moreSec(c) +
-      `<label class="switch one-open"><input type="checkbox" data-pref="one"${one ? ' checked' : ''} /> One section open at a time</label>`;
+    // Each tab's sections; a tab with none for this card isn't offered.
+    const spoken = c.kind !== 'pinned' && !/#END\b/.test(c.num);
+    const timed = spoken ? x.timing(c) : '';
+    const parts: Record<keyof typeof TABS, string> = {
+      words: words(c) + interpretSec(c) + referencesSec(c),
+      map: panoSec(c) + mapSec(c) + (timed && sec('timing', 'Timing', HELP.timing, timed)) + arcSec(c),
+      view: viewSec(c) + placeSec(c),
+      sound: spoken ? sec('sound', 'Recording', HELP.sound, x.clip(c)) : '',
+      more: moreSec(c),
+    };
+    const on = parts[tab] ? tab : 'words';
+    el.innerHTML = head(c) + `<div class="f-title-row"><input type="text" class="f-title" data-f="name" value="${esc(c.name)}" aria-label="Its title" spellcheck="true" /></div>` + notes(c) +
+      '<div class="f-tabs" role="tablist">' + (Object.keys(TABS) as (keyof typeof TABS)[]).filter((t) => parts[t]).map((t) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${t === on}">${TABS[t]}</button>`).join('') + '</div>' +
+      parts[on];
+    const box = el.querySelector<HTMLDivElement>('div.words');
+    if (box) {
+      wordsBox(box, c.words, photoTools);
+      box.parentElement!.querySelector('[data-wc]')!.textContent = countWords(c.words);
+    }
     el.scrollTop = top;
   }
-  el.addEventListener('toggle', (e) => {
-    const d = e.target as HTMLDetailsElement, id = d.dataset?.sec;
-    if (!id) return;
-    if (!one) {
-      d.open ? shut.delete(id) : shut.add(id);
-      return void store.set(SHUT, [...shut]);
-    }
-    // One at a time: opening one shuts the rest; shutting the open one leaves none open.
-    if (d.open) {
-      openOne = openNow = id;
-      el.querySelectorAll<HTMLDetailsElement>('details.f-sec[open]').forEach((o) => o !== d && (o.open = false));
-      d.querySelector('summary')?.scrollIntoView({ block: 'nearest' });
-    } else if (id === openOne) openOne = openNow = '';
-    store.set(OPEN, openOne);
-  }, true);
-
   /** What's being typed: left alone while the file changes under it. */
   const typing = () => {
     const a = document.activeElement;
-    return !!a && el.contains(a) && (a.tagName === 'TEXTAREA' || (a as HTMLInputElement).type === 'text');
+    return !!a && el.contains(a) && (a.tagName === 'TEXTAREA' || a.matches('.words') || (a as HTMLInputElement).type === 'text');
   };
 
   // ---- Changes ----
@@ -577,9 +571,9 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     const t = e.target as HTMLInputElement;
     // The presentation text is one line: a line break pasted in is a space.
     if (['present', 'interpret', 'narration'].includes(t.dataset.f!) && /\n/.test(t.value)) t.value = t.value.replace(/\s*\n\s*/g, ' ');
-    if (t.matches('textarea.words')) t.parentElement!.querySelector('[data-wc]')!.textContent = t.dataset.f === 'reference' ? String(t.value.split('\n').filter((r) => r.trim()).length) : countWords(t.value);
+    if (t.matches('.words')) t.parentElement!.querySelector('[data-wc]')!.textContent = t.dataset.f === 'reference' ? String(t.value.split('\n').filter((r) => r.trim()).length) : countWords(t.value);
     if (t.dataset.f === 'layer-op') return void (t.parentElement!.querySelector('.op')!.textContent = `${Math.round(Number(t.value) * 100)}%`);
-    if (t.type !== 'text' && t.tagName !== 'TEXTAREA') return;
+    if (t.type !== 'text' && t.tagName !== 'TEXTAREA' && !t.matches('.words')) return;
     clearTimeout(typeSoon);
     typeSoon = window.setTimeout(() => commit(t.dataset.f!, t.value, kOf(t)), 300);
   });
@@ -600,18 +594,8 @@ export function createForm(el: HTMLElement, x: FormCtx) {
   });
   el.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement;
-    if (t.dataset.pref === 'one') {
-      one = t.checked;
-      store.set(ONE, one);
-      // Several open: each as it was last left. One: the one on top, or Words.
-      if (one) openOne = el.querySelector<HTMLElement>('details.f-sec[open]')?.dataset.sec ?? 'words';
-      else for (const id of ['words', 'pano', 'map', 'view', 'place', 'area', 'more']) id === openOne ? shut.delete(id) : shut.add(id);
-      store.set(OPEN, openOne);
-      store.set(SHUT, [...shut]);
-      return draw();
-    }
     if (!t.dataset.f) return;
-    if (t.type === 'text' || t.tagName === 'TEXTAREA') clearTimeout(typeSoon);
+    if (t.type === 'text' || t.tagName === 'TEXTAREA' || t.matches('.words')) clearTimeout(typeSoon);
     commit(t.dataset.f, t.value, kOf(t), t.checked);
   });
 
@@ -643,40 +627,42 @@ export function createForm(el: HTMLElement, x: FormCtx) {
   // ---- Buttons ----
   /** Words wrapped (or a line put in) at the cursor in the words box. */
   function format(how: string) {
-    const ta = el.querySelector<HTMLTextAreaElement>('[data-f="words"]');
+    const ta = el.querySelector<WordsBox>('[data-f="words"]');
     if (!ta) return;
     if (how === 'photo') return pickMedia(ta);
     const a = ta.selectionStart, b = ta.selectionEnd, sel = ta.value.slice(a, b);
     const [pre, mid, post] =
       how === 'b' ? ['**', sel || 'bold text', '**'] :
       how === 'i' ? ['*', sel || 'italic text', '*'] :
-      how === 'link' ? ['[', sel || 'link text', '](https://)'] :
-
-      ['((', sel || 'the caption', '))'];
-    ta.setRangeText(pre + mid + post, a, b, 'end');
+      ['[', sel || 'link text', '](https://)'];
+    ta.setRangeText(pre + mid + post, a, b);
     ta.setSelectionRange(a + pre.length, a + pre.length + mid.length);
     ta.focus();
     ta.dispatchEvent(new Event('input', { bubbles: true }));
   }
   /** Photos or videos from the computer, for the words box. */
-  function pickMedia(ta: HTMLTextAreaElement) {
+  function pickMedia(ta: WordsBox) {
     // Where the line goes, kept now: picking a file takes the focus away.
     const a = ta.selectionStart, b = ta.selectionEnd;
+    chooseFiles(true, (files) => files.length && putMedia(ta, files, a, b));
+  }
+  /** Photos or videos picked from the computer (none if the box is closed). */
+  function chooseFiles(many: boolean, then: (files: File[]) => void) {
     // In the page while it's open: Safari (and the desktop app's browser)
     // never says what was picked from a file box that isn't in the page.
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = ACCEPT;
-    input.multiple = true;
+    input.multiple = many;
     input.hidden = true;
     document.body.append(input);
     const done = () => input.remove();
     input.addEventListener('change', () => {
       const files = [...(input.files ?? [])];
       done();
-      if (files.length) putMedia(ta, files, a, b);
+      then(files);
     }, { once: true });
-    input.addEventListener('cancel', done, { once: true });
+    input.addEventListener('cancel', () => (done(), then([])), { once: true });
     input.click();
   }
   /** A GeoJSON file from the computer, its outlines made the card's area: written into the story, thinned (keep: false), or the file itself kept beside the story and named in it (keep: true). */
@@ -715,7 +701,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
   }
   /** The files kept, and a line for each put in the words at a..b, the
    *  first one's "what it shows" picked to write over. */
-  async function putMedia(ta: HTMLTextAreaElement, files: File[], a: number, b: number) {
+  async function putMedia(ta: WordsBox, files: File[], a: number, b: number) {
     const card = x.picked()?.n;
     x.note(files.length === 1 ? 'Adding the photo…' : `Adding ${files.length} files…`);
     const { names, warn } = await addMedia(files);
@@ -724,7 +710,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     // The form may have been drawn again while the photo was picked or made
     // smaller: its words box now, if the same card is still picked.
     if (!ta.isConnected) {
-      const now = x.picked()?.n === card ? el.querySelector<HTMLTextAreaElement>('textarea[data-f="words"]') : null;
+      const now = x.picked()?.n === card ? el.querySelector<WordsBox>('[data-f="words"]') : null;
       if (!now) return x.note(`${names.length === 1 ? `<b>${esc(names[0])}</b> is` : `${names.length} files are`} kept, but the card changed before it could go in. Pick the card and press Photo again.`);
       ta = now;
       a = Math.min(a, ta.value.length);
@@ -732,19 +718,28 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     }
     const pre = a && ta.value[a - 1] !== '\n' ? '\n\n' : '';
     const post = ta.value[b] && ta.value[b] !== '\n' ? '\n\n' : '\n';
-    const lines = names.map((n) => `![what it shows](${n} "credit")`).join('\n\n');
-    ta.setRangeText(pre + lines + post, a, b, 'end');
-    ta.setSelectionRange(a + pre.length + 2, a + pre.length + 2 + 'what it shows'.length);
+    const lines = names.map((n) => `![](${n})`).join('\n\n');
     ta.focus();
+    ta.setRangeText(pre + lines + post, a, b);
     ta.dispatchEvent(new Event('input', { bubbles: true }));
-    if (!warn.length) x.note(names.length === 1 ? `Added <b>${esc(names[0])}</b>. Say what it shows, and who took it.` : `Added ${names.length} files. Say what each one shows, and who took it.`);
+    if (!warn.length) x.note(names.length === 1 ? `Added <b>${esc(names[0])}</b>. Click it in the text to say what it shows, and who took it.` : `Added ${names.length} files. Click each one in the text to say what it shows, and who took it.`);
   }
+  /** What a chip's dialog needs: its file to show, and another to take its place. */
+  const photoTools: PhotoTools = {
+    url: (src) => mediaUrl(src, x.mediaBase()),
+    pick: () => new Promise((ok) => chooseFiles(false, async (files) => {
+      if (!files.length) return ok(null);
+      const { names, warn } = await addMedia(files);
+      if (warn.length) x.note(warn.map(esc).join('<br>'));
+      ok(names[0] ?? null);
+    })),
+  };
   // Photos and videos dropped on the words.
   el.addEventListener('dragover', (e) => {
-    if ((e.target as Element).closest('textarea[data-f="words"]') && e.dataTransfer?.types.includes('Files')) e.preventDefault();
+    if ((e.target as Element).closest('[data-f="words"]') && e.dataTransfer?.types.includes('Files')) e.preventDefault();
   });
   el.addEventListener('drop', (e) => {
-    const ta = (e.target as Element).closest<HTMLTextAreaElement>('textarea[data-f="words"]');
+    const ta = (e.target as Element).closest<WordsBox>('[data-f="words"]');
     const files = [...(e.dataTransfer?.files ?? [])];
     if (!ta || !files.length) return;
     e.preventDefault();
@@ -752,21 +747,21 @@ export function createForm(el: HTMLElement, x: FormCtx) {
   });
   el.addEventListener('click', (e) => {
     const t = e.target as Element;
+    const picked = t.closest<HTMLElement>('[data-tab]')?.dataset.tab as keyof typeof TABS | undefined;
+    if (picked) return (store.set(TAB, (tab = picked)), draw());
     const fmt = t.closest<HTMLElement>('[data-fmt]')?.dataset.fmt;
     if (fmt) return format(fmt);
     const b = t.closest<HTMLElement>('[data-act]'), act = b?.dataset.act;
     const c = x.picked();
     if (!b || !act || !c) return;
     const lines = x.lines(), k = kOf(b), ls = layersOf(c);
-    if (act === 'dup') return x.duplicate(c);
     if (act === 'arc-go') return x.go(Number(b!.dataset.n));
     if (act === 'text-main' || act === 'text-present' || act === 'text-narration') {
       textAs = act.slice(5) as typeof textAs;
       store.set(TEXT_AS, textAs);
       draw();
-      return el.querySelector<HTMLTextAreaElement>('textarea.words')?.focus();
+      return el.querySelector<HTMLElement>('.words')?.focus();
     }
-    if (act === 'delete') return x.remove(c);
     // The map.
     if (act === 'map-own') {
       if (Array.isArray(c.map)) return;

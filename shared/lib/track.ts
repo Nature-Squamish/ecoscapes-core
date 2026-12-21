@@ -91,6 +91,22 @@ function flush() {
 export const pageId = () => location.pathname.slice(base.length).replace(/^\/+|\/+$/g, '').replace(/\/index\.html$/, '') || 'home';
 const isMap = (path: string) => /^\/?map(\/|$)/.test(path.slice(base.length));
 
+const failed = new Set<string>();
+/** Something that broke, so it can be fixed: each different message once a
+ *  page, five at most, so one fault can't use up the month's events. `where`
+ *  is 'page' or 'map'. Addresses are cut to their file's name: a link can
+ *  carry someone's drawn area. */
+export function trackError(where: string, error: unknown) {
+  const said = String((error as Error | undefined)?.message ?? error ?? '')
+    .replace(/\bhttps?:\/\/[^\s'"()]+/g, (url) => url.split(/[?#]/)[0].split('/').pop() || 'address')
+    .slice(0, 150);
+  // Noise that isn't a fault of the site's.
+  if (!said || /ResizeObserver loop|AbortError|aborted|^Script error/i.test(said)) return;
+  if (failed.has(said) || failed.size >= 5) return;
+  failed.add(said);
+  track('error', { what: `${where}: ${said}`, page: pageId() });
+}
+
 let started = false;
 /** Wires the page: the end-of-visit send, and the clicks that need no code of
  *  their own (called once, from Shell.astro). */
@@ -101,6 +117,8 @@ export function startTracking() {
   if (document.readyState === 'complete') flushWaiting();
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flush());
   addEventListener('pagehide', flush);
+  addEventListener('error', (e) => trackError('page', e.error ?? e.message));
+  addEventListener('unhandledrejection', (e) => trackError('page', e.reason));
   document.addEventListener('click', (e) => {
     const from = e.target instanceof Element ? e.target : null;
     // A button or link that names its own event: data-track="map_tool"

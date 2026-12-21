@@ -7,17 +7,17 @@
  *  have open while the stop is up, and closed again after. `try` is what may
  *  be pressed while it's up, to have a go: only things that can be put back
  *  (never ones that save, leave the page or take a map off). `say` is what
- *  the audio tour reads aloud in place of the words, where they'd read badly
+ *  the tour reads aloud in place of the words, where they'd read badly
  *  (its clips: public/media/help/<kind>-<n>.m4a, npm run narrate -- --tour). */
 
 /** @typedef {{ title: string, words: string, say?: string, at?: string[], shows?: string, try?: string[] }} HelpStop */
 
-/** @type {Record<'story' | 'map', HelpStop[]>} */
+/** @type {Record<'story' | 'read' | 'map', HelpStop[]>} */
 export const HELP = {
   story: [
     { title: 'Welcome to EcoScapes', words: '<p>Welcome to the EcoScapes story viewer. Stories are at the heart of EcoScapes: it’s where we use maps to share what we know about the land. Each one is short, a bit like a slide show you move through at your own pace, with a voice to guide you. This quick tour shows you around, and you can open it again at any time with the <b>Quick Start Guide</b> button.</p>' },
     { at: ['.read-bar:not([hidden])', '.read-cap:not([hidden])'], title: 'Listening to the story', words: '<p>A voice can read each card to you, with captions just above these controls. Play and pause it, or hear the card again. When it finishes, the story moves on by itself. <b>Next</b> and the back arrow move you along yourself, and the speaker button turns the voice and captions off. The <b>Story view</b> button gives you a simpler screen, with just the story and its map.</p>', say: 'A voice can read each card to you, with captions just above these controls. Play and pause it, or hear the card again. When it finishes, the story moves on by itself. Next and the back arrow let you move along yourself, and the speaker button turns the voice and captions off. The Story view button gives you a simpler screen, with just the story and its map.' },
-    { at: ['.beat.now .card', '.beat.now .act-words'], title: 'The story cards', words: '<p>The story is told one card at a time. Scroll, or use the arrow keys (<kbd>←</kbd> <kbd>→</kbd>), to move between cards. <b>Hide</b> tucks the card away, so you can see the whole map.</p>', say: 'The story is told one card at a time. Scroll, or use the left and right arrow keys, to move between cards. Hide tucks the card away, so you can see the whole map.' },
+    { at: ['.beat.now .card', '.beat.now .act-words'], title: 'The story cards', words: '<p>The story is told one card at a time. Press <b>Next</b>, or use the arrow keys (<kbd>←</kbd> <kbd>→</kbd>), to move between cards. <b>Hide</b> tucks the card away, so you can see the whole map.</p>', say: 'The story is told one card at a time. Press Next, or use the left and right arrow keys, to move between cards. Hide tucks the card away, so you can see the whole map.' },
     { at: ['.beat.now .read-legend:not([hidden])'], try: ['.beat.now .read-legend li'], title: 'The legend', words: '<p>Under the card, the <b>legend</b> explains what the colours on the map mean. Click a colour to see just that one on the map, and click it again to put it back.</p>' },
     { at: ['.beat.now .card-tabs'], try: ['.beat.now .card-tabs [data-tab]'], title: 'Card tabs', words: '<p>The tabs tell you more about the map behind the card. Some cards also have a <b>Chart</b>, showing how much of the map each colour covers. <b>Methods</b> explains how the map was made, with its references, and <b>Metadata</b> says where the data comes from and how it may be used.</p>' },
     { at: ['.lab-sboard', '#progress'], title: 'The storyline', words: '<p>This is the whole story, part by part, with the name of the card you’re on above it. The red marker shows where you are, and fills as the voice reads. Point at any marker to see its title, click it to jump there, or open <b>All chapters</b> for the full list.</p>' },
@@ -29,6 +29,14 @@ export const HELP = {
     { at: ['.map-tools .tool-save-wrap', '.map-tools #goto-wrap', '.map-tools .tool-pad', '.map-tools .tool-zoom'], try: ['.map-tools .tool-pad', '.map-tools .tool-zoom'], title: 'Map tools', words: '<p>Save a picture, find where you are, and move or zoom the map. You can also simply drag and scroll the map.</p>' },
     { at: ['.tour-sample', '.beat.now .explore-arc'], title: 'Closer looks and story arcs', words: '<p>Some cards list places to look at more closely. Others have an <b>Explore Its Arc</b> button, like the one lit up on this card: a short side trip into what threatens an idea and what protects it. They’re optional, but well worth it.</p>' },
     { at: ['.sb-help'], title: 'You’re ready to go!', words: '<p>That’s EcoScapes! To see this tour again, press <b>Quick Start Guide</b> here, or on the opening card of each part of the story. And if you forget what a button does, press <kbd>H</kbd> to label everything on screen.</p><p><button type="button" class="help-quiet" data-overview>Story overview</button></p>', say: 'That’s EcoScapes! To see this tour again, press Quick Start Guide, at the bottom of the screen or on the opening card of each part of the story. And if you forget what a button does, press H to label everything on screen.' },
+  ],
+  // Story view's few controls (story, above, is Explore view's).
+  read: [
+    { title: 'Welcome to EcoScapes', words: '<p>This is a story told over a map. It moves along one card at a time, and a voice can read it to you. Here’s a quick look at the controls.</p>' },
+    { at: ['.read-bar:not([hidden])'], title: 'Moving through the story', words: '<p>Press play to hear the story, and pause whenever you like. When a card finishes, the story moves on by itself. You can also move along yourself, with <b>Next</b> and the back arrow or the arrow keys (<kbd>←</kbd> <kbd>→</kbd>). The house takes you back to the welcome page.</p>', say: 'Press play to hear the story, and pause whenever you like. When a card finishes, the story moves on by itself. You can also move along yourself, with Next and the back arrow, or the arrow keys on your keyboard. The house takes you back to the welcome page.' },
+    { at: ['.beat.now .read-legend:not([hidden])'], try: ['.beat.now .read-legend li'], title: 'What the colours mean', words: '<p>The map changes with every card. This explains its colours. Click one to see just that colour on the map, and click it again to put it back.</p>' },
+    { at: ['.read-panel', '.ra-more'], shows: '.ra-more', title: 'More to explore', words: '<p>Here you’ll find the sources behind each card, and a few settings. <b>Explore view</b> opens up the full screen, with every map tool. You can move and zoom the map in either view, and the story will wait for you.</p>', say: 'Here you’ll find the sources behind each card, and a few settings. Explore view opens up the full screen, with every map tool. You can move and zoom the map in either view, and the story will wait for you.' },
+    { at: ['.ra-help'], title: 'You’re ready to go!', words: '<p>Press this button at any time to see the tour again. And if you forget what a button does, press <kbd>H</kbd> to label everything on screen.</p>', say: 'Press this button at any time to see the tour again. And if you forget what a button does, press H to label everything on screen.' },
   ],
   map: [
     { title: 'Welcome to the Map Portal', words: '<p>Between 2023 and 2026, the Wildlife Connectivity Project mapped, analysed, and modelled this landscape in incredible detail.</p><p>The EcoScapes Map Portal makes all those maps and datasets available for you to explore. Here’s a quick look around.</p>' },
@@ -50,7 +58,7 @@ export const HELP = {
  *  reads these aloud. @type {Record<'story' | 'map', [string[], string][]>} */
 export const REF = {
   story: [
-    [['.beat.now .card', '.beat.now .act-words'], 'The story card. Scroll or ← → to move on'],
+    [['.beat.now .card', '.beat.now .act-words'], 'The story card. Next or ← → to move on'],
     [['.beat.now .card-tabs'], 'What the colours mean, and where the map comes from'],
     [['.beat.now .look-item'], 'Closer looks at places'],
     [['.beat.now .explore-arc'], 'A side story, then back here'],
@@ -66,7 +74,7 @@ export const REF = {
     [['.sb-refs'], 'The sources behind this card'],
     [['.sb-home'], 'Back to the welcome page'],
     [['.beat.now .read-legend'], 'What the colours mean. Click one to pick it out'],
-    [['.sb-help'], 'The guided tour'],
+    [['.sb-help', '.read-bar .ra-help'], 'The guided tour'],
     [['#minimap'], 'Where you are looking. Click the map and it shows what’s there'],
     [['#probe', '.probe-back'], 'Click the map to see what’s there. Back to map returns the small map'],
     [['#dock-find'], 'Search for any dataset'],

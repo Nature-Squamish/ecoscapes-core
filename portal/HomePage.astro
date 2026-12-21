@@ -5,7 +5,6 @@
 // part comes up. The words and maps come from <portal>/home/home.md, the graph from
 // <portal>/ontology/ontology.json (portal/tools/extract-ontology.py).
 import WhoChooser from './WhoChooser.astro';
-import WelcomePlayer from './WelcomePlayer.astro';
 import WelcomeRow from './WelcomeRow.astro';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { parse as parseYaml } from 'yaml';
@@ -31,7 +30,7 @@ import { topLinks, menuSections, sectionNav } from './lib/nav';
 import { GALLERIES, orgHeader } from './lib/org-header';
 import SiteHeader from './SiteHeader.astro';
 import { AWAY, renderBeats, renderRail, storyModel, type Extras } from '../shared/story/render';
-import { DRAFT_MARK, paras as storyParas, parseStory, plainText, readClosing, storyDraft } from '../shared/story/parse';
+import { DRAFT_MARK, paras as storyParas, parseStory, plainText, readClosing, storyDraft, storyIntroHtml } from '../shared/story/parse';
 import { listStories, type StoryFile } from '../shared/story/files';
 import { captionsBeside, clipNames, wordsOf } from '../shared/story/captions';
 import { secondClip } from '../shared/story/voice';
@@ -221,24 +220,27 @@ const homeHero = !!landing;
 /** Every story has the organisation's own header, not only those in its menus
  *  (the slim one is for the director's preview and a portal with no header). */
 const siteNav = homeHero || (!!given && !preview);
-/** The welcome stands in for a title card (an opening that's no part), which
- *  would only say it all again: the story starts at the card after. */
+/** The story starts on its title card (an opening that's no part), read aloud
+ *  there. A site's photo stands in for that card on a phone, which starts at
+ *  the one after. */
 const titled = welcome && steps[0].node === 'ROOT' && steps.length > 1;
 const start = steps[titled ? 1 : 0].id;
-/** The welcome read aloud: the title card's recording, it being what the
- *  welcome stands for. */
+/** A site's photo read aloud: the title card's recording, the photo standing
+ *  in for that card. */
 const hello = titled ? steps[0].audio : undefined;
 /** The other stories, for the end of this one. */
 const others = welcome ? listStories().filter((s) => s.listed && s.slug !== given.slug) : [];
-/** And under the story's name, the words of its first card. */
-const opening = welcome ? steps[0].text.map(plainText).filter((t) => t.trim()) : [];
+/** Under the story's name on its welcome: its intro: lines, else the words of
+ *  its first card. */
+const introWords = own ? storyIntroHtml(own.text) : [];
+const lead = introWords.length ? introWords : welcome ? steps[0].text.filter((t) => plainText(t).trim()) : [];
 /** The story's own closing ({#END}): its words and the cards that hand the
  *  reader on, in place of the default end. */
 const closing = own ? readClosing(own.text) : null;
 /** A closing card's icon, from where it goes. */
 const wayIcon = (link: string) => (/\/map\b/.test(link) ? 'map' : /\/story\b/.test(link) ? 'compass' : /^https?:/.test(link) ? 'library' : 'book');
 /** About how long the story takes, as the player's time left counts it: the
- *  main line's cards after the welcome, each its recording's length, else its
+ *  main line's cards, each its recording's length, else its
  *  words at speaking (150 a minute) or reading (200) pace. */
 /** Who the story credits as its narrators (narrated-by:), if it names them. */
 const narrators = own?.narrators;
@@ -246,17 +248,14 @@ const narrators = own?.narrators;
 const writer = own?.writer;
 /** A card's seconds, as above. */
 const secsOf = (s: (typeof steps)[number]) => s.secs ?? ((s.narration ?? s.text.map(plainText).join(' ')).split(/\s+/).filter(Boolean).length / (s.audio ? 150 : 200)) * 60;
-const minutes = Math.max(1, Math.round(steps.slice(titled ? 1 : 0).filter((s) => s.kind !== 'stop').reduce((sum, s) => sum + secsOf(s), 0) / 60));
+const minutes = Math.max(1, Math.round(steps.filter((s) => s.kind !== 'stop').reduce((sum, s) => sum + secsOf(s), 0) / 60));
 /** A part or chapter's own welcome, for a reader who comes in from a header
  *  menu (?at=<its id>): its name, its words and the time left from there on. */
 const ways = welcome ? Object.fromEntries(steps.flatMap((s, i) => s.kind === 'act' || s.kind === 'chapter' ? [[s.id, {
   name: s.name.split(':')[0].trim(),
   html: s.text.filter((t) => !t.startsWith('<figure') && !t.startsWith('<p ') && plainText(t).trim()),
-  text: s.text.filter((t) => !t.startsWith('<figure') && !t.startsWith('<p ')).map(plainText).filter((t) => t.trim()),
   min: Math.max(1, Math.round(steps.slice(i).filter((y) => y.kind !== 'stop').reduce((sum, y) => sum + secsOf(y), 0) / 60)),
 }]] : [])) : {};
-/** The home story, whose welcome may sit under the landing's hero. */
-const isHome = welcome && given!.slug === 'home';
 /** Where the data can be downloaded (home/landing.md's data:), for the
  *  scientists and planners. */
 const dataLink = landed?.data;
@@ -265,18 +264,8 @@ const dataLink = landed?.data;
 const resourcesLink = landed?.resources;
 /** The portal's documentation (home/landing.md's docs:), once it has one. */
 const docsLink = landed?.docs;
-/** Its overview there: each part with a line on what's in it, its chapters'
- *  names, or with no chapters its own first sentence. */
-const overview = welcome
-  ? parts.map((a) => ({
-      id: a.id,
-      name: a.name,
-      colour: model.colourOf(a),
-      inside:
-        steps.filter((s) => s.kind === 'chapter' && s.act === steps.indexOf(a)).map((c) => c.name.split(':')[0]).join(' · ') ||
-        (plainText(a.text[0] ?? '').match(/^.*?[.?!](?=\s|$)/)?.[0] ?? ''),
-    }))
-  : [];
+/** Its parts, as the welcome's small story bar has them. */
+const overview = welcome ? parts.map((a) => ({ id: a.id, name: a.name, colour: model.colourOf(a) })) : [];
 
 /** The panoramas the story's cards fly into (pano:), from the posts: each
  *  one's photo, where it was taken, where north sits on it, and the way it
@@ -326,9 +315,6 @@ const animals = !preview && !!(data.eagle && data.raven);
  *  the welcome is and a photo to share at the end (site/). */
 const found = welcome ? (await getCollection('locations')).find((p) => p.id === own!.slug) : undefined;
 const site = found && (import.meta.env.DEV || found.data.published) ? found : undefined;
-/** Every story with an opening card has the home story's welcome: its name,
- *  its opening's words under it, one way in. A site too, under its photo's. */
-const claim = titled ? 'claim' : '';
 const photosCfg = site && portalPhotos();
 const photos = photosCfg ? { url: asset('/photos/'), review: photosCfg.review, radius: photosCfg.radius, privacy: data.photos?.privacy } : undefined;
 const config = {
@@ -508,7 +494,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
 <Shell
   bodyClass={`${bodyClass.trim()}${preview ? ' story-preview' : ''}${own ? ' story-page' : ''}${siteNav ? ' site-nav' : ''}${homeHero ? ' home-story' : ''}`}
   title={own ? `${own.name} · EcoScapes` : preview ? 'Story preview' : 'EcoScapes Home'}
-  description={own ? (plainText(steps.find((x) => x.text.length)?.text[0] ?? '') || own.name) : 'Learn about how our wild places are changing, and what we must do to protect them for future generations.'}
+  description={own ? (plainText(introWords[0] ?? steps.find((x) => x.text.length)?.text[0] ?? '') || own.name) : 'Learn about how our wild places are changing, and what we must do to protect them for future generations.'}
   noindex={unlisted || !SEARCHABLE}
 >
   {/* A phone: the credits, small after the version line at the foot, as on the Map. */}
@@ -581,57 +567,21 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
 
   {site && <SiteOpening entry={site} start={start} replaces={titled} animal={animals} hello={hello} second={!!steps[0]?.cues2} two={twoVoices} narrators={narrators} writer={writer} minutes={minutes} />}
   {welcome && (
-    <section class="welcome" id="welcome" aria-labelledby="welcome-title" data-replaces={titled ? '' : undefined}>
+    <section class="welcome" id="welcome" aria-labelledby="welcome-title">
       {(hasFilm || hasBackdrop) && !homeHero && (
         <video muted loop playsinline preload="none" poster={backPoster} style={backPoster ? `background:url(${backPoster}) center / cover` : undefined} aria-hidden="true">
           {backHevc && <source src={asset(`/media/home/${backName}.hevc.mp4`)} type='video/mp4; codecs="hvc1"' />}
           <source src={asset(`/media/home/${backName}.mp4`)} type="video/mp4" />
         </video>
       )}
-      {claim ? (
-        <div class="welcome-in welcome-claim">
-          <p class="welcome-kicker">An EcoScapes Story</p>
-          <h1 id="welcome-title">{given.name}</h1>
-          {steps[0].text.filter((t) => plainText(t).trim()).map((t) => <p class="welcome-lead" set:html={t} />)}
-          <StoryCredits writer={writer} narrators={narrators} minutes={minutes} />
-          <WelcomeRow src={hello} second={!!steps[0].cues2} two={twoVoices} parts={overview.length > 1 ? overview : []} />
-          <WhoChooser start={start} map={asset("/map/")} data={dataLink} />
-        </div>
-      ) : (
-      <div class={`welcome-in${overview.length ? ' has-overview' : ''}`}>
-        <div class="welcome-words">
-          {/* Under the hero the greeting has been said already. */}
-          <h1 id="welcome-title">What is an ecoscape?</h1>
-          <p class="welcome-lead">An <strong>ecoscape</strong> is a place where people and nature shape each other over time. This website, <strong>EcoScapes</strong>, is named after them. It tells stories on maps, showing how our ecoscapes are changing and helping you make good decisions about looking after them.</p>
-          <p class="welcome-kicker">An EcoScapes Story</p>
-          <h2 class="welcome-story">{given.name}</h2>
-          <StoryCredits writer={writer} narrators={narrators} minutes={minutes} />
-          {opening.map((t) => <p class="welcome-opening">{t}</p>)}
-          {hello && <WelcomePlayer src={hello} second={!!steps[0].cues2} two={twoVoices} />}
-          <WhoChooser start={start} map={asset("/map/")} data={dataLink} />
-        </div>
-        {overview.length > 0 && (
-          <nav class="welcome-overview" aria-labelledby="overview-title">
-            <h3 id="overview-title">Story overview</h3>
-            <p>{overview.length === 1 ? 'One part.' : `${overview.length} parts, told in order.`} Pick any part to jump straight to it.</p>
-            <ol>
-              {overview.map((part, n) => (
-                <li style={`--c:${part.colour}`}>
-                  <a href={`#${part.id}`}>
-                    <b>{n + 1}</b>
-                    <span class="wo-name">{part.name}</span>
-                    {part.inside && <span class="wo-inside">{part.inside}</span>}
-                    <i aria-hidden="true">→</i>
-                  </a>
-                </li>
-              ))}
-            </ol>
-            {/* As a story card's: more below, and a way to it (story-page.ts). */}
-            <div class="wo-more"><button type="button" tabindex="-1">Scroll <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button></div>
-          </nav>
-        )}
+      <div class="welcome-in welcome-claim">
+        <p class="welcome-kicker">An EcoScapes Story</p>
+        <h1 id="welcome-title">{given.name}</h1>
+        {lead.map((t) => <p class="welcome-lead" set:html={t} />)}
+        <StoryCredits writer={writer} narrators={narrators} minutes={minutes} />
+        <WelcomeRow parts={overview.length > 1 ? overview : []} />
+        <WhoChooser start={steps[0].id} map={asset("/map/")} data={dataLink} />
       </div>
-      )}
     </section>
   )}
 
@@ -649,18 +599,17 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
         // The part's # is taken off the address now, before the browser scrolls to that card.
         document.documentElement.dataset.at = at;
         history.replaceState(history.state, '', location.pathname + location.search);
-        var title = w.querySelector('.welcome-story, .welcome-claim h1');
+        var title = w.querySelector('.welcome-claim h1');
         if (title) title.textContent = way.name;
         w.querySelectorAll('.welcome-credit > div').forEach(function (r) {
           if (r.querySelector('dt').textContent === 'Duration') r.querySelector('dd').textContent = way.min + ' min';
         });
-        var old = w.querySelectorAll('.welcome-opening, .welcome-claim .welcome-lead');
+        var old = w.querySelectorAll('.welcome-claim .welcome-lead');
         if (!way.html.length || !old.length) return;
-        var plain = old[0].classList.contains('welcome-opening');
-        way.html.forEach(function (h, i) {
+        way.html.forEach(function (h) {
           var p = document.createElement('p');
-          p.className = old[0].className;
-          if (plain) p.textContent = way.text[i] || ''; else p.innerHTML = h;
+          p.className = 'welcome-lead';
+          p.innerHTML = h;
           old[0].before(p);
         });
         old.forEach(function (p) { p.remove(); });
@@ -813,7 +762,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
          videos come up here in turn as the story walks on. -->
     <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Photo" hidden>
       <button type="button" class="x" aria-label="Close">×</button>
-      <figure><img alt="" /><video muted loop playsinline hidden></video><figcaption></figcaption><p class="light-hint" hidden>Videos loop. Press → or scroll to advance.</p></figure>
+      <figure><img alt="" /><video muted loop playsinline hidden></video><figcaption></figcaption><p class="light-hint" hidden>Videos loop. Press → to move on.</p></figure>
     </div>
     <div class="steps">
       <Fragment set:html={renderBeats(model, extras)} />
@@ -1007,7 +956,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
             <li><b>Story Arcs</b><p>Where a card shows <em>Explore Its Arc</em>, follow what <span class="g-press">threatens</span> that idea and what <span class="g-help">protects</span> it, then carry on from where you left.</p></li>
           )}
         </ul>
-        <p class="guide-foot">Scroll or use the arrow keys to move through the story. {own ? <>Press <kbd>?</kbd> to see this again.</> : <>Press <kbd>?</kbd> at any time for a tour of the screen.</>}</p>
+        <p class="guide-foot">Press Next or use the arrow keys to move through the story. {own ? <>Press <kbd>?</kbd> to see this again.</> : <>Press <kbd>?</kbd> at any time for a tour of the screen.</>}</p>
         <button type="button" class="button gold guide-go">Start the Story</button>
       </div>
     </div>
@@ -1054,7 +1003,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
       <dt><kbd>L</kbd></dt><dd>Every layer, to copy its map: line</dd>
       <dt><kbd>D</kbd></dt><dd>The story file, at the card showing</dd>
       <dt><kbd>X</kbd></dt><dd>Direct: move the camera and copy where it is</dd>
-      <dt data-key="?"><kbd>?</kbd></dt><dd data-key="?">A walk round the page</dd>
+      <dt data-key="?"><kbd>?</kbd></dt><dd data-key="?">Quick Start Guide</dd>
       <dt><kbd>Esc</kbd></dt><dd>Close what's open</dd>
       <dt><kbd>0</kbd> – <kbd>3</kbd></dt><dd>Try another story line (0 is the one in use)</dd>
       <dt><kbd>/</kbd></dt><dd>This list</dd>

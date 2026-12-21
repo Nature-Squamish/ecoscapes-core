@@ -96,6 +96,13 @@ function fitArea(area: string) {
   // To the area's own edges: a parcel fills the room the panel leaves (a whole district still stops at its size).
   map.fitBounds(b, { padding: { top: 50, bottom: 50, left: 50, right: 50 }, duration: 700, maxZoom: 18 });
 }
+/** A report asked for and not yet counted, for how it ends. */
+let counting = false;
+const reportEnded = (result: 'finished' | 'failed' | 'closed while loading') => {
+  if (!counting) return;
+  counting = false;
+  track('map_report', { result });
+};
 function openReport(area: string, name: string, variant: Variant = null) {
   const was = variantKey();
   reportVariant = variant;
@@ -104,6 +111,7 @@ function openReport(area: string, name: string, variant: Variant = null) {
     reportName = name;
     reportFrame.src = reportSrc(area, name);
     track('map_report_made');
+    counting = true;
   }
   veil(area);
   areaClose();
@@ -362,6 +370,7 @@ dash?.addEventListener('change', (e) => {
 });
 addEventListener('keydown', (e: KeyboardEvent) => e.key === 'Escape' && dashOpen && !(e.target as Element).closest?.('input, textarea, [contenteditable]') && setDash(false));
 function closeReport() {
+  reportEnded('closed while loading');
   if (analysis.hidden) return;
   analysis.hidden = true;
   // An export still being made in the report is given up: its area is gone.
@@ -410,6 +419,7 @@ function showForReportQuietly(ask: { layers: string[]; over: string[] } | null) 
 addEventListener('message', (e) => {
   if (e.origin !== location.origin || e.source !== reportFrame.contentWindow || !e.data?.ecoscapesReport) return;
   const d = e.data;
+  if (d.counted !== undefined) reportEnded(d.counted ? 'finished' : 'failed');
   if (d.close) closeReport();
   if (d.show) showForReport(d.show);
   if (typeof d.targets === 'string') reportTargets = d.targets;

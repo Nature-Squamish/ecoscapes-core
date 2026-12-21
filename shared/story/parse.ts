@@ -178,6 +178,9 @@ export type Step = View & Walked & {
   cues?: number[];
   /** How long its recording speaks, seconds (from its .vtt). */
   secs?: number;
+  /** How long a card with no recording stays up, seconds (hold:). Its legend
+   *  and years lines are timed to it, and the story moves on when it's up. */
+  hold?: number;
   /** The second voice's caption timings, where there's a second recording. */
   cues2?: number[];
   /** Entries of its map's key picked out while it's narrated (legend:), each
@@ -454,7 +457,7 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
       continue;
     }
     const s = steps.at(-1);
-    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years-at|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|area-colour|area-color|area-fill|label|label-at|label-style|display|pano|present|audio|action|narration|reference|cues|legend):\s*(.*)$/);
+    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years-at|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|area-colour|area-color|area-fill|label|label-at|label-style|display|pano|present|audio|action|narration|reference|cues|legend|hold):\s*(.*)$/);
     if (set && pinned) {
       const [, key, v] = set;
       const pin = v.split(',').map(Number);
@@ -511,6 +514,12 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
         if (!found.length || found.reduce((n, m) => n + m[0].length, 0) !== v.trim().length || found.some((m) => Number(m[3]) <= Number(m[2]))) {
           problem('"legend:" wants a key entry and its seconds, from and to, like: legend: Moderate 3-8, High 8-12');
         } else (s.legend ??= []).push(...found.map((m) => ({ name: m[1], from: Number(m[2]), to: Number(m[3]) })));
+      } else if (key === 'hold') {
+        // Whole seconds a card with no recording is shown for.
+        const n = Number(v.trim());
+        if (s.kind === 'stop') problem('"hold:" goes on a card, not a closer look');
+        else if (!/^\d+$/.test(v.trim()) || n < 1 || n > 600) problem('"hold:" wants whole seconds, from 1 to 600, like: hold: 12');
+        else s.hold = n;
       } else if (key === 'years-at') {
         // "1995 3-8, 2022 8-12": each year, from and to, in whole seconds.
         const each = /\s*(\d{4})\s+(\d+)\s*-\s*(\d+)(?:\s*,|\s+|$)/gy;
@@ -623,6 +632,36 @@ export function storyListed(text: string) {
   const top = text.replace(/<!--[\s\S]*?-->/g, '').split(/^#{1,4}\s/m)[0];
   return !/^listed:\s*(no|false|off)\s*$/im.test(top);
 }
+/** The words a story's welcome page gives under its name: the `intro:` lines
+ *  above its first heading, a paragraph each, as written. */
+export function storyIntro(text: string) {
+  const top = text.replace(/<!--[\s\S]*?-->/g, '').split(/^#{1,4}\s/m)[0];
+  return [...top.matchAll(/^intro:[ \t]*(.*?)[ \t\r]*$/gm)].map((m) => m[1]).filter(Boolean);
+}
+/** The same, ready for the page: bold, italics and links as in a card. */
+export const storyIntroHtml = (text: string) => storyIntro(text).map((p) => inline(p));
+/** The story with its welcome page's words set, a line of `value` to a
+ *  paragraph; blank takes them out. */
+export function withIntro(text: string, value: string) {
+  // Headings inside comments (the notes at the top) aren't the story's.
+  const hidden = text.replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, ' '));
+  const at = hidden.search(/^#{1,4}\s/m);
+  const end = at < 0 ? text.length : at;
+  const top = text.slice(0, end).replace(/^intro:[^\n]*\n(\r?\n)?/gm, '');
+  const lines = value.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  return `${top}${lines.length ? `${lines.map((l) => `intro: ${l}`).join('\n')}\n\n` : ''}${text.slice(end)}`;
+}
+
+/** The lines above the first heading that the welcome credits people by. */
+export type CreditKey = 'written-by' | 'narrated-by' | 'narrated-by-2';
+/** Who a credit line names; blank without one. */
+export function storyCredit(text: string, key: CreditKey) {
+  const top = text.replace(/<!--[\s\S]*?-->/g, '').split(/^#{1,4}\s/m)[0];
+  return top.match(new RegExp(`^${key}:[ \\t]*(.*?)[ \\t\\r]*$`, 'm'))?.[1] ?? '';
+}
+/** The story with that credit set, or (blank) taken out. */
+export const withCredit = (text: string, key: CreditKey, name: string) => withTop(text, key, name.replace(/\s+/g, ' ').trim() || null);
+
 /** The theme a story is listed under (a `category:` line above its first
  *  heading); none without one. */
 export function storyCategory(text: string) {

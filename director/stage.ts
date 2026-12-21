@@ -5,16 +5,23 @@
 // behind and swapped in once its map is in, at the same card and camera, so
 // nothing flashes. Its messages (where the reader is, what's wrong, a view
 // framed, a pin placed) are handed on. The reader's overview, What's here
-// and Help are always put away (tidy). It can also be seen as Present mode
-// lays it out, or in Story view, on a laptop-sized or a phone-sized screen.
+// and Help are always put away (tidy). Seen in Story view or Explore view on
+// a desktop screen or an iPad's, in Story view on a phone-sized one (phones
+// have no other), or as Present mode lays it out.
 import { parseStory, type Problem } from '../shared/story/parse';
 import { shownOf } from '../shared/story/views';
-import { storyShape, type FromPreview } from '../shared/story/preview';
+import { mapsOf, storyShape, type FromPreview } from '../shared/story/preview';
 
-export type Mode = 'desktop' | 'presentation' | 'simple' | 'phone';
-/** Story view's screens, in CSS pixels (a laptop; an iPhone, upright): the
- *  preview's own size there, scaled to fit the space. */
-const SCREENS: Partial<Record<Mode, { w: number; h: number }>> = { simple: { w: 1440, h: 900 }, phone: { w: 390, h: 844 } };
+/** Explore view or Story view (simple) on a desktop or an iPad, a phone, or Present mode. */
+export type Mode = 'desktop' | 'presentation' | 'simple' | 'phone' | 'ipad' | 'ipad-simple';
+/** Story view, on either screen. */
+export const isStory = (m: Mode) => m === 'simple' || m === 'phone' || m === 'ipad-simple';
+export type Screen = 'desktop' | 'ipad' | 'phone';
+export const screenOf = (m: Mode): Screen => (m === 'phone' ? 'phone' : m.startsWith('ipad') ? 'ipad' : 'desktop');
+/** The screens, in CSS pixels (a 1920 by 1080 monitor; an iPad, on its side;
+ *  an iPhone, upright): the preview's own size, scaled to fit the space.
+ *  Present mode takes all of it. */
+const SCREENS: Record<Screen, { w: number; h: number }> = { desktop: { w: 1920, h: 1080 }, ipad: { w: 1180, h: 820 }, phone: { w: 390, h: 844 } };
 
 export type Where = { at: number; line: number; cam: string };
 export type Hooks = {
@@ -26,6 +33,10 @@ export type Hooks = {
   where(m: Where): void;
   problems(list: Problem[]): void;
   key(k: string): void;
+  /** Where the preview's player has got to. */
+  sound(m: { t: number; d: number; paused: boolean }): void;
+  /** The page changed view by its own button. */
+  looked(): void;
   view(line: number, text: string): void;
   directing(on: boolean): void;
   pin(at: [number, number], done: boolean): void;
@@ -39,20 +50,34 @@ export type Hooks = {
 };
 
 export function createStage(el: HTMLElement, src: string, h: Hooks) {
-  let front: HTMLIFrameElement | null = null, back: HTMLIFrameElement | null = null, again = false;
+  let front: HTMLIFrameElement | null = null, back: HTMLIFrameElement | null = null;
+  /** Asked to draw again while one was loading: forced (the view changed), or not. */
+  let again: boolean | null = null;
   let where: Where = { at: 0, line: 1, cam: '' };
   /** A card's view was just changed: the next one goes to it, not to where the camera is. */
   let freshView = false;
   let drawnShape = '';
   let drawnViews: string[] = [];
+  /** What each card's map showed when last drawn or sent. */
+  let drawnMaps: string[] = [];
   let mode: Mode = 'desktop';
-  const simple = () => mode === 'simple' || mode === 'phone';
+  /** The iPad and the phone turned the other way up. */
+  let turned = false;
+  /** The screen's size in the preview, or null in Present mode. */
+  const size = () => {
+    if (mode === 'presentation') return null;
+    const on = screenOf(mode), s = SCREENS[on];
+    return turned && on !== 'desktop' ? { w: s.h, h: s.w } : s;
+  };
+  /** Story view: picked, or all a screen this narrow has (as the page itself has it). */
+  const story = () => isStory(mode) || (size()?.w ?? Infinity) <= 900;
   /** The next one drawn plays the words before Part 1, from the first card. */
   let introNext = false;
   const fit = () => {
-    const s = SCREENS[mode];
+    const s = size();
     el.classList.toggle('sized', !!s);
     el.classList.toggle('phone', mode === 'phone');
+    el.classList.toggle('ipad', screenOf(mode) === 'ipad');
     if (!s) return;
     el.style.setProperty('--screen-w', `${s.w}px`);
     el.style.setProperty('--screen-h', `${s.h}px`);
@@ -75,8 +100,12 @@ export function createStage(el: HTMLElement, src: string, h: Hooks) {
     const views = viewsOf(text);
     if (views[where.at] !== drawnViews[where.at]) freshView = true;
     drawnViews = views;
-    send({ type: 'words', fly: freshView });
+    const maps = mapsOf(text), remap = maps[where.at] !== drawnMaps[where.at];
+    drawnMaps = maps;
+    send({ type: 'words', fly: freshView, remap });
     freshView = false;
+    // Where one waited on a redraw turns out to need none, this is the end of it.
+    el.classList.remove('refreshing');
     h.state('ok');
     return true;
   }
@@ -85,17 +114,21 @@ export function createStage(el: HTMLElement, src: string, h: Hooks) {
     if (inPlace()) return;
     h.state('soon');
     clearTimeout(soon);
-    soon = window.setTimeout(redraw, 500);
+    soon = window.setTimeout(redraw, 200);
   }
   function redraw(force = false) {
     clearTimeout(soon);
-    if (back) return void (again = true);
+    if (back) return void (again = force || again === true);
     if (!force && inPlace()) return;
     h.save();
     const text = h.text();
     drawnShape = storyShape(text);
     drawnViews = viewsOf(text);
+    drawnMaps = mapsOf(text);
     h.state('drawing');
+    // Greyed out under "Refreshing…" till the fresh one's in, so it isn't
+    // taken for broken while it doesn't answer.
+    el.classList.add('refreshing');
     const intro = introNext;
     introNext = false;
     const at = intro ? 0 : h.wantAt();
@@ -104,7 +137,7 @@ export function createStage(el: HTMLElement, src: string, h: Hooks) {
     const resume = at >= 0 && at !== where.at ? `at=${at}` : `at=${where.at}${cam ? `&cam=${cam}` : ''}`;
     const f = document.createElement('iframe');
     f.title = 'The story, as readers will see it';
-    f.src = `${src}?${resume}&tidy${mode === 'presentation' ? '&presenting' : ''}${simple() ? '&read' : ''}${intro ? '&intro' : ''}`;
+    f.src = `${src}?${resume}&tidy${mode === 'presentation' ? '&presenting' : ''}${story() ? '&read' : ''}${intro ? '&intro' : ''}`;
     if (front) f.className = 'next';
     el.append(f);
     back = f;
@@ -127,8 +160,17 @@ export function createStage(el: HTMLElement, src: string, h: Hooks) {
       queued = -1;
       go(q, true);
     }
-    if (again) return void ((again = false), redraw(introNext));
+    if (again !== null) {
+      const force = again || introNext;
+      again = null;
+      return redraw(force);
+    }
+    el.classList.remove('refreshing');
     if (!inPlace()) changed();
+  }
+  /** Drawn afresh for a new view or screen. */
+  function switching() {
+    if (front || back) redraw(true);
   }
   function go(at: number, force = false) {
     if (at < 0) return;
@@ -151,6 +193,11 @@ export function createStage(el: HTMLElement, src: string, h: Hooks) {
       h.where(m);
     }
     if (m.type === 'key') h.key(m.key);
+    if (m.type === 'sound') h.sound(m);
+    if (m.type === 'look' && m.story !== story() && !back && mode !== 'presentation') {
+      mode = screenOf(mode) === 'ipad' ? (m.story ? 'ipad-simple' : 'ipad') : m.story ? 'simple' : 'desktop';
+      h.looked();
+    }
     if (m.type === 'view') h.view(m.line, m.text);
     if (m.type === 'directing') h.directing(m.on);
     if (m.type === 'pin') h.pin(m.at, m.done);
@@ -167,15 +214,27 @@ export function createStage(el: HTMLElement, src: string, h: Hooks) {
     /** The view on a card was just changed: the camera goes to it. */
     freshView: () => (freshView = true),
     mode: () => mode,
-    /** How the story is shown. Story view is drawn afresh: the page sets it up as it loads. */
+    story,
+    /** A fresh one is on its way. */
+    loading: () => !!back,
+    turned: () => turned,
+    /** The iPad or phone turned: drawn afresh, as its new shape has it. */
+    turn(on: boolean) {
+      if (on === turned) return;
+      turned = on;
+      if (screenOf(mode) === 'desktop') return;
+      fit();
+      switching();
+    },
+    /** How the story is shown: drawn afresh, the page setting itself up for it as it loads. */
     setMode(next: Mode) {
-      const was = mode;
+      if (next === mode) return;
+      // Story to Explore and back on the same screen: the page does it itself.
+      const same = front && !back && !introNext && next !== 'presentation' && mode !== 'presentation' && screenOf(next) === screenOf(mode);
       mode = next;
       fit();
-      if (!front && !back) return;
-      if (simple() || was === 'simple' || was === 'phone') {
-        if (next !== was) redraw(true);
-      } else send({ type: 'presenting', on: mode === 'presentation' });
+      if (same) send({ type: 'read', on: story() });
+      else switching();
     },
     /** Story view's few words before Part 1, played over the first card:
      *  in the next one drawn (queue it), or drawn now. */

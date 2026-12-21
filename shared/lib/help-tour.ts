@@ -3,19 +3,15 @@
  *  page: the rest of the screen dimmed, a light that moves from part to
  *  part, and in the middle of the screen a few words on each.
  *
- *  First the page is set up to show everything a tour points at: the
- *  portal's demo address for that kind of page (portal.md `tour:`), then
- *  the page's own setup (a pin dropped, its chip opened). A demo on
- *  another address is gone to first, the tour asked for again there
- *  (startHelp, then resumeHelp as it loads); once it's done, back to where
- *  the person was.
+ *  First the page is set up to show everything a tour points at (its
+ *  `setup`: a pin dropped, its chip opened). When it's offered, and the card
+ *  that asks, is guide.ts. A computer's only: a phone's screen is laid out
+ *  differently.
  *
- *  Taken on a person's first visit to that kind of page, and from its Tour
- *  button. A computer's only: a phone's screen is laid out differently.
- *
- *  Narrated (`narrate`), each stop's clip plays as it comes up
- *  (public/media/help/<kind>-<n>.m4a, n its place in HELP from 1), and the
- *  tour goes on by itself when one ends. */
+ *  Each stop has a clip (public/media/help/<kind>-<n>.m4a, n its place in
+ *  HELP from 1). With the sound on, the clip plays as the stop comes up and
+ *  the tour goes on by itself when it ends; the button in the box turns it
+ *  on or off, whichever way the tour was begun. */
 import { keepAwake } from './keep-awake';
 import type { Map as MlMap } from 'maplibre-gl';
 import { HELP, type HelpStop } from './help-stops.mjs';
@@ -24,8 +20,7 @@ import './help-tour.css';
 import './quick-ref';
 
 type Kind = keyof typeof HELP;
-/** The tour on its way to its demo: which, and where it was asked for. */
-const RUN = 'ecoscapes-help-run';
+/** Gone through to its end. (Left early isn't: guide.ts.) */
 const SEEN = (kind: Kind) => `ecoscapes-help-${kind}`;
 
 /** Big enough for the tour: a computer's screen, or an iPad across (no mouse needed). */
@@ -86,40 +81,15 @@ function keep(map: MlMap | void) {
   };
 }
 
-/** The tour for `kind`: to its demo first (`demo`, an address), unless the
- *  page is there already; then `setup`, and the tour. */
-export function startHelp(kind: Kind, demo: string | undefined, setup: Setup, done?: (skipped?: boolean) => void, narrate = false) {
-  if (!helpFits() || open()) return;
-  const back = location.href;
-  if (demo) {
-    const to = new URL(demo, location.href);
-    if (to.pathname !== location.pathname || to.hash !== location.hash) {
-      try {
-        sessionStorage.setItem(RUN, JSON.stringify({ kind, back }));
-      } catch {
-        return;
-      }
-      const reload = to.pathname === location.pathname;
-      location.href = to.href;
-      // Only the hash changed: the page is loaded afresh, as the demo.
-      if (reload) location.reload();
-      return;
-    }
-  }
-  void run(kind, setup, null, done, narrate);
-}
+/** A moment of silence, played from the press that asks for the tour, so the
+ *  browser lets the clips that follow the set-up play too (Safari asks this). */
+const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 
-/** As a page loads: the tour asked for on the way here, if it was. True if
- *  so (the page then opens no other tour). */
-export function resumeHelp(kind: Kind, setup: Setup, done?: (skipped?: boolean) => void, narrate = false) {
-  let ask: { kind: Kind; back: string } | null = null;
-  try {
-    ask = JSON.parse(sessionStorage.getItem(RUN) ?? 'null');
-    if (ask?.kind === kind) sessionStorage.removeItem(RUN);
-  } catch {}
-  if (ask?.kind !== kind) return false;
-  void run(kind, setup, ask.back, done, narrate);
-  return true;
+/** The tour for `kind`, over the page as `setup` leaves it. `done` is told
+ *  if it was left early; `aloud`, whether it starts with the sound on. */
+export function startHelp(kind: Kind, setup: Setup, done?: (early: boolean) => void, aloud = false) {
+  if (!helpFits() || open()) return;
+  void run(kind, setup, done, aloud);
 }
 
 /** The parts a stop lights, as they are on screen: every match of its
@@ -137,8 +107,10 @@ function boxOf(s: HelpStop) {
   return { left, top, right, bottom };
 }
 
-async function run(kind: Kind, setup: Setup, back: string | null, done?: (skipped?: boolean) => void, narrate = false) {
-  if (open()) return;
+async function run(kind: Kind, setup: Setup, done?: (early: boolean) => void, aloud = false) {
+  const sound = new Audio();
+  keepAwake(sound);
+  if (aloud) (sound.src = SILENT), void sound.play().catch(() => {});
   // The page's own sound stops for the tour (shared/story/read-view.ts).
   dispatchEvent(new CustomEvent('story:tour', { detail: true }));
   const el = document.createElement('div');
@@ -150,7 +122,7 @@ async function run(kind: Kind, setup: Setup, back: string | null, done?: (skippe
     `<div class="help-light"></div>` +
     `<div class="help-box"><span class="help-n"></span><h3 id="help-title"></h3><div class="help-words"></div>` +
     `<p class="help-try" hidden>Have a go now. Next puts things back.</p>` +
-    `<p class="help-voice" hidden><button type="button" class="help-sound" aria-pressed="true">Sound on</button><span>An AI voice reads each stop.</span></p>` +
+    `<p class="help-voice"><button type="button" class="help-sound"></button><span>An AI voice reads each stop.</span></p>` +
     `<div class="help-actions"><button type="button" class="help-skip">Skip</button><span class="help-grow"></span>` +
     `<button type="button" class="button blue small" data-help="-1">Back</button><button type="button" class="button gold small" data-help="1">Next</button></div></div>`;
   // Up at once, saying so, while the page is set up under it.
@@ -219,30 +191,33 @@ async function run(kind: Kind, setup: Setup, back: string | null, done?: (skippe
     shown = btn;
     if (btn && btn.getAttribute('aria-expanded') !== 'true') btn.click();
   };
-  // Narrated: the stop's clip, then on to the next a moment after it ends.
-  const sound = narrate ? new Audio() : null;
-  if (sound) keepAwake(sound);
-  let voiceOn = true, onTimer = 0;
-  if (sound) {
-    box.querySelector<HTMLElement>('.help-voice')!.hidden = false;
-    sound.addEventListener('ended', () => {
-      if (at < stops.length - 1) onTimer = window.setTimeout(() => show(at + 1), 800);
-    });
-    box.querySelector('.help-sound')!.addEventListener('click', (e) => {
-      voiceOn = !voiceOn;
-      const b = e.currentTarget as HTMLElement;
-      b.setAttribute('aria-pressed', String(voiceOn));
-      b.textContent = voiceOn ? 'Sound on' : 'Sound off';
-      if (!voiceOn) sound.pause(), clearTimeout(onTimer);
-      else void sound.play().catch(() => {});
-    });
-  }
+  // With the sound on: the stop's clip, then on to the next a moment after it ends.
+  let voiceOn = aloud, onTimer = 0;
+  const soundB = box.querySelector<HTMLButtonElement>('.help-sound')!;
+  const showSound = () => (soundB.textContent = voiceOn ? 'Turn sound off' : 'Turn sound on');
+  showSound();
+  const goOn = (after: number) => {
+    clearTimeout(onTimer);
+    if (voiceOn && at < stops.length - 1) onTimer = window.setTimeout(() => show(at + 1), after);
+  };
+  sound.addEventListener('ended', () => sound.src !== SILENT && goOn(800));
+  // No clip for this stop: time to read it, then on, not a tour gone quiet.
+  sound.addEventListener('error', () => {
+    if (sound.src !== SILENT) goOn(Math.max(4000, (box.querySelector('.help-words')!.textContent!.split(/\s+/).length / 200) * 60_000));
+  });
+  soundB.addEventListener('click', () => {
+    voiceOn = !voiceOn;
+    showSound();
+    if (voiceOn) return speak(stops[at]);
+    sound.pause();
+    clearTimeout(onTimer);
+  });
   const speak = (s: HelpStop) => {
-    if (!sound) return;
     clearTimeout(onTimer);
     sound.pause();
+    if (!voiceOn) return;
     sound.src = asset(`/media/help/${kind}-${(HELP[kind] as HelpStop[]).indexOf(s) + 1}.m4a`);
-    if (voiceOn) void sound.play().catch(() => {});
+    void sound.play().catch(() => {});
   };
   const show = (k: number) => {
     putBack();
@@ -262,9 +237,12 @@ async function run(kind: Kind, setup: Setup, back: string | null, done?: (skippe
     box.querySelector('[data-help="1"]')!.textContent = at === stops.length - 1 ? 'Done' : 'Next';
     place();
   };
-  /** `skipped`: cut short (Skip, Escape), not gone through to the end. */
-  const end = (skipped = false) => {
-    sound?.pause();
+  /** `cut`: by Skip or Escape. On the last stop there's nothing left to miss,
+   *  so that's the tour done all the same. */
+  const end = (cut = false) => {
+    const early = cut && at < stops.length - 1;
+    voiceOn = false;
+    sound.pause();
     clearTimeout(onTimer);
     putBack();
     for (const ev of GUARDED) removeEventListener(ev, guard, { capture: true });
@@ -273,21 +251,14 @@ async function run(kind: Kind, setup: Setup, back: string | null, done?: (skippe
     setTimeout(() => el.remove(), 200);
     removeEventListener('resize', place);
     removeEventListener('keydown', keys, true);
-    try {
+    if (!early) try {
       localStorage.setItem(SEEN(kind), '1');
     } catch {}
     // What the set-up put on the page for the tour, taken off again.
     try {
-      done?.(skipped);
+      done?.(early);
     } catch {}
     dispatchEvent(new CustomEvent('story:tour', { detail: false }));
-    // Back to where the tour was asked for.
-    if (back && back !== location.href) {
-      const reload = new URL(back).pathname === location.pathname;
-      location.href = back;
-      if (reload) location.reload();
-      return;
-    }
     from?.focus?.({ preventScroll: true });
   };
   const keys = (e: KeyboardEvent) => {

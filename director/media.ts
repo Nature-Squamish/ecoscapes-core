@@ -43,10 +43,26 @@ export async function addMedia(files: File[]): Promise<{ names: string[]; warn: 
       taken.add(name);
       names.push(name);
     } catch (e) {
-      warn.push(`“${f.name}” couldn’t be added: ${(e as Error).message || 'the browser couldn’t read it'}.`);
+      const why = (e as Error).message || (e as Error).name || 'the browser couldn’t read it';
+      warn.push(`“${f.name}” couldn’t be added: ${why.replace(/\.$/, '')}.`);
     }
   }
   return { names, warn };
+}
+
+/** An address to show a story's photo from: the copy kept here, else the one
+ *  in the story's media folder (`base`). */
+const urls = new Map<string, { url: string; added: number }>();
+export async function mediaUrl(src: string, base: string) {
+  if (/^(https?:)?\/\//.test(src) || src.startsWith('/')) return src;
+  const f = (await allFiles('draft')).find((k) => k.name === src);
+  if (!f) return `${base}${src}`;
+  let u = urls.get(src);
+  if (!u || u.added !== f.added) {
+    if (u) URL.revokeObjectURL(u.url);
+    urls.set(src, (u = { url: URL.createObjectURL(f.blob), added: f.added }));
+  }
+  return u.url;
 }
 
 /** The kept files the story names, for its download. */

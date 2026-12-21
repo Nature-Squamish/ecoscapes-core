@@ -17,7 +17,8 @@ import { uiMenu } from '../shared/lib/ui-menu';
 import { readView } from '../shared/story/read-view';
 import { ICONS, MOVE_HTML, wireMove, wirePairs } from '../shared/lib/map-tools';
 import { GOO_FILTER, GROUND_BUTTON } from '../shared/lib/map-tools-markup';
-import { helpSeen, resumeHelp, startHelp } from '../shared/lib/help-tour';
+import { guide, type Ask } from '../shared/lib/guide';
+import { helpFits, helpSeen, startHelp } from '../shared/lib/help-tour';
 import { keepAwake } from '../shared/lib/keep-awake';
 import { chooseVoice, inVoice, voiceChosen } from '../shared/story/voice';
 import { keptNames, showNames } from '../shared/lib/map-names';
@@ -47,7 +48,7 @@ import { barsOf, chartHtml, classTable, type ChartLayer } from '../shared/story/
 import { railLab } from '../shared/story/rail-lab';
 import { findEntry, wireTags, type TagLayer } from '../shared/story/tags';
 import { presentMode, type Shot, type Steer } from '../shared/story/present';
-import { atLeave, pageId, track as send, trackOnce } from '../shared/lib/track';
+import { atLeave, pageId, track as send, trackError, trackOnce } from '../shared/lib/track';
 import { openLayerPicker } from '../shared/lib/layer-picker';
 import { openCommentBox } from '../shared/lib/comment-box';
 
@@ -239,6 +240,7 @@ const map = new maplibregl.Map({
   doubleClickZoom: fine,
   style: studyStyle({ basemap: abs(cfg.basemap), glyphs: abs(cfg.glyphs), limit: cfg.limit }),
 });
+map.on('error', (e) => (console.error(e.error), trackError('map', e.error)));
 // For checking the page in a browser while developing; not in the built site.
 if (import.meta.env.DEV) Object.assign(window, { __homeMap: map });
 // The credits in the top right corner, out of the way; the map's buttons in the bottom right.
@@ -307,6 +309,7 @@ const mm = narrow() ? null : new maplibregl.Map({
   attributionControl: false,
   style: studyStyle({ basemap: abs(cfg.basemap), glyphs: abs(cfg.glyphs), limit: cfg.limit }),
 });
+mm?.on('error', (e) => (console.error(e.error), trackError('map', e.error)));
 const mmCone = mmEl.querySelector<SVGPathElement>('.mm-cone')!;
 const mmEye = mmEl.querySelector<SVGGElement>('.mm-eye')!;
 let mmFrame = 0;
@@ -1552,16 +1555,6 @@ document.addEventListener('click', (e) => {
   else c.scrollBy({ top: c.clientHeight * 0.7, behavior: reduce ? 'auto' : 'smooth' });
 });
 
-// The welcome's overview, longer than its box: the same nudge as a card's.
-const parts = document.querySelector<HTMLElement>('.welcome-overview ol');
-if (parts) {
-  const box = parts.parentElement!;
-  const mark = () => box.classList.toggle('has-more', parts.scrollTop + parts.clientHeight < parts.scrollHeight - 2);
-  parts.addEventListener('scroll', mark, { passive: true });
-  new ResizeObserver(mark).observe(parts);
-  box.querySelector('.wo-more button')!.addEventListener('click', () => parts.scrollBy({ top: parts.clientHeight * 0.7, behavior: reduce ? 'auto' : 'smooth' }));
-}
-
 /** The card a step's chart sits under: its own, or a closer look's card. */
 const cardOf = (i: number) => (cfg.steps[i]?.kind === 'stop' ? cfg.steps.findLastIndex((x, j) => j < i && (x.kind === 'section' || x.kind === 'chapter')) : i);
 /** What's on screen, as a shape: the map's edges on the ground. */
@@ -1752,14 +1745,37 @@ const chGroups = [...document.querySelectorAll<HTMLElement>('.ch')];
 const actBars = [...document.querySelectorAll<HTMLElement>('.act-bar')];
 const shade = document.getElementById('shade')!;
 let current = -1;
-// Counted (shared/lib/track.ts): how far into the story a reader gets, sent
-// once as they leave, and whether they reached the end.
-let furthest = 0, furthestSent = -1;
-atLeave(() => {
-  if (furthest === furthestSent) return;
-  furthestSent = furthest;
-  send('story_depth', { story: pageId(), card: furthest, of: cfg.steps.length });
+// Counted (shared/lib/track.ts): how far into the story a reader gets and how
+// long it was on screen, sent as they leave, and whether they reached the end.
+let furthest = 0, furthestSent = -1, secondsSent = 0;
+// Only time with the tab on screen counts: `shownSince` is 0 while it is hidden.
+let shownMs = 0, shownSince = document.hidden ? 0 : performance.now();
+const secondsOn = () => Math.round((shownMs + (shownSince ? performance.now() - shownSince : 0)) / 1000);
+document.addEventListener('visibilitychange', () => {
+  if (shownSince) shownMs += performance.now() - shownSince;
+  shownSince = document.hidden ? 0 : performance.now();
 });
+atLeave(() => {
+  // Sent again only for a new card or half a minute more, so flicking between
+  // tabs doesn't use up events. Both values are totals: the last one sent counts.
+  const seconds = secondsOn();
+  if (furthest === furthestSent && seconds - secondsSent < 30) return;
+  furthestSent = furthest;
+  secondsSent = seconds;
+  send('story_depth', { story: pageId(), card: furthest, of: cfg.steps.length, seconds });
+});
+// How far each kind of reader gets, to see whether a story is pitched right:
+// one value holding the story, their answer to "Which best describes you?" and
+// the mark passed, because Umami's chart can't join two events.
+const WHO = 'ecoscapes:who';
+const marks = [[0, 'start'], [0.25, '25%'], [0.5, '50%'], [0.75, '75%'], [0.9, '90%']] as const;
+function countReach(i: number) {
+  let who: string | null = null;
+  try { who = localStorage.getItem(WHO); } catch { /* private mode */ }
+  for (const [share, mark] of marks) {
+    if (i >= share * cfg.steps.length) trackOnce('story_reach', { reach: `${pageId()} · ${who || 'not said'} · ${mark}` });
+  }
+}
 /** On a computer the cards stand still (story.css): one card at a time,
  *  in the same place, the new one's words sliding in over the old. Into a
  *  part's title, the card (and the overview and key under it) slides out
@@ -1781,6 +1797,7 @@ function enter(i: number) {
   current = i;
   beatOf(i)?.classList.add('now');
   furthest = Math.max(furthest, i);
+  countReach(i);
   if (i >= cfg.steps.length) trackOnce('story_finished', { story: pageId() });
   // A colour picked out from a tag in the words goes back with the card.
   if (keyPick) pickKey(keyPick.id, []);
@@ -1791,10 +1808,6 @@ function enter(i: number) {
   const toolNext = document.getElementById('tool-next') as HTMLButtonElement | null;
   if (toolNext) toolNext.disabled = next.disabled;
   markDebug();
-  // The first card, or a part's opening (come to straight, from Home's big
-  // ideas or a link): the Quick Start Guide, the tour, is offered the first
-  // time.
-  if (cfg.steps[i]?.kind === 'act' && !previewing && !rendering) setTimeout(() => current === i && openTourIfNeeded && tourPrompt(i), 600);
   const s = cfg.steps[i];
   if (!s) {
     placeRail(i);
@@ -2045,7 +2058,8 @@ function openLight(fig: Element) {
 }
 document.addEventListener('click', (e) => {
   const z = (e.target as Element).closest<HTMLElement>('.media-zoom');
-  if (z) return void openLight(z.closest('figure') ?? z);
+  // A press on a photo, or its full-screen icon: over the whole window.
+  if (z) return lightbox.classList.add('full'), void openLight(z.closest('figure') ?? z);
   // The video large: a click pauses it and plays it again; anywhere else, closes.
   if ((e.target as Element) === lightVid) return void (lightVid.paused ? lightVid.play().catch(() => {}) : lightVid.pause());
   if (lightOpen && (e.target as Element).closest('#lightbox')) closeLight();
@@ -2064,6 +2078,8 @@ function lightStep(dir: 1 | -1) {
     return dir < 0;
   }
   if (dir > 0 && flagged && figs.length) {
+    // Opened by the story itself: its own card beside the words.
+    lightbox.classList.remove('full');
     openLight(figs[0]);
     litHost = host;
     litAt = 0;
@@ -2228,7 +2244,8 @@ const markAddress = (el: HTMLElement | null) => {
 // are let be.
 /** A story's own welcome screen, ahead of its title card (HomePage.astro). */
 const welcome = document.getElementById('welcome');
-// Read aloud where the title card has a recording: tried as the page opens,
+// A site's photo, standing in for the title card, is read aloud where that has
+// a recording: tried as the page opens,
 // and where the browser wants a press first, at the player's play button.
 const player = welcome?.querySelector<HTMLElement>('.welcome-player');
 if (welcome && player) {
@@ -2271,14 +2288,6 @@ if (welcome && player) {
   // The story begun, or the welcome scrolled away: quiet.
   welcome.addEventListener('click', (e) => { if ((e.target as Element).closest('a')) voice.pause(); });
   new IntersectionObserver(([x]) => { if (x.intersectionRatio < 0.5) voice.pause(); }, { threshold: 0.5 }).observe(welcome);
-  // Pressing Narrate this page, or the browser letting it play on its own,
-  // turns the button into the small player.
-  const ask = welcome.querySelector<HTMLButtonElement>('.wn-ask');
-  if (ask) {
-    const open = () => ((player.hidden = false), (ask.hidden = true));
-    ask.addEventListener('click', () => (open(), start()));
-    voice.addEventListener('play', open);
-  }
   if (!location.hash) start();
 }
 // In from the header's menus (?at=, lib/nav.ts), or a link with ?welcome: the welcome first, and its
@@ -2337,8 +2346,7 @@ const io = new IntersectionObserver(
       e.target.classList.add('seen');
       if (!detour) markAddress(e.target as HTMLElement);
       enter(Number((e.target as HTMLElement).dataset.i));
-      offerWays(Number((e.target as HTMLElement).dataset.i));
-      nudgeToListen(Number((e.target as HTMLElement).dataset.i));
+      askSoon(Number((e.target as HTMLElement).dataset.i));
     }
   },
   { rootMargin: '-48% 0px -48% 0px' },
@@ -2655,7 +2663,7 @@ addEventListener('wheel', (e: WheelEvent) => {
   // In a card long enough to scroll (its documentation opened, or the key
   // on a short screen), the wheel scrolls the card until its end, then,
   // after a pause, walks the story again.
-  const card = (e.target as Element).closest<HTMLElement>('.look-list, .card, .arc-pop, .look-panel, .map-key, .lab-list, .welcome-overview ol, .read-panel, .read-cap');
+  const card = (e.target as Element).closest<HTMLElement>('.look-list, .card, .arc-pop, .look-panel, .map-key, .lab-list, .read-panel, .read-cap');
   if (card && card.scrollHeight > card.clientHeight + 1) {
     const more = e.deltaY > 0 ? card.scrollTop + card.clientHeight < card.scrollHeight - 1 : card.scrollTop > 0;
     if (more) {
@@ -3356,17 +3364,17 @@ async function captureCover() {
 }
 
 // ---- Quick Start Guide ----------------------------------------------------------------
-// The help tour (shared/lib/help-tour.ts), over the reader's own card, and a
-// marker dropped on its map to fill What's here; from the Introduction or a
-// part's opening, over the card after, the reader carrying on from there.
-// Nothing loaded, there or back; a card without a key or chart just has
-// fewer stops. From the story bar's or a part's Quick Start Guide, on the
-// Introduction and each part (offered the first time someone
-// comes to one), and ?. A computer's only. Its last stop has a quiet way to
-// the Story Overview (below).
-const toured = () => helpSeen('story');
+// The help tour (shared/lib/help-tour.ts), over the reader's own card. Two of
+// them, for the view they're in: a short one of Story view's few controls, and
+// Explore's, with a marker dropped on its map to fill What's here. From the
+// Introduction or a part's opening it stands on the card after, the reader
+// carrying on from there. Nothing loaded, there or back; a card without a key
+// or chart just has fewer stops. A computer's only. Explore's last stop has a
+// quiet way to the Story Overview (below). When it's offered is the guide's
+// (below, and shared/lib/guide.ts); its buttons and ? open the guide's card.
+/** Either view's tour gone through is the story's done. */
+const toured = () => helpSeen('story') || helpSeen('read');
 const helpOpen = () => !!document.querySelector('.help-tour');
-let openTourIfNeeded = true;
 /** The card the tour stands on: from an opening, the first one after it
  *  with its tabs (the card, its key and all showing), else this one. */
 let tourCard = -1;
@@ -3394,6 +3402,8 @@ async function tourSetup() {
     await new Promise((r) => setTimeout(r, 100));
     still = map.isMoving() || !map.loaded() ? 0 : still + 1;
   }
+  // Story view has neither What's here nor arcs.
+  if (storyView?.reading()) return map;
   // What's here: a marker on the map, right of the cards, and its box
   // filled (or a second, whichever's first).
   const el = map.getContainer();
@@ -3417,20 +3427,19 @@ function sampleArc() {
   b.style.top = `${Math.min(r.bottom, innerHeight) - 62}px`;
   document.body.append(b);
 }
-let readAfterTour = false;
-function startTour(at = current, back = at) {
+function startTour(at = current, back = at, aloud = true) {
   if (helpOpen()) return;
-  // The tour walks round Explore's screen; Read's back after it.
-  readAfterTour = !!storyView?.reading();
-  storyView?.set(false, false);
   tourCard = tourCardFor(at);
   tourBack = back;
-  startHelp('story', undefined, tourSetup, backToPlace, true);
+  startHelp(storyView?.reading() ? 'read' : 'story', tourSetup, (early) => {
+    backToPlace();
+    if (early && !document.body.classList.contains('presenting')) helper.dismiss();
+  }, aloud);
 }
-// Read and Explore (shared/story/read-view.ts). Not in the director, nor
-// while the story's being filmed for phones.
-// (In the director: only when it asks to see Simple view, ?read, and with the
-// words before Part 1 too, ?intro.)
+// Read and Explore (shared/story/read-view.ts). Not while the story's being
+// filmed for phones, nor in a preview outside the director unless it asks for
+// Story view (?read). The director opens it in either (?read, or not) and
+// switches it in place, with the words before Part 1 when asked (?intro).
 const asks = new URLSearchParams(location.search);
 const introAsked = previewing && asks.has('intro') && introDraft(cfg);
 /** How long a card takes, for the time left: its recording's length, else
@@ -3439,11 +3448,28 @@ function secondsOf(i: number) {
   const beat = beatOf(i);
   if (!beat) return 0;
   if (beat.dataset.secs) return Number(beat.dataset.secs);
+  if (beat.dataset.hold && !beat.dataset.audio) return Number(beat.dataset.hold);
   const said = beat.dataset.narration ?? [...beat.querySelectorAll('.stack > .card > p:not(.present-line), :scope > .act-words > p')].map((p) => p.textContent).join(' ');
   return (said.split(/\s+/).filter(Boolean).length / (beat.dataset.audio ? 150 : 200)) * 60;
 }
-const storyView = (previewing && !asks.has('read')) || asks.has('render') ? null : readView({
+/** A silent recording `secs` long (8 bit, 8000 a second), for a card held
+ *  for a time (hold:) with no voice. One for each length. */
+const silent = new Map<number, string>();
+function silence(secs: number) {
+  if (!silent.has(secs)) {
+    const n = secs * 8000, w = new DataView(new ArrayBuffer(44 + n)), t = (at: number, x: string) => [...x].forEach((ch, i) => w.setUint8(at + i, ch.charCodeAt(0)));
+    t(0, 'RIFF'), w.setUint32(4, 36 + n, true), t(8, 'WAVEfmt '), w.setUint32(16, 16, true), w.setUint16(20, 1, true), w.setUint16(22, 1, true);
+    w.setUint32(24, 8000, true), w.setUint32(28, 8000, true), w.setUint16(32, 1, true), w.setUint16(34, 8, true), t(36, 'data'), w.setUint32(40, n, true);
+    new Uint8Array(w.buffer, 44).fill(128);
+    silent.set(secs, URL.createObjectURL(new Blob([w], { type: 'audio/wav' })));
+  }
+  return silent.get(secs)!;
+}
+const storyView = (previewing && !inDirector && !asks.has('read')) || asks.has('render') ? null : readView({
   preview: previewing,
+  told: inDirector ? (s) => tellDirector({ type: 'sound', ...s }) : undefined,
+  force: inDirector && !asks.has('read') ? 'explore' : undefined,
+  help: previewing ? undefined : () => openHelp(),
   lighter: { on: () => lighter, set: chooseLighter },
   step,
   // The narration (audio:) of what's showing: the closer look open, else the
@@ -3453,7 +3479,9 @@ const storyView = (previewing && !asks.has('read')) || asks.has('render') ? null
     const open = lookOpen();
     if (open) return open.pin ? null : inVoice(open.look.audio, open.look.cues2);
     const beat = beatOf(cardOf(current));
-    return inVoice(beat?.dataset.audio, beat?.dataset.cues2);
+    // No recording but a time to be held (hold:): a silent one of that length
+    // stands in, so the player, the timed lines and Auto work as they do for a voice.
+    return inVoice(beat?.dataset.audio, beat?.dataset.cues2) ?? (beat?.dataset.hold ? silence(Number(beat.dataset.hold)) : null);
   },
   // The key to what's on the map, for the phone's panel.
   key: () => (keyEl.hidden ? null : { html: keyBody, href: keyEl.querySelector<HTMLAnchorElement>('.key-open')?.href }),
@@ -3487,6 +3515,8 @@ const storyView = (previewing && !asks.has('read')) || asks.has('render') ? null
     };
   },
   changed: (reading) => {
+    // Switched by its own button, the director's toggles follow.
+    if (inDirector) tellDirector({ type: 'look', story: reading });
     if (reading) {
       endDetour();
       // No What's here box in Read, so no marker left from it.
@@ -3502,7 +3532,6 @@ const storyView = (previewing && !asks.has('read')) || asks.has('render') ? null
   },
 });
 if (introAsked) storyView?.intro(document.querySelector('.beat')?.id ?? '');
-if (resumeHelp('story', tourSetup, backToPlace, true)) (openTourIfNeeded = false), storyView?.set(false, false);
 
 // The closing's Share this story: the phone's own share sheet, or else the
 // link copied.
@@ -3520,7 +3549,6 @@ document.querySelector('.outro-share')?.addEventListener('click', async () => {
 // The welcome's ways in (WhoChooser.astro). Picking who's reading brings up
 // the way on, and is remembered; any press that starts the story sets the view
 // and wakes the narration, so it can play.
-const WHO = 'ecoscapes:who';
 function pickWho(who: string) {
   for (const b of document.querySelectorAll<HTMLElement>('.who')) b.setAttribute('aria-pressed', String(b.dataset.who === who));
   for (const g of document.querySelectorAll<HTMLElement>('.who-go')) g.hidden = g.dataset.for !== who;
@@ -3548,9 +3576,6 @@ showCredit();
 addEventListener('story:voice', showCredit);
 const countWho = () => { if (reader) trackOnce('story_who', { story: pageId(), who: reader }, 'who'); };
 atLeave(countWho);
-/** Whether the reader has pressed one of the welcome's ways in: that press is
- *  what lets the narration play. Scrolling in doesn't count (offerWays). */
-let begun = false;
 document.addEventListener('click', (e) => {
   const who = (e.target as Element).closest?.<HTMLElement>('#welcome .who')?.dataset.who;
   if (who) {
@@ -3565,7 +3590,7 @@ document.addEventListener('click', (e) => {
   const off = photo && (e.target as Element).closest?.<HTMLAnchorElement>('#site-pano a[href^="#"]');
   if (off) document.body.classList.remove('site-pano-open');
   const way = off?.classList.contains('enter-story') ? off : (e.target as Element).closest?.<HTMLElement>('#welcome a[href^="#"]');
-  if (way) (countWho(), (begun = true));
+  if (way) countWho();
   // Straight to sharing a photo (a site): nothing to narrate.
   if (!way || !storyView || way.getAttribute('href') === '#s-end') return;
   if (photo && way !== off && way.classList.contains('hero-go')) {
@@ -3583,161 +3608,90 @@ document.addEventListener('click', (e) => {
   storyView.intro(way.getAttribute('href')!.slice(1));
 }, true);
 
-/** Scrolled in from the welcome without pressing a way in, so the narration
- *  can't start by itself (a browser won't play sound without a press): as
- *  they land in the story, they're asked if they'd like it narrated, the
- *  press being the answer. Once a visit. */
-let waysOffered = false;
-function offerWays(i: number) {
-  if (waysOffered || begun || !welcome || !storyView || previewing || rendering || detour || i < 1) return;
-  if (!document.querySelector('.beat[data-audio]') || !storyView.reading()) return;
-  waysOffered = true;
-  const gate = document.createElement('div');
-  gate.className = 'story-gate';
-  gate.setAttribute('role', 'dialog');
-  gate.setAttribute('aria-modal', 'true');
-  gate.setAttribute('aria-labelledby', 'gate-title');
-  gate.innerHTML = '<div class="gate-card"><h2 id="gate-title">Would you like this story narrated?</h2><p>Listen as you go, hands free. You can pause or switch whenever you like.</p><div class="gate-ways"><button type="button" class="button gold" data-way="audio">Start audio tour</button><button type="button" class="gate-link" data-way="read">I’ll read it myself</button></div></div>';
-  const stop = (e: Event) => e.preventDefault();
-  gate.addEventListener('wheel', stop, { passive: false });
-  gate.addEventListener('touchmove', stop, { passive: false });
-  const close = (audio: boolean) => {
-    begun = true;
-    gate.remove();
-    document.body.classList.remove('gated');
-    removeEventListener('keydown', onKey, true);
-    if (audio) {
-      storyView!.set(true);
-      storyView!.intro(beatOf(cardOf(current))?.id ?? '');
-      storyView!.listenNow();
-    } else storyView!.hush();
-  };
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape') return;
-    e.preventDefault();
-    e.stopPropagation();
-    close(false);
-  };
-  gate.addEventListener('click', (e) => {
-    const way = (e.target as Element).closest<HTMLElement>('[data-way]')?.dataset.way;
-    if (way) close(way === 'audio');
-  });
-  addEventListener('keydown', onKey, true);
-  document.body.classList.add('gated');
-  document.body.append(gate);
-  gate.querySelector<HTMLElement>('[data-way="audio"]')!.focus({ focusVisible: false } as FocusOptions);
+// ---- The guide ----------------------------------------------------------------------
+// A small card at the foot of the page (shared/lib/guide.ts, which has the
+// rules on how often). A moment after the reader settles on their first card:
+// the narration, if it isn't playing (scrolled in, a browser won't play sound
+// without a press), and the tour. Once more at Part 2, if they still aren't
+// listening: some find the reading too much and don't think to press play.
+// A phone is offered the narration alone, having no tour.
+const shows = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)].find((b) => b.checkVisibility({ visibilityProperty: true })) ?? null;
+const helper = guide({
+  page: 'story',
+  // The help button in the bar (Story view's, then Explore's); a phone's play button.
+  button: () => shows('.ra-help') ?? shows('.sb-help') ?? shows('.ra-play'),
+  found: () => (helpFits() ? 'Find the guide here any time' : 'Press play here any time to listen'),
+  side: 'right',
+  clear: ['.lab-sboard', '.read-bar', '.read-cap', '.map-tools', '.read-panel'],
+  dismissed: () => send('story_tour', { how: 'skip' }),
+});
+const listenAct = { label: 'Listen', run: () => (send('story_tour', { how: 'listen' }), storyView?.listenNow()) };
+const tourAct = (label: string, aloud: boolean) => ({ label, run: () => (send('story_tour', { how: aloud ? 'audio' : 'words' }), startTour(current, current, aloud)) });
+/** A narrated story the reader isn't listening to. Switched off is an answer:
+ *  they aren't asked. Paused by hand, only by the reminder. */
+const unheard = (reminder: boolean) => {
+  const how = storyView?.hearing();
+  return !!document.querySelector('.beat[data-audio]') && (how === 'unheard' || (reminder && how === 'paused'));
+};
+/** Part 2's first card, or -1 in a story with one part. */
+const partTwo = cfg.steps.flatMap((x, j) => (x.kind === 'act' && j >= 1 ? [j] : []))[1] ?? -1;
+let offerTimer = 0;
+function askSoon(i: number) {
+  clearTimeout(offerTimer);
+  // Past the end, there's nothing left to listen to or be shown.
+  if (i >= cfg.steps.length) return helper.away();
+  if (!storyView || previewing || rendering) return;
+  offerTimer = window.setTimeout(() => current === i && ask(i), 2500);
 }
-
-/** After Part 1: if the narration is off (put away at the first question, or
- *  paused by hand and read on), a small, quiet question whether they're sure
- *  they don't want it. Some find the reading too much and don't think to press
- *  play. Asked once a story; ignored, it isn't asked again. */
-const NUDGED = `ecoscapes-nudged:${location.pathname}`;
-let nudged = false;
-function nudgeToListen(i: number) {
-  if (nudged || !storyView || previewing || rendering || detour || !welcome || !storyView.muted()) return;
-  if (!document.querySelector('.beat[data-audio]') || document.querySelector('.story-gate')) return;
-  const parts = cfg.steps.flatMap((x, j) => (x.kind === 'act' && j >= 1 ? [j] : []));
-  if (parts.length < 2 || cfg.steps[i]?.kind !== 'act' || i < parts[1]) return;
-  try { if (localStorage.getItem(NUDGED)) return; localStorage.setItem(NUDGED, '1'); } catch { /* private mode */ }
-  nudged = true;
-  const box = document.createElement('div');
-  box.className = 'story-nudge';
-  box.setAttribute('role', 'status');
-  box.innerHTML = '<span>Are you sure you don’t want narration?</span><button type="button" class="nudge-go" data-way="audio">Listen</button><button type="button" class="nudge-no" aria-label="Dismiss" data-way="no">×</button>';
-  const away = () => { clearTimeout(timer); box.classList.add('going'); setTimeout(() => box.remove(), 400); };
-  const timer = window.setTimeout(away, 12000);
-  box.addEventListener('click', (e) => {
-    const way = (e.target as Element).closest<HTMLElement>('[data-way]')?.dataset.way;
-    if (!way) return;
-    if (way === 'audio') storyView!.listenNow();
-    away();
+function ask(i: number) {
+  if (detour || helpOpen() || guideOpen() || !overlay.hidden || animalOpen() || directing || document.hidden) return;
+  // The words before Part 1 are being heard: after them (story:intro-over).
+  if (['read-intro', 'presenting', 'panel-open'].some((c) => document.body.classList.contains(c))) return;
+  const reminder = partTwo > 0 && i >= partTwo && !helper.may();
+  const listen = unheard(reminder), tour = helpFits() && !toured();
+  if (reminder ? !listen : !listen && !tour) return;
+  const acts = [...(listen ? [listenAct] : []), ...(tour ? [tourAct('Show me around', true)] : [])];
+  const words: Ask = reminder
+    ? { title: 'Prefer to listen?', words: 'A voice can read the rest of the story to you.', acts }
+    : listen && tour
+      ? { title: 'New here?', words: 'Listen to the story as you go, or take a quick tour of the screen.', acts }
+      : listen
+        ? { title: 'Would you like to listen?', words: 'A voice can read this story to you as you go.', acts }
+        : { title: 'New here?', words: 'Take a quick tour of the screen. The story waits for you.', acts };
+  helper.offer(words, reminder);
+}
+addEventListener('story:intro-over', () => askSoon(current));
+// Back on the welcome: the offer isn't about that page.
+addEventListener('story:seen', () => { if (!document.body.classList.contains('in-story')) helper.away(); });
+// They've pressed play for themselves: nothing left to ask.
+addEventListener('story:listening', () => helper.away());
+/** From the Quick Start Guide buttons, and ?. */
+function openHelp() {
+  if (!helpFits() || helpOpen() || guideOpen() || previewing) return;
+  helper.open({
+    title: 'Quick Start Guide',
+    words: 'A short tour of this screen, read aloud or at your own pace. Press <kbd>H</kbd> to label every button.',
+    acts: [tourAct('Audio tour', true), tourAct('At my own pace', false)],
   });
-  document.body.append(box);
 }
 
 /** Once the tour's done (or skipped): back to the reader's own card, not
  *  left on the one the tour stood on. */
 function backToPlace() {
   document.querySelector('.tour-sample')?.remove();
-  if (readAfterTour) storyView?.set(true, false);
   if (stayPut) return void (stayPut = false);
   if (tourBack < 0) toWelcome();
   else goStep(tourBack);
 }
 /** The tour put away for Present mode: the card under the slides stays. */
 let stayPut = false;
-/** The first opening card a reader comes to in Explore, if they've not had
- *  the tour: it's offered, once, after the intro where one's being heard
- *  (and again with ?intro). Not now says where to find it. */
-const OFFERED = 'ecoscapes-guide-offered';
-const replayIntro = new URLSearchParams(location.search).has('intro');
-let offered = false;
-const offerEl = () => document.querySelector<HTMLElement>('.guide-offer');
-function tourPrompt(i: number) {
-  if (offered || storyView?.reading() || helpOpen() || guideOpen() || document.body.classList.contains('read-intro')) return;
-  if (!replayIntro) try {
-    if (toured() || localStorage.getItem(OFFERED) === '1') return;
-  } catch { return; }
-  // Only where there's a button to come back to (a computer's screen).
-  const later = ['.sb-help', `.beat[data-i="${i}"] .howto`].flatMap((q) => [...document.querySelectorAll<HTMLElement>(q)]).find((x) => x.getClientRects().length);
-  if (!later) return;
-  offered = true;
-  try { localStorage.setItem(OFFERED, '1'); } catch {}
-  const ask = document.createElement('div');
-  ask.className = 'guide-modal guide-offer';
-  ask.innerHTML =
-    '<div class="guide-in home-card" role="dialog" aria-modal="true" aria-labelledby="offer-title">' +
-    '<h2 id="offer-title">Would you like a quick tour?</h2>' +
-    '<p>It shows you around the map, the story and the buttons.</p>' +
-    `<p class="offer-later">You can take it any time. Press <b>Quick Start Guide</b>${later.matches('.sb-help') ? ', at the bottom right of the screen,' : ' on this card'} or the <b>?</b> key.</p>` +
-    '<div class="offer-go"><button type="button" class="button gold" data-take>Show me around</button><button type="button" class="button blue" data-later>Not now</button></div>' +
-    '<p class="offer-time">About 3 minutes, narrated</p>' +
-    '</div>';
-  const close = (take: boolean) => {
-    ask.remove();
-    removeEventListener('story:at', moved);
-    document.documentElement.classList.remove('guide-open');
-    dispatchEvent(new CustomEvent('story:ask', { detail: false }));
-    if (take) return startTour();
-    // Where it is, pointed out for a moment.
-    const b = document.querySelector('.sb-help');
-    b?.classList.add('here');
-    setTimeout(() => b?.classList.remove('here'), 4000);
-  };
-  const moved = () => close(false);
-  ask.addEventListener('click', (e) => {
-    const t = e.target as Element;
-    if (t.closest('[data-take]')) close(true);
-    else if (t === ask || t.closest('[data-later]')) close(false);
-  });
-  ask.addEventListener('keydown', (e) => e.key === 'Escape' && (e.stopPropagation(), close(false)));
-  document.body.append(ask);
-  document.documentElement.classList.add('guide-open');
-  addEventListener('story:at', moved);
-  dispatchEvent(new CustomEvent('story:ask', { detail: true }));
-  // The card takes the focus, so no button's ringed till the keyboard is used.
-  const card = ask.querySelector<HTMLElement>('[role="dialog"]')!;
-  card.tabIndex = -1;
-  card.focus({ preventScroll: true });
-}
-// The intro heard out, or skipped: the offer, before the card speaks.
-addEventListener('story:intro-over', () => {
-  if (openTourIfNeeded && !previewing && !rendering && cfg.steps[current]?.kind === 'act') tourPrompt(current);
-});
-// Quick Start Guide: from a part's own opening card, or from the welcome.
-document.querySelectorAll<HTMLElement>('.howto').forEach((b) => b.addEventListener('click', () => {
-  const i = Number(b.closest<HTMLElement>('.beat')?.dataset.i);
-  if (welcome?.contains(b)) startTour(0, -1);
-  else startTour(Number.isFinite(i) ? i : current);
-}));
-
+document.querySelectorAll<HTMLElement>('.howto').forEach((b) => b.addEventListener('click', openHelp));
 
 // ---- How we Present the Story ------------------------------------------------------
 // How the story is built (its Parts, Chapters and Sections, closer looks and
 // arcs): never by itself, only from Story Overview on the tour's last stop.
 const guideEl = document.getElementById('guide');
-const guideOpen = () => (!!guideEl && !guideEl.hidden) || !!document.querySelector('.guide-offer');
+const guideOpen = () => !!guideEl && !guideEl.hidden;
 let guideFrom: HTMLElement | null = null;
 function openGuide() {
   if (!guideEl || guideOpen() || helpOpen()) return;
@@ -4000,7 +3954,7 @@ function direct(on: boolean) {
     endDetour();
     stopSpin();
     map.stop();
-    openTourIfNeeded = false;
+    helper.stop();
     for (const h of HANDLERS) map[h].enable();
     cross.hidden = false;
     markDirector();
@@ -4080,9 +4034,11 @@ if (previewing) {
   addEventListener('message', (e) => {
     if (e.origin !== location.origin || e.source !== parent) return;
     if (e.data?.type === 'go') goStep(e.data.at);
+    if (e.data?.type === 'sound') storyView?.drive(e.data.do, e.data.t);
     if (e.data?.type === 'capture') void captureCover();
     if (e.data?.type === 'direct') direct(e.data.on);
     if (e.data?.type === 'tidy') document.body.classList.toggle('tidy', !!e.data.on);
+    if (e.data?.type === 'read') storyView?.set(!!e.data.on);
     if (e.data?.type === 'presenting') {
       document.body.classList.toggle('presenting', !!e.data.on);
       dispatchEvent(new Event('resize'));
@@ -4104,8 +4060,18 @@ if (previewing) {
     // New words, the same story otherwise: put in place, the map left be.
     if (e.data?.type === 'words') {
       wordsInPlace(cfg, [...COLOUR_SETS, ...PALETTES].map((x) => x.id));
+      dispatchEvent(new Event('story:words'));
       if (lookPicked && (!lookPanel.hidden || !pop.hidden)) showPin(lookPin);
       else cardArea();
+      // The card's map or years changed: put on again (not over a panorama or a closer look, which have their own).
+      if (e.data.remap && current >= 0 && cfg.steps[current] && !shownKey && !pano.active()) {
+        const s = cfg.steps[current];
+        startYears(current);
+        showKey(current);
+        putOn(cardMap(current));
+        noMap(s.kind !== 'act' && !s.map && !s.pano, s.coming);
+        drawChart(current);
+      }
       // A card's view changed in the director: the camera to it now.
       if (e.data.fly && current >= 0 && cfg.steps[current]) {
         const [node, k] = lookPicked?.split('#') ?? [];
@@ -4125,10 +4091,9 @@ if (previewing) {
 addEventListener('keydown', (e: KeyboardEvent) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if ((e.target as Element).closest('input, textarea, select, [contenteditable]')) return;
-  if (document.querySelector('.guide-offer')) return;
   if (guideOpen()) return e.key === 'Escape' && closeGuide();
   if (helpOpen()) return;
-  if (e.key === '?') return startTour();
+  if (e.key === '?') return openHelp();
   // In the director, Escape stops framing a view, the card's own put back.
   if (e.key === 'Escape' && previewing && directing) return direct(false);
   // In the director, its panel has the story (d), the layers (l) and the
@@ -4184,14 +4149,26 @@ uiMenu({
 // ---- rail lab: the story bar (shared/story/rail-lab.ts) ------------------------------
 // The default; key 1 for the old line down the left, 0 back. It draws from what's handed to
 // it here, and hears of a new card or arc stop by the 'story:at' event.
-railLab({
-  stations: cfg.steps.flatMap((s, i) => {
+const stations = cfg.steps.flatMap((s, i) => {
     if (s.kind === 'stop') return [];
     const el = beatOf(i), parts = cfg.steps.filter((x) => x.kind === 'act' && x.node !== 'ROOT');
     const pts = el?.querySelector('.explore-arc') ? arcPts(s.node) : [];
     const named = (kind: Pt['kind']) => pts.filter((p) => p.kind === kind).map((p) => storyName(p.id));
     return [{ i, kind: s.kind, id: s.id, name: i === 0 && welcome?.hasAttribute('data-replaces') ? 'Welcome' : cfg.names[i], colour: el?.style.getPropertyValue('--c').trim() || '#fff', no: parts.indexOf(s) + 1, arc: pts.length >= 3 ? { press: named('press'), help: named('help') } : null }];
-  }),
+});
+// The Director renamed or recoloured cards in place: the bar told (it draws again at story:at).
+addEventListener('story:words', () => {
+  for (const x of stations) {
+    if (x.name !== 'Welcome') x.name = cfg.names[x.i];
+    x.id = cfg.steps[x.i].id;
+    x.colour = beatOf(x.i)?.style.getPropertyValue('--c').trim() || x.colour;
+  }
+  timed.forEach((j, k) => (plan[k].name = cfg.names[j]));
+  beats.forEach((j, k) => (line[k].name = cfg.names[j]));
+  dispatchEvent(new Event('story:at'));
+});
+railLab({
+  stations,
   current: () => current,
   arc: () => detour && { from: detour.from, k: detour.k, name: storyName(detour.root, true), pts: detour.pts.map((p) => ({ kind: p.kind, name: p.kind === 'back' ? storyName(detour!.root, true) : storyName(p.id) })) },
   go: (i) => {
@@ -4203,7 +4180,7 @@ railLab({
   endArc: endDetour,
   credits: () => map.getContainer().querySelector('.maplibregl-ctrl-attrib-inner')?.innerHTML ?? '',
   refs: (i) => [...(beatOf(i)?.querySelectorAll('.read-refs li') ?? [])].map((li) => li.innerHTML),
-  help: () => startTour(),
+  help: () => openHelp(),
 });
 // ---- Present mode (P) ---------------------------------------------------------------
 // The story laid out for a projector (story.css, body.presenting), and the
@@ -4426,7 +4403,7 @@ if (!inDirector)
     // away, and none to come.
     changed: (on) => {
       if (!on) return;
-      openTourIfNeeded = false;
+      helper.stop();
       closeGuide();
       // Skipped quietly: no card changed under the slides.
       const skip = document.querySelector<HTMLElement>('.help-tour .help-skip');
@@ -4546,6 +4523,11 @@ if (new URLSearchParams(location.search).has('render')) {
         const beat = beatOf(cardOf(i));
         const url = inVoice(beat?.dataset.audio, beat?.dataset.cues2);
         return url ? new URL(url, location.href).href : null;
+      },
+      /** How long a card with no recording is held for (hold:), seconds, or null. */
+      hold(i: number): number | null {
+        const beat = beatOf(cardOf(i));
+        return beat && !beat.dataset.audio && beat.dataset.hold ? Number(beat.dataset.hold) : null;
       },
       /** How far into its recording the card's narration is (seconds), or null
        *  once it's over: the same news the audio gives the page as it plays,

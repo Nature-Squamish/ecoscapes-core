@@ -117,7 +117,7 @@ addEventListener('keydown', (e) => {
   }
   if (e.key.toLowerCase() !== 'h' || e.repeat) return;
   if ((e.target as Element | null)?.closest?.('input:not([type="range"]), textarea, select, [contenteditable]')) return;
-  if (document.querySelector('.help-tour, .guide-offer, .tour-offer') || document.body.classList.contains('presenting')) return;
+  if (document.querySelector('.help-tour') || document.body.classList.contains('presenting')) return;
   // A computer's screen, like the tour.
   if (!matchMedia('(min-width: 900px) and (min-height: 560px)').matches) return;
   e.preventDefault();

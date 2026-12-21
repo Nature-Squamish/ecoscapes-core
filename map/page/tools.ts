@@ -16,12 +16,14 @@ import { areaClose, measureParam, saveAddress, setMeasureParam, setSmooth, smoot
 import { wireMove, wirePairs } from '../../shared/lib/map-tools';
 import { wireGoto } from '../../shared/lib/goto';
 import { slideTips } from '../../shared/lib/slide-tips';
-import { helpFits, helpSeen, resumeHelp, startHelp } from '../../shared/lib/help-tour';
+import { guide } from '../../shared/lib/guide';
+import { helpFits, helpSeen, startHelp } from '../../shared/lib/help-tour';
 import { map } from './address';
 import { setFollowing } from './follow';
 import { search } from './landing';
 import { setLayer } from './lens';
-import { layersAsked, state } from './layers';
+import { showKeys } from './legend';
+import { state } from './layers';
 import { commentHere, lookChanged, openTag, setLookChanged, setTag, setTagShown, tag, tagShown, updateHere } from './under-you';
 import { showSave } from './save';
 
@@ -228,9 +230,9 @@ try {
 
 // ---- The tour ---------------------------------------------------------------
 // Plain version: The help tour (shared/lib/help-tour.ts) over the map set up
-// to show everything: the portal's demo (its layers and view), Advanced out,
-// and a pin in the middle with its chip open. Once on a first visit, and
-// from the Tour button. A computer's only.
+// to show everything: the portal's demo layers if nothing's on, Advanced out,
+// and a pin in the middle with its chip open. Offered on a first visit, and
+// from the Quick Start Guide button and ?. A computer's only.
 const tourSetup = async () => {
   // The map drawn, or given eight seconds.
   if (!map.loaded()) await Promise.race([new Promise((r) => map.once('idle', r)), new Promise((r) => setTimeout(r, 8000))]);
@@ -259,78 +261,94 @@ const tourDone = () => {
   } catch {}
   setAdvanced(kept, false);
 };
-/** The tour on this map as it is, never the demo's address loaded afresh (a
- *  reload, and a jump to its view): the search put away and the demo's
- *  layers (portal.md's tour: map:) put on. From the landing they stay on
- *  after, the reader's first map; from the map in use, they come off again,
- *  the reader's own map as they left it. */
-const startTour = (keep = false, narrate = false) => {
+/** The tour on this map as it is, no reload and no jump: the search put away
+ *  and, only on an empty map, the demo's layers (portal.md's tour: map:) put
+ *  on. From the landing they stay on after, the reader's first map (`keep`);
+ *  otherwise they come off again. */
+const startTour = (keep = false, aloud = false) => {
   // Not where the tour can't run (a phone, a small window): startHelp would
-  // refuse it, but only after the demo's layers were already put on, and
-  // with the tour never done they'd come on again every visit.
+  // refuse it, but only after the demo's layers were already put on.
   if (!helpFits() || document.querySelector('.help-tour')) return;
   const demo = config.tourAt ? new URL(config.tourAt, location.href) : null;
-  const ids = (demo ? new URLSearchParams(demo.hash.slice(1)).get('layers') ?? '' : '').split(',').filter((id) => state.has(id) && !state.get(id)!.on);
+  const bare = ![...state.values()].some((s) => s.on);
+  const ids = (demo && bare ? new URLSearchParams(demo.hash.slice(1)).get('layers') ?? '' : '').split(',').filter((id) => state.has(id));
   if (search.isOpen()) search.close();
   quietly(() => ids.forEach((id) => setLayer(id, true)));
-  startHelp('map', undefined, tourSetup, (skipped) => {
+  startHelp('map', tourSetup, (early) => {
     tourDone();
-    // Skipped, the map is left as it is: taking the layers off would redraw it behind the tour as it closes.
-    if (!keep && !skipped) quietly(() => ids.forEach((id) => state.get(id)!.on && setLayer(id, false)));
-  }, narrate);
+    // Left early, the map is left as it is: taking the layers off would redraw it behind the tour as it closes.
+    if (!keep && !early) quietly(() => ids.forEach((id) => state.get(id)!.on && setLayer(id, false)));
+    if (early) helper.dismiss();
+  }, aloud);
 };
-/** A first visit: asked how they'd like the tour of the page: narrated (Audio
- *  Tour), or in words alone at their own pace (Self Tour). Skip closes this
- *  and starts nothing, so it is offered again next visit. */
-const offerTour = () => {
-  if (document.querySelector('.help-tour, .tour-offer')) return;
-  const box = document.createElement('div');
-  box.className = 'tour-offer';
-  box.setAttribute('role', 'dialog');
-  box.setAttribute('aria-labelledby', 'tour-offer-title');
-  box.innerHTML =
-    '<span class="help-n">Quick Start Guide</span>' +
-    '<h2 id="tour-offer-title">New to EcoScapes?</h2>' +
-    '<p>Take a short tour of the map and its controls, narrated or at your own pace.</p>' +
-    '<p class="tour-offer-time">The audio tour takes about 2 minutes</p>' +
-    '<div class="tour-offer-go"><button type="button" class="tour-start" data-go="audio">Audio Tour</button><button type="button" class="tour-self" data-go="words">Self Tour</button><span class="help-grow"></span><button type="button" class="tour-skip" data-go="skip">Skip</button></div>';
-  document.body.append(box);
-  // The card takes the focus, so no button's ringed till the keyboard is used.
-  box.tabIndex = -1;
-  box.focus({ preventScroll: true });
-  box.addEventListener('click', (e) => {
-    const go = (e.target as Element).closest<HTMLElement>('[data-go]')?.dataset.go;
-    if (!go) return;
-    box.remove();
-    track('map_tour', { how: go });
-    // Skip leaves the tour unseen: it is offered again next time.
-    if (go !== 'skip') startTour(false, go === 'audio');
+/** The guide's card (shared/lib/guide.ts, which has the rules on how often):
+ *  the tour narrated, or in words alone at their own pace. */
+const helper = guide({
+  page: 'map',
+  button: () => (tourBtn.checkVisibility({ visibilityProperty: true }) ? tourBtn : null),
+  found: () => 'Find the guide here any time',
+  side: 'left',
+  clear: ['#cmp-bar', '.ts-bar', '.sun-bar', '.learn-map', '.start-btn', '.toast'],
+  dismissed: () => track('map_tour', { how: 'skip' }),
+});
+const tourBtn = document.getElementById('tour-btn')!;
+const tourActs = [
+  { label: 'Audio tour', run: () => (track('map_tour', { how: 'audio' }), startTour(false, true)) },
+  { label: 'At my own pace', run: () => (track('map_tour', { how: 'words' }), startTour()) },
+];
+/** From the Quick Start Guide button, and ?. */
+const openHelp = () => {
+  // No tour here (a phone, a small window): the shortcuts, as ? has always shown.
+  if (!helpFits()) return showKeys();
+  helper.open({
+    title: 'Quick Start Guide',
+    words: 'A short tour of the map and its controls, read aloud or at your own pace. Press <kbd>H</kbd> to label every button.',
+    acts: tourActs,
+    links: [{ label: 'Keyboard shortcuts', run: showKeys }],
   });
 };
-document.getElementById('tour-btn')!.addEventListener('click', () => startTour());
+tourBtn.addEventListener('click', openHelp);
+document.addEventListener('keydown', (e) => {
+  const t = e.target as HTMLElement;
+  if (e.key !== '?' || e.metaKey || e.ctrlKey || e.altKey || busy() || t.closest('input:not([type="range"]), textarea, select, [contenteditable]')) return;
+  openHelp();
+});
 // On the landing's search, beside its way straight in: the tour instead.
 if (helpFits())
   document.querySelector('#explore .ex-skip')?.insertAdjacentHTML('afterend', '<button class="ex-skip ex-tour" type="button">Quick Start Guide</button>');
 document.querySelector('#explore .ex-tour')?.addEventListener('click', () => startTour(true));
-// A first visit's tour: once the person is on the map itself -- the
-// landing's search put away, and the browser's question about their
-// location answered (or eight seconds gone by).
-// Not for someone sent here with a map already chosen (a link's layers, or a story's Open View in Map):
-// the tour's demo layers would go on top of theirs.
-const sentHere = layersAsked.size > 0 || new URLSearchParams(location.search).has('back');
-if (helpFits() && !resumeHelp('map', tourSetup, tourDone) && !helpSeen('map') && !sentHere && !embed && !new URLSearchParams(location.search).has('render')) {
-  let since = 0;
+/** Something's in front of the map: the landing's search or the web, a
+ *  dialog, a report being made, the dashboard, the tour itself. */
+function busy() {
+  return !!document.getElementById('land-dim')?.dataset.level || !!document.querySelector('.help-tour, dialog[open], .map-page.analysing, #dash:not([hidden])');
+}
+// Offered on a first visit once the person has settled on the map itself: the
+// landing put away, the map drawn, a few seconds gone by, and the browser's
+// question about their location answered (or eight seconds). And once more
+// after a few minutes' use. Their own layers are left alone, so someone sent
+// here with a map already chosen is asked too.
+if (!helpSeen('map') && !embed && !new URLSearchParams(location.search).has('render')) {
+  const SETTLED = 4, AGAIN = 4 * 60;
+  /** Seconds on the map, in front of the person; and since anything was in its way. */
+  let used = 0, clearFor = 0;
   const wait = setInterval(async () => {
-    if (document.getElementById('land-dim')?.dataset.level || document.querySelector('.help-tour')) return void (since = 0);
-    since ||= Date.now();
+    if (helpSeen('map')) return clearInterval(wait);
+    if (document.hidden) return;
+    if (busy()) return void (clearFor = 0);
+    clearFor++;
+    used++;
+    if (!helpFits() || clearFor < SETTLED || !map.loaded()) return;
+    const reminder = used > AGAIN;
+    if (!helper.may(reminder)) return;
     let asking = false;
     try {
       asking = (await navigator.permissions?.query({ name: 'geolocation' }))?.state === 'prompt';
     } catch {}
-    if (asking && Date.now() - since < 8000) return;
-    clearInterval(wait);
-    if (!helpSeen('map')) setTimeout(offerTour, 600);
-  }, 500);
+    if (asking && clearFor < 8) return;
+    helper.offer(reminder
+      ? { title: 'Want a quick look round?', words: 'The tour takes about three minutes, and leaves your map as it is.', acts: tourActs }
+      : { title: 'New to the map?', words: 'Take a quick tour of the controls, narrated or at your own pace.', acts: tourActs }, reminder);
+  }, 1000);
 }
 
 // ---- Smooth edges ---------------------------------------------------------

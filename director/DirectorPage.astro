@@ -1,9 +1,9 @@
 ---
 // In short: The Story Director: the story's cards down the left, the
 // story itself in the middle as readers will see it, and the card picked
-// down the right -- its text, its map, its view and the rest. A view is
+// down the right -- its words, map, view, sound and more, a tab each. A view is
 // framed on the map itself and kept with one button. The file can be
-// edited by hand too (Edit with: Markdown). Kept in this browser as it's written;
+// edited by hand too (Edit as Markdown). Kept in this browser as it's written;
 // downloaded to go into the repo. The workings are in ./app.ts.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -79,11 +79,13 @@ const arcs = (() => {
   }
   return { names: Object.fromEntries(ont.nodes.map((n) => [n.id, n.name])), press, help };
 })();
+/** How the portal's narration voice says its own words (./voice). */
+const pronunciations = portalHas('pronunciations.txt') ? portalText('pronunciations.txt') : undefined;
 /** The front page and the words before Part 1, edited in their own boxes (./pages.ts). */
 const landing = portalHas('home/landing.md') ? portalText('home/landing.md') : undefined;
 const introFile = portalHas('home/intro-story-view.md') || !portalHas('home/intro.md') ? 'intro-story-view.md' : 'intro.md';
 const intro = portalHas(`home/${introFile}`) ? portalText(`home/${introFile}`) : undefined;
-const config = { hasHome: HAS_HOME, stories, ...(landing ? { landing } : {}), introFile, ...(intro ? { intro } : {}), ...(arcs ? { arcs } : {}), preview: asset('/director/preview/'), viewer: asset('/director/viewer/'), template: asset('/downloads/ecoscapes-story-template.docx'), templateDoc: TEMPLATE_DOC, ...(import.meta.env.DEV ? { devSave: asset('/__director/save'), devNarrate: asset('/__director/narration') } : {}), layers, places, panos, sites, base: asset('/'), schemes, portalDir: __PORTAL_DIR__ };
+const config = { hasHome: HAS_HOME, stories, ...(pronunciations ? { pronunciations } : {}), ...(landing ? { landing } : {}), introFile, ...(intro ? { intro } : {}), ...(arcs ? { arcs } : {}), preview: asset('/director/preview/'), viewer: asset('/director/viewer/'), template: asset('/downloads/ecoscapes-story-template.docx'), templateDoc: TEMPLATE_DOC, ...(import.meta.env.DEV ? { devSave: asset('/__director/save'), devNarrate: asset('/__director/narration') } : {}), layers, places, panos, sites, base: asset('/'), schemes, portalDir: __PORTAL_DIR__ };
 
 const ICON = (d: string) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const I = {
@@ -100,6 +102,10 @@ const I = {
   search: ICON('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>'),
   spark: ICON('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'),
   pen: ICON('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
+  // Lucide's rotate-cw-square (ISC).
+  rotate: ICON('<path d="M12 5H6a2 2 0 0 0-2 2v3"/><path d="m9 8 3-3-3-3"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>'),
+  // Lucide's ellipsis (ISC).
+  more: ICON('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>'),
   cards: ICON('<rect x="4" y="4" width="16" height="5" rx="1.5"/><rect x="4" y="11" width="16" height="4" rx="1.5"/><rect x="7" y="17" width="13" height="3" rx="1.5"/>'),
 };
 ---
@@ -109,17 +115,9 @@ const I = {
     <!-- The story's cards, in order. -->
     <nav class="sd-cards" id="cards" aria-label="The story's cards">
       <div class="cards-top">
-        <span class="brand">Story Director</span>
-        <!-- The name, as many lines as it needs, in a box that looks like one to type in. -->
-        <label class="name-box" title="Click to rename your story">
-          <textarea class="sd-name" id="name" rows="1" aria-label="The story's name" spellcheck="true" placeholder="Name the story"></textarea>
-          <span class="name-pen" aria-hidden="true" set:html={I.pen} />
-        </label>
-        <!-- A site too: its 360° opening, set up here (./site.ts). -->
-        <label class="switch site-switch" title="Open this story with a 360° photo from a post, and end it with sharing a photo"><input type="checkbox" id="site-on" /> Site</label>
+        <button type="button" class="row site-row" id="intro-row" aria-selected="false" title="The words on the story’s welcome page"><span class="nm">Intro</span><span class="k">Welcome page</span></button>
         <button type="button" class="row site-row" id="site-row" hidden aria-selected="false"><span class="nm">Site opening</span><span class="k">360°</span><i class="bad" id="site-bad" hidden></i></button>
       </div>
-      <div class="tree-head"><span>Title</span><span>Status <button type="button" class="q" aria-label="What the marks mean" data-key={'bad|Needs fixing\nstale|Clip out of date\nhere|On screen now\nlook|A closer look\npin|A pinned spot\noff|Hidden from readers'}>?</button></span></div>
       <div class="tree" id="tree" role="listbox" aria-label="Cards"></div>
       <div class="cards-foot">
         <button type="button" class="pill add" id="add-btn" aria-haspopup="menu">+ Add a card</button>
@@ -131,21 +129,52 @@ const I = {
          it's showing, and the story itself (open, preview, view, download). -->
     <header class="stage-bar">
         <button type="button" class="ic cards-toggle" id="cards-toggle" title="Show the cards" aria-label="Show the cards" set:html={I.cards} />
-        <!-- The arrows first, then the count (of one width), then the card's name: nothing before the arrows moves them. -->
+        <!-- The name, as many lines as it needs, in a box that looks like one to type in. -->
+        <label class="name-box" title="Click to rename your story">
+          <textarea class="sd-name" id="name" rows="1" aria-label="The story's name" spellcheck="true" placeholder="Name the story"></textarea>
+          <span class="name-pen" aria-hidden="true" set:html={I.pen} />
+        </label>
+        <button type="button" class="chip draw" id="draw-chip" data-state="ok" aria-live="polite"><i class="st" aria-hidden="true"></i><span class="chip-say">Up to date</span></button>
+        <span class="grow"></span>
         <span class="steps">
           <button type="button" class="ic" data-step="-1" title="Previous card" aria-label="Previous card" set:html={I.prev} />
+          <span class="at-n" id="at-n"></span>
           <button type="button" class="ic" data-step="1" title="Next card" aria-label="Next card" set:html={I.next} />
         </span>
-        <span class="at-n" id="at-n"></span>
-        <span class="at" id="at-label"></span>
-        <div class="chips">
-          <button type="button" class="chip draw" id="draw-chip" data-state="ok" aria-live="polite"><i class="st" aria-hidden="true"></i><span class="chip-say">Up to date</span></button>
-          <button type="button" class="chip mode" id="file-toggle" aria-pressed="false" title="Switch between the card editor and the raw Markdown file (E)">Edit with: <b>Editor</b></button>
-          <button type="button" class="chip mode" id="view-as" aria-haspopup="listbox" aria-expanded="false" title="See the story on a computer, in Story view, on a phone or on a projector">View as: <b>Desktop</b></button>
-          <button type="button" class="chip mode" id="draft-toggle" aria-pressed="false" title="Stamp the story “DRAFT STORY - THIS IS NOT FINAL CONTENT” for its readers">Draft story: <b>Off</b></button>
-          <!-- On the stories page (/story/): whether this story is listed there, and the row it goes in. -->
-          <div class="menu-wrap" id="listing-wrap">
-            <button type="button" class="chip mode" id="listing-chip" aria-haspopup="dialog" aria-expanded="false" title="Whether this story has a card on the stories page, and which row it's in">Story page: <b>On</b></button>
+        <span class="grow"></span>
+        <button type="button" class="ic" id="rotate-btn" title="Turn the iPad or phone" aria-label="Turn the iPad or phone" aria-pressed="false" set:html={I.rotate} />
+        <div class="view-as" id="view-as">
+          <div class="seg view-seg" role="group" aria-label="Screen">
+            <button type="button" data-screen="desktop" title="A 1920 × 1080 screen">Desktop</button>
+            <button type="button" data-screen="ipad" title="An iPad on its side">iPad</button>
+            <button type="button" data-screen="phone" title="A phone’s screen">Phone</button>
+          </div>
+          <div class="seg view-seg" role="group" aria-label="View">
+            <button type="button" data-look="story" title="The narrated view readers land on">Story</button>
+            <button type="button" data-look="explore" title="Every tool, with the map free to explore">Explore</button>
+          </div>
+        </div>
+        <button type="button" class="pill gold" id="watch-btn" title="See the whole story as readers will, in a new tab"><span set:html={I.play} /> Preview</button>
+        <div class="menu-wrap">
+          <button type="button" class="ic" id="more-btn" title="More" aria-label="More" aria-haspopup="menu" aria-expanded="false" set:html={I.more} />
+          <div class="menu more" id="more-menu" hidden>
+              <button type="button" id="story-btn" aria-haspopup="dialog" aria-expanded="false">Open another story</button>
+              <button type="button" id="download-btn" title="Save your story to your computer, ready to share">Download</button>
+              <button type="button" id="save-btn" hidden title="Write your story and its photos straight into the portal folder (npm run dev only)">Save to portal</button>
+              <hr />
+              <button type="button" id="file-toggle" aria-pressed="false" title="(E)">Edit as Markdown</button>
+              <button type="button" id="present-btn" aria-pressed="false" title="As on a projector">Present mode</button>
+              <button type="button" id="record-all" title="Make narration for every card, one after another">Record all narration</button>
+              <button type="button" id="draft-toggle" aria-pressed="false" title="Stamp the story “DRAFT STORY - THIS IS NOT FINAL CONTENT” for its readers">Draft stamp: <b>Off</b></button>
+              <button type="button" id="listing-chip" aria-haspopup="dialog" aria-expanded="false">Story page: <b>On</b></button>
+              <label class="switch"><input type="checkbox" id="site-on" /> Site (360° opening)</label>
+              <hr />
+              <button type="button" id="dup-btn">Copy this card</button>
+              <button type="button" id="del-btn" class="danger">Delete this card</button>
+              <hr />
+              <button type="button" id="viewer-btn">Story Viewer</button>
+              <button type="button" id="help-btn" aria-haspopup="dialog">Help</button>
+          </div>
             <div class="menu listing" id="listing-pop" role="dialog" aria-label="On the stories page" hidden>
               <label class="switch"><input type="checkbox" id="listing-on" /> Show on the stories page</label>
               <label class="field"><span>Category</span><input type="text" id="listing-cat" maxlength="60" placeholder="None" autocomplete="off" /></label>
@@ -160,12 +189,6 @@ const I = {
                 <p class="hint">960 × 600, from the view in the preview. It goes in the download and is the story’s card on the stories page.</p>
               </div>
             </div>
-          </div>
-        </div>
-        <span class="sep" aria-hidden="true"></span>
-        <div class="bar-r">
-        <div class="menu-wrap">
-            <button type="button" class="pill" id="story-btn" aria-haspopup="dialog" aria-expanded="false">Stories <span set:html={I.menu} /></button>
             <!-- Stories: start one, open a file, or pick one of the portal's, or a copy kept here as you wrote. -->
             <div class="menu stories" id="story-menu" role="dialog" aria-label="Stories" hidden>
               <div class="st-top">
@@ -189,13 +212,6 @@ const I = {
                 </section>
               </div>
             </div>
-          </div>
-          <span class="sep" aria-hidden="true"></span>
-          <button type="button" class="pill" id="watch-btn" title="See the whole story as readers will, in a new tab"><span set:html={I.play} /><span class="lbl">Preview</span></button>
-          <button type="button" class="pill" id="viewer-btn" title="Check, view or present any story file"><span set:html={I.eye} /><span class="lbl">Story Viewer</span></button>
-          <button type="button" class="pill" id="save-btn" hidden title="Write your story and its photos straight into the portal folder (npm run dev only)"><span set:html={I.down} /><span class="lbl">Save to portal</span></button>
-          <button type="button" class="pill gold" id="download-btn" title="Save your story to your computer, ready to share"><span set:html={I.down} /><span class="lbl">Download</span></button>
-          <button type="button" class="help-btn" id="help-btn" title="How this works (?)" aria-label="How the Story Director works" aria-haspopup="dialog">?</button>
         </div>
         <input type="file" id="open" accept=".md,text/markdown,text/plain" hidden />
     </header>
@@ -237,6 +253,19 @@ const I = {
     <!-- The card picked; or the file, edited by hand. -->
     <aside class="sd-edit" id="edit" aria-label="The card picked">
       <div class="form" id="form"></div>
+      <div class="form" id="intro-form" hidden>
+        <div class="f-head"><span class="f-kind">Intro</span><span class="f-where">the welcome page</span></div>
+        <section class="f-sec"><h3>Words</h3>
+          <textarea class="words present" id="intro-words" spellcheck="true" rows="6" aria-label="The welcome page’s words" placeholder="A few words about the story. Leave blank to show the opening card’s."></textarea>
+          <p class="hint">Readers see these under the story’s name, before they choose how to begin. They aren’t read aloud. The story itself starts on its opening card. Preview doesn’t show the welcome page.</p>
+        </section>
+        <section class="f-sec"><h3>Credits</h3>
+          <label class="field"><span>Written by</span><input type="text" data-credit="written-by" maxlength="80" placeholder="No one" autocomplete="off" /></label>
+          <label class="field"><span>Narrated by</span><input type="text" data-credit="narrated-by" maxlength="80" placeholder="No one" autocomplete="off" /></label>
+          <label class="field"><span>Second voice</span><input type="text" data-credit="narrated-by-2" maxlength="80" placeholder="No one" autocomplete="off" /></label>
+          <p class="hint">Shown on the welcome page. Leave one blank to leave it out. The second voice is only shown with a narrator, to readers who pick that voice.</p>
+        </section>
+      </div>
       <div class="form" id="site-form" hidden></div>
       <div class="file" id="file" hidden>
         <div class="editor" id="editor"></div>
@@ -248,12 +277,14 @@ const I = {
   <div class="pop" id="pop" hidden></div>
   <dialog class="dlg" id="dlg"></dialog>
   <p class="toast" id="toast" role="status" hidden></p>
+  <div class="rec-all" id="rec-bar" hidden><p role="status"></p><button type="button" class="pill sm">Stop</button></div>
 </Shell>
 
 <style is:global>
   :root {
-    --sd-bg: var(--brand-bg); --sd-raised: var(--brand-raised); --sd-line: var(--brand-line); --sd-panel: var(--brand-panel);
-    --sd-btn: var(--brand-button); --sd-btn-h: var(--brand-button-hover); --sd-on-btn: var(--brand-on-button);
+    /* The brand's blues, taken down: the director is looked at for hours. */
+    --sd-bg: color-mix(in srgb, var(--brand-bg) 65%, #000); --sd-raised: color-mix(in srgb, var(--brand-raised) 65%, #000); --sd-line: var(--brand-line); --sd-panel: color-mix(in srgb, var(--brand-panel) 65%, #000);
+    --sd-btn: color-mix(in srgb, var(--brand-button) 70%, #000); --sd-btn-h: color-mix(in srgb, var(--brand-button-hover) 75%, #000); --sd-on-btn: var(--brand-on-button);
     --sd-gold: var(--brand-accent); --sd-gold-h: var(--brand-accent-hover); --sd-on-gold: var(--brand-on-accent);
     --sd-ink: var(--brand-ink); --sd-dim: var(--brand-ink-dim); --sd-warn: #f0a24a; --sd-moss: #8FAD3D; --sd-glacier: #8AC3C7;
     --sd-cards-w: 280px; --sd-edit-w: 420px;
@@ -264,7 +295,7 @@ const I = {
 
   .sd-app {
     position: fixed; inset: 0; display: grid;
-    grid-template: 'cards bar bar' 48px 'cards stage edit' minmax(0, 1fr) / var(--sd-cards-w) minmax(0, 1fr) var(--sd-edit-w);
+    grid-template: 'bar bar bar' 48px 'cards stage edit' minmax(0, 1fr) / var(--sd-cards-w) minmax(0, 1fr) var(--sd-edit-w);
   }
   .sd-app.filing { --sd-edit-w: 560px; }
 
@@ -353,7 +384,14 @@ const I = {
   .menu small { font-size: 11.5px; color: var(--sd-dim); }
   .menu .none { padding: 4px 10px 8px; font-size: 12px; color: var(--sd-dim); }
   /* Stories: a row of chips, then the portal's stories and History side by side. */
-  .menu.listing { left: 0; right: auto; width: 280px; padding: 14px; box-sizing: border-box; overflow-x: hidden; }
+  .menu.more { width: 230px; background: var(--sd-raised); }
+  .menu.more button { display: block; }
+  .menu.more button[hidden] { display: none; }
+  .menu button[hidden] { display: none; }
+  .menu.more hr { border: 0; border-top: 1px solid var(--sd-line); margin: 6px 4px; }
+  .menu.more .switch { display: flex; align-items: center; gap: 8px; margin: 0; padding: 7px 10px; }
+  .menu.more .danger { color: #ff8a80; }
+  .menu.listing { width: 280px; padding: 14px; box-sizing: border-box; overflow-x: hidden; }
   .menu.listing .switch { margin-top: 0; }
   .menu.listing .field { display: grid; gap: 4px; margin-top: 12px; font-size: 12px; color: var(--sd-dim); }
   .menu.listing .field input { padding: 7px 10px; border-radius: 8px; border: 1px solid var(--sd-line); background: rgba(0, 0, 0, 0.18); color: var(--sd-ink); font: inherit; font-size: 13px; }
@@ -391,8 +429,6 @@ const I = {
 
   /* ---- The cards ---- */
   .sd-cards { grid-area: cards; display: flex; flex-direction: column; min-height: 0; background: var(--sd-raised); border-right: 1px solid var(--sd-line); }
-  .tree-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sd-dim); border-bottom: 1px solid var(--sd-line); }
-  .tree-head span { display: inline-flex; align-items: center; }
   .tree { flex: 1; overflow: auto; padding: 6px 8px 16px; }
   .tree .empty { padding: 12px; color: var(--sd-dim); }
   .row {
@@ -413,6 +449,9 @@ const I = {
   .row .kids { flex: none; font-size: 11px; color: var(--sd-dim); }
   .row .stale { flex: none; display: flex; color: var(--sd-warn); }
   .nar { margin-top: 12px; }
+  .nar.timing { margin-top: 0; }
+  .nar.timing > .hold { margin-top: 0; padding-top: 0; border-top: 0; }
+  .f-sec:has(.nar.timing:empty) { display: none; }
   .nar p { margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; color: var(--sd-dim); }
   .nar.stale p { color: var(--sd-warn); }
   .nar .btns { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -420,20 +459,41 @@ const I = {
   .lt { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
   .lt h4 { margin: 0 0 4px; font-size: 12.5px; }
   .nar .lt p { color: var(--sd-dim); }
-  .nar .lt p.lt-open { color: var(--sd-warn); }
+  .make { margin-top: 12px; }
+  .make .btns { align-items: center; }
+  .make select, .make input, .make textarea { min-width: 0; padding: 6px 9px; border: 1px solid var(--sd-line); border-radius: 8px; background: rgba(0, 0, 0, 0.25); color: inherit; font: inherit; font-size: 12.5px; }
+  .make textarea { display: block; width: 100%; box-sizing: border-box; font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; }
+  .say-add { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .say-add input { flex: 1; width: 8em; }
+  .nar-say:empty { display: none; }
+  .nar .hold { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+  .nar .hold label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; font-size: 12.5px; }
+  .nar .hold input { width: 4.2em; padding: 3px 6px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 6px; background: transparent; color: inherit; font: inherit; }
+  .nar .hold .lt { margin-top: 8px; }
   .lt-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
   .lt-bar input { flex: 1; min-width: 0; }
   .lt-now { min-width: 6em; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
   .lt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .lt-chips button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
-  .lt-chips button[aria-pressed="true"] { border-color: var(--sd-warn); background: rgba(255, 255, 255, 0.12); font-weight: 700; }
   .lt i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
-  .lt ul { margin: 0 0 10px; padding: 0; list-style: none; font-size: 12.5px; }
-  .lt li { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
-  .lt li span { flex: 1; min-width: 0; }
-  .lt li input { width: 4.2em; padding: 3px 6px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 6px; background: transparent; color: inherit; font: inherit; }
-  .lt li button { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
-  .lt li button svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+  .lt ul { margin: 0 0 12px; padding: 0; list-style: none; font-size: 12.5px; }
+  .lt-row { margin-bottom: 10px; }
+  .lt-name { display: flex; align-items: center; gap: 6px; }
+  .lt-name i { background: var(--k); }
+  .lt-name span { flex: 1; min-width: 0; }
+  .lt-row button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+  .lt-row button:hover { background: rgba(255, 255, 255, 0.1); }
+  .lt-row button svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+  /* The timeline: the clock's place a line down it, a bar for each time. */
+  .lt-track { position: relative; height: 26px; margin: 4px 7px; border-radius: 6px; background: rgba(0, 0, 0, 0.3); }
+  .lt-track::after { content: ''; position: absolute; top: 0; bottom: 0; left: var(--head, 0%); width: 1px; background: var(--sd-gold); pointer-events: none; }
+  .lt-bar-on { position: absolute; top: 4px; bottom: 4px; border-radius: 4px; background: var(--k); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5); cursor: grab; touch-action: none; }
+  .lt-h { position: absolute; top: -4px; bottom: -4px; width: 10px; border-radius: 3px; background: #fff; cursor: ew-resize; }
+  .lt-h[data-edge='from'] { left: -5px; }
+  .lt-h[data-edge='to'] { right: -5px; }
+  .lt-times { display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--sd-dim); font-variant-numeric: tabular-nums; }
+  .lt-times span { display: inline-flex; align-items: center; gap: 2px; }
+  .lt-times b { font-weight: 400; }
   .tip .km.stale::before { content: '\266A'; color: var(--sd-warn); font-style: normal; }
   .row .bad { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sd-warn); }
   .row .here { flex: none; width: 7px; height: 7px; border-radius: 50%; background: transparent; }
@@ -451,9 +511,8 @@ const I = {
   /* ---- The story ---- */
   .sd-stage { grid-area: stage; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #000; }
   .stage-bar { grid-area: bar; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0 10px 0 14px; background: var(--sd-raised); border-bottom: 1px solid var(--sd-line); }
-  .stage-bar .at { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
-  .stage-bar .at-n { flex: none; min-width: 64px; margin-right: 4px; font-size: 12px; color: var(--sd-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .stage-bar .steps { flex: none; display: flex; margin-left: -6px; }
+  .stage-bar .at-n { flex: none; min-width: 64px; text-align: center; font-size: 12px; color: var(--sd-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .stage-bar .steps { flex: none; display: flex; align-items: center; margin-left: -6px; }
   .stage-bar .steps .ic { width: 30px; height: 30px; }
   .grow { flex: 1; }
   /* The chips above the story: how the drawing's going (a click draws it again), the file, the view. */
@@ -483,9 +542,13 @@ const I = {
   .stage { position: relative; flex: 1; min-height: 0; }
   .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #0b100e; }
   .stage iframe.next { visibility: hidden; }
+  .stage.refreshing { cursor: progress; }
+  .stage.refreshing iframe:not(.next) { opacity: 0.2; pointer-events: none; }
+  .stage.refreshing::after { content: 'Refreshing…'; position: absolute; z-index: 2; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 8px 16px; border-radius: 999px; background: var(--sd-raised); border: 1px solid var(--sd-line); font-weight: 600; font-size: 13px; white-space: nowrap; }
   .stage.sized { overflow: hidden; }
   .stage.sized iframe { inset: auto; left: 50%; top: 50%; width: var(--screen-w); height: var(--screen-h); border-radius: 10px; transform: translate(-50%, -50%) scale(var(--screen-scale)); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); }
   .stage.phone iframe { border-radius: 22px; }
+  .stage.ipad iframe { border-radius: 18px; }
   .sd-app.framing .stage { box-shadow: inset 0 0 0 3px var(--sd-gold); }
   .frame-bar {
     position: absolute; z-index: 5; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(760px, calc(100% - 32px));
@@ -545,6 +608,19 @@ const I = {
   :global(.arc-list.press li::marker) { color: #F2A33A; }
   :global(.arc-list.help li::marker) { color: #8AC3C7; }
   :global(.arc-list li.dim) { opacity: 0.55; }
+  .stage-bar .grow { flex: 1; }
+  .stage-bar .name-box { flex: 0 1 calc(var(--sd-cards-w) - 24px); min-width: 120px; }
+  .view-as { flex: none; display: flex; gap: 6px; }
+  .seg.view-seg { flex-wrap: nowrap; margin: 0; }
+  .stage-bar .ic:disabled { opacity: 0.3; }
+  .stage-bar .ic[aria-pressed='true'] { background: rgba(var(--brand-accent-rgb), 0.16); color: var(--sd-gold); }
+  .view-seg button:disabled { opacity: 0.35; cursor: default; }
+  .f-tabs { display: flex; gap: 2px; margin: 12px 16px 0; border-bottom: 1px solid var(--sd-line); }
+  .f-tabs button { flex: 1; padding: 8px 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--sd-dim); font-weight: 600; cursor: pointer; }
+  .f-tabs button[aria-selected='true'] { color: var(--sd-ink); border-bottom-color: var(--sd-gold); }
+  .f-sec > h3 { display: flex; align-items: center; gap: 6px; }
+  .f-sec > h3 .sum { margin-left: auto; font-weight: 400; letter-spacing: 0; text-transform: none; }
+  .f-sec:last-child { border-bottom: 0; }
   .f-sec { margin: 0 16px; padding: 16px 0; border-bottom: 1px solid var(--sd-line); }
   .f-sec > summary .q { margin-left: 2px; }
   .f-sec > h3, .f-sec > summary { margin: 0 0 10px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sd-dim); }
@@ -577,6 +653,19 @@ const I = {
   body.sd .form option, body.sd .form optgroup { background: var(--sd-raised); }
   body.sd .form textarea.words { min-height: 280px; resize: vertical; line-height: 1.6; font-size: 14px; }
   body.sd .form textarea.words.present { min-height: 0; }
+  body.sd .form .words.rich { min-height: 280px; max-height: 60vh; overflow: auto; resize: vertical; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--sd-line); border-radius: 10px; background: rgba(0, 0, 0, 0.25); font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+  body.sd .form .words.rich:focus { border-color: var(--sd-gold); outline: none; }
+  .pchip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; box-sizing: border-box; margin: 2px 0; padding: 4px 10px 4px 4px; vertical-align: middle; border: 1px solid var(--sd-line); border-radius: 10px; background: var(--sd-raised); font-size: 13px; line-height: 1.3; white-space: normal; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-user-drag: element; }
+  .pchip:hover, .pchip:focus-visible { border-color: var(--sd-gold); }
+  .pchip i { flex: none; display: grid; place-items: center; width: 34px; height: 34px; overflow: hidden; border-radius: 7px; background: rgba(0, 0, 0, 0.3); }
+  .pchip i img { width: 100%; height: 100%; object-fit: cover; }
+  .pchip svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .pchip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pchip em { flex: none; font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--sd-gold); }
+  .dlg.photo .ph-view { display: grid; place-items: center; min-height: 120px; margin-bottom: 8px; border-radius: 12px; background: rgba(0, 0, 0, 0.3); font-size: 13px; color: var(--sd-dim); }
+  .dlg.photo .ph-view :is(img, video) { display: block; max-width: 100%; max-height: 36vh; border-radius: 12px; }
+  .dlg.photo .field small { font-size: inherit; opacity: 0.7; }
+  .dlg.photo [data-ph='remove'] { margin-right: auto; }
   .wc { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; font-size: 11.5px; color: var(--sd-dim); }
   .wc b { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
   .seg .has { display: inline-block; width: 6px; height: 6px; margin-left: 4px; border-radius: 50%; background: var(--sd-gold); vertical-align: middle; }
@@ -705,6 +794,9 @@ const I = {
     border-radius: 12px; border: 1px solid var(--sd-line); background: rgba(var(--brand-glass), 0.97); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45); font-size: 13px;
   }
   .toast code { font-size: 12px; }
+  .rec-all { position: fixed; z-index: 45; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 32px); padding: 8px 10px 8px 18px; border: 1px solid var(--sd-line); border-radius: 999px; background: var(--sd-raised); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4); font-size: 13px; }
+  .rec-all[hidden] { display: none; }
+  .rec-all p { margin: 0; }
 
   /* Narrower screens: the cards slide in over the story, from their button. */
   @media (max-width: 1240px) {
@@ -713,11 +805,6 @@ const I = {
     .stage-bar .cards-toggle { display: grid; }
     .sd-cards { position: fixed; z-index: 20; top: 48px; bottom: 0; left: 0; width: 290px; transform: translateX(-100%); transition: transform 0.18s; box-shadow: 12px 0 32px rgba(0, 0, 0, 0.4); }
     .sd-app.cards-open .sd-cards { transform: none; }
-  }
-  /* Less room: Preview and Story Viewer as icons, their names on hover. */
-  @media (max-width: 1500px) {
-    .bar-r .pill:not(.gold):not(#story-btn) { padding: 0 9px; }
-    .bar-r .pill:not(.gold):not(#story-btn) .lbl { display: none; }
   }
 </style>
 

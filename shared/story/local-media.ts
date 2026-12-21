@@ -33,14 +33,28 @@ async function run<T>(mode: IDBTransactionMode, ask: (s: IDBObjectStore) => IDBR
   const r = ask(t.objectStore(STORE));
   return new Promise((ok, fail) => {
     t.oncomplete = () => ok(r ? r.result : undefined);
-    t.onerror = t.onabort = () => fail(t.error ?? new Error('The browser could not keep the file.'));
+    // While a request's error is on its way up, the transaction has none yet:
+    // the reason is the request's own.
+    t.onerror = t.onabort = (e) => fail((e.target as IDBRequest).error ?? t.error ?? new Error('The browser could not keep the file.'));
   });
 }
 
-export const putFile = (scope: Scope, name: string, blob: Blob) => run('readwrite', (s) => void s.put({ key: `${scope}/${name}`, scope, name, blob, added: Date.now() } satisfies LocalFile));
+/** A file as it's kept: its Blob, or (where the browser won't keep one) its bytes. */
+type Kept = Omit<LocalFile, 'blob'> & { blob?: Blob; bytes?: ArrayBuffer; type?: string };
+const write = (file: Kept) => run('readwrite', (s) => void s.put(file));
+export async function putFile(scope: Scope, name: string, blob: Blob) {
+  const file = { key: `${scope}/${name}`, scope, name, added: Date.now() };
+  try {
+    await write({ ...file, blob });
+  } catch {
+    // Safari can refuse a Blob it would take as bytes.
+    await write({ ...file, bytes: await blob.arrayBuffer(), type: blob.type });
+  }
+}
 export async function allFiles(scope: Scope): Promise<LocalFile[]> {
   try {
-    return ((await run('readonly', (s) => s.index('scope').getAll(scope))) as LocalFile[] | undefined) ?? [];
+    const kept = ((await run('readonly', (s) => s.index('scope').getAll(scope))) as Kept[] | undefined) ?? [];
+    return kept.map(({ bytes, type, ...f }) => ({ ...f, blob: f.blob ?? new Blob([bytes!], { type }) }));
   } catch {
     return []; // No IndexedDB here (a private window in some browsers): no kept files.
   }
@@ -53,6 +67,9 @@ export function namedFiles(text: string): string[] {
   const out = new Set<string>();
   for (const [, , src] of text.matchAll(MEDIA)) if (!/^(https?:)?\/\//.test(src) && !src.startsWith('/') && !src.includes('/')) out.add(src);
   for (const n of areaFileNames(text)) out.add(n);
+  // A card's narration clip (audio:), made or added in the Director, and the
+  // captions file beside it, where there is one.
+  for (const [, f] of text.matchAll(/^audio:\s*(\S+)\s*$/gm)) if (!f.includes('/')) (out.add(f), out.add(f.replace(/\.\w+$/, '.vtt')));
   const cover = storyCover(text);
   if (cover && !cover.includes('/')) out.add(cover);
   return [...out];
@@ -92,27 +109,39 @@ export async function showKept(root: ParentNode, base: string | undefined, scope
     watching.observe(document.body, { childList: true, subtree: true });
   }
 }
+/** The same from what's already been read, at once: for a page just redrawn. */
+export const swapKept = (root: ParentNode) => swapIn(root);
 let shown: { base: string | undefined; byName: Map<string, LocalFile> } = { base: undefined, byName: new Map() };
 let watching: MutationObserver | null = null;
 function swapIn(root: ParentNode) {
   const { base, byName } = shown;
   if (!byName.size) return;
-  const all = root instanceof Element && root.matches('figure.media img, figure.media video') ? [root] : [];
-  all.push(...root.querySelectorAll<Element>('figure.media img, figure.media video'));
-  (all as (HTMLImageElement | HTMLVideoElement)[]).forEach((m) => {
-    const src = m.getAttribute('src') ?? '';
-    const name = base && src.startsWith(base) ? src.slice(base.length) : !src.includes('/') ? src : '';
-    const f = name ? byName.get(decodeURIComponent(name)) : undefined;
-    if (!f) return;
+  const addressOf = (f: LocalFile) => {
     let u = urls.get(f.key);
     if (!u || u.added !== f.added) {
       if (u) URL.revokeObjectURL(u.url);
       u = { url: URL.createObjectURL(f.blob), added: f.added };
       urls.set(f.key, u);
     }
-    if (m.src !== u.url) {
+    return u.url;
+  };
+  const nameIn = (src: string) => (base && src.startsWith(base) ? src.slice(base.length) : !src.includes('/') ? src : '');
+  // Narration clips the same way: each card's data-audio.
+  for (const el of [...(root instanceof HTMLElement && root.dataset.audio ? [root] : []), ...root.querySelectorAll<HTMLElement>('[data-audio]')]) {
+    const f = byName.get(decodeURIComponent(nameIn(el.dataset.audio!)));
+    if (f) el.dataset.audio = addressOf(f);
+  }
+  const all = root instanceof Element && root.matches('figure.media img, figure.media video') ? [root] : [];
+  all.push(...root.querySelectorAll<Element>('figure.media img, figure.media video'));
+  (all as (HTMLImageElement | HTMLVideoElement)[]).forEach((m) => {
+    const src = m.getAttribute('src') ?? '';
+    const name = nameIn(src);
+    const f = name ? byName.get(decodeURIComponent(name)) : undefined;
+    if (!f) return;
+    const url = addressOf(f);
+    if (m.src !== url) {
       m.dataset.kept = name;
-      m.src = u.url;
+      m.src = url;
     }
   });
 }

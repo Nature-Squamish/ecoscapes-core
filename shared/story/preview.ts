@@ -3,10 +3,10 @@
 // own before its script starts, and the messages between the page and the
 // director around it -- where the reader is, what's wrong with the story,
 // and the director asking it to go somewhere.
-import { areaOf, mapProblems, storyConfig, viewOf, type ShownView } from './views';
+import { areaOf, mapProblems, shownOf, storyConfig, viewOf, type ShownView } from './views';
 import { esc, interpretBox, paras, parseStory, slug, type Problem, type Step, storyDraft } from './parse';
-import { renderBeats, renderRail, storyModel } from './render';
-import { showKept } from './local-media';
+import { AUDIO_DATA, audioData, renderBeats, renderRail, storyModel } from './render';
+import { showKept, swapKept } from './local-media';
 import { inlineAreaFiles, keptAreaFiles } from './area-files';
 
 /** The story being written, as the director keeps it in this browser. */
@@ -50,6 +50,10 @@ export type FromPreview =
   | { type: 'problems'; problems: Problem[] }
   | { type: 'where'; at: number; line: number; cam: string }
   | { type: 'key'; key: string }
+  /** Where the player has got to (the director works it: type 'sound'). */
+  | { type: 'sound'; t: number; d: number; paused: boolean }
+  /** Story view or Explore, as the page now is. */
+  | { type: 'look'; story: boolean }
   | { type: 'view'; line: number; text: string }
   | { type: 'directing'; on: boolean; where: string; view: string }
   /** A closer look's pin placed (a click) or dragged on the map, for its
@@ -63,15 +67,18 @@ export type FromPreview =
 
 /** What a redraw would change, beyond words and views: everything parsed but
  *  the paragraphs, where each heading sits in the file, each card's camera
- *  (place, tilt, turn, framing, turning) and its pin or area (the closer
- *  looks' are all in cfg.looks, put in afresh). Two texts with the same
+ *  (place, tilt, turn, framing, turning), its pin or area (the closer
+ *  looks' are all in cfg.looks, put in afresh), its map and years, and its
+ *  narration with what's timed to it (the beat's data-*). Two texts with the same
  *  shape differ only in those, which wordsInPlace puts on the page without
  *  drawing it again. */
 export function storyShape(text: string) {
   const { steps } = parseStory(text);
-  return JSON.stringify(steps.map(({ text: _t, line: _l, at: _a, pitch: _p, bearing: _b, centre: _c, orbit: _o, orbitDir: _od, pin: _pin, area: _ar, boundary: _bd, label: _lb, labelAt: _la, labelStyle: _ls, pins, ...s }) =>
+  return JSON.stringify(steps.map(({ text: _t, line: _l, name: _nm, id: _id, node: _nd, references: _rf, present: _pr, chartDesc: _cd, at: _a, map: _m, years: _y, yearsAt: _ya, legend: _lg, hold: _h, narration: _n, audio: _au, cues: _cu, cues2: _c2, secs: _se, action: _ac, pitch: _p, bearing: _b, centre: _c, orbit: _o, orbitDir: _od, pin: _pin, area: _ar, boundary: _bd, label: _lb, labelAt: _la, labelStyle: _ls, pins, ...s }) =>
     ({ ...s, pins: pins?.map(({ text: _p, line: _pl, pin: _pin, area: _ar, boundary: _bd, label: _lb, labelAt: _la, labelStyle: _ls, ...q }) => q) })));
 }
+/** What each card's map shows, for telling whether the one on screen has to be put on again. */
+export const mapsOf = (text: string) => shownOf(parseStory(text).steps).map((s) => JSON.stringify([s.map, s.years, s.chart]));
 export const tellDirector = (m: FromPreview) => parent !== window && parent.postMessage(m, location.origin);
 
 function tellProblems(steps: Step[], problems: Problem[], conf: ReturnType<typeof storyConfig>, layers: Record<string, { name?: string; sample?: unknown; stream?: unknown; years?: number[]; legend?: { label: string }[] }>, schemes: string[]) {
@@ -152,13 +159,14 @@ export function wordsInPlace(cfg: { steps: object[]; looks: unknown; told: Recor
   const { steps, problems } = parseStory(draft.text, undefined, { media: mediaOf(cfg, draft.name) });
   withRecordings(steps, mediaOf(cfg, draft.name));
   const conf = storyConfig(storyModel(steps), draft.name, draft.text);
+  nameStory(draft.name);
   // Each card's camera as it's written now (the same cards, in the same order).
   // A side path's view is its node's first card's, as applyDraft makes it.
   const toldDone = new Set<string>();
   conf.steps.forEach((v, i) => {
     const s = cfg.steps[i];
     if (!s) return;
-    Object.assign(s, { at: v.at, pitch: v.pitch, bearing: v.bearing, centre: v.centre, orbit: v.orbit, orbitDir: v.orbitDir, area: undefined, boundary: undefined, rings: undefined, spot: undefined, label: undefined, labelAt: undefined, labelStyle: undefined }, areaOf(v));
+    Object.assign(s, { map: v.map, years: v.years, chart: v.chart, at: v.at, pitch: v.pitch, bearing: v.bearing, centre: v.centre, orbit: v.orbit, orbitDir: v.orbitDir, area: undefined, boundary: undefined, rings: undefined, spot: undefined, label: undefined, labelAt: undefined, labelStyle: undefined }, areaOf(v));
     const t = (v.kind !== 'stop' && !toldDone.has(v.node) ? cfg.told?.[v.node] : null) as Partial<ShownView> | null;
     if (v.kind !== 'stop') toldDone.add(v.node);
     if (t) {
@@ -168,23 +176,52 @@ export function wordsInPlace(cfg: { steps: object[]; looks: unknown; told: Recor
       Object.assign(t, view);
     }
   });
+  const arcs = (cfg as { arcs?: Parameters<typeof extrasOf>[0] }).arcs ?? {};
+  const fresh = cardsOf(storyModel(steps), arcs);
   steps.forEach((s, i) => {
+    // Its narration and what's timed to it: read from the beat as it plays.
+    const beat = document.querySelector(`.beat[data-i="${i}"]`), data = audioData(s);
+    for (const k of AUDIO_DATA) {
+      if (data[k] === undefined) beat?.removeAttribute(`data-${k}`);
+      else beat?.setAttribute(`data-${k}`, data[k]!);
+    }
+    const was = drawn.get(String(i)), now = fresh.get(String(i));
+    if (beat && was && now) patchCard(beat, was, now);
     const box = wordsBox(i, s), html = paras(s.text) + interpretBox(s);
     const head = box?.querySelector(':scope > h2, :scope > h3');
-    if (s.kind !== 'stop' && cfg.told[s.node]) cfg.told[s.node].html = paras(s.text);
     // Only a card whose words changed: the rest left as they are, so a video
     // playing on the card on show isn't put back to its start (or blanked),
     // and a long story's 170-odd cards aren't all written again each pause.
     if (!box || !head || shownWords.get(box) === html) return;
-    box.querySelectorAll(':scope > p, :scope > figure.media, :scope > .interpret').forEach((p) => p.remove());
-    head.insertAdjacentHTML('afterend', html);
+    box.querySelectorAll(':scope > p:not(.present-line), :scope > figure.media, :scope > .interpret').forEach((p) => p.remove());
+    (box.querySelector(':scope > .present-line') ?? head).insertAdjacentHTML('afterend', html);
     shownWords.set(box, html);
+  });
+  drawn = fresh;
+  // The line down the left (three copies of it) and the names the page reads.
+  steps.forEach((s, i) => {
+    if (s.kind === 'stop') return;
+    for (const a of document.querySelectorAll<HTMLAnchorElement>(`.track a[data-i="${i}"]`)) {
+      a.href = `#${s.id}`;
+      (a.querySelector('.nm') ?? a).textContent = s.name;
+    }
+  });
+  const c = cfg as unknown as { steps: { id: string; node: string }[]; names: string[]; told: Record<string, object>; anchorOf?: Record<string, string> };
+  c.names = conf.names;
+  conf.steps.forEach((v, i) => Object.assign(c.steps[i] ?? {}, { id: v.id, node: v.node }));
+  steps.forEach((s, i) => {
+    if (s.kind === 'stop') return;
+    (c.anchorOf ??= {})[s.node] ??= s.id;
+    Object.assign((c.told[s.node] ??= { ...viewOf(conf.steps, i), anchor: s.id }), { name: s.name, html: paras(s.text), anchor: s.id });
   });
   cfg.looks = conf.looks;
   cfg.story = conf.story;
   tellProblems(steps, problems, conf, cfg.layers, schemes);
   // Photos and videos added in the Director, kept in this browser, in place of the files to come.
-  void showKept(document, mediaOf(cfg, draft.name), keptScope());
+  // Those already known swapped in at once, so a clip that's playing isn't
+  // taken for another one. Once any new ones are in, the player is told again.
+  swapKept(document);
+  void showKept(document, mediaOf(cfg, draft.name), keptScope()).then(() => dispatchEvent(new Event('story:words')));
   dispatchEvent(new Event('story:tags')); // legend tags read again against the draft's maps
 }
 
@@ -194,6 +231,62 @@ export function wordsInPlace(cfg: { steps: object[]; looks: unknown; told: Recor
  *  through where the page has the ontology's; its tags and Learn more are
  *  left out.
  *  Problems with the story, the maps included, go to the director. */
+/** The story's name in the preview's header. */
+const nameStory = (name: string) => document.querySelectorAll('.story-name').forEach((e) => e.textContent !== name && (e.textContent = name));
+
+/** What the cards are drawn with beyond the story: its arcs' buttons, where the page has them. */
+function extrasOf(arcs: Record<string, { vulnerable_to: string[]; buffered_by: string[]; reinforces: string[] }>) {
+  const arcStops = (node: string) => {
+    const a = arcs[node];
+    if (!a) return 0;
+    const n = a.vulnerable_to.filter((x) => x !== node).length + new Set([...a.buffered_by, ...a.reinforces].filter((x) => x !== node)).size;
+    return n ? n + 2 : 0;
+  };
+  return Object.keys(arcs).length ? { arcStops, connections: true } : {};
+}
+
+/** The cards as last drawn from the draft, each as renderBeats made it (before
+ *  the page added to them), by step number: what a change is told against. */
+let drawn = new Map<string, Element>();
+function cardsOf(m: ReturnType<typeof storyModel>, arcs: Parameters<typeof extrasOf>[0]) {
+  const t = document.createElement('template');
+  t.innerHTML = renderBeats(m, extrasOf(arcs));
+  return new Map([...t.content.children].map((c) => [(c as HTMLElement).dataset.i!, c]));
+}
+/** The parts of a card that are put in afresh when they change, and where each
+ *  goes if the card had none: after the last thing `after` finds, or before
+ *  the first `before` does. */
+const PARTS: { sel: string; after?: string; before?: string }[] = [
+  { sel: '.over.where', before: 'h2, h3' },
+  { sel: '.place', before: 'h2, h3' },
+  { sel: '.present-line', after: 'h2, h3' },
+  { sel: '.toc', before: '.looks, .actions, .explore-arc, .card-legend' },
+  { sel: '.looks', before: '.actions, .explore-arc, .card-legend' },
+  { sel: '.card-chart > .chart-desc', before: '.card-chart > figure' },
+  { sel: 'figure.chart:not(.in-card) > .chart-desc', before: 'figure.chart:not(.in-card) > .chart-toggle' },
+  { sel: '.read-refs' },
+];
+/** A card's heading, references and the rest brought up to date, only what
+ *  changed: the card itself, and what the page has put in it, left be. */
+function patchCard(beat: Element, was: Element, now: Element) {
+  for (const a of ['id', 'data-node', 'style']) {
+    const v = now.getAttribute(a);
+    if (v !== was.getAttribute(a) && v !== null) beat.setAttribute(a, v);
+  }
+  const head = now.querySelector('h2, h3'), live = beat.querySelector('h2, h3');
+  if (head && live && head.innerHTML !== was.querySelector('h2, h3')?.innerHTML) live.innerHTML = head.innerHTML;
+  const html = (el: Element, sel: string) => [...el.querySelectorAll(sel)].map((x) => x.outerHTML).join('');
+  for (const { sel, after, before } of PARTS) {
+    if (html(was, sel) === html(now, sel)) continue;
+    const old = [...beat.querySelectorAll(sel)], fresh = [...now.querySelectorAll(sel)].map((x) => x.cloneNode(true));
+    if (old.length) old[0].before(...fresh);
+    else if (after) [...beat.querySelectorAll(after)].at(-1)?.after(...fresh);
+    else if (before) beat.querySelector(before)?.before(...fresh);
+    else (beat.querySelector(':scope > .stack') ?? beat).append(...fresh);
+    old.forEach((x) => x.remove());
+  }
+}
+
 export function applyDraft(story: HTMLElement, schemes: string[]) {
   const draft = readDraft(true);
   if (!draft) return;
@@ -203,6 +296,7 @@ export function applyDraft(story: HTMLElement, schemes: string[]) {
   withRecordings(steps, mediaOf(cfg, draft.name));
   const m = storyModel(steps);
   const conf = storyConfig(m, draft.name, draft.text);
+  nameStory(draft.name);
   tellProblems(steps, problems, conf, cfg.layers, schemes);
   if (!steps.length) return;
   const beats = story.querySelector('.steps')!;
@@ -210,13 +304,8 @@ export function applyDraft(story: HTMLElement, schemes: string[]) {
   // Story arcs, where the page has the ontology's (a portal with one): each
   // card with a concept's number shows Explore Its Arc, as the page will.
   const arcs: Record<string, { vulnerable_to: string[]; buffered_by: string[]; reinforces: string[] }> = cfg.arcs ?? {};
-  const arcStops = (node: string) => {
-    const a = arcs[node];
-    if (!a) return 0;
-    const n = a.vulnerable_to.filter((x) => x !== node).length + new Set([...a.buffered_by, ...a.reinforces].filter((x) => x !== node)).size;
-    return n ? n + 2 : 0;
-  };
-  beats.insertAdjacentHTML('afterbegin', renderBeats(m, Object.keys(arcs).length ? { arcStops, connections: true } : {}));
+  beats.insertAdjacentHTML('afterbegin', renderBeats(m, extrasOf(arcs)));
+  drawn = cardsOf(m, arcs);
   void showKept(beats, mediaOf(cfg, draft.name), keptScope());
   // Each card's words as drawn, so wordsInPlace changes only those that change.
   steps.forEach((s, i) => {

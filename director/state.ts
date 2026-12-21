@@ -36,6 +36,8 @@ export type Config = {
   devSave?: string;
   /** Under npm run dev only: narration clips' status and making (the same file). */
   devNarrate?: string;
+  /** The portal's pronunciations.txt: how the narration voice says its words. */
+  pronunciations?: string;
   /** The ontology's story arcs, in a portal with one: each concept's name,
    *  and what threatens it and what protects it, by concept id. */
   arcs?: { names: Record<string, string>; press: Record<string, string[]>; help: Record<string, string[]> };
@@ -187,7 +189,7 @@ Ask me for what you need first: what the story is about, who it's for, the main 
 
 A story is a series of cards that readers move through one at a time, each one sitting over a map. There are a few kinds of card, and they always nest in this order:
 
-- **Opening card** (\`# Title {#ROOT}\`): the welcome, before the story starts. About 35 words.
+- **Opening card** (\`# Title {#ROOT}\`): the story's first card, read aloud. About 35 words.
 - **Part** (\`#\`): starts a big theme. A short title and about 35 words. Most stories have one to three.
 - **Chapter** (\`##\`): one topic within a part. About 50 words. A part usually has two to four.
 - **Section** (\`###\`): one idea within a chapter, shown on its own map. About 50 words, telling the reader what to look for on the map. A chapter usually has two to four.
@@ -198,7 +200,8 @@ Don't skip a level. A section always sits inside a chapter, and a chapter inside
 ## The file format
 
 - Plain Markdown.
-- The first line is \`title: \` and the story's name (two to five words), then a blank line, then the cards.
+- The first line is \`title: \` and the story's name (two to five words), then a blank line.
+- Then \`intro: \` and a sentence or two saying what the story is about, all on one line: the welcome page shows it under the name. A second \`intro: \` line makes a second paragraph. Then a blank line, then the cards.
 - Each card is a heading, a blank line, then its text.
 - Separate paragraphs with a blank line. You can use **bold**, *italic* and [links](https://example.org).
 - If you like, add a \`present:\` line straight under a heading: one short sentence shown on the projector when the story is presented to a room. (The card's main text becomes the speaker's notes.)
@@ -209,6 +212,8 @@ ${settings}
 
 \`\`\`markdown
 title: Wildlife Corridors
+
+intro: How animals get from one wild place to another, and what helps them.
 
 # Welcome {#ROOT}
 

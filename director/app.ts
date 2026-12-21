@@ -1,5 +1,5 @@
 // In short: The Story Director's workings: the story file (the one copy, kept
-// as plain text until Edit with: Markdown first opens its editor), saved in this browser as
+// as plain text until Edit as Markdown first opens its editor), saved in this browser as
 // it changes, with earlier versions; the cards (./tree), the card picked
 // (./form) and the story itself (./stage) kept in step with it and each
 // other; framing a card's view on the map; opening, starting and
@@ -9,9 +9,9 @@ import { createStoryFile } from './lib/story-file';
 import type { Change } from './lib/build';
 import * as B from './lib/build';
 import { DRAFT_KEY, readDraft, type Draft } from '../shared/story/preview';
-import { parseStory, slug, storyCategory, storyCover, storyDraft, storyListed, storyTitle, withCategory, withCover, withDraft, withListed, withTitle, type Problem } from '../shared/story/parse';
+import { parseStory, slug, storyCategory, storyCover, storyCredit, storyDraft, storyIntro, storyListed, storyTitle, withCategory, withCover, withCredit, withDraft, withIntro, withListed, withTitle, type CreditKey, type Problem } from '../shared/story/parse';
 import { allFiles, dropFiles, putFile } from '../shared/story/local-media';
-import { createStage, type Mode } from './stage';
+import { createStage, isStory, screenOf, type Mode } from './stage';
 import { RECORDINGS_KEY } from '../shared/story/preview';
 import { createPop, type Opt } from './pop';
 import { createForm, stepLine, layersShown } from './form';
@@ -158,6 +158,7 @@ function showSite() {
 }
 /** The opening page in the panel, in place of the card picked; or back. */
 function siting(on: boolean) {
+  if (on) introducing(false);
   if (on === app.classList.contains('siting')) return;
   app.classList.toggle('siting', on);
   siteRow.setAttribute('aria-selected', String(on));
@@ -173,6 +174,35 @@ siteOn.addEventListener('change', () => {
   if (siteOn.checked && siteUi.has(whose().name)) note('This story’s site is open, as the portal has it.');
 });
 siteRow.addEventListener('click', () => siting(true));
+
+// ---- Intro: the welcome page's words (intro: lines above the first heading) ----
+const introRow = $('intro-row'), introWords = $<HTMLTextAreaElement>('intro-words');
+const credits = [...$('intro-form').querySelectorAll<HTMLInputElement>('[data-credit]')];
+/** The intro in the panel, in place of the card picked; or back. */
+function introducing(on: boolean) {
+  if (on === app.classList.contains('introducing')) return;
+  if (on) (siting(false), toggleFile(false), frame(null), form.stop());
+  app.classList.toggle('introducing', on);
+  introRow.setAttribute('aria-selected', String(on));
+  $('intro-form').hidden = !on;
+  $('form').hidden = on;
+  if (on) {
+    introWords.value = storyIntro(editor.text()).join('\n');
+    for (const f of credits) f.value = storyCredit(editor.text(), f.dataset.credit as CreditKey);
+  }
+  tree.draw();
+}
+introRow.addEventListener('click', () => (introducing(true), app.classList.remove('cards-open')));
+/** The intro or a credit typed: written into the story's lines. */
+function topChanged(text: string) {
+  editor.setText(text);
+  cards = B.readCards(editor.text());
+  clearTimeout(introSave);
+  introSave = window.setTimeout(save, 300);
+}
+introWords.addEventListener('input', () => topChanged(withIntro(editor.text(), introWords.value)));
+for (const f of credits) f.addEventListener('input', () => topChanged(withCredit(editor.text(), f.dataset.credit as CreditKey, f.value)));
+let introSave = 0;
 
 let cards: B.Card[] = B.readCards(draft.text);
 let sel = cards.length ? 0 : -1;
@@ -205,7 +235,7 @@ function refresh() {
   if (sel >= cards.length) sel = cards.length - 1;
   if (sel < 0 && cards.length) sel = 0;
   tree.draw();
-  // Not while it's hidden (Edit with: Markdown): it's drawn when it shows.
+  // Not while it's hidden (Edit as Markdown): it's drawn when it shows.
   if (!own && !form.typing() && !$('form').hidden) form.draw();
 }
 /** A change from the form or the cards, made in the file. */
@@ -231,6 +261,7 @@ function make(c: Change | string | null, o: { form?: boolean; done?: string; vie
   if (o.done) note(o.done);
 }
 function pick(n: number, go = true) {
+  introducing(false);
   siting(false);
   if (framingN >= 0 && framingN !== n) frame(null);
   form.picked(n);
@@ -243,7 +274,7 @@ function pick(n: number, go = true) {
   if (c && go) {
     const at = stepAt(stepLine(cards, c));
     stage.go(at);
-    showAt(at, c.kind === 'pinned' ? cards.find((x) => x.head + 1 === stepLine(cards, c)) ?? c : c);
+    showAt(at);
   }
 }
 /** Picked after a change moved it: the card whose heading is now at `head`. */
@@ -261,6 +292,14 @@ addEventListener('blur', () => pop.close());
 
 // ---- Its narration clips (./narration) ----
 const narration = createNarration({
+  words: cfg.pronunciations ?? '',
+  sound: (act, t) => stage.send({ type: 'sound', do: act, t }),
+  made: (was, audio, cues, narration) => {
+    const c = cards.find((k) => k.name === was.name && k.num === was.num);
+    if (!c) return false;
+    make(B.setSettings(editor.lines(), c, { audio, cues, ...(narration ? { narration } : {}) }), { form: true });
+    return true;
+  },
   url: cfg.devNarrate,
   text: () => editor.text(),
   where: place,
@@ -282,11 +321,11 @@ const narration = createNarration({
     tree.draw();
     // Only its own lines: the box above may be being typed in.
     const at = $('form').querySelector('.nar'), c = picked();
-    if (at && c) at.outerHTML = narration.html(c);
+    if (at && c) at.outerHTML = at.classList.contains('timing') ? narration.timing(c) : narration.html(c);
   },
 });
 $('form').addEventListener('click', (e) => narration.click(e, picked()));
-for (const kind of ['input', 'change']) $('form').addEventListener(kind, (e) => narration.input(e.target as HTMLInputElement, kind === 'change'));
+for (const kind of ['input', 'change']) $('form').addEventListener(kind, (e) => narration.input(e.target as HTMLInputElement, kind === 'change', picked()));
 /** The recordings with captions, for the preview (it can't read their files). */
 function tellRecordings() {
   const got: Record<string, { clip: string; narration: string; cues: number[] }> = {};
@@ -297,11 +336,12 @@ function tellRecordings() {
   const next = { story: place().media, cards: got };
   if (JSON.stringify(store.get(RECORDINGS_KEY, null)) === JSON.stringify(next)) return;
   store.set(RECORDINGS_KEY, next);
-  if (stage.mode() === 'simple' || stage.mode() === 'phone') stage.redraw(true);
+  if (stage.story()) stage.redraw(true);
 }
 
 // ---- The card picked ----
-const form = createForm($('form'), {
+const cardActions: Parameters<typeof createForm>[1] = {
+  mediaBase: () => place().media,
   cfg,
   pop,
   cards: () => cards,
@@ -311,6 +351,7 @@ const form = createForm($('form'), {
   note,
   problemsOf,
   clip: (c) => narration.html(c),
+  timing: (c) => narration.timing(c),
   framingN: () => framingN,
   frame: (c) => frame(c),
   show: (c) => stage.go(stepAt(stepLine(cards, c))),
@@ -329,7 +370,8 @@ const form = createForm($('form'), {
     apply(B.removeCard(c));
     pick(Math.max(0, Math.min(c.n - 1, cards.length - 1)));
   },
-});
+};
+const form = createForm($('form'), cardActions);
 function focusTitle() {
   const t = document.querySelector<HTMLInputElement>('#form [data-f="name"]');
   t?.focus();
@@ -386,23 +428,24 @@ function showDrawing() {
   drawChip.querySelector('.chip-say')!.textContent = busy ? 'Refreshing…' : n ? `${n} error${n === 1 ? '' : 's'}` : 'Up to date';
   drawChip.title = `${busy ? 'Updating the story with your latest changes…' : n ? `${n === 1 ? 'There’s 1 thing' : `There are ${n} things`} to fix, like a map that doesn’t exist. Look for the orange dots in your cards` : 'The story is showing all your changes'}. Click to refresh (⌘↵).`;
 }
-const atLabel = $('at-label'), atN = $('at-n');
+const atN = $('at-n');
 /** Over the story: the card showing, and which of how many. */
 /** The step the label shows: what the arrows count on from (the story may still be on its way there). */
 let atNow = 0;
-function showAt(at: number, c: B.Card) {
+function showAt(at: number) {
   if (at >= 0) atNow = at;
-  atLabel.textContent = c.name;
   atN.textContent = at >= 0 ? `${at + 1} of ${steps().length}` : '';
 }
+const VIEW_KEY = 'ecoscapes-director-view';
 const stage = createStage($('stage'), cfg.preview, {
+  looked: () => (store.set(VIEW_KEY, stage.mode()), drawToggles()),
   text: () => editor.text(),
   save,
   wantAt: () => (editor.hasFocus() ? stepAt(editor.cursorLine()) : picked() ? stepAt(stepLine(cards, picked()!)) : -1),
   where(m) {
     shownLine = m.line;
     const n = steps().length, c = cards.find((x) => x.head + 1 === m.line);
-    if (c) showAt(m.at, c);
+    if (c) showAt(m.at);
     if (frameAt && m.line === frameAt) (stage.send({ type: 'direct', on: true }), (frameAt = 0));
     // Picked here too, unless it's being typed in, framed, or a pinned card under it is picked.
     const p = picked();
@@ -419,6 +462,7 @@ const stage = createStage($('stage'), cfg.preview, {
     tree.draw();
     if (!form.typing()) form.draw();
   },
+  sound: (m) => narration.heard(m),
   key(k) {
     if (k === 'd') toggleFile();
   },
@@ -445,6 +489,7 @@ const stage = createStage($('stage'), cfg.preview, {
   area: (m) => form.areaFrom(m),
   captured: (d, why) => coverCaptured(d, why),
   swapped() {
+    stage.send({ type: 'sound', do: 'state' });
     form.swapped();
     if (siteUi.placing()) stage.send({ type: 'pin', on: true, at: null });
     if (framingN >= 0) stage.send({ type: 'direct', on: true });
@@ -460,28 +505,77 @@ document.querySelector('.stage-bar')!.addEventListener('click', (e) => {
   const at = Math.max(0, Math.min(steps().length - 1, atNow + d));
   stage.go(at);
   const c = cards.find((x) => x.head + 1 === steps()[at]);
-  if (c) showAt(at, c);
+  if (c) showAt(at);
 });
 drawChip.addEventListener('click', () => stage.redraw(true));
 // View as: how the story in the middle is shown.
 const viewAs = $('view-as');
-const VIEW = 'ecoscapes-director-view';
-const VIEWS: Record<Mode, { name: string; say: string }> = {
-  desktop: { name: 'Desktop', say: 'Every tool, as in Explore view on a computer' },
-  simple: { name: 'Story view', say: 'The narrated view readers land on, at laptop size' },
-  phone: { name: 'Phone', say: 'Story view on a phone-sized screen' },
-  presentation: { name: 'Presentation', say: 'Present mode, as on a projector' },
-};
+const VIEW = VIEW_KEY;
+const MODES: Mode[] = ['desktop', 'simple', 'ipad', 'ipad-simple', 'phone', 'presentation'];
 function setView(mode: Mode) {
-  if (!VIEWS[mode]) mode = 'desktop';
-  viewAs.innerHTML = `View as: <b>${VIEWS[mode].name}</b>`;
+  if (!MODES.includes(mode)) mode = 'desktop';
   store.set(VIEW, mode);
   stage.setMode(mode);
+  drawToggles();
 }
+/** The toggles as the preview now is. */
+function drawToggles() {
+  const mode = stage.mode(), on = mode !== 'presentation';
+  viewAs.querySelectorAll<HTMLElement>('[data-screen]').forEach((b) => b.setAttribute('aria-pressed', String(on && b.dataset.screen === screenOf(mode))));
+  viewAs.querySelectorAll<HTMLElement>('[data-look]').forEach((b) => b.setAttribute('aria-pressed', String(on && (b.dataset.look === 'story') === stage.story())));
+  // A narrow screen has no Explore view, for readers or here.
+  const explore = viewAs.querySelector<HTMLButtonElement>('[data-look="explore"]')!;
+  explore.disabled = on && screenOf(mode) !== 'desktop' && (screenOf(mode) === 'phone' || stage.turned());
+  explore.title = explore.disabled ? 'A screen this narrow only has Story view' : 'Every tool, with the map free to explore';
+  const rotate = $<HTMLButtonElement>('rotate-btn');
+  rotate.disabled = !on || screenOf(mode) === 'desktop';
+  rotate.setAttribute('aria-pressed', String(!rotate.disabled && stage.turned()));
+  $('present-btn').setAttribute('aria-pressed', String(!on));
+}
+const TURNED = 'ecoscapes-director-turned';
+stage.turn(store.get<boolean>(TURNED, false));
 setView(store.get<Mode>(VIEW, 'desktop'));
-viewAs.addEventListener('click', () => {
-  const opts: Opt[] = (Object.keys(VIEWS) as Mode[]).map((m) => ({ value: m, cur: m === stage.mode(), html: `<span class="nm"><b>${VIEWS[m].name}</b><small>${VIEWS[m].say}</small></span>` }));
-  pop.open(viewAs, [{ opts }], (m) => setView(m as Mode), { width: 320 });
+$('rotate-btn').addEventListener('click', () => {
+  store.set(TURNED, !stage.turned());
+  stage.turn(!stage.turned());
+  drawToggles();
+});
+viewAs.addEventListener('click', (e) => {
+  const b = (e.target as Element).closest<HTMLElement>('button');
+  if (!b) return;
+  const { screen, look } = b.dataset, now = stage.mode();
+  const story = look ? look === 'story' : isStory(now), on = screen ?? screenOf(now);
+  setView(on === 'phone' ? 'phone' : on === 'ipad' ? (story ? 'ipad-simple' : 'ipad') : story ? 'simple' : 'desktop');
+});
+$('present-btn').addEventListener('click', () => setView(stage.mode() === 'presentation' ? 'desktop' : 'presentation'));
+
+// ---- The ⋯ menu ----
+const moreMenu = $('more-menu'), moreBtn = $('more-btn');
+const openMore = (on: boolean) => ((moreMenu.hidden = !on), moreBtn.setAttribute('aria-expanded', String(on)));
+moreBtn.addEventListener('click', () => openMore(moreMenu.hidden !== false));
+moreMenu.addEventListener('click', (e) => (e.target as Element).closest('button') && openMore(false));
+addEventListener('pointerdown', (e) => !moreMenu.hidden && !(e.target as Element).closest('#more-menu, #more-btn') && openMore(false));
+addEventListener('keydown', (e) => e.key === 'Escape' && openMore(false));
+addEventListener('blur', () => openMore(false));
+$('dup-btn').addEventListener('click', () => { const c = picked(); if (c) cardActions.duplicate(c); });
+$('del-btn').addEventListener('click', () => { const c = picked(); if (c) cardActions.remove(c); });
+
+// ---- Narration for every card ----
+const recBar = $('rec-bar'), recSay = recBar.querySelector('p')!, recStop = recBar.querySelector('button')!;
+let recStopped = false;
+recStop.addEventListener('click', () => {
+  recStopped = true;
+  recStop.disabled = true;
+  recSay.textContent = 'Stopping after this card…';
+});
+$('record-all').addEventListener('click', async () => {
+  if (narration.busy() || !recBar.hidden) return note('Narration is already being made. Please wait for it to finish.');
+  if (!confirm('Make narration for every card, one after another? Cards will use the new clips. Recordings you already have are left in their files.')) return;
+  recStopped = recStop.disabled = false;
+  recBar.hidden = false;
+  const got = await narration.recordAll(() => cards, (t) => !recStopped && (recSay.textContent = t), () => recStopped);
+  recBar.hidden = true;
+  if (!got.failed) note(`${got.done} of ${got.of} cards recorded. Keep this tab’s story safe: <b>Download</b> it, or save it to the portal.`);
 });
 
 // ---- Framing a view on the map ----
@@ -495,12 +589,9 @@ function frame(c: B.Card | null) {
   }
   form.stop();
   const line = stepLine(cards, c);
-  // Views are framed on the whole screen, not in Simple view's smaller one.
-  if (stage.mode() === 'simple' || stage.mode() === 'phone') {
-    setView('desktop');
-    frameAt = line;
-    stage.go(stepAt(line));
-  } else if (shownLine === line) stage.send({ type: 'direct', on: true });
+  // Views are framed on a laptop's screen in Explore view.
+  if (stage.story()) setView(screenOf(stage.mode()) === 'ipad' && !stage.turned() ? 'ipad' : 'desktop');
+  if (shownLine === line && !stage.loading()) stage.send({ type: 'direct', on: true });
   else ((frameAt = line), stage.go(stepAt(line)));
   framed(c.n);
 }
@@ -525,6 +616,7 @@ frameBar.addEventListener('click', (e) => {
 function replace(name: string, text: string, site?: Site) {
   frame(null);
   keepVersion();
+  introducing(false);
   siting(false);
   siteUi.set(site ? structuredClone(site) : undefined);
   showSite();
@@ -639,7 +731,7 @@ const pages = createPages({
     } catch {}
   },
   showIntro() {
-    if (stage.mode() === 'simple' || stage.mode() === 'phone') return stage.showIntro();
+    if (stage.story()) return stage.showIntro();
     stage.queueIntro();
     setView('simple');
   },
@@ -656,7 +748,7 @@ function showDraft() {
 /** The chip (its state in a word), and the pop-over's fields, as the story has them; not for Home's story, which isn't on the list. */
 function showListing() {
   const on = storyListed(draft.text), cat = storyCategory(draft.text), chip = $('listing-chip');
-  $('listing-wrap').hidden = whose().isHome;
+  chip.hidden = whose().isHome;
   chip.querySelector('b')!.textContent = !on ? 'Off' : (cat ?? 'On');
   const box = $<HTMLInputElement>('listing-cat'), sw = $<HTMLInputElement>('listing-on');
   sw.checked = on;
@@ -739,7 +831,7 @@ $('listing-on').addEventListener('change', () => listingChanged(withListed(edito
 $('listing-cat').addEventListener('change', () => listingChanged(withCategory(editor.text(), $<HTMLInputElement>('listing-cat').value)));
 $('listing-cat').addEventListener('keydown', (e) => e.key === 'Enter' && (e.preventDefault(), ($('listing-cat') as HTMLInputElement).blur()));
 addEventListener('pointerdown', (e) => {
-  if ($('listing-pop').hidden || (e.target as Element).closest('#listing-wrap')) return;
+  if ($('listing-pop').hidden || (e.target as Element).closest('#listing-pop, #listing-chip')) return;
   $('listing-pop').hidden = true;
   $('listing-chip').setAttribute('aria-expanded', 'false');
 });
@@ -939,7 +1031,7 @@ $('offline-btn').addEventListener('click', () => {
     `<a class="pill gold d-get" href="${esc(cfg.templateDoc)}" target="_blank" rel="noopener">Make a copy in Google Docs</a>` +
     `<a class="pill d-get" href="${esc(cfg.template)}" download="EcoScapes-Story-Template.docx">Download for Word (.docx)</a></div>` +
     '<ol><li><b>Plan</b> your story in the template. Start with its name and summary, then write each card. If you know which map and view you want, jot them down.</li>' +
-    '<li><b>Come back here</b> when you’re done and start a new story from <b>Stories</b>.</li>' +
+    '<li><b>Come back here</b> when you’re done and start a new story from <b>⋯</b>, <b>Open another story</b>.</li>' +
     '<li><b>Add your cards</b> in the same order, copying each title and text across.</li>' +
     '<li><b>Choose the maps and frame the views</b> here, using your notes as a guide.</li></ol>' +
     '<p class="d-note">Just so you know, the template is only for planning. You can’t open it in the Director or the Story Viewer, so you’ll need to copy your story in, card by card, when it’s ready.</p>' +
@@ -950,11 +1042,12 @@ $('offline-btn').addEventListener('click', () => {
 
 // ---- The file, by hand ----
 function toggleFile(on = app.classList.contains('filing') === false) {
+  if (on) introducing(false);
   app.classList.toggle('filing', on);
   $('file').hidden = !on;
   $('form').hidden = on;
   $('file-toggle').setAttribute('aria-pressed', String(on));
-  $('file-toggle').innerHTML = `Edit with: <b>${on ? 'Markdown' : 'Editor'}</b>`;
+  $('file-toggle').textContent = on ? 'Back to the card editor' : 'Edit as Markdown';
   if (on) {
     // The editor loaded the first time it's asked for (story-file.ts).
     void editor.open().then(() => {
@@ -976,12 +1069,12 @@ function guide() {
     '<p class="g-lede">Each story is a series of cards that plays over the map. You’ll find your cards on the left, the story as readers will see it in the middle, and whichever card you’re working on to the right. Everything saves as you go.</p>' +
     '<div class="g-grid">' +
     '<section><h3><i>1</i>Plan your cards</h3><p>Stories are made of four kinds of card. A <b>part</b> starts a new theme. A <b>chapter</b> is a topic within it. A <b>section</b> is a single idea with its own map. A <b>closer look</b> zooms in on one place. Use <b>+ Add a card</b> to add one, and drag cards around to reorder them.</p></section>' +
-    '<section><h3><i>2</i>Write each card</h3><p>Click a card to open it on the right. Add your <b>Text</b>, pick a <b>Map</b> to sit behind it, and look in <b>More options</b> for the extras. Not sure what something does? The little <b>?</b> next to each heading will tell you.</p></section>' +
+    '<section><h3><i>2</i>Write each card</h3><p>Click a card to open it on the right. Write it under <b>Words</b>, pick a layer under <b>Map</b> to sit behind it, and look in <b>More</b> for the extras. Not sure what something does? The little <b>?</b> next to each heading will tell you.</p></section>' +
     '<section><h3><i>3</i>Set the view</h3><p>Press <b>Frame it</b> under View, then move the map until it looks right. Drag to pan, scroll to zoom, and right-drag (or Ctrl-drag) to tilt and turn. When you’re happy, press <b>Use this view</b>.</p></section>' +
     '<section><h3><i>4</i>Fix any problems</h3><p>Keep an eye on the button in the toolbar. It says <b>Up to date</b> when all’s well, and tells you if there are errors, like a map that doesn’t exist. Cards with a problem get an orange dot, and the details are at the top of the card.</p></section>' +
-    '<section><h3><i>5</i>See how it looks</h3><p>Use <b>View as</b> to see your story in <b>Story view</b>, on a computer or a phone, or in <b>Presentation</b> on a projector. A card’s <b>Narration</b> tab plays and makes its clip. <b>Preview</b> opens the whole story in a new tab, just as readers will see it. Press <b>P</b> there to present it with speaker notes.</p></section>' +
-    '<section><h3><i>6</i>Save and share it</h3><p>Your work saves in this browser automatically, and you can find older copies under <b>Stories</b> in History. When you’re ready, <b>Download</b> your story and send in the file. It’s only on your computer until you do.</p></section>' +
-    '<section class="g-wide"><h3><i>✎</i>Rather type it out?</h3><p>Switch <b>Edit with</b> to <b>Markdown</b> to work on the story file directly. Headings make the cards (<code># Part</code>, <code>## Chapter</code>, <code>### Section</code>, <code>#### Closer look</code>), and settings like <code>map:</code> go just under each heading. If you’d like to plan on paper first, there’s a template under <b>Prefer to work offline?</b>, and <b>Write with AI</b> (in Stories) gives you a prompt for ChatGPT, Claude or another assistant.</p></section>' +
+    '<section><h3><i>5</i>See how it looks</h3><p>Switch between <b>Desktop</b>, <b>iPad</b> and <b>Phone</b>, and <b>Story</b> and <b>Explore</b> view, at the top, or choose <b>Present mode</b> under <b>⋯</b>. A card’s <b>Sound</b> tab plays and makes its clip. <b>Preview</b> opens the whole story in a new tab, just as readers will see it. Press <b>P</b> there to present it with speaker notes.</p></section>' +
+    '<section><h3><i>6</i>Save and share it</h3><p>Your work saves in this browser automatically, and you can find older copies under <b>⋯</b>, <b>Open another story</b>, in History. When you’re ready, <b>Download</b> your story (also under <b>⋯</b>) and send in the file. It’s only on your computer until you do.</p></section>' +
+    '<section class="g-wide"><h3><i>✎</i>Rather type it out?</h3><p>Choose <b>Edit as Markdown</b> under <b>⋯</b> to work on the story file directly. Headings make the cards (<code># Part</code>, <code>## Chapter</code>, <code>### Section</code>, <code>#### Closer look</code>), and settings like <code>map:</code> go just under each heading. If you’d like to plan on paper first, there’s a template under <b>Prefer to work offline?</b>, and <b>Write with AI</b> (in Open another story) gives you a prompt for ChatGPT, Claude or another assistant.</p></section>' +
     '<section class="g-wide"><h3><i>⌘</i>Shortcuts</h3><div class="g-keys">' +
     '<kbd>X</kbd><span>Set the card’s view</span><kbd>E</kbd><span>Switch to Markdown and back</span>' +
     '<kbd>↑ ↓</kbd><span>Move through your cards</span><kbd>⌘ ↵</kbd><span>Refresh the story</span>' +
@@ -1024,7 +1117,7 @@ addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if ((e.target as Element).closest('input, textarea, select, [contenteditable], .cm-editor')) return;
   // Not behind an open dialog or menu: the keys are for the page.
-  if (dlg.open || pop.isOpen()) return;
+  if (document.querySelector('dialog[open]') || pop.isOpen()) return;
   if (e.key === 'x' || e.key === 'X') (e.preventDefault(), framingN >= 0 ? frame(null) : picked() && picked()!.kind !== 'pinned' && frame(picked()));
   if (e.key === 'e' || e.key === 'E') (e.preventDefault(), toggleFile());
   if (e.key === '?' && !dlg.open) (e.preventDefault(), guide());
@@ -1035,7 +1128,7 @@ if (firstVisit) save();
 narration.refresh(100);
 tree.draw();
 form.draw();
-if (picked()) showAt(stepAt(stepLine(cards, picked()!)), picked()!);
+if (picked()) showAt(stepAt(stepLine(cards, picked()!)));
 stage.redraw();
 // Sent here from the Story Viewer to fix: said so, the errors on the cards.
 const from = new URLSearchParams(location.search).get('from');

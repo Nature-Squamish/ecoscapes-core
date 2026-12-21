@@ -11,6 +11,19 @@ import { trackOnce } from '../../shared/lib/track';
 // Counted (shared/lib/track.ts): how many readers are on a phone.
 trackOnce('map_device', { kind: matchMedia('(max-width: 899px)').matches ? 'phone' : 'desktop' });
 
+// How long people stay on the Map: each mark sent once, as the time on screen
+// passes it, so a visit counts once in each and closing the page loses nothing.
+// The tab hidden or minimised isn't counted.
+const stays = [[30, '30s'], [120, '2m'], [300, '5m'], [900, '15m']] as const;
+let shown = 0, passed = 0;
+const stayTimer = setInterval(() => {
+  if (document.hidden) return;
+  shown += 5;
+  if (shown < stays[passed][0]) return;
+  trackOnce('map_time', { stayed: stays[passed][1] });
+  if (++passed === stays.length) clearInterval(stayTimer);
+}, 5000);
+
 // ---- A phone's control column, folded away but for the search --------------
 // Plain version: On a phone, the controls fold away and leave just the search.
 const mapSide = document.getElementById('map-side')!;

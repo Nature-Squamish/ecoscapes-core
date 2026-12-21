@@ -22,6 +22,7 @@ const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" />
   </div>
   {/* One place for all four, kept open so picking moves nothing. */}
   <div class="who-ways">
+    <p class="who-pick">Select the option which best describes you to continue</p>
     <div class="who-go" data-for="resident" hidden><a class="button gold hero-go" href={`#${start}`} data-view="read"><span class="go-text">Start the story</span><Fragment set:html={arrow} /></a></div>
     <div class="who-go" data-for="manager" hidden><a class="button gold hero-go" href={`#${start}`} data-view="explore"><span class="go-text">Start the story</span><Fragment set:html={arrow} /></a></div>
     <div class="who-go" data-for="planner" hidden>

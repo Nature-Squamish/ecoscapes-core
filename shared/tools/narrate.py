@@ -275,11 +275,11 @@ def make(text: str, out: Path, args) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('story', type=Path, nargs='?')
-    ap.add_argument('--tour', default='', help="a help tour's stops to narrate instead (map or story)")
+    ap.add_argument('--tour', default='', help="a help tour's stops to narrate instead (map, story or read)")
     ap.add_argument('--check', action='store_true', help='only list clips that are missing or out of date')
     ap.add_argument('--force', action='store_true', help='make every clip again')
     ap.add_argument('--cues', action='store_true', help="only time the captions to the clips there (your own too); make none")
-    ap.add_argument('--voice', default='', help='macOS voice for say (say -v ?)')
+    ap.add_argument('--voice', default='', help='macOS voice for say (say -v ?); with --cmd, the name to record it under')
     ap.add_argument('--rate', type=int, default=175, help='words a minute for say')
     ap.add_argument('--cmd', default='', help='another voice: a command with {text}, {text_file} and {out}')
     ap.add_argument('--ext', default='', help='the clip type --cmd writes (default m4a for say, wav for --cmd)')
@@ -294,7 +294,7 @@ def main() -> int:
         ap.error('name a story, or --tour')
     story: Path = args.story.resolve()
     folder = args.folder.resolve() if args.folder else story.parent
-    voice = 'custom' if args.cmd else f'say {args.voice}'.strip()  # never the command: it may hold a home path
+    voice = (args.voice or 'custom') if args.cmd else f'say {args.voice}'.strip()  # never the command: it may hold a home path
     record_path = folder / 'narration.json'
     record = json.loads(record_path.read_text()) if record_path.exists() else {'cards': {}}
 
@@ -399,7 +399,7 @@ def tour(args, ext: str) -> int:
     folder.mkdir(parents=True, exist_ok=True)
     record_path = folder / 'narration.json'
     record = json.loads(record_path.read_text()) if record_path.exists() else {'cards': {}}
-    voice = 'custom' if args.cmd else f'say {args.voice}'.strip()  # never the command: it may hold a home path
+    voice = (args.voice or 'custom') if args.cmd else f'say {args.voice}'.strip()  # never the command: it may hold a home path
     made = stale = 0
     for n, s in enumerate(stops, 1):
         words = s.get('say') or re.sub(r'<[^>]+>', ' ', s['words'])

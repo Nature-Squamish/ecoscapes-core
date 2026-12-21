@@ -231,7 +231,7 @@ build with the setting's name rather than breaking a page.
 | `analytics` | Counts how the site is used, in your own Umami (below). `site:` the website's id; optionally `script:` and `pageviews:`. Left out, nothing is counted |
 | `data` | `source:`, a name for the folder its GeoTIFFs and styles are in (step 8) |
 | `protected` | The id of its layer of protected areas, which reports measure against (default `protected-areas`) |
-| `tour` | What the Map's help tour sets up first, so everything it points at is on screen: `map:` a `/map/` address with a layer on and a view (`/map/#layers=<id>&view=<lng>,<lat>,<zoom>`). Only its layers are used: put on over the map as it is, with no reload (and taken off again after, unless the tour was started from the Map's opening search). Left out, it shows the page as it is. A story's tour needs nothing here: it runs on the reader's own card, or from the Introduction or a part's opening (each has a How It Works button), on the card after, so give that card a map and a chart |
+| `tour` | What the Map's help tour sets up first, so everything it points at is on screen: `map:` a `/map/` address with a layer on and a view (`/map/#layers=<id>&view=<lng>,<lat>,<zoom>`). Only its layers are used, and only when nothing is on: put on over the map as it is, with no reload (and taken off again after, unless the tour was started from the Map's opening search). Left out, it shows the page as it is. A story's tour needs nothing here: it runs on the reader's own card, or from the Introduction or a part's opening (each has a Quick Start Guide button), on the card after, so give that card a map and a chart |
 | `modules` | Switch a module off even when its files are there: `{ sandbox: false }` |
 | `brand: colours` | The twelve page colours. Keep `ink` readable on `bg`, `on-button` on `button`, `on-accent` on `accent` |
 | `brand: font` | A Google Fonts family name, such as `Source Sans 3` |
@@ -514,13 +514,19 @@ What is sent (`shared/lib/track.ts`), most once a visit:
 | `map_layer_first` | `layer` | The first layer a visit puts on |
 | `map_tool` | `tool`: search, web, lens, satellite, inspect, measure, follow, area, 3d, light | The first use of each tool |
 | `map_report_made` | | An area's report opened |
+| `map_report` | `result`: finished, failed or closed while loading | How each report asked for ended (`map_report_made` counts the asking) |
+| `map_start` | `how`: shown, then search, place search, all layers, jump straight in, quick start guide or curated: (the map's id) | The Map's opening screen shown, and the first choice made on it |
+| `error` | `what`: page or map and the message; `page` | Something broke. Each message once a page, five at most |
 | `map_summary` | | The Map's Summary dashboard opened |
 | `map_dashboard_export` | | The Map dashboard's charts saved as PNG pictures |
-| `map_tour` | `how`: audio, words or skip | The first visit's offer: the audio tour, the self tour (words), or skipped (offered again next visit) |
+| `map_tour` | `how`: audio, words or skip | The Map's guide: the tour begun with sound (audio) or without (words), or the offer put away (skip) |
+| `story_tour` | `how`: listen, audio, words or skip | The same on a story, and Listen pressed |
 | `map_share` | `how`: link or picture | The first copy of the link, or save of a picture |
 | `map_device` | `kind`: phone or desktop | Once a visit, on the Map |
-| `story_depth` | `story`, `card` (the furthest reached), `of` | As the reader leaves a story |
+| `map_time` | `stayed`: 30s, 2m, 5m or 15m | As the Map has been on screen that long, each once a visit |
+| `story_depth` | `story`, `card` (the furthest reached), `of`, `seconds` (time on screen so far) | As the reader leaves a story; again after a new card or 30 seconds more, so the last one in a visit is the total |
 | `story_finished` | `story` | The story's last card reached |
+| `story_reach` | `reach`: story, reader and mark in one, like `story/home · resident · 50%` | The first card, then 25%, 50%, 75% and 90% of the way through. The reader is the welcome's answer (`story_who`'s values), else `not said` |
 | `story_who` | `story`, `who`: resident, manager, planner or scientist | Which best describes you? on a story's welcome: the answer ended on, once a visit |
 | `story_narration` | `view`: read or explore | The first narration played |
 | `story_action` | `story` | A card's action offered |
