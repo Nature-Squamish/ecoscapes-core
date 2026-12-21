@@ -2,13 +2,13 @@
 // In short: Plays through the Sandbox in a real browser (every example, sharing,
 // downloads) and reports anything that breaks.
 /**
- * The Data Sandbox (/ecoplan/), driven end to end in a real browser:
+ * The Data Sandbox (/data-sandbox/), driven end to end in a real browser:
  * every example, both score modes, a categorical layer, one layer alone, a
- * shared link, both downloads and tap-to-explain -- checking each does what
+ * shared link, saved setups, both downloads, comparing two setups, what a sketched site would change and tap-to-explain -- checking each does what
  * it should, with no errors.
  *
  *   npm run build && npm run preview      # in another terminal (port 4331)
- *   node ecoplan/tools/test-sandbox.mjs [--browser chromium|webkit] [--url ...] [--shots dir]
+ *   node data-sandbox/tools/test-sandbox.mjs [--browser chromium|webkit] [--url ...] [--shots dir]
  *
  * WebKit is Safari's engine (npx playwright install webkit), which is what
  * matters for iPhones. --shots saves a screenshot of each step.
@@ -71,7 +71,7 @@ async function settle() {
 }
 const text = (sel) => page.locator(sel).innerText().then((t) => t.replace(/\s+/g, ' ').trim());
 
-await page.goto(`${url}/ecoplan/?debug`);
+await page.goto(`${url}/data-sandbox/?debug`);
 await page.waitForFunction(() => window.__sandbox && window.__sandbox.map.loaded(), null, { timeout: 60000 });
 check('opens with no layers', (await page.locator('.crit').count()) === 0);
 check('WebGL 2 layer is on the map', await page.evaluate(() => !!window.__sandbox.map.getLayer('score')));
@@ -185,6 +185,37 @@ check(
 check('a shared link keeps every layer\'s settings', JSON.stringify(await settings(page2)) === JSON.stringify(want));
 await page2.close();
 
+// My setups: saved by name, opened again as it was, out to a file and back.
+const model = () => page.evaluate(() => location.hash);
+await page.waitForTimeout(500);
+const savedHash = await model();
+await page.click('#setup-name');
+await page.fill('#setup-name', 'Test <b>one</b>');
+await page.click('#setup-go');
+check('a setup is saved, its name shown as typed', (await text('.setup-open')) === 'Test <b>one</b>');
+check('the setup on the map is picked out', (await page.locator('#setup-list li.on').count()) === 1);
+await page.click('#op button[data-op="or"]');
+await settle();
+check('a changed map is no longer that setup', (await page.locator('#setup-list li.on').count()) === 0);
+await page.click('.setup-open');
+await settle();
+check('opening it brings back the same model', (await model()) === savedHash && (await text('#pct')) === numbers, `${await text('#pct')} vs ${numbers}`);
+const [file] = await Promise.all([page.waitForEvent('download'), page.click('#setups-out')]);
+const filePath = await file.path();
+await page.click('#setup-list [data-do="delete"]');
+check('delete asks first', (await page.locator('#setup-list li').count()) === 1);
+await page.click('#setup-list [data-do="delete"]');
+check('then deletes', (await page.locator('#setup-list li').count()) === 0);
+await page.setInputFiles('#setups-file', { name: 'setups.json', mimeType: 'application/json', buffer: fs.readFileSync(filePath) });
+await page.waitForSelector('#setup-list li');
+await page.setInputFiles('#setups-file', { name: 'setups.json', mimeType: 'application/json', buffer: fs.readFileSync(filePath) });
+await page.waitForFunction(() => /already have/.test(document.querySelector('#toast').textContent));
+check('a file brings it back, once', (await page.locator('#setup-list li').count()) === 1);
+await page.reload();
+await page.waitForFunction(() => /^\d+%$/.test(document.querySelector('#pct').innerText.trim()), null, { timeout: 60000 });
+check('a setup is still there after a reload', (await page.locator('#setup-list li.on').count()) === 1);
+await settle();
+
 // Downloads.
 // Both from the share menu, opened each time.
 const save = async (what) => {
@@ -251,6 +282,79 @@ await page.click('#bi-grid button[data-cell="8"]');
 await settle();
 check('a cell can be shown alone', (await page.locator('#bi-grid.isolating').count()) === 1);
 await shot('two-scores-isolated');
+
+// Comparing. A copy of the map first, then B changed, then the two swapped.
+const num = (s) => Number(s.replace(/[^\d.]/g, ''));
+const counted2 = () => page.waitForFunction(() => !document.querySelector('.cmp.loading') && /km²|ha/.test(document.querySelector('#cmp-both').textContent), null, { timeout: 30000 });
+const cmp = async () => Object.fromEntries(await Promise.all(['good-a', 'good-b', 'only-a', 'both', 'only-b'].map(async (k) => [k, num(await text(`#cmp-${k}`))])));
+await page.click('#presets button:text-is("Strongholds")');
+await settle();
+const alone = num(await text('#km').then((t) => t.split('km²')[0]));
+await page.click('#cmp-btn');
+await page.waitForFunction(() => document.querySelector('#map-a canvas'));
+await counted2();
+const same = await cmp();
+check('a copy agrees with itself everywhere', same['only-a'] === 0 && same['only-b'] === 0 && same.both === alone, JSON.stringify(same));
+await page.click('#op button[data-op="and"]');
+await settle();
+await counted2();
+const diff = await cmp();
+check('changing B leaves A as it was', diff['good-a'] === alone && diff['good-b'] !== alone, JSON.stringify(diff));
+check('A only + both is A, B only + both is B', Math.abs(diff['only-a'] + diff.both - diff['good-a']) <= 1.5 && Math.abs(diff['only-b'] + diff.both - diff['good-b']) <= 1.5);
+await page.click('#cmp-swap');
+await settle();
+await counted2();
+const swapped = await cmp();
+check('swap trades the two', swapped['good-a'] === diff['good-b'] && swapped['good-b'] === diff['good-a'] && swapped['only-a'] === diff['only-b'], JSON.stringify(swapped));
+await shot('comparing');
+await page.waitForTimeout(400);
+const page3 = await context.newPage();
+await page3.goto(page.url());
+await page3.waitForFunction(() => /km²/.test(document.querySelector('#cmp-both')?.textContent ?? ''), null, { timeout: 60000 });
+check('a link opens the comparison', num(await page3.locator('#cmp-good-a').innerText()) === swapped['good-a'] && num(await page3.locator('#cmp-only-b').innerText()) === swapped['only-b']);
+await page3.close();
+await page.click('#cmp-close');
+await settle();
+check('closing leaves B on its own map', (await page.locator('#map-a canvas').count()) === 0 && num(await text('#km').then((t) => t.split('km²')[0])) === alone);
+
+// What if. A site drawn on good habitat: something's lost, only near it, and a
+// link brings the sketch back.
+const sketchAt = async (pts) => {
+  const box = await page.locator('#map').boundingBox();
+  const at = await page.evaluate((pts) => pts.map((p) => { const q = __sandbox.map.project(p); return [q.x, q.y]; }), pts);
+  for (const [x, y] of at) (await page.mouse.click(box.x + x, box.y + y), await page.waitForTimeout(350));
+};
+const worked = () => page.waitForFunction(() => !document.querySelector('.wi-out.loading') && /\d/.test(document.querySelector('#wi-good-a').textContent), null, { timeout: 30000 });
+await page.click('#presets button:text-is("Strongholds")');
+await settle();
+await page.click('#scope button[data-scope="region"]');
+const [lng, lat] = [-122.945, 49.77];
+await page.evaluate((c) => __sandbox.map.jumpTo({ center: c, zoom: 12 }), [lng, lat]);
+await settle();
+await page.click('#whatif summary');
+await page.click('#wi-site');
+const site = [[lng - 0.012, lat - 0.008], [lng + 0.012, lat - 0.008], [lng + 0.012, lat + 0.008], [lng - 0.012, lat + 0.008]];
+await sketchAt([...site, site[0]]);
+await worked();
+const mean = async (k) => Number(await text(`#wi-mean-${k}`));
+check('a site lowers the score where it reaches', (await mean('b')) < (await mean('a')), `${await mean('a')} to ${await mean('b')}, ${await text('#wi-head')}`);
+check("a site's size is about right", Math.abs(num(await text('#wi-list .wi-row span')) - 3.08) < 0.15, await text('#wi-list .wi-row span'));
+check('it says what it meets of each corridor', (await page.locator('#wi-cross li').count()) > 0, await text('#wi-cross'));
+await shot('what-if');
+await page.click('#wi-cmp');
+await counted2();
+const wi = await cmp();
+check('before and after: good fit lost, none gained', wi['only-a'] > 0 && wi['only-b'] === 0, JSON.stringify(wi));
+await page.click('#cmp-close');
+await page.waitForTimeout(600);
+const page4 = await context.newPage();
+await page4.goto(page.url());
+await page4.waitForFunction(() => /\d/.test(document.querySelector('#wi-good-a')?.textContent ?? ''), null, { timeout: 60000 });
+check('a link brings the sketch back', (await page4.locator('#wi-head').textContent()) === (await page.locator('#wi-head').textContent()));
+await page4.close();
+await page.click('#wi-clear');
+await settle();
+check('clearing it puts the map back', !(await page.locator('#wi-out').isVisible()) && num(await text('#km').then((t) => t.split('km²')[0])) === alone);
 
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 console.log(`${which}:`);

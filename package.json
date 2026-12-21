@@ -25,8 +25,8 @@
     "narrate": "python3 shared/tools/narrate.py",
     "layers": "python3 shared/tools/layers-app/server.py",
     "ontology": "python3 shared/tools/ontology.py",
-    "test:sandbox": "node ecoplan/tools/test-sandbox.mjs",
-    "bench:sandbox": "node ecoplan/tools/bench-sandbox.mjs",
+    "test:sandbox": "node data-sandbox/tools/test-sandbox.mjs",
+    "bench:sandbox": "node data-sandbox/tools/bench-sandbox.mjs",
     "release": "python3 shared/tools/release.py"
   },
   "dependencies": {

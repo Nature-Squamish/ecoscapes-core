@@ -16,6 +16,7 @@ import type { CountGrid } from './area-count';
 import outlinesRaw from '@portal/outlines.json';
 import { sampleCheck } from './grey';
 import type { StreamFormat, StreamInfo, StreamPart } from './streams';
+import type { Built } from './whatif';
 import { throughSite, tileAddress } from '../tools/streams-handler.mjs';
 import { asset } from './paths';
 
@@ -102,6 +103,13 @@ export type LayerEntry = {
     /** A categorical layer's starting score for each kind (class value ->
      *  0, 0.5 or 1), where every kind at 0.5 would be no start at all. */
     scores?: Record<string, number>;
+    /** How it takes something being built (a sketched site or road): lost
+     *  under it, fading back over the reach, or raised (resistance). Left
+     *  out, building doesn't change it. A portal's judgement, not a measure. */
+    built?: Built;
+    /** A route wildlife uses, which the Sandbox says a sketched road or site
+     *  crosses. */
+    corridor?: true;
   };
   /** Its years: each its own file, its values places in the legend (its own,
    *  or the layer's). */
@@ -226,6 +234,8 @@ export const sandboxLayers = () =>
       ...(b.bytes ? { sampleCheck: sampleCheck(b.bytes) } : {}),
       ...(classes ? { classes } : {}),
       ...(s.categorical ? { categorical: true } : {}),
+      ...(s.built ? { built: s.built } : {}),
+      ...(s.corridor ? { corridor: true } : {}),
       ...(s.scores ? { startScores: Object.fromEntries(Object.entries(s.scores).map(([k, v]) => [Number(k), v])) } : {}),
     };
   });

@@ -47,6 +47,17 @@ for (const l of layers) {
   if (l.vector && l.sandbox) say(FILE, `"${l.id}" is a vector layer, which the Sandbox can't weigh (it has no values)`);
   if (l.map && !l.colours && !l.built?.index && !l.stream && !l.vector) say(FILE, `"${l.id}" is on the map with no colours of its own`);
   if (l.kind === 'imagery' && l.sandbox) say(FILE, `"${l.id}" is imagery, which the Sandbox can't weigh`);
+  if (l.sandbox?.built !== undefined) {
+    const b = l.sandbox.built;
+    const hows = ['cleared', 'disturbed', 'raised'];
+    const how = typeof b === 'string' ? b : b?.how;
+    const by = typeof b === 'object' && b ? b.by : ['site', 'road'];
+    if (!hows.includes(how) || (typeof b === 'object' && (!Array.isArray(by) || !by.length || by.some((x) => x !== 'site' && x !== 'road'))))
+      say(FILE, `"${l.id}": sandbox "built" is cleared, disturbed or raised, or { "how": ..., "by": ["site", "road"] }`);
+    else if (l.sandbox.categorical && how === 'raised') say(FILE, `"${l.id}": a layer of kinds can't be "raised" by building (it can only be cleared)`);
+    else if (l.sandbox.categorical && !l.sandbox.absent) say(FILE, `"${l.id}": a layer of kinds can only be cleared to its "none", so it needs "absent" for "built" to do anything`);
+  }
+  if (l.sandbox?.corridor !== undefined && l.sandbox.corridor !== true) say(FILE, `"${l.id}": sandbox "corridor" is true or left out`);
   // A layer of codes: each key entry is one of its codes, by name (the two
   // lists needn't be in the same order; a code may be left out of the key).
   // The pages name a value by its code, then find that name in the key.

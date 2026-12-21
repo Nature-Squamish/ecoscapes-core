@@ -2,11 +2,11 @@
 // In short: Times the Sandbox through the same steps each run, so I can tell whether a
 // change made it faster or slower.
 /**
- * A repeatable performance run of the Data Sandbox (/ecoplan/), for
+ * A repeatable performance run of the Data Sandbox (/data-sandbox/), for
  * comparing one build with the next.
  *
  *   npm run build && npm run preview      # in another terminal (port 4331)
- *   node ecoplan/tools/bench-sandbox.mjs [--url http://localhost:4331] [--gpu] [--fast]
+ *   node data-sandbox/tools/bench-sandbox.mjs [--url http://localhost:4331] [--gpu] [--fast]
  *
  * Drives the page (?debug turns on its measuring hooks) through a fixed
  * script -- an example, a zoom in, five pans, a layer added, a slider dragged
@@ -115,7 +115,7 @@ async function step(name, act) {
   });
 }
 
-await page.goto(`${url}/ecoplan/?debug`);
+await page.goto(`${url}/data-sandbox/?debug`);
 await page.waitForFunction(() => window.__sandbox && window.__sandbox.map.loaded());
 
 // As a person would: the pointer rests on the example a moment before the click.

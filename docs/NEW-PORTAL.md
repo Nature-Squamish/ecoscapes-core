@@ -227,12 +227,12 @@ build with the setting's name rather than breaking a page.
 | `bear` | The animal card on the landing: `title`, `body`, `image` (a path such as `/media/animals/bear.jpg`) |
 | `tiles` | `bucket`, `folder`, and optionally `host` (step 6) |
 | `site` | The portal's address: `https://ecoscapes-portal-<id>.pages.dev` until step 14 |
-| `search-engines` | `true` once you want Google and others to list the portal: its first page, the Map, its tours and EcoPLAN. Left out or `false`, they're asked not to. Field sites can be listed either way; the Director, the report and tours with `listed: no` never are |
+| `search-engines` | `true` once you want Google and others to list the portal: its first page, the Map, its tours and Data Sandbox. Left out or `false`, they're asked not to. Field sites can be listed either way; the Director, the report and tours with `listed: no` never are |
 | `analytics` | Counts how the site is used, in your own Umami (below). `site:` the website's id; optionally `script:` and `pageviews:`. Left out, nothing is counted |
 | `data` | `source:`, a name for the folder its GeoTIFFs and styles are in (step 8) |
 | `protected` | The id of its layer of protected areas, which reports measure against (default `protected-areas`) |
 | `tour` | What the Map's help tour sets up first, so everything it points at is on screen: `map:` a `/map/` address with a layer on and a view (`/map/#layers=<id>&view=<lng>,<lat>,<zoom>`). Only its layers are used: put on over the map as it is, with no reload (and taken off again after, unless the tour was started from the Map's opening search). Left out, it shows the page as it is. A story's tour needs nothing here: it runs on the reader's own card, or from the Introduction or a part's opening (each has a How It Works button), on the card after, so give that card a map and a chart |
-| `modules` | Switch a module off even when its files are there: `{ ecoplan: false }` |
+| `modules` | Switch a module off even when its files are there: `{ sandbox: false }` |
 | `brand: colours` | The twelve page colours. Keep `ink` readable on `bg`, `on-button` on `button`, `on-accent` on `accent` |
 | `brand: font` | A Google Fonts family name, such as `Source Sans 3` |
 | `brand: logo` | Their logo as an SVG in the folder, such as `brand/logo.svg`, light on a dark page |
@@ -463,7 +463,7 @@ Both optional. `layers.json` adds what a style can't hold, by layer id:
 ```
 
 It can set `words` (for search), `groups`, `scale` (a legend's words or unit), `role`, `order`, `hide` and
-`sandbox` (a layer for EcoPLAN); [CONTENT.md](CONTENT.md) has each. `themes.json`
+`sandbox` (a layer for Data Sandbox); [CONTENT.md](CONTENT.md) has each. `themes.json`
 gives a heading its description:
 
 ```json
@@ -480,7 +480,7 @@ A heading's id is its folder's number and name with hyphens.
 | `map-names.json` | Peaks and their heights, valleys, passes, glaciers, small lakes and meadows the Map view can write on the map (without it, only towns, rivers and lakes) | `python3 shared/tools/extract-names.py`, after the base map. A valley the sources don't name goes in places.json: `"valleys": [["Name", lon, lat]]` |
 | `outlines.json` | Areas drawn as their edges (parks, watersheds) | Copy an entry from Nature Squamish's, then `python3 shared/tools/build-outlines.py`, then `npm run layer -- upload outlines/<file>.pmtiles` |
 | `ontology/` + `connections.json` | Layer roles (Life, Pressure, Protection) and the web of connections | The workbook into `ontology/`, name it in `portal.md` (`ontology:`), then `npm run ontology` ([LAYER-SPEC.md](LAYER-SPEC.md#an-ontology-optional)) |
-| `layer-descriptions.md` | The longer text behind each layer's (i), and EcoPLAN | Copy Nature Squamish's layout |
+| `layer-descriptions.md` | The longer text behind each layer's (i), and Data Sandbox | Copy Nature Squamish's layout |
 
 Without an ontology, layers are listed without roles. To give one a role,
 add `"role": "life"` (or `"pressures"`, or `"protection"`) to its entry in
@@ -559,7 +559,7 @@ A module is on when its files are there:
 | --- | --- | --- |
 | Stories | `story/<name>/<name>.md`, a folder a tour, its photos beside it | `/story/` |
 | EcoProfiles | `reports/biodiversity-profile.md` + `targets.json` | `/ecoprofile` |
-| EcoPLAN | `layer-descriptions.md` (and its examples, `sandbox-presets.json`) | `/ecoplan` |
+| Data Sandbox | `layer-descriptions.md` (and its examples, `sandbox-presets.json`) | `/data-sandbox` |
 | First page | `story/home/home.md`, a tour; without it, `/` is the Map | `/` |
 
 **Tours.** Copy the demo's `story/the-valley/` to start (renaming the folder and its file together): each `##` is a
@@ -738,7 +738,7 @@ Nothing is uploaded again. To go back, take the `host:` line out.
 - [ ] `/` opens on what you meant it to: your `story/home/`, or the Map.
 - [ ] Every page looks right on a laptop and a phone: the Map with several
       layers, each tour from first card to last, each site, the report (if
-      on), EcoPLAN (if on).
+      on), Data Sandbox (if on).
 - [ ] The footer's organisation, contact and licence are right.
 - [ ] The app's names are right (install it on a phone: *Add to Home Screen*).
 - [ ] `site:` is the live address.

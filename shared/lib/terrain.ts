@@ -4,7 +4,7 @@ import type { Map as MlMap } from 'maplibre-gl';
 
 /** The ground's shape, from one file of Mapterhorn elevation
  *  (shared/tools/extract-terrain.py): shaded relief on every map, and on /map/ and
- *  /ecoplan/ the ground raised whenever the map is tilted.
+ *  /data-sandbox/ the ground raised whenever the map is tilted.
  *
  *  Two sources on the one file, as MapLibre advises: the relief and the 3D
  *  mesh want their tiles at different zooms, and sharing a source would have

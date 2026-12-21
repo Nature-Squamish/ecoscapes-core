@@ -62,7 +62,7 @@ def in_short(path):
 
 GROUPS = [("src", "Web addresses", "One short file for each, loading its part's page. Square brackets mean a module that can be off."),
           ("map", "The Map", ""), ("portal", "Home, and the page every story is told by", ""), ("director", "The Story Director", ""),
-          ("site", "The site add-on (a story's 360° photo and photo sharing)", ""), ("ecoprofile", "EcoProfiles", ""), ("ecoplan", "EcoPLAN, the Data Sandbox", ""),
+          ("site", "The site add-on (a story's 360° photo and photo sharing)", ""), ("ecoprofile", "EcoProfiles", ""), ("sandbox", "the Data Sandbox", ""),
           ("shared", "Shared by more than one part", ""), ("public", "Served as it is", ""), ("", "At the top", "")]
 
 

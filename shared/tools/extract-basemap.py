@@ -3,7 +3,7 @@
 # basemap file.
 """
 The map's base layer, cut from the Protomaps daily planet build, and the one
-font the town names are set in -- so /map/ and /ecoplan/ load nothing
+font the town names are set in -- so /map/ and /data-sandbox/ load nothing
 from anywhere but this site and the tile host.
 
 public/tiles/basemap-study.pmtiles is the whole EcoScapes study area, at zoom

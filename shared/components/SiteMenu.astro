@@ -8,7 +8,7 @@
 import { asset } from '../lib/paths';
 import { firstPage, moduleHref, on } from '../lib/portal';
 
-type Here = 'home' | 'map' | 'story' | 'ecoplan';
+type Here = 'home' | 'map' | 'story' | 'sandbox';
 interface Props {
   /** Which part this page is: marked in the list. */
   here?: Here;
@@ -30,7 +30,7 @@ const parts: { id: Here; name: string; href: string }[] = [
   ...(first !== 'map' ? [{ id: 'home' as const, name: 'Home', href: asset('/') }] : []),
   { id: 'map', name: first === 'map' ? 'Home' : 'Map', href: asset(first === 'map' ? '/' : '/map/') },
   ...(on('stories') ? [{ id: 'story' as const, name: 'Stories', href: moduleHref('stories') }] : []),
-  ...(on('ecoplan') ? [{ id: 'ecoplan' as const, name: 'Sandbox', href: moduleHref('ecoplan') }] : []),
+  ...(on('sandbox') ? [{ id: 'sandbox' as const, name: 'Data Sandbox', href: moduleHref('sandbox') }] : []),
 ];
 const items: { id?: Here; name: string; href: string }[] = links?.length
   ? [{ name: 'Home', href: asset('/') }, ...links.filter((l) => l.href !== asset('/map/')), { id: 'map', name: 'Map', href: asset('/map/') }]

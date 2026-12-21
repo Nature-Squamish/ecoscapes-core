@@ -75,8 +75,8 @@ port (4322, …) and says which.
 | `npm run check:data` | Before a deploy (the deploy runs it): every check in one place (`npm run layer -- check`). Every layer id agrees across the files that name it and its files are in the bucket (`shared/tools/check-data.mjs`); the Map's modules run in order; every menu place a layer names exists; every story card's `{#id}` is in the ontology, and still named as it was when last accepted (a warning until `npm run layer -- check --accept`); each module that's on has what it needs; and no story's phone clips are of cards it no longer has (a warning: every build copies them). Exits 1 if anything must be fixed. |
 | `npm run check:docs` | The documentation against the code (`shared/tools/docs.py`): every link works, every command in the docs exists and every command is in them, `FILES.md` is up to date, and nothing personal is committed (emails, home folders, names on your own list). A release stops if it fails. |
 | `npm run docs:files` | Writes `docs/FILES.md` from the line at the top of each file. Run it after adding, moving or removing a file. |
-| `npm run test:sandbox` | Plays through the Data Sandbox in a real browser (every example, sharing, downloads) and reports anything that breaks (`ecoplan/tools/test-sandbox.mjs`). Needs `npm run build && npm run preview` running in another terminal. Add `-- --browser webkit` to try Safari's engine. |
-| `npm run bench:sandbox` | Times the Sandbox through the same steps every run, to tell whether a change made it faster or slower (`ecoplan/tools/bench-sandbox.mjs`). Needs the preview running, as above. |
+| `npm run test:sandbox` | Plays through the Data Sandbox in a real browser (every example, sharing, downloads) and reports anything that breaks (`data-sandbox/tools/test-sandbox.mjs`). Needs `npm run build && npm run preview` running in another terminal. Add `-- --browser webkit` to try Safari's engine. |
+| `npm run bench:sandbox` | Times the Sandbox through the same steps every run, to tell whether a change made it faster or slower (`data-sandbox/tools/bench-sandbox.mjs`). Needs the preview running, as above. |
 
 ## Releases
 

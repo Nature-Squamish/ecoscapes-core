@@ -324,11 +324,26 @@ Every key but `id` is optional. The types, with notes, are in
       "unit": "$/pixel/yr",
       "categorical": true,                    // classes scored one by one
       "absent": { "value": 0, "label": "None" },   // what no data counts as
-      "scores": { "1": 1, "2": 0.5 }          // starting score for each class value
+      "scores": { "1": 1, "2": 0.5 },         // starting score for each class value
+      "built": "disturbed",                   // how a sketched site or road changes it (see below)
+      "corridor": true                        // a route wildlife uses
     }
   }
 ]
 ```
+
+In the Sandbox, a person can sketch a site (houses, say) or a road, choose how
+far its effects reach, and see what would change. `built` says how a layer
+takes it: `"cleared"` is lost under the thing itself and no further,
+`"disturbed"` is lost under it and fades back over the reach, `"raised"` goes
+to its highest under it and fades the same way (for resistance layers). To
+limit it to one kind, give `{ "how": "raised", "by": ["road"] }`; `by` lists
+`"site"`, `"road"` or both. Left out, building doesn't change the layer. A
+layer of kinds (`categorical`) can only be cleared, and only where it has an
+`absent` to become, so `check:data` stops on anything else. `corridor: true`
+marks a route wildlife uses, which the Sandbox says a sketched site or road
+crosses. These are the portal's judgement, for exploring ideas, not measured
+effects. The distance is chosen by the person using the page, not set here.
 
 A legend of number ranges is shown in words, "Very low" to "Very high",
 everywhere it appears: the story cards, the map's legend, what's here, charts

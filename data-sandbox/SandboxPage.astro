@@ -100,6 +100,31 @@ const config = {
   </section>
   <main class="sandbox-page">
     <div class="map" id="map" data-config={JSON.stringify(config)}></div>
+    <!-- Comparing: setup A's map beside this one, B, and the numbers for both. -->
+    <div class="map map-a" id="map-a"></div>
+    <span class="cmp-tag cmp-tag-a" aria-hidden="true">A</span>
+    <span class="cmp-tag cmp-tag-b" aria-hidden="true">B</span>
+    <section class="cmp" id="cmp" aria-label="Compare two setups" hidden>
+      <div class="cmp-head">
+        <label class="cmp-pick"><b>A</b> <select id="cmp-pick" aria-label="Setup A"></select></label>
+        <button type="button" class="cmp-btn" id="cmp-swap" title="Swap the two, so you can change A">Swap</button>
+        <span class="cmp-b"><b>B</b> <span id="cmp-b-name">The map you're changing</span></span>
+        <button type="button" class="cmp-btn" id="cmp-close">Close</button>
+      </div>
+      <table class="cmp-table">
+        <thead><tr><td></td><th scope="col">A</th><th scope="col">B</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Good fit</th><td id="cmp-good-a">–</td><td id="cmp-good-b">–</td></tr>
+          <tr><th scope="row">Average score</th><td id="cmp-mean-a">–</td><td id="cmp-mean-b">–</td></tr>
+        </tbody>
+      </table>
+      <dl class="cmp-split">
+        <div><dt>Good in A only</dt><dd id="cmp-only-a">–</dd></div>
+        <div><dt>Good in both</dt><dd id="cmp-both">–</dd></div>
+        <div><dt>Good in B only</dt><dd id="cmp-only-b">–</dd></div>
+      </dl>
+      <p class="cmp-note" id="cmp-note" role="status"></p>
+    </section>
     <!-- Map: View's framing: the box the finished map shows, the rest dimmed. -->
     <div class="frame" id="frame" hidden>
       <div class="frame-box" id="frame-box"></div>
@@ -145,6 +170,49 @@ const config = {
           <p class="sec-desc">Load a preconfigured map based around key themes.</p>
           <div class="chips" id="presets"></div>
           <p class="op-note" id="preset-note"></p>
+        </details>
+
+        <!-- The visitor's own, kept in this browser (shared/lib/setups.ts). -->
+        <details class="block fold-block" name="settings" id="setups">
+          <summary><h2>My setups</h2><span class="sum-val" id="setups-val"></span><svg class="sum-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></summary>
+          <p class="sec-desc">Save the map you've made and come back to it later. Your setups stay in this browser, so download them if you'd like a copy or want to move them to another computer.</p>
+          <form class="setup-save" id="setup-save">
+            <input id="setup-name" type="text" maxlength="60" placeholder="Name this setup" aria-label="Name this setup" autocomplete="off" />
+            <button type="submit" id="setup-go">Save</button>
+          </form>
+          <ul class="setup-list" id="setup-list"></ul>
+          <div class="setup-files">
+            <button type="button" id="setups-out" hidden>Download my setups</button>
+            <button type="button" id="setups-in">Add from a file</button>
+            <input type="file" id="setups-file" accept=".json,application/json" aria-label="Setups file" hidden />
+          </div>
+        </details>
+
+        <!-- A site or road sketched, and what it would change (shared/lib/whatif.ts). -->
+        <details class="block fold-block" name="settings" id="whatif">
+          <summary><h2>What if we built here?</h2><span class="sum-val" id="wi-val"></span><svg class="sum-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></summary>
+          <p class="sec-desc">Sketch a site or a road on the map and see what it could change. It's a way to compare ideas, not a forecast.</p>
+          <div class="wi-add">
+            <button type="button" id="wi-site">Draw a site</button>
+            <button type="button" id="wi-road">Draw a road</button>
+          </div>
+          <ul class="wi-list" id="wi-list"></ul>
+          <div class="wi-out" id="wi-out" hidden>
+            <p class="wi-head" id="wi-head" role="status"></p>
+            <table class="cmp-table" id="wi-table">
+              <thead><tr><td></td><th scope="col">Now</th><th scope="col">If built</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Good fit</th><td id="wi-good-a">–</td><td id="wi-good-b">–</td></tr>
+                <tr id="wi-means"><th scope="row">Average score</th><td id="wi-mean-a">–</td><td id="wi-mean-b">–</td></tr>
+              </tbody>
+            </table>
+            <ul class="wi-cross" id="wi-cross"></ul>
+            <p class="op-note" id="wi-note"></p>
+            <div class="setup-files">
+              <button type="button" id="wi-cmp">See before and after side by side</button>
+              <button type="button" id="wi-clear">Clear it all</button>
+            </div>
+          </div>
         </details>
 
         <details class="block fold-block" name="settings">
@@ -258,6 +326,10 @@ const config = {
         </label>
         <button class="step" id="three-d" type="button" aria-pressed="false" aria-label="3D view" title="3D view"><span class="step-text">3D</span></button>
       </div>
+      <!-- Two setups side by side. Lucide's columns-2, ISC licence. -->
+      <button class="step" id="cmp-btn" type="button" aria-pressed="false" aria-label="Compare two setups" title="Compare two setups">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M12 3v18" /></svg>
+      </button>
       <!-- The colours the score is drawn in. -->
       <div class="pal-wrap" id="pal-wrap">
         <div class="pal-menu" id="pal-menu" role="radiogroup" aria-label="Colours" hidden></div>
@@ -526,6 +598,44 @@ const config = {
   }
   .chips :global(button:hover) { border-color: var(--line); }
   .chips :global(button[aria-pressed='true']) { border-color: var(--accent); color: var(--accent); }
+  /* My setups: a name to save under, then a row for each. */
+  .setup-save { display: flex; gap: 0.4rem; margin: 0; }
+  .setup-save input, .setup-list :global(input) {
+    flex: 1;
+    min-width: 0;
+    padding: 0.5rem 0.65rem;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: rgba(0, 0, 0, 0.25);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.82rem;
+  }
+  .setup-save button, .setup-list :global(button), .setup-files button {
+    appearance: none;
+    -webkit-appearance: none;
+    font: inherit;
+    font-size: 0.82rem;
+    color: var(--ink);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .setup-save button { padding: 0.5rem 0.9rem; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-lift); }
+  .setup-list { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.3rem; max-height: 15rem; overflow-y: auto; }
+  .setup-list:empty { display: none; }
+  .setup-list :global(li) { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-lift); }
+  .setup-list :global(li.on) { border-color: var(--accent); }
+  .setup-list :global(button) { border: 0; background: none; }
+  .setup-list :global(.setup-open) { flex: 1; min-width: 0; padding: 0.5rem 0.2rem 0.5rem 0.75rem; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .setup-list :global(li.on .setup-open) { color: var(--accent); }
+  .setup-list :global(.setup-act) { flex: none; display: grid; place-items: center; min-width: 1.9rem; height: 2rem; padding: 0 0.35rem; color: var(--ink-dim); font-size: 0.74rem; }
+  .setup-list :global(.setup-act:hover) { color: var(--ink); }
+  .setup-list :global(.setup-act.sure) { color: var(--accent); }
+  .setup-list :global(svg) { width: 15px; height: 15px; }
+  .setup-files { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin-top: 0.6rem; }
+  .setup-files button { padding: 0; border: 0; background: none; font-size: 0.76rem; color: var(--ink-dim); text-decoration: underline; text-underline-offset: 2px; }
+  .setup-files button:hover { color: var(--ink); }
+  .setup-files [hidden] { display: none; }
   /* How they combine: one control in three parts, the chosen part lifted. */
   .seg {
     display: grid;
@@ -1021,6 +1131,88 @@ const config = {
     }
     .map-side { top: auto; bottom: calc(1rem + var(--foot)); }
   }
+
+  /* ---- What if ---- */
+  .wi-add { display: flex; gap: 0.4rem; }
+  .wi-add button { flex: 1; padding: 0.5rem 0.6rem; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-lift); color: var(--ink); font: inherit; font-size: 0.8rem; cursor: pointer; }
+  .wi-add button:hover, .wi-add button.on { border-color: var(--accent); color: var(--accent); }
+  .wi-list, .wi-cross { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.35rem; font-size: 0.8rem; }
+  .wi-list:empty, .wi-cross:empty { display: none; }
+  .wi-list :global(li) { padding: 0.45rem 0.45rem 0.5rem 0.75rem; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-lift); }
+  .wi-list :global(.wi-row) { display: flex; align-items: center; gap: 0.4rem; }
+  .wi-list :global(.wi-row b) { font-weight: 600; }
+  .wi-list :global(.wi-row span) { flex: 1; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+  .wi-list :global(button) { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border: 0; background: none; color: var(--ink-dim); cursor: pointer; }
+  .wi-list :global(button:hover) { color: var(--ink); }
+  .wi-list :global(svg) { width: 15px; height: 15px; }
+  .wi-list :global(label) { display: block; padding-right: 0.3rem; font-size: 0.76rem; color: var(--ink-dim); }
+  .wi-list :global(label b) { color: var(--ink); font-weight: 600; }
+  .wi-list :global(input) { width: 100%; accent-color: var(--accent); }
+  .wi-out .cmp-table { font-size: 0.8rem; }
+  .wi-head { margin: 0.7rem 0 0; font-size: 0.86rem; line-height: 1.45; }
+  .wi-cross :global(li) { padding: 0.4rem 0.6rem; border: 1px solid var(--line); border-radius: 9px; line-height: 1.4; }
+  .wi-out.loading .cmp-table, .wi-out.loading .wi-cross, .wi-out.loading .wi-head { opacity: 0.45; }
+
+  /* ---- Comparing ---------------------------------------------------------
+     The room beside the panel halved: A on the left, B on the right. Only
+     where there's width for two maps. */
+  .map-a, .cmp-tag, .cmp[hidden], #cmp-btn { display: none; }
+  @media (min-width: 64rem) { #cmp-btn { display: grid; } }
+  #cmp-btn[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+  .comparing { --left: 27rem; }
+  .comparing .map-a { display: block; left: var(--left); right: calc((100% - var(--left)) / 2); }
+  .comparing #map { left: calc(var(--left) + (100% - var(--left)) / 2); border-left: 2px solid var(--line); }
+  .comparing .tilt-wrap, .comparing #map :global(.maplibregl-ctrl-bottom-left) { display: none; }
+  .comparing .cmp-tag {
+    position: absolute;
+    z-index: 3;
+    top: calc(var(--safe-t) + 1rem);
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.9);
+    color: var(--ink);
+    font-weight: 600;
+    pointer-events: none;
+  }
+  /* Folded, the key leaves B's badge showing. */
+  .comparing .key.folded { width: 13rem; }
+  .cmp-tag-a { left: calc(var(--left) + 0.8rem); }
+  .cmp-tag-b { left: calc(var(--left) + (100% - var(--left)) / 2 + 0.8rem); }
+  .cmp {
+    position: absolute;
+    z-index: 5;
+    bottom: calc(1rem + var(--foot));
+    left: calc(27rem + (100% - 27rem) / 2);
+    transform: translateX(-50%);
+    width: min(38rem, 100% - 27rem - 9.5rem);
+    padding: 0.7rem 0.95rem 0.75rem;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: rgba(var(--glass), 0.96);
+    font-size: 0.8rem;
+  }
+  .cmp-head { display: flex; align-items: center; gap: 0.6rem; }
+  .cmp-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.45rem; }
+  .cmp-pick select { flex: 1; min-width: 0; padding: 0.35rem 0.5rem; border-radius: 8px; border: 1px solid var(--line); background: var(--bg-lift); color: var(--ink); font: inherit; text-overflow: ellipsis; }
+  .cmp-b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-dim); }
+  .cmp-b b { color: var(--ink); }
+  .cmp-btn { flex: none; padding: 0.3rem 0.7rem; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 0.76rem; cursor: pointer; }
+  .cmp-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .cmp-table { width: 100%; margin-top: 0.5rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .cmp-table th { font-weight: 400; text-align: left; color: var(--ink-dim); }
+  .cmp-table thead th, .cmp-table tbody td { width: 34%; text-align: right; }
+  .cmp-table thead th { font-weight: 600; color: var(--ink); }
+  .cmp-table tr > * { padding: 0.18rem 0; }
+  .cmp-split { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; margin: 0.5rem 0 0; }
+  .cmp-split div { padding: 0.4rem 0.55rem; border: 1px solid var(--line); border-radius: 9px; }
+  .cmp-split dt { font-size: 0.7rem; color: var(--ink-dim); }
+  .cmp-split dd { margin: 0.1rem 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .cmp-note { margin: 0.45rem 0 0; font-size: 0.72rem; line-height: 1.4; color: var(--ink-dim); }
+  .cmp.loading .cmp-table, .cmp.loading .cmp-split { opacity: 0.45; }
 </style>
 
 <script>
@@ -1035,8 +1227,10 @@ const config = {
   import { ScoreLayer, MAX_CRITERIA, scoreOf, criterionLut, missCode, type Criterion, type Missing, type Op } from '../shared/lib/score-layer';
   import { startAt } from '../shared/lib/model';
   import { latDegAt, lngAt, pixel } from '../shared/lib/mercator';
-  import type { Grid, StatsRequest, StatsResponse, Tally } from './lib/stats-worker';
+  import type { CompareSide, CompareTally, Grid, StatsRequest, StatsResponse, Tally } from './lib/stats-worker';
+  import { EDITS_MAX, EDIT_POINTS_MAX, POINTS_MAX, areaKm2, builtCode, crossing, lengthKm, makeEffect, packEdits, patchGrid, readEdits, type Built, type Edit, type EditKind, type Effect } from '../shared/lib/whatif';
   import { decodeSaved, encodeSaved, isKey, type Saved } from '../shared/lib/share';
+  import { cleanName, FILE_MAX, mergeSetups, parseSetupsFile, readSetups, sameName, SETUPS_MAX, setupsFile, withSetup, writeSetups, type Setup } from '../shared/lib/setups';
   import { PHONE } from '../shared/lib/phone';
   import { abs, download, drawScale, esc, SAVE_FONT, settled as settledOn, stamp, wrapText } from '../shared/lib/save';
   import { brandColour, brandRgba } from '../shared/lib/brand-colour';
@@ -1054,6 +1248,9 @@ const config = {
   type LngLat = [number, number];
   type Layer = {
     id: string;
+    /** How building changes it, and whether it's a route wildlife uses. */
+    built?: Built;
+    corridor?: true;
     name: string;
     /** Where it sits in the add-a-layer menu. */
     group: string;
@@ -1093,6 +1290,7 @@ const config = {
   type Config = { bounds: [LngLat, LngLat]; limit: [LngLat, LngLat]; basemap: string; terrain: string; glyphs: string; logo: string; emblem: string; presets: { name: string; about: string; op: Op; axes?: [string, string]; layers: { id: string; weight: number; axis?: 0 | 1 }[] }[]; layers: Layer[] };
 
   const el = document.getElementById('map')!;
+  const page = el.parentElement!;
   const config: Config = JSON.parse(el.dataset.config!);
   const byId = new Map(config.layers.map((l) => [l.id, l]));
   // Menu groups in catalogue order.
@@ -1114,6 +1312,9 @@ const config = {
   let op: Op = 'mean';
   // Two scores (bivariate): each layer feeds one of two axes, each axis is
   // named by whoever is using it, and breaks into low / middle / high.
+  /** The distances the slider stops at, metres, and where it starts. */
+  const REACHES = [0, 50, 100, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000];
+  const START_REACH = 500;
   type Mode = 'one' | 'two';
   let mode: Mode = 'one';
   const AXIS_NAMES: [string, string] = ['Value', 'Pressure'];
@@ -1184,6 +1385,8 @@ const config = {
    *  panel, but centred in the window where it fits without going under
    *  the panel -- the same size either way, only moved. */
   const framing = (b: [LngLat, LngLat]) => {
+    // Two maps: each has the room beside the panel to itself, over the numbers.
+    if (page.classList.contains('comparing')) return { top: 24, left: 16, right: 16, bottom: 200 };
     if (!matchMedia('(min-width: 48rem)').matches) return { top: 20, left: 20, right: 20, bottom: innerHeight * 0.56 + 10 };
     const [top, bottom, edge, panel] = [20, 20, 20, 25 * 16 + 20];
     const y = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
@@ -1220,10 +1423,12 @@ const config = {
   map.on('resize', setMinZoom);
 
   const score = new ScoreLayer('score');
-  // ?debug: hooks for measuring (ecoplan/tools/bench-sandbox.mjs), nothing on screen.
+  // ?debug: hooks for measuring (data-sandbox/tools/bench-sandbox.mjs), nothing on screen.
   const debug = new URLSearchParams(location.search).has('debug') ? { counts: [] as number[] } : null;
   if (debug) Object.assign(window, { __sandbox: { map, score, debug } });
-  map.on('load', () => {
+  /** The relief, the sky and the scores put on a map that's just loaded:
+   *  this one, or the second one while comparing. */
+  function dress(map: maplibregl.Map, score: ScoreLayer) {
     addRelief(map, abs(config.terrain));
     addSky(map);
     // Over the land, under the roads and the towns: still a map to find your
@@ -1255,6 +1460,10 @@ const config = {
       },
       firstRoad,
     );
+  }
+  map.on('load', () => {
+    dress(map, score);
+    addSketches(map, sketchData(edits));
     push();
   });
 
@@ -1271,16 +1480,20 @@ const config = {
     toastTimer = window.setTimeout(() => (toast.hidden = true), 4200);
   }
 
-  const criteria = (): Criterion[] =>
-    (soloing() ? [items[solo]] : items).map((i) => ({
+  /** Thresholds to the four figures a link or a saved setup keeps, so a map,
+   *  a copy of it and its link all give the same numbers. */
+  const r4 = (v: number) => Number(v.toPrecision(4));
+  const criteriaOf = (list: Item[]): Criterion[] =>
+    list.map((i) => ({
       layer: byId.get(i.id)!,
-      weight: soloing() ? 1 : i.weight,
-      good: i.good,
-      bad: i.bad,
+      weight: i.weight,
+      good: r4(i.good),
+      bad: r4(i.bad),
       axis: i.axis,
       scores: i.scores,
       missing: i.missing,
     }));
+  const criteria = () => criteriaOf(soloing() ? [{ ...items[solo], weight: 1 }] : items);
   /** The model to the map: lookup tables and uniforms only, so on the next
    *  frame. */
   function push() {
@@ -1315,7 +1528,6 @@ const config = {
   // ---- The panel -----------------------------------------------------------
   // Plain version: The side panel: the list of layers with their sliders and the
   // choices for how they combine.
-  const page = el.parentElement!;
   const list = document.getElementById('criteria')!;
   const modeEl = document.getElementById('mode')!;
   const MODE_NOTES: Record<Mode, string> = {
@@ -1783,6 +1995,7 @@ const config = {
     const stops = inverted ? [...p.stops].reverse() : p.stops;
     STOPS = stops;
     score.setPalette(stops);
+    if (cmp) pushA();
     const root = el.parentElement!;
     // Pins and the best places keep the palette's bright colour either way.
     root.style.setProperty('--ramp-hi', rgb(p.stops[4]));
@@ -1847,7 +2060,7 @@ const config = {
   const onlyIn = document.getElementById('only') as HTMLInputElement;
   const steadyIn = document.getElementById('steady-on') as HTMLInputElement;
   /** How steady is shown when asked for and there are weights to nudge. */
-  const steadyActive = () => steadyIn.checked && effectiveMode() === 'one' && op === 'mean' && criteria().length > 1;
+  const steadyActive = () => !cmp && steadyIn.checked && effectiveMode() === 'one' && op === 'mean' && criteria().length > 1;
   const scopeEl = document.getElementById('scope')!;
   type Scope = 'region' | 'view' | 'area';
   let scope: Scope = 'region';
@@ -1885,29 +2098,34 @@ const config = {
 
   /** The model as the counting worker takes it: every layer's lookup table
    *  (the shader's own), weights and axes. */
-  function statsModel() {
-    const cs = criteria();
+  function sideOf(cs: Criterion[], op: Op, cut: number, breaks: CompareSide['breaks'], what: Effect | null) {
     const luts = new Uint8Array(cs.length * 256);
     cs.forEach((c, i) => luts.set(criterionLut(c), i * 256));
     return {
-      grid: grid!,
       op,
-      cut: cut(),
-      breaks: effectiveMode() === 'two' ? breaks : null,
-      steady: steadyActive(),
-      scope,
-      layers: cs.map((c) => ({ src: abs(byId.get(c.layer.id)!.sampleSrc), weight: c.weight, axis: c.axis ?? 0, miss: missCode(c) as 0 | 1 | 2, check: byId.get(c.layer.id)!.sampleCheck })),
+      cut,
+      breaks,
+      layers: cs.map((c) => ({ src: abs(byId.get(c.layer.id)!.sampleSrc), weight: c.weight, axis: c.axis ?? 0, miss: missCode(c) as 0 | 1 | 2, check: byId.get(c.layer.id)!.sampleCheck, built: builtCode(byId.get(c.layer.id)!) })),
       luts,
-    };
+      what,
+    } satisfies CompareSide;
   }
+  const statsModel = () => ({
+    grid: grid!,
+    ...sideOf(criteria(), op, cut(), effectiveMode() === 'two' ? breaks : null, effect),
+    steady: steadyActive(),
+    scope,
+  });
   /** The whole area is counted once per model; a model counted before is
    *  answered from here, so going back and forth costs nothing. */
   const regionCache = new Map<string, Tally>();
   const modelKey = (m: ReturnType<typeof statsModel>) =>
-    JSON.stringify([m.op, m.cut, m.breaks, m.steady, m.layers]) + String.fromCharCode(...m.luts);
+    JSON.stringify([m.op, m.cut, m.breaks, m.steady, m.layers, packEdits(edits)]) + String.fromCharCode(...m.luts);
 
   function recount() {
     clearTimeout(countTimer);
+    recountCmp();
+    recountChange();
     if (!grid || !items.length) {
       // Counts still on their way are for a model that's gone: dropped.
       seq++, viewSeq++, areaSeq++;
@@ -1945,15 +2163,18 @@ const config = {
   /** Inside the drawn outline only. */
   function recountArea(m = statsModel()) {
     if (!grid || !items.length || drawn.length < 3) return;
+    stats.postMessage({ ...m, seq: ++areaSeq, kind: 'area', view: null, area: drawnCells() } satisfies StatsRequest);
+  }
+  /** The drawn outline in sample cells. */
+  function drawnCells() {
     const n = 2 ** grid.z * 256;
     // In cells, placed so each cell's sample point -- its first pixel's
     // middle, x0 + c*step + 0.5 (layer.py) -- is at c + 0.5, where the
     // worker tests: the same points a story's or report's count uses.
-    const ring = drawn.map(([lng, lat]) => {
+    return drawn.map(([lng, lat]) => {
       const [x, y] = pixel(lng, lat, n);
       return [(x - grid.x0 - 0.5) / grid.step + 0.5, (y - grid.y0 - 0.5) / grid.step + 0.5] as [number, number];
     });
-    stats.postMessage({ ...m, seq: ++areaSeq, kind: 'area', view: null, area: ring } satisfies StatsRequest);
   }
   let regionKey = '';
   let viewSeq = 0;
@@ -1969,6 +2190,8 @@ const config = {
   stats.onerror = stats.onmessageerror = () => countFailed('The figures stopped working. Reload the page to count them again.');
   stats.onmessage = (e: MessageEvent<StatsResponse>) => {
     const d = e.data;
+    if (d.kind === 'compare') return cmpCounted(d);
+    if (d.kind === 'change') return changeCounted(d);
     if (d.seq !== (d.kind === 'region' ? seq : d.kind === 'view' ? viewSeq : areaSeq)) return;
     if ('loading' in d) {
       keyEl.classList.add('loading');
@@ -2055,8 +2278,8 @@ const config = {
   /** Which cell the headline is about: the one shown alone, the one under
    *  the pointer, or high on both. */
   let hovered = -1;
-  const cellName = (cell: number) =>
-    `${BANDS[cell % 3]} ${axisNames[0].toLowerCase()}, ${BANDS[Math.floor(cell / 3)].toLowerCase()} ${axisNames[1].toLowerCase()}`;
+  const cellName = (cell: number, axes = axisNames) =>
+    `${BANDS[cell % 3]} ${axes[0].toLowerCase()}, ${BANDS[Math.floor(cell / 3)].toLowerCase()} ${axes[1].toLowerCase()}`;
 
   function renderKeyTwo() {
     document.getElementById('bi-x')!.innerHTML = `<i>${esc(axisNames[0])}</i> →`;
@@ -2144,12 +2367,14 @@ const config = {
   /** The steadiness switch: usable only with weights to nudge, and the map
    *  and its note to match. */
   function syncSteady() {
-    const can = effectiveMode() === 'one' && op === 'mean' && criteria().length > 1;
+    const can = !cmp && effectiveMode() === 'one' && op === 'mean' && criteria().length > 1;
     const label = document.getElementById('steady-label')!;
     steadyIn.disabled = !can;
     label.classList.toggle('off', !can);
     label.title = can
       ? ''
+      : cmp
+        ? 'Not while you compare.'
       : effectiveMode() === 'two'
         ? 'For one score.'
         : op !== 'mean'
@@ -2174,7 +2399,10 @@ const config = {
     recount();
     saveHash();
   });
-  onlyIn.addEventListener('change', () => score.setCut(onlyIn.checked ? cut() : 0));
+  onlyIn.addEventListener('change', () => {
+    score.setCut(onlyIn.checked ? cut() : 0);
+    pushA();
+  });
   scopeEl.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
     if (!b) return;
@@ -2184,6 +2412,7 @@ const config = {
     for (const x of scopeEl.querySelectorAll('button')) x.setAttribute('aria-checked', String(x === b));
     if (scope === 'view') recountView();
     if (scope === 'area') recountArea();
+    recountCmp();
     showDrawn();
     showNumbers();
     showBest();
@@ -2196,6 +2425,8 @@ const config = {
   // it alone. Escape leaves off.
   let drawn: [number, number][] = [];
   let drawing = false;
+  /** A site or road being drawn, rather than an area to count in. */
+  let sketch: Edit | null = null;
   /** The most points a drawn outline has: a link carries them all, and its QR
    *  code has to hold the link. */
   const MAX_DRAWN = 200;
@@ -2204,12 +2435,14 @@ const config = {
   let drawEnded = 0;
   let hover: [number, number] | null = null;
   const drawnSource = () => map.getSource('drawn') as maplibregl.GeoJSONSource | undefined;
+  let drawnData: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
   function showDrawn() {
     const src = drawnSource();
     if (!src) return;
-    const pts = drawing && hover ? [...drawn, hover] : drawn;
+    const line = sketch ? sketch.pts : drawn;
+    const pts = drawing && hover ? [...line, hover] : line;
     const show = drawing || scope === 'area';
-    src.setData({
+    drawnData = {
       type: 'FeatureCollection',
       features:
         !show || !pts.length
@@ -2218,9 +2451,11 @@ const config = {
               drawing
                 ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: pts } }
                 : { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[...pts, pts[0]]] } },
-              ...drawn.map((c) => ({ type: 'Feature' as const, properties: { vertex: 1 }, geometry: { type: 'Point' as const, coordinates: c } })),
+              ...line.map((c) => ({ type: 'Feature' as const, properties: { vertex: 1 }, geometry: { type: 'Point' as const, coordinates: c } })),
             ],
-    });
+    };
+    src.setData(drawnData);
+    if (cmp?.score) (cmp.map.getSource('drawn') as maplibregl.GeoJSONSource).setData(drawnData);
     // Off while there is nothing drawn, so the map has no tiles of it to cut.
     const vis = show && pts.length ? 'visible' : 'none';
     if (vis === drawnVis) return;
@@ -2230,15 +2465,22 @@ const config = {
   /** What the three layers' visibility is now (they are added hidden). */
   let drawnVis = 'none';
   let drawFrame = 0;
-  function startDraw() {
+  function startDraw(kind?: EditKind) {
     drawing = true;
-    drawn = [];
+    if (kind) sketch = { kind, reach: START_REACH, pts: [] };
+    else drawn = [];
     hover = null;
     stopTour();
     popup.remove();
     map.doubleClickZoom.disable();
     map.getCanvas().style.cursor = 'crosshair';
-    say('Click round the area you want to count. Double-click, or click the first point, to finish.');
+    say(
+      kind === 'road'
+        ? 'Click along the road. Double-click, or click the last point again, to finish.'
+        : kind
+          ? 'Click round the edge of the site. Double-click, or click the first point, to finish.'
+          : 'Click round the area you want to count. Double-click, or click the first point, to finish.',
+    );
     showDrawn();
   }
   function endDraw(keep: boolean) {
@@ -2246,6 +2488,19 @@ const config = {
     drawEnded = Date.now();
     map.getCanvas().style.cursor = '';
     setTimeout(() => map.doubleClickZoom.enable(), 350);
+    if (sketch) {
+      const done = sketch;
+      sketch = null;
+      if (keep && done.pts.length >= (done.kind === 'site' ? 3 : 2)) {
+        edits = [...edits, done];
+        sketched();
+        say('Now choose how far its effects could reach.');
+        requestAnimationFrame(() => document.getElementById('wi-table')!.scrollIntoView({ block: 'end', behavior: 'smooth' }));
+      } else if (keep) say(done.kind === 'site' ? 'A site needs at least three points.' : 'A road needs at least two points.');
+      renderEdits();
+      showDrawn();
+      return;
+    }
     if (!keep || drawn.length < 3) {
       drawn = keep ? drawn : [];
       if (drawn.length < 3) {
@@ -2261,6 +2516,7 @@ const config = {
     showDrawn();
     if (drawn.length >= 3) {
       recountArea();
+      recountCmp();
       saveHash();
     }
   }
@@ -2275,13 +2531,17 @@ const config = {
     if (!drawing) return;
     const p = [e.lngLat.lng, e.lngLat.lat] as [number, number];
     // Back on the first point closes the outline.
-    if (drawn.length >= 3) {
-      const first = map.project(drawn[0]);
-      if (Math.hypot(first.x - e.point.x, first.y - e.point.y) < 12) return endDraw(true);
-    }
-    drawn.push(p);
-    if (drawn.length >= MAX_DRAWN) {
-      say(`An outline has ${MAX_DRAWN} points at most: closed here.`);
+    const pts = sketch ? sketch.pts : drawn;
+    const near = (c: [number, number]) => {
+      const at = map.project(c);
+      return Math.hypot(at.x - e.point.x, at.y - e.point.y) < 12;
+    };
+    // A road is done on its last point again.
+    if (sketch?.kind === 'road' ? pts.length >= 2 && near(pts[pts.length - 1]) : pts.length >= 3 && near(pts[0])) return endDraw(true);
+    pts.push(p);
+    const most = sketch ? Math.min(EDIT_POINTS_MAX, POINTS_MAX - pointsUsed()) : MAX_DRAWN;
+    if (pts.length >= most) {
+      say(sketch ? "That's as many points as there's room for, so it was finished here." : `An outline has ${MAX_DRAWN} points at most: closed here.`);
       return endDraw(true);
     }
     showDrawn();
@@ -2290,7 +2550,7 @@ const config = {
     if (!drawing) return;
     e.preventDefault();
     // The double-click's two clicks each added a point: one is enough.
-    drawn.pop();
+    (sketch ? sketch.pts : drawn).pop();
     endDraw(true);
   });
   map.on('mousemove', (e) => {
@@ -2314,7 +2574,7 @@ const config = {
 
   // "This view" follows the map; the whole area does not need recounting.
   map.on('moveend', () => {
-    if (scope === 'view') recountView();
+    if (scope === 'view') (recountView(), recountCmp());
   });
 
   keyEl.addEventListener('click', (e) => {
@@ -2331,7 +2591,6 @@ const config = {
   // two-score names and breaks, the cut-off -- lives in the address, so a
   // link reopens exactly what was on screen. Written as the model changes
   // (replacing, not adding to, the history), read once on opening.
-  const r4 = (v: number) => Number(v.toPrecision(4));
   /** What no data gets, a letter each in a link. */
   const MISS_KEY: Record<Missing, string> = { count: 'c', skip: 's', exclude: 'x' };
   let hashTimer = 0;
@@ -2346,47 +2605,65 @@ const config = {
     clearTimeout(hashTimer);
     return writeHash();
   }
-  async function writeHash() {
-    const me = ++hashRun;
-    if (!items.length) {
-      history.replaceState(null, '', location.pathname + location.search);
-      return;
-    }
-    const saved: Saved = {
+  const packItems = (list: Item[]) =>
+    list.map((it) => [it.id, it.weight, r4(it.bad), r4(it.good), it.axis, it.scores ?? null, MISS_KEY[it.missing]] as Saved['i'][number]);
+  /** The whole model as it stands, as a link or a saved setup carries it. */
+  function currentSaved(): Saved {
+    return {
       v: 1,
       m: mode,
       o: op,
       a: axisNames,
       b: breaks,
       c: Number(cutIn.value),
-      i: items.map(
-        (it) => [it.id, it.weight, r4(it.bad), r4(it.good), it.axis, it.scores ?? null, MISS_KEY[it.missing]] as Saved['i'][number],
-      ),
+      i: packItems(items),
       ...(steadyIn.checked ? { s: 1 as const } : {}),
       // The outline once it's finished (not half-way through drawing it), and
       // whether the numbers are counted in it.
       ...(scope === 'area' && drawn.length >= 3 && !drawing ? { sc: 'area' as const } : {}),
       ...(drawn.length >= 3 && !drawing ? { d: drawn.map(([x, y]) => [Number(x.toFixed(5)), Number(y.toFixed(5))] as [number, number]) } : {}),
       ...(palette !== PALETTE ? { p: palette } : {}),
+      ...(edits.length ? { w: packEdits(edits) } : {}),
     };
-    const hash = await encodeSaved(saved);
+  }
+  async function writeHash() {
+    const me = ++hashRun;
+    markSetups();
+    if (!items.length) {
+      history.replaceState(null, '', location.pathname + location.search);
+      return;
+    }
+    const hash = await encodeSaved({ ...currentSaved(), ...(cmp ? { k: cmp.saved } : {}) });
     // A newer save started while this one was deflating: that one wins.
     if (me !== hashRun) return;
     history.replaceState(null, '', `${location.pathname}${location.search}#${hash}`);
   }
   async function loadHash() {
     const saved = await decodeSaved(location.hash);
-    if (!saved) return false;
+    if (!saved || !applySaved(saved)) return false;
+    // A comparison: A comes along inside B's model, once there's a map for it.
+    const a = saved.k;
+    if (a && !onPhone && readSaved(a)) {
+      const go = () => startCompare(a, 'The setup in this link');
+      if (mapLoaded) go();
+      else map.once('load', go);
+    }
+    return true;
+  }
+  /** A model read out of a link, a file or a saved setup, fit to use. */
+  type Model = { items: Item[]; mode: Mode; op: Op; axisNames: [string, string]; breaks: [[number, number], [number, number]]; cut: number; palette: string[]; drawn: [number, number][]; inArea: boolean; steady: boolean; lost: number; edits: Edit[]; effect: Effect | null };
+  /** Null where there's nothing in it this map can show. */
+  function readSaved(saved: Saved): Model | null {
     try {
-      // A link is anyone's to write, so everything in it is checked for what
-      // it should be: a number is a finite number, in range. Anything else is
+      // A link or a file is anyone's to write, so everything in it is checked for
+      // what it should be: a number is a finite number, in range. Anything else is
       // dropped or put back to its default, rather than reaching the page.
       const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
       const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-      items = saved.i
+      const items = saved.i
         .filter((it) => Array.isArray(it) && byId.has(it[0]) && num(it[1]) && num(it[2]) && num(it[3]))
         .slice(0, MAX_CRITERIA)
-        .map(([id, weight, bad, good, axis, scores, miss]) => {
+        .map(([id, weight, bad, good, axis, scores, miss]): Item => {
           const l = byId.get(id)!;
           // Older links have no choice for no data: the layer's own.
           const missing = (Object.keys(MISS_KEY) as Missing[]).find((k) => MISS_KEY[k] === miss) ?? missingFor(l);
@@ -2408,25 +2685,53 @@ const config = {
             missing: missing === 'count' && l.absent === undefined ? 'exclude' : missing,
           };
         });
-      mode = saved.m === 'two' ? 'two' : 'one';
-      op = (['mean', 'and', 'or'] as Op[]).includes(saved.o) ? saved.o : 'mean';
-      axisNames = [String(saved.a?.[0] ?? AXIS_NAMES[0]).slice(0, 24), String(saved.a?.[1] ?? AXIS_NAMES[1]).slice(0, 24)];
+      if (!items.length) return null;
       const pair = (p: unknown) => Array.isArray(p) && p.length === 2 && p.every(num) && p[0] >= 0 && p[0] <= p[1] && p[1] <= 1;
-      if (Array.isArray(saved.b) && saved.b.length === 2 && saved.b.every(pair)) breaks = saved.b;
-      if (num(saved.c)) cutIn.value = String(clamp(saved.c, 5, 95));
       const point = (p: unknown) => Array.isArray(p) && p.length === 2 && p.every(num);
       // Whole or not at all: cut short, it would be a different area.
-      if (Array.isArray(saved.d) && saved.d.length >= 3 && saved.d.length <= MAX_DRAWN && saved.d.every(point)) drawn = saved.d;
-      if (saved.sc === 'area' && drawn.length >= 3) scope = 'area';
-      // Layers the link names that this portal no longer has: said, not lost quietly.
-      linkLost = Math.min(saved.i.length, MAX_CRITERIA) - items.length;
-      steadyIn.checked = saved.s === 1;
-      palette = isKey(saved.p) ? saved.p : PALETTE;
-      return items.length > 0;
+      const drawn = Array.isArray(saved.d) && saved.d.length >= 3 && saved.d.length <= MAX_DRAWN && saved.d.every(point) ? saved.d : [];
+      const edits = readEdits(saved.w);
+      return {
+        edits,
+        effect: makeEffect(edits),
+        items,
+        mode: saved.m === 'two' ? 'two' : 'one',
+        op: (['mean', 'and', 'or'] as Op[]).includes(saved.o) ? saved.o : 'mean',
+        axisNames: [String(saved.a?.[0] ?? AXIS_NAMES[0]).slice(0, 24), String(saved.a?.[1] ?? AXIS_NAMES[1]).slice(0, 24)],
+        breaks: Array.isArray(saved.b) && saved.b.length === 2 && saved.b.every(pair) ? saved.b : [[0.35, 0.65], [0.35, 0.65]],
+        cut: num(saved.c) ? clamp(saved.c, 5, 95) : 70,
+        palette: isKey(saved.p) ? saved.p : PALETTE,
+        drawn,
+        inArea: saved.sc === 'area' && drawn.length >= 3,
+        steady: saved.s === 1,
+        // Layers it names that this portal no longer has: said, not lost quietly.
+        lost: Math.min(saved.i.length, MAX_CRITERIA) - items.length,
+      };
     } catch {
-      return false;
+      return null;
     }
   }
+  /** A link's or a saved setup's model made the page's own. Only the state:
+   *  what's on screen is the caller's to bring up to date. */
+  function applySaved(saved: Saved) {
+    const m = readSaved(saved);
+    if (!m) return false;
+    ({ items, mode, op, axisNames, breaks, palette, drawn, edits, effect } = m);
+    score.setEffect(effect);
+    renderEdits();
+    showSketches();
+    scope = m.inArea ? 'area' : 'region';
+    cutIn.value = String(m.cut);
+    steadyIn.checked = m.steady;
+    linkLost = m.lost;
+    return true;
+  }
+  /** The count-across buttons matched to the scope. */
+  function showScope() {
+    for (const x of scopeEl.querySelectorAll<HTMLButtonElement>('button')) x.setAttribute('aria-checked', String(x.dataset.scope === scope));
+  }
+  const lostSay = (from: 'link' | 'setup') =>
+    `${linkLost === 1 ? 'One layer' : `${linkLost} layers`} in this ${from} ${linkLost === 1 ? 'is' : 'are'} no longer on the map, so ${linkLost === 1 ? 'it was' : 'they were'} left out.`;
   document.getElementById('share')!.addEventListener('click', async () => {
     await flushHash();
     try {
@@ -2434,6 +2739,663 @@ const config = {
       say(items.length ? 'Link copied: it opens this exact sandbox.' : 'Link copied.');
     } catch {
       say('Copy the address bar to share this sandbox.');
+    }
+  });
+
+  // ---- My setups -----------------------------------------------------------------
+  // Plain version: Save what's on the map under a name, and open it again later.
+  // Each is the model a link carries (currentSaved), so opening one goes
+  // through the same checks as a link. Kept in this browser alone: nothing is
+  // sent anywhere, and a file is how they get to another computer.
+  const setupList = document.getElementById('setup-list')!;
+  const setupName = document.getElementById('setup-name') as HTMLInputElement;
+  const setupGo = document.getElementById('setup-go')!;
+  const setupsFileIn = document.getElementById('setups-file') as HTMLInputElement;
+  const setupsVal = document.getElementById('setups-val')!;
+  const NOT_KEPT = "Your browser wouldn't save that. Copy the link instead to keep this setup.";
+  // Icons from Lucide (link, pencil, trash-2), ISC licence.
+  const icon = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const LINK_ICON = icon('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>');
+  const PEN_ICON = icon('<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>');
+  const BIN_ICON = icon('<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>');
+  let setups: Setup[] = readSetups();
+  /** The setup being renamed, and the one whose Delete has been pressed once. */
+  let renaming: string | null = null;
+  let deleting: string | null = null;
+
+  function renderSetups() {
+    setupList.innerHTML = setups
+      .map((s) =>
+        s.id === renaming
+          ? `<li data-id="${esc(s.id)}"><input value="${esc(s.name)}" maxlength="60" aria-label="New name for ${esc(s.name)}"><button type="button" class="setup-act" data-do="named">Done</button></li>`
+          : `<li data-id="${esc(s.id)}"><button type="button" class="setup-open" data-do="open" title="${esc(s.saved ? `${s.name}, saved ${s.saved}` : s.name)}">${esc(s.name)}</button>` +
+            `<button type="button" class="setup-act" data-do="link" aria-label="Copy a link to ${esc(s.name)}" title="Copy a link">${LINK_ICON}</button>` +
+            `<button type="button" class="setup-act" data-do="rename" aria-label="Rename ${esc(s.name)}" title="Rename">${PEN_ICON}</button>` +
+            (s.id === deleting
+              ? `<button type="button" class="setup-act sure" data-do="delete" aria-label="Yes, delete ${esc(s.name)}">Delete?</button>`
+              : `<button type="button" class="setup-act" data-do="delete" aria-label="Delete ${esc(s.name)}" title="Delete">${BIN_ICON}</button>`) +
+            `</li>`,
+      )
+      .join('');
+    document.getElementById('setups-out')!.hidden = !setups.length;
+    renderPick();
+    markSetups();
+  }
+  /** The setup that's on the map now, unchanged, picked out in the list. */
+  function markSetups() {
+    const now = items.length ? JSON.stringify(currentSaved()) : '';
+    const on = setups.find((s) => JSON.stringify(s.model) === now);
+    for (const li of setupList.querySelectorAll('li')) li.classList.toggle('on', li.dataset.id === on?.id);
+    setupsVal.textContent = on?.name ?? (setups.length ? `${setups.length} saved` : '');
+  }
+  /** Changed from what the browser holds now, not from what this tab last
+   *  read, so a setup saved in another tab isn't lost. */
+  function changeSetups(change: (list: Setup[]) => Setup[]) {
+    const next = change(readSetups());
+    const kept = writeSetups(next);
+    if (kept) setups = next;
+    else say(NOT_KEPT);
+    renderSetups();
+    return kept;
+  }
+  /** Another model put on the map in place of the one there. */
+  function showModel(model: Saved) {
+    if (drawing) endDraw(false);
+    stopTour();
+    popup.remove();
+    only = -1;
+    solo = -1;
+    preset = null;
+    applySaved(model);
+    score.setCut(onlyIn.checked ? cut() : 0);
+    render();
+    showScope();
+    showDrawn();
+    push();
+    showNumbers();
+  }
+  function openSetup(s: Setup) {
+    // Checked before anything is touched: the map in front of them stays if
+    // there's nothing here to put in its place.
+    if (!readSaved(s.model)) return say("None of this setup's layers are on this map, so there's nothing to show.");
+    showModel(s.model);
+    say(linkLost > 0 ? lostSay('setup') : `Opened "${s.name}".`);
+  }
+  document.getElementById('setup-save')!.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!items.length) return say('Add a layer first.');
+    const name = cleanName(setupName.value);
+    if (!name) {
+      setupName.focus();
+      return say('Give your setup a name first.');
+    }
+    const have = readSetups();
+    const taken = have.some((s) => sameName(s.name, name));
+    // Saving over one takes a second press, the button saying what it will do.
+    if (taken && setupGo.dataset.sure !== name) {
+      setupGo.dataset.sure = name;
+      setupGo.textContent = 'Replace?';
+      return say(`You already have a setup called "${name}". Press Replace to save over it, or pick another name.`);
+    }
+    if (!taken && have.length >= SETUPS_MAX) return say(`You've saved ${SETUPS_MAX} setups, which is as many as fit. Delete one to make room.`);
+    const model = currentSaved();
+    if (!changeSetups((list) => withSetup(list, name, model, stamp()))) return;
+    setupName.value = '';
+    unsure();
+    say(`Saved "${name}".`);
+  });
+  const unsure = () => {
+    delete setupGo.dataset.sure;
+    setupGo.textContent = 'Save';
+  };
+  setupName.addEventListener('input', unsure);
+  function finishRename(li: HTMLElement) {
+    const id = li.dataset.id!;
+    const name = cleanName(li.querySelector('input')!.value);
+    if (!name) return say('Give your setup a name first.');
+    if (readSetups().some((s) => s.id !== id && sameName(s.name, name))) return say(`You already have a setup called "${name}".`);
+    renaming = null;
+    changeSetups((list) => list.map((s) => (s.id === id ? { ...s, name } : s)));
+  }
+  setupList.addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-do]');
+    if (!b) return;
+    const li = b.closest<HTMLElement>('li')!;
+    const s = setups.find((x) => x.id === li.dataset.id);
+    if (!s) return;
+    const act = b.dataset.do;
+    const again = act === 'delete' && deleting === s.id;
+    deleting = null;
+    if (act === 'named') return finishRename(li);
+    if (act === 'delete' && again) {
+      if (changeSetups((list) => list.filter((x) => x.id !== s.id))) say(`Deleted "${s.name}".`);
+      return;
+    }
+    if (act === 'delete') deleting = s.id;
+    if (act === 'rename') renaming = s.id;
+    renderSetups();
+    const row = setupList.querySelector(`li[data-id="${CSS.escape(s.id)}"]`);
+    if (act === 'delete') row?.querySelector<HTMLElement>('[data-do="delete"]')?.focus();
+    if (act === 'rename') row?.querySelector('input')?.select();
+    if (act === 'open') openSetup(s);
+    if (act === 'link') {
+      try {
+        await navigator.clipboard.writeText(`${location.origin}${location.pathname}#${await encodeSaved(s.model)}`);
+        say(`Link copied: it opens "${s.name}".`);
+      } catch {
+        say("Your browser wouldn't copy the link. Open the setup and copy the address bar instead.");
+      }
+    }
+  });
+  setupList.addEventListener('keydown', (e) => {
+    const input = e.target as HTMLElement;
+    if (input.tagName !== 'INPUT') return;
+    if (e.key === 'Enter') finishRename(input.closest('li')!);
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      renaming = null;
+      renderSetups();
+    }
+  });
+  document.getElementById('setups-out')!.addEventListener('click', () => {
+    download(`ecoscapes-sandbox-setups-${stamp()}.json`, URL.createObjectURL(new Blob([setupsFile(readSetups())], { type: 'application/json' })));
+  });
+  document.getElementById('setups-in')!.addEventListener('click', () => setupsFileIn.click());
+  setupsFileIn.addEventListener('change', async () => {
+    const file = setupsFileIn.files?.[0];
+    // Emptied, so the same file can be picked again.
+    const text = file && file.size <= FILE_MAX ? await file.text().catch(() => '') : '';
+    setupsFileIn.value = '';
+    if (!file) return;
+    const more = parseSetupsFile(text);
+    if (!more) return say("That doesn't look like a setups file. Pick one you downloaded from here.");
+    if (!more.length) return say('There are no setups in that file.');
+    let added = 0;
+    let noRoom = 0;
+    const kept = changeSetups((list) => {
+      const m = mergeSetups(list, more);
+      ({ added, noRoom } = m);
+      return m.list;
+    });
+    if (!kept) return;
+    const got = added ? `Added ${added === 1 ? 'one setup' : `${added} setups`}.` : noRoom ? '' : 'You already have everything in that file.';
+    say(noRoom ? `${got} There wasn't room for ${noRoom} more. Delete some to make room.`.trim() : got);
+  });
+  // Saved, renamed or deleted in another tab.
+  addEventListener('storage', (e) => {
+    if (e.key !== 'sandbox-setups' && e.key !== null) return;
+    setups = readSetups();
+    if (!renaming) renderSetups();
+  });
+
+  // ---- What if we built here? ----------------------------------------------------
+  // Plain version: Sketch a site or a road, choose how far its effects reach,
+  // and see how the map and its numbers would change.
+  // The sketches are part of the model, so a link, a setup and a comparison all
+  // carry them. The map, the counts and a tapped place change the layers by the
+  // same rules (shared/lib/whatif.ts); how each layer takes it is the portal's
+  // (layers.json, sandbox.built).
+  // var, not let: the page is set up above before these lines run.
+  var edits: Edit[] = [];
+  var effect: Effect | null = null;
+  var change: { compare: CompareTally | null; touched: number; cross: { name: string; under: number; reach: number; road: number }[]; failed: boolean } | null = null;
+  var changeSeq = 0;
+  var changeTimer = 0;
+  var effectFrame = 0;
+  const pointsUsed = () => edits.reduce((n, e) => n + e.pts.length, 0);
+  const metres = (m: number) => (m >= 1000 ? `${Number((m / 1000).toFixed(2))} km` : `${Math.round(m)} m`);
+  const kms = (v: number) => (v >= 1 ? `${v.toFixed(1)} km` : `${Math.round(v * 1000)} m`);
+  const sketchName = (e: Edit) => `${e.kind === 'site' ? 'Site' : 'Road'} ${edits.filter((x) => x.kind === e.kind).indexOf(e) + 1}`;
+  const sketchSize = (e: Edit) => (e.kind === 'site' ? km2(areaKm2(e.pts)) : kms(lengthKm(e.pts)));
+  const sketchLine = (e: Edit) => `${sketchName(e)}, ${sketchSize(e)}, effects assumed to reach ${metres(e.reach)}`;
+  function sketchData(list: Edit[]): GeoJSON.FeatureCollection {
+    return {
+      type: 'FeatureCollection',
+      features: list.map((e) => ({
+        type: 'Feature',
+        properties: {},
+        geometry: e.kind === 'site' ? { type: 'Polygon', coordinates: [[...e.pts, e.pts[0]]] } : { type: 'LineString', coordinates: e.pts },
+      })),
+    };
+  }
+  function addSketches(map: maplibregl.Map, data: GeoJSON.FeatureCollection) {
+    map.addSource('sketches', { type: 'geojson', data });
+    map.addLayer({ id: 'sketch-fill', type: 'fill', source: 'sketches', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': brandColour('ink'), 'fill-opacity': 0.12 } });
+    map.addLayer({ id: 'sketch-case', type: 'line', source: 'sketches', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': brandColour('bg'), 'line-width': 6, 'line-opacity': 0.8 } });
+    map.addLayer({ id: 'sketch-line', type: 'line', source: 'sketches', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': brandColour('ink'), 'line-width': 2.5 } });
+  }
+  const showSketches = () => (map.getSource('sketches') as maplibregl.GeoJSONSource | undefined)?.setData(sketchData(edits));
+
+  /** The sketches changed: the map, then the numbers and the link. */
+  function sketched() {
+    showSketches();
+    if (effectFrame) return;
+    // Once a frame, however fast the slider moves.
+    effectFrame = requestAnimationFrame(() => {
+      effectFrame = 0;
+      effect = makeEffect(edits);
+      score.setEffect(effect);
+      popup.remove();
+      push();
+    });
+  }
+  function renderEdits() {
+    for (const [id, kind] of [['wi-site', 'site'], ['wi-road', 'road']] as const) document.getElementById(id)!.classList.toggle('on', sketch?.kind === kind);
+    document.getElementById('wi-val')!.textContent = edits.length ? `${edits.length} drawn` : '';
+    document.getElementById('wi-list')!.innerHTML = edits
+      .map((e, i) => {
+        const at = REACHES.reduce((best, r, k) => (Math.abs(r - e.reach) < Math.abs(REACHES[best] - e.reach) ? k : best), 0);
+        return `<li><div class="wi-row"><b>${sketchName(e)}</b><span>${sketchSize(e)}</span>
+          <button type="button" data-drop="${i}" aria-label="Remove ${sketchName(e)}" title="Remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+          <label>How far could its effects reach? <b>${metres(e.reach)}</b>
+          <input type="range" min="0" max="${REACHES.length - 1}" step="1" value="${at}" data-reach="${i}" aria-valuetext="${metres(e.reach)}"></label></li>`;
+      })
+      .join('');
+    document.getElementById('wi-out')!.hidden = !edits.length;
+  }
+  function addSketch(kind: EditKind) {
+    const again = sketch?.kind === kind;
+    if (drawing) endDraw(false);
+    // The same button again leaves off.
+    if (again) return;
+    if (edits.length >= EDITS_MAX || POINTS_MAX - pointsUsed() < 4) return say("That's as much as one map can hold. Remove something first.");
+    startDraw(kind);
+    renderEdits();
+  }
+  document.getElementById('wi-site')!.addEventListener('click', () => addSketch('site'));
+  document.getElementById('wi-road')!.addEventListener('click', () => addSketch('road'));
+  document.getElementById('wi-list')!.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-drop]');
+    if (!b) return;
+    edits = edits.filter((_, i) => i !== Number(b.dataset.drop));
+    renderEdits();
+    sketched();
+  });
+  document.getElementById('wi-list')!.addEventListener('input', (e) => {
+    const el = e.target as HTMLInputElement;
+    const i = Number(el.dataset.reach);
+    const reach = REACHES[Number(el.value)];
+    edits = edits.map((x, k) => (k === i ? { ...x, reach } : x));
+    // Not drawn afresh: the slider is being held.
+    el.previousElementSibling!.textContent = metres(reach);
+    el.setAttribute('aria-valuetext', metres(reach));
+    sketched();
+  });
+  document.getElementById('wi-clear')!.addEventListener('click', () => {
+    if (drawing) endDraw(false);
+    edits = [];
+    renderEdits();
+    sketched();
+  });
+  document.getElementById('wi-cmp')!.addEventListener('click', () => {
+    if (!items.length) return say('Add a layer or open an example first, so there is a score to compare.');
+    const before = { ...currentSaved(), w: undefined };
+    if (cmp) return void setA(before, 'Before');
+    startCompare(before, 'Before');
+  });
+
+  /** Before and after over just the ground the sketches reach, from the tiles
+   *  at full detail: a small site has only a few of the area samples in it. */
+  function recountChange() {
+    clearTimeout(changeTimer);
+    const me = ++changeSeq;
+    if (!effect) {
+      change = null;
+      return;
+    }
+    document.getElementById('wi-out')!.classList.add('loading');
+    changeTimer = window.setTimeout(async () => {
+      const fx = effect;
+      if (!fx) return;
+      const [list, now] = [edits, criteria()];
+      const g = patchGrid(fx);
+      const routes = config.layers.filter((l) => l.corridor);
+      const read = (l: Layer) => score.patch(abs(l.src), g);
+      const [patch, met] = await Promise.all([Promise.all(now.map((c) => read(byId.get(c.layer.id)!))), Promise.all(routes.map(read))]);
+      if (me !== changeSeq) return;
+      const failed = [...patch, ...met].some((p) => !p);
+      change = {
+        compare: null,
+        touched: 0,
+        failed,
+        cross: failed ? [] : routes.map((l, i) => ({ name: l.name, ...crossing(list, fx, met[i]!, g) })),
+      };
+      if (failed || !now.length) return showChange();
+      const side = sideOf(now, op, cut(), effectiveMode() === 'two' ? breaks : null, fx);
+      stats.postMessage({ ...side, seq: me, kind: 'change', grid: g, view: null, patch: patch as Uint8Array[], against: { ...side, what: null } } satisfies StatsRequest);
+    }, 200);
+  }
+  function changeCounted(d: { seq: number } & Partial<{ compare: CompareTally; touched: number }>) {
+    if (d.seq !== changeSeq || !change || !d.compare) return;
+    change = { ...change, compare: d.compare, touched: d.touched! };
+    showChange();
+  }
+  function showChange() {
+    if (!change) return;
+    const put = (id: string, text: string) => (document.getElementById(id)!.textContent = text);
+    document.getElementById('wi-out')!.classList.remove('loading');
+    const { compare: t, cross, failed, touched } = change;
+    const two = effectiveMode() === 'two';
+    document.getElementById('wi-table')!.hidden = !t;
+    document.getElementById('wi-means')!.hidden = two;
+    const moves = criteria().filter((c) => {
+      const code = builtCode(byId.get(c.layer.id)!);
+      return edits.some((e) => code & (e.kind === 'site' ? 4 : 8));
+    });
+    const names = moves.map((c) => byId.get(c.layer.id)!.name);
+    let head = '';
+    if (failed) head = "The map's figures didn't all load. Check your connection, then move a slider to try again.";
+    else if (!t) head = 'Add a layer or open an example to see what this would change.';
+    else if (!names.length) head = "None of the layers on your map change when something's built. Try adding one that does, such as a habitat layer.";
+    else {
+      const [was, is] = [t.a.good, t.b.good];
+      const lost = was - is;
+      const [m0, m1] = [Math.round(t.a.mean * 100), Math.round(t.b.mean * 100)];
+      const drop = !two && m1 < m0 ? `, but its average score drops from ${m0} to ${m1}` : '';
+      head =
+        Math.abs(lost) < 0.005
+          ? was < 0.005
+            ? `None of the ${km2(touched)} your sketch reaches is a good fit now${drop}.`
+            : `The good fit here stays about the same, at ${km2(was)}${drop}.`
+          : lost > 0
+            ? `You could lose ${km2(lost)} of the ${km2(was)} that's a good fit here.`
+            : `The good fit here would go up by ${km2(-lost)}. Check which layers you're using, as building rarely helps.`;
+    }
+    put('wi-head', head);
+    if (t) {
+      put('wi-good-a', km2(t.a.good));
+      put('wi-good-b', km2(t.b.good));
+      put('wi-mean-a', t.a.total ? String(Math.round(t.a.mean * 100)) : '–');
+      put('wi-mean-b', t.b.total ? String(Math.round(t.b.mean * 100)) : '–');
+    }
+    document.getElementById('wi-cross')!.innerHTML = cross
+      .map(({ name, under, reach, road }) => {
+        const bits = [road >= 0.005 ? `${kms(road)} of road runs through it` : '', under >= 0.005 ? `${km2(under)} of it is under your site` : ''].filter(Boolean);
+        const near = reach >= 0.005 ? `${bits.length ? 'the effects reach' : 'Not built on, but the effects reach'} ${km2(reach)} of it` : '';
+        const text = [...bits, near].filter(Boolean).join(', and ') || 'Not touched';
+        return `<li><b>${esc(name)}</b><br>${esc(text)}.</li>`;
+      })
+      .join('');
+    put(
+      'wi-note',
+      (names.length ? `Changes on your map: ${names.join(', ')}. ` : '') +
+        "The distance is your own assumption, and we've made the effects fade evenly over it. This doesn't show wildlife finding another way round.",
+    );
+  }
+
+  // ---- Comparing two setups --------------------------------------------------------
+  // Plain version: Two maps side by side that move together, and how much land is
+  // a good fit on one, the other, or both.
+  // B is the page's own map and model, changed with the panel as ever. A is a
+  // setup held still beside it: a copy of the map as it was, one of My setups
+  // or an example. Swap trades them. Both count over the same ground.
+  type Cmp = { map: maplibregl.Map; score: ScoreLayer | null; saved: Saved; model: Model; name: string; pitch: number; keyOpen: boolean };
+  // var, not let: the palette is set before this line runs.
+  var cmp: Cmp | null = null;
+  const cmpEl = document.getElementById('cmp')!;
+  const cmpBtn = document.getElementById('cmp-btn')!;
+  const cmpPick = document.getElementById('cmp-pick') as HTMLSelectElement;
+  const cmpNote = document.getElementById('cmp-note')!;
+  const popupA = new maplibregl.Popup({ maxWidth: '20rem', focusAfterOpen: false });
+  let cmpSeq = 0;
+  let cmpTimer = 0;
+  let cmpTally: CompareTally | null = null;
+  /** A model alone, without the ground it's counted over: that's shared. */
+  const bare = ({ v, m, o, a, b, c, i, p, w }: Saved): Saved => ({ v, m, o, a, b, c, i, ...(p ? { p } : {}), ...(w?.length ? { w } : {}) });
+  /** What the map in front is called: its setup's name, its example's, or this. */
+  const nameNow = (other: string) => {
+    const now = JSON.stringify(currentSaved());
+    return setups.find((s) => JSON.stringify(s.model) === now)?.name ?? preset ?? other;
+  };
+  const exampleSaved = (p: Preset): Saved => ({
+    v: 1,
+    m: p.axes ? 'two' : 'one',
+    o: p.op,
+    a: p.axes ?? AXIS_NAMES,
+    b: [[0.35, 0.65], [0.35, 0.65]],
+    c: Number(cutIn.value),
+    i: packItems(p.items.map(([id, wt, higher, axis, q]) => fresh(id, wt, higher, axis ?? 0, q))),
+  });
+
+  /** A's list: what it is now, a fresh copy of B, My setups, the examples. */
+  function renderPick() {
+    if (!cmp) return;
+    const group = (label: string, options: string) => (options ? `<optgroup label="${label}">${options}</optgroup>` : '');
+    cmpPick.innerHTML =
+      `<option value="">${esc(cmp.name)}</option><option value="copy">Copy B as it is now</option>` +
+      group('My setups', setups.map((s) => `<option value="s:${esc(s.id)}">${esc(s.name)}</option>`).join('')) +
+      group('Examples', PRESETS.filter((p) => p.items.every(([id]) => byId.has(id))).map((p) => `<option value="e:${esc(p.name)}">${esc(p.name)}</option>`).join(''));
+    cmpPick.value = '';
+  }
+  function setA(saved: Saved, name: string) {
+    const model = readSaved(saved);
+    if (!cmp || !model) return false;
+    Object.assign(cmp, { saved: bare(saved), model, name });
+    popupA.remove();
+    renderPick();
+    pushA();
+    recountCmp();
+    saveHash();
+    return true;
+  }
+  /** A's model to its map, in the colours and opacity B is drawn in. */
+  function pushA() {
+    if (!cmp?.score) return;
+    const { score: sc, model: m } = cmp;
+    sc.setModel(criteriaOf(m.items), m.op);
+    sc.setBivariate(m.mode === 'two' ? { breaks: m.breaks, palette: m.palette, only: -1 } : null);
+    sc.setPalette(STOPS);
+    sc.setOpacity(Number(opacity.value));
+    sc.setEffect(m.effect);
+    (cmp.map.getSource('sketches') as maplibregl.GeoJSONSource).setData(sketchData(m.edits));
+    sc.setCut(onlyIn.checked ? m.cut / 100 : 0);
+  }
+  /** Both maps on the whole area again, if that's what B was showing. */
+  function refit(whole: boolean) {
+    map.resize();
+    setMinZoom();
+    if (whole) map.jumpTo(map.cameraForBounds(config.bounds, { padding: framing(config.bounds) })!);
+  }
+  const wholeArea = () => map.getZoom() < map.getMinZoom() + 1;
+
+  function startCompare(saved: Saved, name: string) {
+    const model = readSaved(saved);
+    if (cmp || !model) return;
+    if (!matchMedia('(min-width: 64rem)').matches) return say('Comparing needs a wider window. Make this one bigger and try again.');
+    if (drawing) endDraw(false);
+    popup.remove();
+    closeOthers();
+    // Flat and north up: two maps of the same ground, seen the same way.
+    const threeD = document.getElementById('three-d')!;
+    if (threeD.getAttribute('aria-pressed') === 'true') threeD.click();
+    map.jumpTo({ pitch: 0, bearing: 0 });
+    const pitch = map.getMaxPitch();
+    map.setMaxPitch(0);
+    const whole = wholeArea();
+    page.classList.add('comparing');
+    refit(whole);
+    const a = new maplibregl.Map({
+      container: 'map-a',
+      center: map.getCenter(),
+      zoom: map.getZoom(),
+      maxBounds: ROOM,
+      minZoom: map.getMinZoom(),
+      maxZoom: 15,
+      maxPitch: 0,
+      attributionControl: false,
+      dragRotate: false,
+      style: studyStyle({ basemap: abs(config.basemap), glyphs: abs(config.glyphs), limit: config.limit }),
+    });
+    a.touchZoomRotate.disableRotation();
+    a.keyboard.disableRotation();
+    a.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'TerrAdapt-Cascadia, Nature Squamish' }), 'bottom-left');
+    const mine: Cmp = (cmp = { map: a, score: null, saved: bare(saved), model, name, pitch, keyOpen: keyFold.getAttribute('aria-expanded') === 'true' });
+    // The key's still there to open, but out of the way of B.
+    if (mine.keyOpen) keyFold.click();
+    a.on('load', () => {
+      if (cmp !== mine) return;
+      a.once('idle', () => a.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
+      // B's tile loader shared, so a layer on both maps is fetched once.
+      mine.score = new ScoreLayer('score', score);
+      dress(a, mine.score);
+      a.setLayoutProperty('light', 'visibility', 'visible');
+      addSketches(a, sketchData(mine.model.edits));
+      a.addSource('drawn', { type: 'geojson', data: drawnData });
+      a.addLayer({ id: 'drawn-line', type: 'line', source: 'drawn', filter: ['!=', ['geometry-type'], 'Point'], paint: { 'line-color': brandColour('ink'), 'line-width': 2, 'line-dasharray': [3, 2] } });
+      pushA();
+    });
+    a.on('move', () => follow(a, map));
+    a.on('dragstart', () => stopTour());
+    a.on('click', (e) => !drawing && explainBoth(e.lngLat));
+    cmpEl.hidden = false;
+    cmpBtn.setAttribute('aria-pressed', 'true');
+    cmpTally = null;
+    showCmp();
+    renderPick();
+    syncSteady();
+    recount();
+    saveHash();
+  }
+  function endCompare() {
+    if (!cmp) return;
+    const { map: a, score: sc, pitch, keyOpen } = cmp;
+    const whole = wholeArea();
+    popupA.remove();
+    popup.remove();
+    cmp = null;
+    cmpSeq++;
+    clearTimeout(cmpTimer);
+    cmpTally = null;
+    // Its layer off first, so it lets go of the loader it shares.
+    if (sc && a.getLayer('score')) a.removeLayer('score');
+    a.remove();
+    page.classList.remove('comparing');
+    cmpEl.hidden = true;
+    cmpBtn.setAttribute('aria-pressed', 'false');
+    if (keyOpen && keyFold.getAttribute('aria-expanded') !== 'true') keyFold.click();
+    map.setMaxPitch(pitch);
+    refit(whole);
+    syncSteady();
+    recount();
+    saveHash();
+  }
+  /** One map moved with the other. A jump tells of its own move at once, so
+   *  the flag stops it coming straight back. */
+  let following = false;
+  function follow(from: maplibregl.Map, to: maplibregl.Map) {
+    if (following) return;
+    following = true;
+    to.jumpTo({ center: from.getCenter(), zoom: from.getZoom(), bearing: from.getBearing() });
+    following = false;
+  }
+  map.on('move', () => cmp && follow(map, cmp.map));
+  map.on('resize', () => {
+    if (!cmp) return;
+    cmp.map.setMinZoom(map.getMinZoom());
+    follow(map, cmp.map);
+  });
+
+  /** A place read on both maps at once, wherever it was clicked. */
+  function explainBoth(at: maplibregl.LngLat) {
+    stopTour();
+    if (items.length) showWhy(at);
+    showWhyA(at);
+  }
+  let whyASeq = 0;
+  async function showWhyA(at: maplibregl.LngLat) {
+    const c = cmp;
+    if (!c?.score) return;
+    const me = ++whyASeq, model = c.model;
+    const read = await c.score.explain(at.lng, at.lat);
+    if (me !== whyASeq || cmp !== c || c.model !== model) return;
+    popupA.setLngLat(at).setHTML(whyHtml(read, { op: model.op, two: model.mode === 'two', breaks: model.breaks, palette: model.palette, axisNames: model.axisNames })).addTo(c.map);
+  }
+
+  function recountCmp() {
+    if (!cmp || !grid) return;
+    clearTimeout(cmpTimer);
+    // Any count on its way is for how things were.
+    cmpSeq++;
+    cmpEl.classList.add('loading');
+    cmpTimer = window.setTimeout(() => {
+      if (!cmp) return;
+      const m = cmp.model;
+      stats.postMessage({
+        ...statsModel(),
+        seq: ++cmpSeq,
+        kind: 'compare',
+        view: scope === 'view' ? viewCells() : null,
+        ...(scope === 'area' && drawn.length >= 3 ? { area: drawnCells() } : {}),
+        against: sideOf(criteriaOf(m.items), m.op, m.cut / 100, m.mode === 'two' ? m.breaks : null, m.effect),
+      } satisfies StatsRequest);
+    }, 130);
+  }
+  function cmpCounted(d: Extract<StatsResponse, { kind: 'compare' }> | { seq: number; loading: true } | { seq: number; failed: 'check' }) {
+    if (!cmp || d.seq !== cmpSeq || 'loading' in d) return;
+    cmpEl.classList.remove('loading');
+    cmpTally = 'compare' in d ? d.compare : null;
+    showCmp('failed' in d);
+  }
+  function showCmp(failed = false) {
+    const put = (id: string, text: string) => (document.getElementById(id)!.textContent = text);
+    const t = cmpTally;
+    const area = (v?: number) => (v === undefined ? '–' : km2(v));
+    const two = cmp?.model.mode === 'two';
+    const twoB = effectiveMode() === 'two';
+    put('cmp-good-a', area(t?.a.good));
+    put('cmp-good-b', area(t?.b.good));
+    // Two scores have no one average.
+    put('cmp-mean-a', !t || two || !t.a.total ? '–' : String(Math.round(t.a.mean * 100)));
+    put('cmp-mean-b', !t || twoB || !t.b.total ? '–' : String(Math.round(t.b.mean * 100)));
+    put('cmp-only-a', area(t?.onlyA));
+    put('cmp-both', area(t?.both));
+    put('cmp-only-b', area(t?.onlyB));
+    if (!cmp) return;
+    if (failed) return void (cmpNote.textContent = "This browser couldn't read the layers' figures, so they can't be counted here. Try another browser.");
+    const good = (two: boolean, cut: number) => (two ? 'high on both scores' : `scoring ${cut} or higher`);
+    const [ga, gb] = [good(two, cmp.model.cut), good(twoB, Math.round(cut() * 100))];
+    cmpNote.textContent = `${ga === gb ? `A good fit is ${ga}` : `A good fit is ${ga} on A, and ${gb} on B`}. Counted ${WHERE[scope]}.`;
+  }
+
+  cmpBtn.addEventListener('click', () => {
+    if (cmp) return endCompare();
+    if (!items.length) return say('Add a layer or open an example first, then you can compare it with another.');
+    startCompare(currentSaved(), nameNow('A copy of your map'));
+    if (cmp) say('Both maps start the same. Change something in the panel and watch B, or pick another setup for A.');
+  });
+  document.getElementById('cmp-close')!.addEventListener('click', endCompare);
+  cmpPick.addEventListener('change', () => {
+    const v = cmpPick.value;
+    if (v === 'copy') {
+      if (items.length) setA(currentSaved(), nameNow('A copy of your map'));
+      else {
+        renderPick();
+        say('B has no layers to copy yet.');
+      }
+      return;
+    }
+    const s = v.startsWith('s:') ? setups.find((x) => x.id === v.slice(2)) : null;
+    const p = v.startsWith('e:') ? PRESETS.find((x) => x.name === v.slice(2)) : null;
+    if (s ? setA(s.model, s.name) : p ? setA(exampleSaved(p), p.name) : false) {
+      if (cmp!.model.lost > 0) say('Some of that setup\'s layers are no longer on the map, so they were left out.');
+      return;
+    }
+    renderPick();
+    say("None of that setup's layers are on this map, so there's nothing to show.");
+  });
+  document.getElementById('cmp-swap')!.addEventListener('click', () => {
+    if (!cmp) return;
+    if (!items.length) return say('Give B a layer first, then you can swap.');
+    const { saved: a } = cmp;
+    const b = currentSaved();
+    const [was, name] = [scope, nameNow('Your other map')];
+    setA(b, name);
+    showModel({ ...a, ...(b.d ? { d: b.d } : {}), ...(b.sc ? { sc: b.sc } : {}) });
+    // Counted over the same ground as before.
+    if (was === 'view') {
+      scope = 'view';
+      showScope();
+      recount();
     }
   });
 
@@ -2571,8 +3533,9 @@ const config = {
   });
 
   /** One line per layer, as the panel has it. */
-  const modelLines = () =>
-    criteria().map((c) => {
+  const modelLines = () => [
+    ...(edits.length ? [`What if: ${edits.map(sketchLine).join('; ')}. Not a forecast.`] : []),
+    ...criteria().map((c) => {
       const l = byId.get(c.layer.id)!;
       const how = c.scores
         ? 'scored by kind'
@@ -2580,7 +3543,8 @@ const config = {
       const wt = op === 'mean' && !soloing() ? `, ×${c.weight}` : '';
       const axis = effectiveMode() === 'two' ? `[${axisNames[c.axis ?? 0]}] ` : '';
       return `${axis}${l.name}: ${how}${wt}`;
-    });
+    }),
+  ];
 
   // The save button's menu: a finished map of the whole area (Map: Full) or
   // of an area framed on screen, 4:5 upright (Map: View), the view as it is
@@ -2601,6 +3565,7 @@ const config = {
   saveMenu.addEventListener('click', async (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-save]');
     if (!b || saving) return;
+    if (cmp && ['full', 'view', 'grab'].includes(b.dataset.save!)) return say('Pictures show one map. Close the comparison first, then save it.');
     if (b.dataset.save === 'view') {
       showSave(false);
       return frameView();
@@ -3215,6 +4180,7 @@ const config = {
       ['EcoScapes Data Sandbox', stamp()],
       ['Counted', WHERE[scope]],
       ['Calculation type', opLabel()],
+      ...edits.map((e) => ['What if', sketchLine(e)]),
       [],
       ['Layer', 'Group', 'Poor at', 'Best at', 'Weight', 'Where it has no data'],
       ...criteria().map((c) => {
@@ -3235,13 +4201,25 @@ const config = {
         rows.push([(i * 100) / t.hist.length, ((i + 1) * 100) / t.hist.length, a.toFixed(1), ((a / t.total) * 100).toFixed(2)]),
       );
     }
+    if (change?.compare) {
+      const { compare: c, touched } = change;
+      rows.push([], ['What if: ground reached (km²)', touched.toFixed(2)], ['', 'Now', 'If built'], ['Good fit (km²)', c.a.good.toFixed(2), c.b.good.toFixed(2)]);
+    }
+    if (cmp && cmpTally) {
+      const c = cmpTally;
+      rows.push([], ['Compared with', cmp.name], ['', 'A', 'B'], ['Good fit (km²)', c.a.good.toFixed(1), c.b.good.toFixed(1)]);
+      rows.push(['Good in A only (km²)', c.onlyA.toFixed(1)], ['Good in both (km²)', c.both.toFixed(1)], ['Good in B only (km²)', c.onlyB.toFixed(1)]);
+    }
     const csv = rows.map((r) => r.map(q).join(',')).join('\r\n');
     // With a byte-order mark, so Excel reads it as UTF-8 (km², ×) rather than garbled.
     download(`ecoscapes-data-sandbox-${stamp()}.csv`, URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' })));
   }
 
   const opacity = document.getElementById('opacity') as HTMLInputElement;
-  opacity.addEventListener('input', () => score.setOpacity(Number(opacity.value)));
+  opacity.addEventListener('input', () => {
+    score.setOpacity(Number(opacity.value));
+    pushA();
+  });
 
   const fold = document.getElementById('fold')!;
   const panelBody = document.getElementById('panel-body')!;
@@ -3250,7 +4228,7 @@ const config = {
     fold.setAttribute('aria-expanded', String(open));
     fold.setAttribute('aria-label', open ? 'Fold the panel' : 'Open the panel');
     panelBody.hidden = !open;
-    if (scope === 'view') recountView();
+    if (scope === 'view') (recountView(), recountCmp());
   });
 
   // ---- Why this place --------------------------------------------------------
@@ -3261,6 +4239,7 @@ const config = {
     // Not while drawing: a click there is for the outline, not reading the map.
     if (drawing || Date.now() - drawEnded < 400) return;
     stopTour();
+    if (cmp) return explainBoth(e.lngLat);
     if (items.length) showWhy(e.lngLat);
   });
   /** Why a place scored what it did, in a popup there. */
@@ -3270,15 +4249,21 @@ const config = {
   async function showWhy(at: maplibregl.LngLat, title = '') {
     const { lng, lat } = at;
     const me = ++whySeq, model = modelRun;
-    const { rows, out, total, second, failed } = await score.explain(lng, lat);
+    const read = await score.explain(lng, lat);
     if (me !== whySeq) return;
     // The model changed while the place was read: read again, for this one.
     if (model !== modelRun) return showWhy(at, title);
+    // One layer shown alone is one score, whichever mode the model is in.
+    const html = whyHtml(read, { op, two: effectiveMode() === 'two', breaks, palette, axisNames });
+    popup.setLngLat(at).setHTML((title && !read.failed ? `<p class="why-title">${esc(title)}</p>` : '') + html).addTo(map);
+  }
+  /** A place's score and what each layer gave it, for a model's settings. */
+  function whyHtml(
+    { rows, out, total, second, failed }: Awaited<ReturnType<ScoreLayer['explain']>>,
+    { op, two, breaks, palette, axisNames }: Pick<Model, 'op' | 'breaks' | 'palette' | 'axisNames'> & { two: boolean },
+  ) {
     // A layer's tile wouldn't load (no signal): said so, not shown as no data.
-    if (failed) {
-      popup.setLngLat(at).setHTML(`<div class="why-total"><span>This place couldn't be read just now. Tap it again in a moment.</span></div>`).addTo(map);
-      return;
-    }
+    if (failed) return `<div class="why-total"><span>This place couldn't be read just now. Tap it again in a moment.</span></div>`;
     // Not scored: which layers rule it out, or none has data here.
     const ruledBy = rows.filter((r) => r.none === 'exclude').map((r) => byId.get(r.c.layer.id)!.name);
     const notScored = ruledBy.length
@@ -3287,15 +4272,13 @@ const config = {
     const how = op === 'and' ? 'its weakest layer' : op === 'or' ? 'its strongest layer' : 'weighed up';
     const band = (v: number, [lo, hi]: [number, number]) => (v < lo ? 0 : v < hi ? 1 : 2);
     let head: string;
-    // One layer shown alone is one score, whichever mode the model is in.
-    const two = effectiveMode() === 'two';
     if (two) {
       head = out
         ? notScored
         : total === null || second === null
           ? `<div class="why-total"><span>Both scores need data here.</span></div>`
           : `<div class="why-total"><i class="why-sw" style="background:${palette[band(second, breaks[1]) * 3 + band(total, breaks[0])]}"></i>` +
-            `<span><b>${esc(cellName(band(second, breaks[1]) * 3 + band(total, breaks[0])))}</b><br>` +
+            `<span><b>${esc(cellName(band(second, breaks[1]) * 3 + band(total, breaks[0]), axisNames))}</b><br>` +
             `${esc(axisNames[0])} ${Math.round(total * 100)} · ${esc(axisNames[1])} ${Math.round(second * 100)} · ${how}</span></div>`;
     } else {
       head =
@@ -3303,7 +4286,7 @@ const config = {
           ? notScored
           : `<div class="why-total"><b>${Math.round(total * 100)}</b><span>out of 100 · ${how}</span></div>`;
     }
-    const html =
+    return (
       head +
       `<table class="why">${rows
         .map(({ c, value, score: sc, none }) => {
@@ -3316,8 +4299,8 @@ const config = {
           const dot = two ? `<i class="why-dot" style="background:${axisColour(c.axis ?? 0)}"></i>` : '';
           return `<tr><td>${dot}${esc(l.name)}${wt}</td><td>${right}</td></tr>`;
         })
-        .join('')}</table>`;
-    popup.setLngLat(at).setHTML((title ? `<p class="why-title">${esc(title)}</p>` : '') + html).addTo(map);
+        .join('')}</table>`
+    );
   }
 
   // ---- The best places, and a tour of them -------------------------------------
@@ -3514,9 +4497,10 @@ const config = {
   addEventListener('hashchange', () => location.reload());
   loadHash().then((shared) => {
     render();
-    for (const x of scopeEl.querySelectorAll<HTMLButtonElement>('button')) x.setAttribute('aria-checked', String(x.dataset.scope === scope));
+    renderSetups();
+    showScope();
     if (scope === 'area') showDrawn();
-    if (linkLost > 0) say(`${linkLost === 1 ? 'One layer' : `${linkLost} layers`} in this link ${linkLost === 1 ? 'is' : 'are'} no longer on the map, so ${linkLost === 1 ? 'it was' : 'they were'} left out.`);
+    if (linkLost > 0) say(lostSay('link'));
     showNumbers();
     if (shared) push();
     if (onPhone) showOnPhone();

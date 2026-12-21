@@ -29,9 +29,9 @@ Map. The rest are modules you can switch on or leave out.
 | **Home** | A scrolling story of your landscape, told over its maps |
 | **Stories** | Guided stories that fly from place to place, with a built-in editor. One can be the portal's first page. Any can be a field site, for a QR code on a post: it opens on a 360° photo and asks for a repeat photo at its end |
 | **EcoProfiles** | A report on any area someone draws on the map, measured against conservation targets |
-| **EcoPLAN** | A data sandbox: weigh layers against each other and see where fits best |
+| **Data Sandbox** | Weigh layers against each other and see where fits best |
 
-![EcoPLAN, weighing layers to find the strongest places for nature](docs/images/ecoplan.jpg)
+![Data Sandbox, weighing layers to find the strongest places for nature](docs/images/data-sandbox.jpg)
 
 ## How it fits together
 
@@ -140,7 +140,7 @@ Everything else is listed in the [documentation index](docs/README.md).
 | `portal/` | Home, and the page that tells every story |
 | `director/` | The Story Director, where stories are written |
 | `site/` | The field site add-on to a story |
-| `ecoprofile/` `ecoplan/` | The modules |
+| `ecoprofile/` `data-sandbox/` | The modules |
 | `shared/` | Code used by more than one part, and the command-line tools (`shared/tools/`) |
 | `portals/example/` | A copy of the demo portal, for trying things out and for tests |
 | `src/pages/` | One short file per web address |

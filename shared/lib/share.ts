@@ -1,5 +1,6 @@
 // In short: Squeezes a Sandbox setup into a short link, and reads it back out again.
 import type { Op } from './model';
+import type { PackedEdit } from './whatif';
 
 /** A Data Sandbox model as it travels in a link: the address's #z= (deflated
  *  JSON) or #m= (plain). The Sandbox writes and reads it (SandboxPage.astro), and
@@ -31,6 +32,11 @@ export type Saved = {
   /** The two-score key's nine colours, when not the Sandbox's own: row-major
    *  from low/low, row = the second score (up), column = the first. */
   p?: string[];
+  /** What's sketched on it to see what would change (whatif.ts). */
+  w?: PackedEdit[];
+  /** Comparing: the setup beside this one (A; this is B). Its own drawn area
+   *  is left out, since both are counted over the same ground. */
+  k?: Saved;
 };
 
 const toB64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

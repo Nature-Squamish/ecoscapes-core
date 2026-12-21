@@ -22,7 +22,7 @@ export type Basemap = (typeof BASEMAPS)[number]['id'];
 /** The study-area map's ground: the Protomaps dark style taken toward the
  *  site's greens, the towns and nothing else written on it, and the area's
  *  edge drawn with the world beyond it darkened. Shared by /map/ and
- *  /ecoplan/. */
+ *  /data-sandbox/. */
 export function studyStyle(opts: { basemap: string; glyphs: string; limit: [LngLat, LngLat]; base?: Basemap }): StyleSpecification {
   const base = opts.base ?? 'ecoscapes-dark';
   const light = BASEMAPS.find((b) => b.id === base)!.light;

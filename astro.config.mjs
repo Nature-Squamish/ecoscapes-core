@@ -64,7 +64,7 @@ const redirects = {
   // The bug list, now the repo's GitHub issues.
   '/bugs': '/',
   ...(on('ecoprofile') && { '/map/report': '/ecoprofile' }),
-  ...(on('ecoplan') && { '/sandbox': '/ecoplan' }),
+  ...(on('sandbox') && { '/sandbox': '/data-sandbox', '/ecoplan': '/data-sandbox' }),
 };
 
 export default defineConfig({

@@ -4,6 +4,7 @@ import { MAX_CRITERIA, RUNS, STEADY, VARIATIONS } from '../../shared/lib/model';
 import { groundScale } from '../../shared/lib/area-count';
 import { grey, readsAsBuilt } from '../../shared/lib/grey';
 import { latAt } from '../../shared/lib/mercator';
+import { changedBytes, effectIndex, type Effect } from '../../shared/lib/whatif';
 
 // The worker's own, said here: the "webworker" types would take the place of
 // the page's (addEventListener, for one) in every file.
@@ -26,9 +27,11 @@ declare function postMessage(message: unknown, transfer?: Transferable[]): void;
 export type Grid = { x0: number; y0: number; w: number; h: number; step: number; z: number };
 /** `miss`: no data left out (0), scored as the layer's absent value -- its
  *  table's entry 0 -- (1), or ruling the place out (2): model.ts missCode. */
-/** `check`: what its sample's bytes add up to as built (grey.ts readsAsBuilt). */
-export type StatsLayer = { src: string; weight: number; axis: 0 | 1; miss: 0 | 1 | 2; check?: number };
-export type Kind = 'region' | 'view' | 'area';
+/** `check`: what its sample's bytes add up to as built (grey.ts readsAsBuilt).
+ *  `built`: how a site or road changes it (whatif.ts builtCode); none is 0,
+ *  which never changes. */
+export type StatsLayer = { src: string; weight: number; axis: 0 | 1; miss: 0 | 1 | 2; check?: number; built?: number };
+export type Kind = 'region' | 'view' | 'area' | 'compare' | 'change';
 export type StatsRequest = {
   seq: number;
   kind: Kind;
@@ -48,7 +51,19 @@ export type StatsRequest = {
   steady?: boolean;
   /** Which count the person is looking at: done first when several wait. */
   scope?: Kind;
+  /** Kind 'compare': setup A. The request itself is setup B. */
+  against?: CompareSide;
+  /** What a sketch would do to this request's layers (the layers of each
+   *  side only: A's is `against.what`). Counted as the layers would be with it. */
+  what?: Effect | null;
+  /** Kind 'change': each layer's bytes over just the ground a sketch touches,
+   *  laid out on `grid` (step 1 or more), in `layers` order. Used for both
+   *  sides instead of loading samples. */
+  patch?: Uint8Array[];
 };
+/** One setup, as compare counts it: what scores a place, and what counts as a
+ *  good fit there. */
+export type CompareSide = Pick<StatsRequest, 'layers' | 'luts' | 'op' | 'cut' | 'breaks' | 'what'>;
 /** A hotspot: the middle of a block, in z-pixel coordinates, and its
  *  strength (0..1). */
 export type Spot = { x: number; y: number; v: number };
@@ -67,8 +82,22 @@ export type Tally = {
    *  or more), some, and none of the weight variations. Empty unless asked. */
   steady: number[];
 };
+/** Compare, in km² over the same sample points: for each setup the area it
+ *  scores, how much is a good fit, and the area-weighted mean score; then the
+ *  good fits in both, and in only A or only B. */
+export type CompareTally = {
+  a: { total: number; good: number; mean: number };
+  b: { total: number; good: number; mean: number };
+  both: number;
+  onlyA: number;
+  onlyB: number;
+};
 export type StatsResponse =
-  | { seq: number; kind: Kind; tally: Tally; ms: number }
+  | { seq: number; kind: Exclude<Kind, 'compare' | 'change'>; tally: Tally; ms: number }
+  | { seq: number; kind: 'compare'; compare: CompareTally; ms: number }
+  /** `touched`: km² the sketch's effects reach; `under`: km² under the thing
+   *  itself. Counted over the patch, not the samples. */
+  | { seq: number; kind: 'change'; compare: CompareTally; touched: number; under: number; ms: number }
   | { seq: number; kind: Kind; loading: true }
   /** Can't be counted in this browser: a sample didn't read back as built. */
   | { seq: number; kind: Kind; failed: 'check' };
@@ -134,7 +163,7 @@ function rowAreas(g: Grid) {
 }
 
 // One slot per kind: a newer request replaces an older one not yet started.
-const latest: Record<Kind, StatsRequest | null> = { region: null, view: null, area: null };
+const latest: Record<Kind, StatsRequest | null> = { region: null, view: null, area: null, compare: null, change: null };
 let busy = false;
 /** The scope on screen, as the page last said. */
 let viewing: Kind = 'region';
@@ -149,7 +178,7 @@ self.onmessage = (e: MessageEvent<StatsRequest | { warm: string[]; checks?: (num
   }
   // Every layer's check known before its sample is read, however it was added
   // (not only the examples warmed on a hover).
-  for (const l of e.data.layers) if (l.check !== undefined) checks.set(l.src, l.check);
+  for (const l of sidesLayers(e.data)) if (l.check !== undefined) checks.set(l.src, l.check);
   latest[e.data.kind] = e.data;
   if (e.data.scope) viewing = e.data.scope;
   if (!busy) run();
@@ -162,17 +191,28 @@ async function run() {
     // `latest` and a count already out of date is skipped, not run in full.
     await new Promise((ok) => setTimeout(ok, 0));
     // What is on screen first; the rest, the region included, still follow.
-    const req = latest[viewing] ?? latest.region ?? latest.area ?? latest.view;
+    // A change, then a compare, come right after that, before the other counts.
+    const req = latest[viewing] ?? latest.change ?? latest.compare ?? latest.region ?? latest.area ?? latest.view;
     if (!req) break;
     latest[req.kind] = null;
-    if (req.layers.some((l) => !samples.has(l.src)))
+    // A change is counted from the patch it brings: nothing to load, so it
+    // can't be left loading or failed.
+    if (req.kind === 'change') {
+      const t0 = performance.now();
+      const { compare, touched, under } = changeOf(req);
+      postMessage({ seq: req.seq, kind: 'change', compare, touched, under, ms: performance.now() - t0 } satisfies StatsResponse);
+      continue;
+    }
+    const layers = sidesLayers(req);
+    if (layers.some((l) => !samples.has(l.src)))
       postMessage({ seq: req.seq, kind: req.kind, loading: true } satisfies StatsResponse);
     let arrays: Uint8Array[];
     try {
-      arrays = await Promise.all(req.layers.map((l) => load(l.src)));
+      // Each sample is loaded once, however many sides use it.
+      arrays = await Promise.all(layers.map((l) => load(l.src)));
     } catch {
       // One that read wrongly won't read right next time: said so, not tried again.
-      if (req.layers.some((l) => badRead.has(l.src))) {
+      if (layers.some((l) => badRead.has(l.src))) {
         postMessage({ seq: req.seq, kind: req.kind, failed: 'check' } satisfies StatsResponse);
         continue;
       }
@@ -190,10 +230,65 @@ async function run() {
     // A newer request of this kind came in while loading: count that instead.
     if (latest[req.kind]) continue;
     const t0 = performance.now();
-    const tally = count(req, arrays);
-    postMessage({ seq: req.seq, kind: req.kind, tally, ms: performance.now() - t0 } satisfies StatsResponse);
+    if (req.kind === 'compare') {
+      const m = req.layers.length;
+      const compare = compareSides(
+        req,
+        req.against,
+        withWhat(req.against, req.grid, arrays.slice(m)),
+        withWhat(req, req.grid, arrays.slice(0, m)),
+      );
+      postMessage({ seq: req.seq, kind: 'compare', compare, ms: performance.now() - t0 } satisfies StatsResponse);
+    } else {
+      const tally = count(req, withWhat(req, req.grid, arrays));
+      postMessage({ seq: req.seq, kind: req.kind, tally, ms: performance.now() - t0 } satisfies StatsResponse);
+    }
   }
   busy = false;
+}
+
+/** The layers a request needs read: its own (setup B first), then, for a
+ *  compare, setup A's. */
+function sidesLayers(req: StatsRequest): StatsLayer[] {
+  return req.kind === 'compare' && req.against ? [...req.layers, ...req.against.layers] : req.layers;
+}
+
+/** A side's samples with its sketch on them. The loaded arrays are shared
+ *  between counts and are never changed: a changed layer is a copy. Cell (c, r)
+ *  has its middle at z-pixel x0 + (c + 0.5) * step, as everywhere else. */
+function withWhat(side: { layers: StatsLayer[]; what?: Effect | null } | undefined, g: Grid, arrays: Uint8Array[]) {
+  if (!side?.what) return arrays;
+  const n = 2 ** g.z * 256;
+  const at = { x: (g.x0 + g.step / 2) / n, y: (g.y0 + g.step / 2) / n, step: g.step / n, w: g.w, h: g.h };
+  return arrays.map((a, k) => changedBytes(a, side.layers[k].built ?? 0, side.what, at));
+}
+
+/** Before and after for a sketch, over just the cells it has an effect on. */
+function changeOf(req: StatsRequest) {
+  const g = req.grid, fx = req.what, patch = req.patch ?? [];
+  const n = 2 ** g.z * 256;
+  const areas = rowAreas(g);
+  // The effect's two bytes under a cell's middle, or -1 off its picture.
+  const at = (r: number, c: number) => (fx ? effectIndex(fx, (g.x0 + (c + 0.5) * g.step) / n, (g.y0 + (r + 0.5) * g.step) / n) : -1);
+  let touched = 0, under = 0;
+  for (let r = 0; r < g.h; r++)
+    for (let c = 0; c < g.w; c++) {
+      const k = at(r, c);
+      if (k < 0 || !(fx!.data[k] || fx!.data[k + 1])) continue;
+      touched += areas[r];
+      if (fx!.data[k] === 255 || fx!.data[k + 1] === 255) under += areas[r];
+    }
+  const compare = compareSides(
+    req,
+    req.against,
+    withWhat(req.against, g, patch),
+    withWhat(req, g, patch),
+    (r, c) => {
+      const k = at(r, c);
+      return k >= 0 && (fx!.data[k] > 0 || fx!.data[k + 1] > 0);
+    },
+  );
+  return { compare, touched, under };
 }
 
 function count(req: StatsRequest, arrays: Uint8Array[]): Tally {
@@ -307,11 +402,117 @@ function count(req: StatsRequest, arrays: Uint8Array[]): Tally {
   return t;
 }
 
+/** Scores places for one setup, for compare. `at(i)` is the score of sample
+ *  point i (the first axis, with two scores), or -1 where the setup scores
+ *  nothing there; `good` then says whether it is a good fit: at or above the
+ *  cut-off, or, with two scores, the high/high cell. The rules for missing data
+ *  are count()'s, kept in step by hand: it is not shared so count() stays as
+ *  it is. */
+function sideScorer(side: CompareSide, arrays: Uint8Array[]) {
+  const { layers, op, cut, breaks } = side;
+  const two = !!breaks;
+  const n = layers.length;
+  const lut = Float32Array.from(side.luts, (v) => v / 255);
+  const lw = new Float64Array(n * 256);
+  for (let k = 0; k < n; k++) for (let b = 0; b < 256; b++) lw[k * 256 + b] = lut[k * 256 + b] * layers[k].weight;
+  const ax = layers.map((l) => (two ? l.axis : 0));
+  const miss = layers.map((l) => l.miss ?? 0);
+  const sum = [0, 0], wsum = [0, 0], lo = [1, 1], hi = [0, 0], seen = [0, 0];
+  const combine = (k: number) => (op === 'and' ? lo[k] : op === 'or' ? hi[k] : wsum[k] > 0 ? sum[k] / wsum[k] : 0);
+  const bandOf = (s: number, [l, h]: [number, number]) => (s < l ? 0 : s < h ? 1 : 2);
+  const me = {
+    good: false,
+    at(i: number): number {
+      sum[0] = sum[1] = wsum[0] = wsum[1] = hi[0] = hi[1] = seen[0] = seen[1] = 0;
+      lo[0] = lo[1] = 1;
+      me.good = false;
+      let real = 0, out = false;
+      for (let k = 0; k < n; k++) {
+        const b = arrays[k][i];
+        if (b) real++;
+        else if (miss[k] === 2) out = true;
+        if (!b && miss[k] !== 1) continue;
+        const s = lut[k * 256 + b];
+        const x = ax[k];
+        sum[x] += lw[k * 256 + b];
+        wsum[x] += layers[k].weight;
+        if (s < lo[x]) lo[x] = s;
+        if (s > hi[x]) hi[x] = s;
+        seen[x]++;
+      }
+      if (out || !real) return -1;
+      if (two) {
+        if (!seen[0] || !seen[1]) return -1;
+        const score = combine(0);
+        me.good = bandOf(combine(1), breaks![1]) * 3 + bandOf(score, breaks![0]) === 8;
+        return score;
+      }
+      if (!seen[0]) return -1;
+      const score = combine(0);
+      me.good = score >= cut;
+      return score;
+    },
+  };
+  return me;
+}
+
+/** Setup A against setup B (the request itself) over the same sample points.
+ *  A place a setup doesn't score is not a good fit for it. `arraysB` and
+ *  `arraysA` are the samples of each side's layers, in order. */
+function compareSides(
+  req: StatsRequest,
+  against: CompareSide | undefined,
+  arraysA: Uint8Array[],
+  arraysB: Uint8Array[],
+  /** Only the cells this says yes to are counted (change). */
+  only?: (r: number, c: number) => boolean,
+): CompareTally {
+  const A = sideScorer(against ?? { layers: [], luts: new Uint8Array(0), op: 'mean', cut: 0, breaks: null }, arraysA);
+  const B = sideScorer(req, arraysB);
+  const g = req.grid;
+  const areas = rowAreas(g);
+  const t: CompareTally = {
+    a: { total: 0, good: 0, mean: 0 },
+    b: { total: 0, good: 0, mean: 0 },
+    both: 0,
+    onlyA: 0,
+    onlyB: 0,
+  };
+  let sa = 0, sb = 0;
+  for (const [r, c0, c1] of spansFor(req, g)) {
+    const a = areas[r];
+    const base = r * g.w;
+    for (let c = c0; c < c1; c++) {
+      if (only && !only(r, c)) continue;
+      const i = base + c;
+      const x = A.at(i), y = B.at(i);
+      const ga = x >= 0 && A.good, gb = y >= 0 && B.good;
+      if (x >= 0) {
+        t.a.total += a;
+        sa += x * a;
+        if (ga) t.a.good += a;
+      }
+      if (y >= 0) {
+        t.b.total += a;
+        sb += y * a;
+        if (gb) t.b.good += a;
+      }
+      if (ga && gb) t.both += a;
+      else if (ga) t.onlyA += a;
+      else if (gb) t.onlyB += a;
+    }
+  }
+  t.a.mean = t.a.total ? sa / t.a.total : 0;
+  t.b.mean = t.b.total ? sb / t.b.total : 0;
+  return t;
+}
+
 /** [row, col0, col1) runs to count. A drawn area is filled scanline by
  *  scanline: where each row's middle crosses the outline, in pairs. */
 function spansFor(req: StatsRequest, g: Grid): [number, number, number][] {
   const out: [number, number, number][] = [];
-  if (req.kind === 'area' && req.area && req.area.length > 2) {
+  // A compare counts a drawn area if there is one, else the view, else all.
+  if ((req.kind === 'area' || req.kind === 'compare') && req.area && req.area.length > 2) {
     const ring = req.area;
     const ys = ring.map((p) => p[1]);
     const r0 = Math.max(0, Math.floor(Math.min(...ys))), r1 = Math.min(g.h, Math.ceil(Math.max(...ys)));
@@ -331,7 +532,7 @@ function spansFor(req: StatsRequest, g: Grid): [number, number, number][] {
     }
     return out;
   }
-  const [c0, r0, c1, r1] = req.kind === 'view' && req.view ? req.view : [0, 0, g.w, g.h];
+  const [c0, r0, c1, r1] = (req.kind === 'view' || req.kind === 'compare') && req.view ? req.view : [0, 0, g.w, g.h];
   for (let r = r0; r < r1; r++) out.push([r, c0, c1]);
   return out;
 }

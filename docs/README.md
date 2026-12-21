@@ -37,7 +37,7 @@ Start with **How it works**, then go to the guide for what you're doing.
 | --- | --- |
 | **Core** | The `ecoscapes-core` repo: all the code |
 | **Portal** | One organisation's EcoScapes: its repo, its site |
-| **Module** | A part beside the Map a portal can have: Stories, EcoProfiles, EcoPLAN |
+| **Module** | A part beside the Map a portal can have: Stories, EcoProfiles, Data Sandbox |
 | **Layer** | One map of data, made from a GeoTIFF by the layer tool |
 | **Map files** | The PMTiles (and sample pictures) the map reads, in an R2 bucket |
 | **Bucket** | Cloudflare R2 storage for one portal's map files |

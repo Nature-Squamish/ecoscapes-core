@@ -29,7 +29,7 @@ NEEDS = {
     "connections": "the web of connections",
     "stories": "Stories",
     "ecoprofile": "EcoProfiles (the area report)",
-    "ecoplan": "EcoPLAN (the Data Sandbox)",
+    "sandbox": "the Data Sandbox",
 }
 # What portal.md must say (the `portal` collection in src/content.config.ts).
 PORTAL_MD_KEYS = ["title", "bounds", "limit", "basemap", "intro", "bear"]
@@ -122,7 +122,7 @@ def check(portal: Path) -> int:
         ("the web of connections", has.get("connections.json")),
         ("Stories", mod("stories", has.get("story/"))),
         ("EcoProfiles", mod("ecoprofile", has.get("reports/biodiversity-profile.md"))),
-        ("EcoPLAN", mod("ecoplan", True)),
+        ("Data Sandbox", mod("sandbox", True)),
     ]
     tour = mod("stories", has.get("story/home/home.md"))
     first = "Home" if has.get("home/home.md") else "its home tour" if tour else "the Map"

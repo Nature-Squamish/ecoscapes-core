@@ -4,7 +4,7 @@
 The maps' ground: elevation for the whole EcoScapes study area, cut from
 Mapterhorn's planet terrain (https://mapterhorn.com), so the relief and the 3D
 view load nothing from anywhere but this site. One file serves /map/ and
-/ecoplan/ (relief and 3D); PMTiles only fetches the tiles in view.
+/data-sandbox/ (relief and 3D); PMTiles only fetches the tiles in view.
 
 public/tiles/terrain.pmtiles -- 512 px Terrarium-encoded WebP tiles, cut to
 `limit` in <portal>/portal.md and the same margin round it as

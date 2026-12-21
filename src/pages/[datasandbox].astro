@@ -1,0 +1,12 @@
+---
+// In short: /data-sandbox/: the Data Sandbox (data-sandbox/SandboxPage.astro).
+// /data-sandbox/, the Data Sandbox . The page itself is
+// data-sandbox/SandboxPage.astro. Only when the portal has the Data Sandbox on
+// (shared/modules.mjs). The old /sandbox/ redirects here (astro.config.mjs).
+import SandboxPage from '../../data-sandbox/SandboxPage.astro';
+import { on } from '../../shared/lib/portal';
+
+export const getStaticPaths = () => (on('sandbox') ? [{ params: { datasandbox: 'data-sandbox' } }] : []);
+---
+
+<SandboxPage />

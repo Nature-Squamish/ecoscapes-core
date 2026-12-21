@@ -40,9 +40,9 @@ site: https://ecoscapes-portal-demo.pages.dev
 # Whether search engines may list its pages. Off: this is only a demo. Make
 # yours true when it's ready to be found.
 search-engines: false
-# Stories: there's no report template (so no EcoProfiles). EcoPLAN, the Data Sandbox, is switched off,
+# Stories: there's no report template (so no EcoProfiles). the Data Sandbox, is switched off,
 # as one open layer is too few to plan with.
-modules: { ecoplan: false }
+modules: { sandbox: false }
 # Its own look, to show a portal re-skins every page: forest green and amber.
 brand:
   colours:

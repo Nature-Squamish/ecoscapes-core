@@ -141,12 +141,12 @@
       "what": "The area report's template"
     },
     "sandbox-presets.json": {
-      "need": "ecoplan",
+      "need": "sandbox",
       "what": "The Data Sandbox's examples: each a name, a line about it, how its layers combine, and the layers with their weights",
       "default": []
     },
     "layer-descriptions.md": {
-      "need": "ecoplan",
+      "need": "sandbox",
       "what": "The longer text behind each layer's (i) in the Data Sandbox",
       "default": ""
     },

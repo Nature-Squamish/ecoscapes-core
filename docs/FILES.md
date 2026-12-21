@@ -13,10 +13,10 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `src/content.config.ts` | The rulebook for the words files. |
 | `src/env.d.ts` | Types for the values the build puts into the code (the portal folder, its tiles folder, its protected areas layer), and for the portal files it may fill in. |
 | `src/pages/404.astro` | the page for an address that isn't on the site. |
+| `src/pages/[datasandbox].astro` | /data-sandbox/: the Data Sandbox (data-sandbox/SandboxPage.astro). |
 | `src/pages/[director]/index.astro` | /director/: the Story Director (director/DirectorPage.astro). |
 | `src/pages/[director]/preview.astro` | /director/preview/: the story being written, drawn by portal/HomePage.astro. |
 | `src/pages/[director]/viewer.astro` | /director/viewer/: the Story Viewer (director/viewer/ViewerPage.astro). |
-| `src/pages/[ecoplan].astro` | /ecoplan/: the Data Sandbox (ecoplan/SandboxPage.astro). |
 | `src/pages/[ecoprofile].astro` | /ecoprofile/: the report on an area (ecoprofile/ReportPage.astro). |
 | `src/pages/[galleries]/index.astro` | /galleries/: the photos people have shared at each site (site/GalleriesPage.astro). |
 | `src/pages/[galleries]/review.astro` | /galleries/review/: the photos people have added at the posts, waiting for a yes (site/ReviewPage.astro). |
@@ -155,15 +155,6 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `ecoprofile/lib/snapshot.ts` | The report's maps: each drawn once on a hidden map -- the light base map, the layer in its makers' colours, everything outside the area faded, the area outlined -- and kept as a picture, sharp enough to print. |
 | `ecoprofile/lib/template.ts` | Reads a report template (&lt;portal>/reports/*.md) -- its settings block, then its words with {{tags}} for every number, map and chart -- into plain data, and lists anything wrong with it by line. |
 
-## EcoPLAN, the Data Sandbox (`ecoplan/`)
-
-| File | What it does |
-| --- | --- |
-| `ecoplan/SandboxPage.astro` | The Data Sandbox page. |
-| `ecoplan/lib/stats-worker.ts` | Counts how much area scores above a cut-off. |
-| `ecoplan/tools/bench-sandbox.mjs` | Times the Sandbox through the same steps each run, so I can tell whether a change made it faster or slower. |
-| `ecoplan/tools/test-sandbox.mjs` | Plays through the Sandbox in a real browser (every example, sharing, downloads) and reports anything that breaks. |
-
 ## Shared by more than one part (`shared/`)
 
 | File | What it does |
@@ -215,6 +206,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/lib/quick-ref.ts` | H labels everything on screen at once, for a story or /map: a box round each part, what it does, and an arrow. |
 | `shared/lib/save.ts` | What the map and the Sandbox share for saving a picture of the map. |
 | `shared/lib/score-layer.ts` | Draws the Sandbox's coloured score map, using the graphics card to score every pixel at once. |
+| `shared/lib/setups.ts` | Keeps the Sandbox setups a visitor has saved and named, in their own browser, and reads and writes them as a file. |
 | `shared/lib/share.ts` | Squeezes a Sandbox setup into a short link, and reads it back out again. |
 | `shared/lib/slide-tips.ts` | The names of a tool column's buttons, sliding out to their left on hover, in place of the browser's own tooltips. |
 | `shared/lib/smooth.ts` | A value tile, or a part of one, drawn finer, its square pixels smoothed away. |
@@ -227,6 +219,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/lib/track.ts` | Counting how the site is used, with no cookies and nothing personal. |
 | `shared/lib/ui-menu.ts` | U opens a little menu of what is on the screen, a tick for each part, so a talk can keep the legend, say, and lose the buttons. |
 | `shared/lib/value-tiles.ts` | Sets up how a layer's data gets turned into colours, for every page that draws a layer. |
+| `shared/lib/whatif.ts` | Works out what a site or road sketched in the Sandbox would change: how far its effects reach, and what they do to each layer's values. |
 | `shared/media.mjs` | Where a /media/... file lives. |
 | `shared/modules.mjs` | The modules a portal can have beside the Map, where each lives, and whether this portal has it. |
 | `shared/photos.mjs` | Whether this portal takes photos at its posts, and on what terms: portal.md's photos: block, read the same way by the build, the dev server and the pages. |
@@ -299,6 +292,10 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | File | What it does |
 | --- | --- |
 | `astro.config.mjs` | Astro's settings. |
+| `data-sandbox/SandboxPage.astro` | The Data Sandbox page. |
+| `data-sandbox/lib/stats-worker.ts` | Counts how much area scores above a cut-off. |
+| `data-sandbox/tools/bench-sandbox.mjs` | Times the Sandbox through the same steps each run, so I can tell whether a change made it faster or slower. |
+| `data-sandbox/tools/test-sandbox.mjs` | Plays through the Sandbox in a real browser (every example, sharing, downloads) and reports anything that breaks. |
 
 ## A portal's files
 
@@ -332,6 +329,6 @@ In a portal's own repo, `<portal>/`. From `shared/portal-files.json`.
 | `story/home/home.md` | stories | The flagship tour: the portal's first page, at / (unless it has home/home.md) |
 | `targets.json` | ecoprofile | The targets a report measures an area against |
 | `reports/biodiversity-profile.md` | ecoprofile | The area report's template |
-| `sandbox-presets.json` | ecoplan | The Data Sandbox's examples: each a name, a line about it, how its layers combine, and the layers with their weights |
-| `layer-descriptions.md` | ecoplan | The longer text behind each layer's (i) in the Data Sandbox |
+| `sandbox-presets.json` | sandbox | The Data Sandbox's examples: each a name, a line about it, how its layers combine, and the layers with their weights |
+| `layer-descriptions.md` | sandbox | The longer text behind each layer's (i) in the Data Sandbox |
 | `media/` | optional | Photos, panoramas, videos and stories filmed for phones, served at /media/ (shared/tools/portal-media.mjs). The core's public/media/ has the animals every portal shares |

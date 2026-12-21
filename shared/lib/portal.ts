@@ -16,7 +16,7 @@ export { portalHas, portalText } from '../tools/portal-files.mjs';
 import { portalHas, portalSettings } from '../tools/portal-files.mjs';
 
 /** Whether search engines may list the portal (portal.md's search-engines:):
- *  Home, the Map, the tours and EcoPLAN. Off unless it says true. The field
+ *  Home, the Map, the tours and Data Sandbox. Off unless it says true. The field
  *  sites don't ask; the Director, the report and unlisted tours are never
  *  listed. */
 export const SEARCHABLE: boolean = portalSettings()['search-engines'] === true;

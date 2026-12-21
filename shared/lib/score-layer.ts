@@ -5,6 +5,7 @@ import { MAX_CRITERIA, RUNS, VARIATIONS, combineScores, criterionLut, missCode, 
 import type { TileReply, TileRequest } from './tile-worker';
 import { PALETTES } from './palettes';
 import { mercX, mercY } from './mercator';
+import { builtCode, changedByte, effectIndex, type Built, type Effect } from './whatif';
 
 export { MAX_CRITERIA, combineScores, scoreOf, criterionLut, band, valueOf, missCode } from './model';
 export type { Bivariate, Criterion, Missing, Op, ValueLayer } from './model';
@@ -61,6 +62,10 @@ const GROUND_DZ = 2;
 /** Texture unit for the terrain's elevation, clear of the layers' and the
  *  lookup table's. */
 const DEM_UNIT = MAX_CRITERIA + 1;
+/** Texture unit for the sketched effects. */
+const FX_UNIT = MAX_CRITERIA + 2;
+/** What a sketch does to a layer (whatif.ts). */
+const codeOf = (c: Criterion) => builtCode(c.layer as Criterion['layer'] & { built?: Built });
 
 type Want = { key: string; src: string; z: number; x: number; y: number };
 /** A square to score: a tile of the value layers, and in 3D the terrain tile
@@ -124,6 +129,7 @@ void main() {
 const slot = (i: number) => `
   if (u_n > ${i}) {
     float b = floor(texture(u_v[${i}], u_uv[${i}].xy + v_pos * u_uv[${i}].z).r * 255.0 + 0.5);
+    if (u_built[${i}] > 0) b = changed(u_built[${i}], b, fx);
     if (b > 0.5) real++;
     else if (u_miss[${i}] == 2) out_ = true;
     if (b > 0.5 || u_miss[${i}] == 1) {
@@ -149,6 +155,9 @@ uniform int u_op;              // 0 weighted mean, 1 and (min), 2 or (max)
 uniform float u_w[${MAX_CRITERIA}];
 uniform float u_axis[${MAX_CRITERIA}];
 uniform int u_miss[${MAX_CRITERIA}];   // no data: 0 left out, 1 counted as absent, 2 rules the place out
+uniform int u_built[${MAX_CRITERIA}];  // what a sketch does to the layer (whatif.ts builtCode)
+uniform sampler2D u_fx;        // the sketches' effects: r a site's, g a road's
+uniform vec4 u_fxAt;           // where v_pos is in that picture: x, y at 0, and across it
 uniform float u_opacity;
 uniform float u_cut;           // one score: below this, nothing drawn (0 = all)
 uniform int u_mode;            // 0 one score, 1 two scores (bivariate)
@@ -177,7 +186,31 @@ float combine(int op, float sum, float wsum, float lo, float hi) {
 int band(float s, float lo, float hi) {
   return s < lo ? 0 : s < hi ? 1 : 2;
 }
+vec2 effect(vec2 at) {
+  if (at.x < 0.0 || at.y < 0.0 || at.x >= 1.0 || at.y >= 1.0) return vec2(0.0);
+  return floor(textureLod(u_fx, at, 0.0).rg * 255.0 + 0.5);
+}
+// A layer's byte with a sketch on it: whatif.ts changedByte, change both together.
+float changed(int code, float b, vec2 fx) {
+  float e = max((code & 4) != 0 ? fx.x : 0.0, (code & 8) != 0 ? fx.y : 0.0);
+  if (e < 0.5) return b;
+  int how = code & 3;
+  if (how == 1) return e < 254.5 || b < 0.5 ? b : (code & 16) != 0 ? 0.0 : 1.0;
+  if (how == 2) return b < 0.5 ? 0.0 : 1.0 + floor((b - 1.0) * (255.0 - e) / 255.0 + 0.5);
+  return max(b, 1.0 + floor(254.0 * e / 255.0 + 0.5));
+}
 void main() {
+  vec2 fx = vec2(0.0);
+  vec2 at = u_fxAt.xy + v_pos * u_fxAt.zw;
+  vec2 px = max(abs(dFdx(at)), abs(dFdy(at))) * 1.2;
+  if (u_fxAt.z > 0.0) {
+    fx = effect(at);
+    // Where the effects stop: a dashed line, just outside them.
+    if (fx.x + fx.y < 0.5 && mod(gl_FragCoord.x + gl_FragCoord.y, 14.0) < 8.0) {
+      vec2 n = effect(at + vec2(px.x, 0.0)) + effect(at - vec2(px.x, 0.0)) + effect(at + vec2(0.0, px.y)) + effect(at - vec2(0.0, px.y));
+      if (n.x + n.y > 0.5) { frag = vec4(vec3(0.95) * 0.85, 0.85); return; }
+    }
+  }
   // Both scores in one pass; with one score everything counts as the first.
   float sum[2] = float[2](0.0, 0.0), wsum[2] = float[2](0.0, 0.0);
   float lo[2] = float[2](1.0, 1.0), hi[2] = float[2](0.0, 0.0);
@@ -233,7 +266,66 @@ type Tex = { tex: WebGLTexture; used: number };
 /** What each square of a frame draws from: its textures and where in them. */
 type Draw = { texs: Tex[]; uv: Float32Array; ok: boolean };
 
-export class ScoreLayer implements CustomLayerInterface {
+/** What the loader needs of each layer using it. */
+interface TileUser {
+  /** A reply from the worker; one for another layer's request is ignored. */
+  reply(m: TileReply): void;
+  /** Fail everything this layer is waiting on, as a dropped connection would. */
+  failAll(): void;
+}
+
+/** The tile worker, and who is using it. Two maps side by side share one, so
+ *  a tile both want is fetched and decoded once (the worker keeps the decoded
+ *  tiles). Request ids come from here, so they are unique across the layers:
+ *  every reply goes to every layer and each keeps only the ones it asked for.
+ *  The worker goes when the last layer does. */
+class TileLoader {
+  private users = new Set<TileUser>();
+  private worker: Worker | null = null;
+  /** How many times the worker has been made again after dying. */
+  private remade = 0;
+  private nextId = 1;
+
+  id() {
+    return this.nextId++;
+  }
+  attach(u: TileUser) {
+    // The first layer, or one coming back after every layer had gone.
+    if (!this.users.size || !this.worker) {
+      this.remade = 0;
+      this.worker ??= this.makeWorker();
+    }
+    this.users.add(u);
+  }
+  detach(u: TileUser) {
+    this.users.delete(u);
+    if (this.users.size) return;
+    this.worker?.terminate();
+    this.worker = null;
+  }
+  post(m: TileRequest) {
+    this.worker?.postMessage(m);
+  }
+  /** One that dies (its script didn't load -- a tab left open across a
+   *  release -- or it ran out of memory) answers nothing again: everything
+   *  waiting on it, in every layer, is failed, as a dropped connection is, so
+   *  the map isn't left "loading" for ever nor a tap's "why" unanswered, and
+   *  it's made again (twice at most) for the retries. */
+  private makeWorker() {
+    const w = new Worker(new URL('./tile-worker.ts', import.meta.url), { type: 'module' });
+    w.onmessage = (e: MessageEvent<TileReply>) => {
+      for (const u of [...this.users]) u.reply(e.data);
+    };
+    w.onerror = w.onmessageerror = () => {
+      if (w !== this.worker) return;
+      for (const u of [...this.users]) u.failAll();
+      this.worker = this.remade++ < 2 ? this.makeWorker() : null;
+    };
+    return w;
+  }
+}
+
+export class ScoreLayer implements CustomLayerInterface, TileUser {
   id: string;
   type = 'custom' as const;
   /** In 3D, MapLibre's depth test and range for 3D -- the ones the terrain
@@ -266,9 +358,8 @@ export class ScoreLayer implements CustomLayerInterface {
   private ramp = new Float32Array(PALETTES[0].stops.flat().map((v) => v / 255));
   private lutDirty = true;
 
-  private worker = this.makeWorker();
-  /** How many times the tile worker has been made again after dying. */
-  private remade = 0;
+  /** The tile worker, shared with the other layer of a side-by-side pair. */
+  private loader: TileLoader;
   /** Textures by `layer id/z/x/y`; a tile with no data shares `empty`. */
   private textures = new Map<string, Tex>();
   /** Requests in flight, by key, with the id the worker knows them by. */
@@ -277,27 +368,15 @@ export class ScoreLayer implements CustomLayerInterface {
   /** Tiles whose fetch failed, and when: left a few seconds before trying
    *  again, rather than asked for on every frame while there is no signal. */
   private failed = new Map<string, number>();
-  private nextId = 1;
-  private byId = new Map<number, { key: string; resolve?: (b: number) => void }>();
+  private byId = new Map<number, { key: string; resolve?: (b: number) => void; patch?: (d: Uint8Array | null) => void }>();
   private frame = 0;
 
-  constructor(id: string) {
+  /** `share`: another layer whose tile worker this one uses too, so the two
+   *  fetch each tile once. */
+  constructor(id: string, share?: ScoreLayer) {
     this.id = id;
-  }
-  /** The tile worker. One that dies (its script didn't load -- a tab left
-   *  open across a release -- or it ran out of memory) answers nothing
-   *  again: everything waiting on it is failed, as a dropped connection is,
-   *  so the map isn't left "loading" for ever nor a tap's "why" unanswered,
-   *  and it's made again (twice at most) for the retries. */
-  private makeWorker() {
-    const w = new Worker(new URL('./tile-worker.ts', import.meta.url), { type: 'module' });
-    w.onmessage = (e: MessageEvent<TileReply>) => this.reply(e.data);
-    w.onerror = w.onmessageerror = () => {
-      if (w !== this.worker) return;
-      for (const [id, r] of [...this.byId]) this.reply(r.resolve ? { type: 'value', id, byte: 0, failed: true } : { type: 'tile', id, data: null, failed: true });
-      if (this.remade++ < 2) this.worker = this.makeWorker();
-    };
-    return w;
+    this.loader = share ? share.loader : new TileLoader();
+    this.loader.attach(this);
   }
 
   // ---- State ---------------------------------------------------------------
@@ -323,6 +402,11 @@ export class ScoreLayer implements CustomLayerInterface {
   private wBuf = new Float32Array(MAX_CRITERIA);
   private axBuf = new Float32Array(MAX_CRITERIA);
   private missBuf = new Int32Array(MAX_CRITERIA);
+  private builtBuf = new Int32Array(MAX_CRITERIA);
+  /** What's sketched on the map, and its texture. */
+  private fx: Effect | null = null;
+  private fxTex: WebGLTexture | null = null;
+  private fxDirty = false;
   private palFrom: string[] | null = null;
   private palBuf = new Float32Array(0);
   private tm = new Float32Array(16);
@@ -376,6 +460,12 @@ export class ScoreLayer implements CustomLayerInterface {
     this.ramp = new Float32Array(stops.flat().map((v) => v / 255));
     this.map?.triggerRepaint();
   }
+  /** The effects of what's sketched on the map (whatif.ts), or null. */
+  setEffect(fx: Effect | null) {
+    this.fx = fx;
+    this.fxDirty = true;
+    this.map?.triggerRepaint();
+  }
   setOpacity(o: number) {
     this.opacity = o;
     this.map?.triggerRepaint();
@@ -400,15 +490,24 @@ export class ScoreLayer implements CustomLayerInterface {
 
   // ---- Tiles ---------------------------------------------------------------
   private post(m: TileRequest) {
-    this.worker.postMessage(m);
+    this.loader.post(m);
   }
 
-  private reply(m: TileReply) {
+  /** Fail everything waiting, when the worker has died. */
+  failAll() {
+    for (const [id, r] of [...this.byId]) this.reply(r.patch ? { type: 'patch', id, data: null, failed: true } : r.resolve ? { type: 'value', id, byte: 0, failed: true } : { type: 'tile', id, data: null, failed: true });
+  }
+
+  reply(m: TileReply) {
     const r = this.byId.get(m.id);
     this.byId.delete(m.id);
     if (!r) return;
     if (m.type === 'value') {
       r.resolve?.(m.failed ? -1 : m.byte);
+      return;
+    }
+    if (m.type === 'patch') {
+      r.patch?.(m.data);
       return;
     }
     this.inflight.delete(r.key);
@@ -485,7 +584,7 @@ export class ScoreLayer implements CustomLayerInterface {
     while (this.inflight.size < INFLIGHT && this.queue.length) {
       const q = this.queue.shift()!;
       if (this.textures.has(q.key) || this.arrivedKeys.has(q.key) || this.inflight.has(q.key)) continue;
-      const id = this.nextId++;
+      const id = this.loader.id();
       this.inflight.set(q.key, id);
       this.byId.set(id, { key: q.key });
       this.post({ type: 'tile', id, src: q.src, z: q.z, x: q.x, y: q.y });
@@ -544,9 +643,19 @@ export class ScoreLayer implements CustomLayerInterface {
     const px = Math.min(TILE - 1, Math.floor((fx - x) * TILE));
     const py = Math.min(TILE - 1, Math.floor((fy - y) * TILE));
     return new Promise<number>((resolve) => {
-      const id = this.nextId++;
+      const id = this.loader.id();
       this.byId.set(id, { key: '', resolve });
       this.post({ type: 'value', id, src, z: MAXZ, x, y, px, py });
+    });
+  }
+
+  /** A layer's bytes over a rectangle of full-detail pixels, one every `step`:
+   *  null where a tile wouldn't load. */
+  patch(src: string, g: { x0: number; y0: number; w: number; h: number; step: number }) {
+    return new Promise<Uint8Array | null>((patch) => {
+      const id = this.loader.id();
+      this.byId.set(id, { key: '', patch });
+      this.post({ type: 'patch', id, src, z: MAXZ, ...g });
     });
   }
 
@@ -560,11 +669,15 @@ export class ScoreLayer implements CustomLayerInterface {
     const cs = this.criteria;
     const lut = this.lut.slice();
     const NONE = ['skip', 'count', 'exclude'] as const;
+    // With whatever is sketched here on them, as the map draws them.
+    const fx = this.fx;
+    const k = fx ? effectIndex(fx, mercX(lng), mercY(lat)) : -1;
     let failed = false;
     const rows = await Promise.all(
       cs.map(async (c, i) => {
-        const b = await this.byteAt(c.layer.src, lng, lat);
-        if (b < 0) failed = true;
+        const was = await this.byteAt(c.layer.src, lng, lat);
+        if (was < 0) failed = true;
+        const b = was >= 0 && k >= 0 ? changedByte(codeOf(c), was, fx!.data[k], fx!.data[k + 1]) : was;
         const none = b > 0 ? null : NONE[missCode(c)];
         if (none === 'count') return { c, value: c.layer.absent!, score: lut[i * 256] / 255, none };
         if (b <= 0) return { c, value: null as number | null, score: null as number | null, none };
@@ -588,6 +701,8 @@ export class ScoreLayer implements CustomLayerInterface {
   // ---- GL ------------------------------------------------------------------
   onAdd(map: MlMap, context: WebGLRenderingContext | WebGL2RenderingContext) {
     this.map = map;
+    // A layer put back after being removed has let go of the worker.
+    this.loader.attach(this);
     if (!('texStorage3D' in context)) throw new Error('The Data Sandbox needs WebGL2');
     const gl = (this.gl = context);
     const sh = (type: number, src: string) => {
@@ -604,7 +719,7 @@ export class ScoreLayer implements CustomLayerInterface {
       gl.bindAttribLocation(p, 0, 'a_pos');
       gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? 'link');
-      for (const u of ['u_matrix', 'u_ramp', 'u_v', 'u_lut', 'u_uv', 'u_n', 'u_op', 'u_w', 'u_axis', 'u_miss', 'u_opacity',
+      for (const u of ['u_matrix', 'u_ramp', 'u_v', 'u_lut', 'u_uv', 'u_n', 'u_op', 'u_w', 'u_axis', 'u_miss', 'u_built', 'u_fx', 'u_fxAt', 'u_opacity',
         'u_cut', 'u_mode', 'u_brk', 'u_pal', 'u_only', 'u_steady', 'u_steadyCut', 'u_var', ...extra])
         loc[u] = gl.getUniformLocation(p, u);
       return p;
@@ -647,6 +762,9 @@ export class ScoreLayer implements CustomLayerInterface {
     this.texVer++;
     gl.deleteTexture(this.lutTex);
     gl.deleteTexture(this.empty);
+    if (this.fxTex) gl.deleteTexture(this.fxTex);
+    this.fxTex = null;
+    this.fxDirty = !!this.fx;
     gl.deleteProgram(this.prog);
     gl.deleteProgram(this.prog3);
     for (const m of this.meshes.values()) {
@@ -656,12 +774,16 @@ export class ScoreLayer implements CustomLayerInterface {
     this.meshes.clear();
     gl.deleteBuffer(this.buf);
     gl.deleteVertexArray(this.vao);
-    this.worker.terminate();
+    // Its own requests called off, for a worker the other layer goes on using;
+    // the worker itself goes only with the last layer.
+    const ids = [...this.inflight.values()];
+    if (ids.length) this.post({ type: 'cancel', ids });
+    this.loader.detach(this);
     // Its retry let go (it would ask a removed map to draw), and any "why"
     // reading still waiting answered as nothing, rather than never.
     clearTimeout(this.retryTimer);
     this.retryTimer = 0;
-    for (const w of this.byId.values()) w.resolve?.(0);
+    for (const w of this.byId.values()) (w.resolve?.(0), w.patch?.(null));
     this.byId.clear();
     this.inflight.clear();
   }
@@ -860,12 +982,26 @@ export class ScoreLayer implements CustomLayerInterface {
     g.uniform1i(loc.u_op, this.op === 'and' ? 1 : this.op === 'or' ? 2 : 0);
     this.wBuf.fill(0);
     this.axBuf.fill(0);
+    this.builtBuf.fill(0);
     this.missBuf.fill(0);
     cs.forEach((c, i) => {
       this.wBuf[i] = c.weight;
       this.axBuf[i] = c.axis ?? 0;
       this.missBuf[i] = missCode(c);
+      this.builtBuf[i] = this.fx ? codeOf(c) : 0;
     });
+    g.uniform1iv(loc.u_built, this.builtBuf);
+    g.uniform1i(loc.u_fx, FX_UNIT);
+    g.activeTexture(g.TEXTURE0 + FX_UNIT);
+    if (this.fx && this.fxDirty) {
+      this.fxTex ??= g.createTexture()!;
+      g.bindTexture(g.TEXTURE_2D, this.fxTex);
+      g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
+      g.texImage2D(g.TEXTURE_2D, 0, g.RG8, this.fx.w, this.fx.h, 0, g.RG, g.UNSIGNED_BYTE, this.fx.data);
+      this.nearest();
+    }
+    this.fxDirty = false;
+    g.bindTexture(g.TEXTURE_2D, this.fx ? this.fxTex : this.empty);
     g.uniform1fv(loc.u_w, this.wBuf);
     g.uniform1fv(loc.u_axis, this.axBuf);
     g.uniform1iv(loc.u_miss, this.missBuf);
@@ -937,6 +1073,13 @@ export class ScoreLayer implements CustomLayerInterface {
         g.bindTexture(g.TEXTURE_2D, dr.texs[i].tex);
       }
       g.uniform3fv(loc.u_uv, dr.uv);
+      // Where this square falls in the picture of the effects, worked out here
+      // in full precision: a float in the shader is good to only a few metres.
+      const f = this.fx;
+      if (f) {
+        const s = 1 / 2 ** q.z, W = f.w * f.cell, H = f.h * f.cell;
+        g.uniform4f(loc.u_fxAt, (q.x * s - f.x) / W, (q.y * s - f.y) / H, s / W, s / H);
+      } else g.uniform4f(loc.u_fxAt, 0, 0, 0, 0);
       const gr = q.ground;
       if (!gr || !terrain) {
         const size = 1 / 2 ** q.z;

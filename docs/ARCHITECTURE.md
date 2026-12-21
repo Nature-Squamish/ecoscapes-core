@@ -83,7 +83,7 @@ ecoscapes-portal-<id>/
   MAP_THEMES.md        preset map views, cards on the map's search (optional)
   story/             a folder a tour: <name>/<name>.md + photos  (optional: Stories)
   reports/, targets.json                                           (optional: EcoProfiles)
-  layer-descriptions.md                                            (optional: EcoPLAN)
+  layer-descriptions.md                                            (optional: Data Sandbox)
   home/                a Home story at / (home/home.md, its backdrop,
                        film, photos); without it / is the
                        tour story/home/, or the Map              (optional)
@@ -140,7 +140,7 @@ ecoscapes-core/
   map/                 the Map                       (/ or /map/)
   portal/              Home, the story page
   site/                the site add-on: a story at its post
-  ecoprofile/ ecoplan/ modules
+  ecoprofile/ data-sandbox/ modules
   shared/              everything they share: layouts, story engine, brand, tools
   shared/tools/        layer.py (the layer tool), portal.py, release.py, the build helpers
   public/              files served as they are: the shared animal pictures, icons, fonts, the service worker

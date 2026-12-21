@@ -218,7 +218,7 @@ const portal = defineCollection({
     /** The modules beside the Map, any switched off (shared/modules.mjs).
      *  Each is on when the portal has what it needs. */
     modules: z
-      .object({ stories: z.boolean(), ecoprofile: z.boolean(), ecoplan: z.boolean() })
+      .object({ stories: z.boolean(), ecoprofile: z.boolean(), sandbox: z.boolean() })
       .partial()
       .strict()
       .optional(),

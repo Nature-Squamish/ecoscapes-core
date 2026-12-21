@@ -14,7 +14,7 @@ export const MODULES = {
   /** The area report, made from the Map's area tool. */
   ecoprofile: { name: 'EcoProfiles', path: '/ecoprofile/', needs: 'reports/biodiversity-profile.md' },
   /** The Data Sandbox. */
-  ecoplan: { name: 'EcoPLAN', path: '/ecoplan/', needs: null },
+  sandbox: { name: 'Data Sandbox', path: '/data-sandbox/', needs: null },
 };
 
 /** Whether a module is on in this portal. */

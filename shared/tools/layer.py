@@ -1334,8 +1334,8 @@ def cmd_check(layers, accept=False):
     sampled = [e for e in layers if (e.get("built") or {}).get("sample")]
     if (PORTAL / "reports/biodiversity-profile.md").exists() and "ecoprofile" not in off and not sampled:
         errors.append("EcoProfiles is on, but no layer has an area sample to count: build one, or switch it off (portal.md modules:)")
-    if "ecoplan" not in off and not [e for e in sampled if e.get("sandbox")]:
-        warnings.append("EcoPLAN is on, but no layer is in the Data Sandbox (a `sandbox` entry, built): switch it off, or add one")
+    if "sandbox" not in off and not [e for e in sampled if e.get("sandbox")]:
+        warnings.append("Data Sandbox is on, but no layer is in the Data Sandbox (a `sandbox` entry, built): switch it off, or add one")
     # Every story with the site add-on (a site.md) has its story and its photo.
     for site in sorted((PORTAL / "story").glob("*/site.md")):
         name = site.parent.name

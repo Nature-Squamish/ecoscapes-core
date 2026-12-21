@@ -25,11 +25,18 @@ export type TileRequest =
   | { type: 'cancel'; ids: number[] }
   /** Fetch these files' headers and directories now, ahead of their tiles. */
   | { type: 'warm'; srcs: string[] }
-  | { type: 'value'; id: number; src: string; z: number; x: number; y: number; px: number; py: number };
+  | { type: 'value'; id: number; src: string; z: number; x: number; y: number; px: number; py: number }
+  /** A rectangle of one file's bytes as a plain array: x0, y0 are z-pixels
+   *  (tile * 256 + pixel); cell (c, r) is the pixel at x0 + c * step + step / 2
+   *  rounded down, and the same for y. */
+  | { type: 'patch'; id: number; src: string; z: number; x0: number; y0: number; w: number; h: number; step: number };
 export type TileReply =
   /** `failed`: the fetch itself failed, which is not the same as no data. */
   | { type: 'tile'; id: number; data: Uint8Array | null; failed?: true }
-  | { type: 'value'; id: number; byte: number; failed?: true };
+  | { type: 'value'; id: number; byte: number; failed?: true }
+  /** w * h bytes, 0 where there is no data; null with `failed` if a tile's
+   *  fetch failed, so a gap is never taken for ground with nothing on it. */
+  | { type: 'patch'; id: number; data: Uint8Array | null; failed?: true };
 
 const archives = new Map<string, PMTiles>();
 /** A tile's bytes; null for a tile with no data, undefined for a fetch that
@@ -130,6 +137,50 @@ function letGo(id: number) {
   if (decoded.get(key) === f.p) decoded.delete(key);
 }
 
+/** How many of a patch's tiles are fetched and decoded at once. */
+const PATCH_TILES = 8;
+
+/** A patch of one file's bytes, taken tile by tile: each tile's share is
+ *  copied out as it arrives, so a large patch never holds all its tiles at
+ *  once. Tiles with no sampled pixel are not fetched at all. */
+async function patch(m: Extract<TileRequest, { type: 'patch' }>): Promise<Uint8Array | null> {
+  const { src, z, x0, y0, w, h, step } = m;
+  const out = new Uint8Array(Math.max(0, w) * Math.max(0, h));
+  if (!out.length) return out;
+  // The first sampled pixel, and so the tiles between it and the last.
+  const xa = x0 + (step >> 1), ya = y0 + (step >> 1);
+  const jobs: { tx: number; ty: number; c0: number; c1: number; r0: number; r1: number }[] = [];
+  const world = 2 ** z;
+  for (let ty = Math.floor(ya / TILE); ty <= Math.floor((ya + (h - 1) * step) / TILE); ty++) {
+    // The cells whose pixel falls in this tile row, and likewise for columns.
+    const r0 = Math.max(0, Math.ceil((ty * TILE - ya) / step)), r1 = Math.min(h - 1, Math.floor((ty * TILE + TILE - 1 - ya) / step));
+    for (let tx = Math.floor(xa / TILE); tx <= Math.floor((xa + (w - 1) * step) / TILE); tx++) {
+      const c0 = Math.max(0, Math.ceil((tx * TILE - xa) / step)), c1 = Math.min(w - 1, Math.floor((tx * TILE + TILE - 1 - xa) / step));
+      // Off the world is all zeros, as is a tile no cell lands in.
+      if (r1 < r0 || c1 < c0 || tx < 0 || ty < 0 || tx >= world || ty >= world) continue;
+      jobs.push({ tx, ty, c0, c1, r0, r1 });
+    }
+  }
+  let next = 0, failed = false;
+  const work = async () => {
+    while (next < jobs.length && !failed) {
+      const { tx, ty, c0, c1, r0, r1 } = jobs[next++];
+      const t = await load(src, z, tx, ty);
+      if (t === undefined) {
+        failed = true;
+        return;
+      }
+      if (!t) continue;
+      for (let r = r0; r <= r1; r++) {
+        const row = (ya + r * step - ty * TILE) * TILE - tx * TILE + xa;
+        for (let c = c0; c <= c1; c++) out[r * w + c] = t[row + c * step];
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(PATCH_TILES, jobs.length) }, work));
+  return failed ? null : out;
+}
+
 self.onmessage = async (e: MessageEvent<TileRequest>) => {
   const m = e.data;
   if (m.type === 'warm') {
@@ -154,6 +205,11 @@ self.onmessage = async (e: MessageEvent<TileRequest>) => {
     // A copy goes to the page (its buffer moves with it); the cache keeps its own.
     const copy = data ? data.slice() : null;
     postMessage({ type: 'tile', id: m.id, data: copy } satisfies TileReply, copy ? [copy.buffer] : []);
+    return;
+  }
+  if (m.type === 'patch') {
+    const data = await patch(m);
+    postMessage({ type: 'patch', id: m.id, data, ...(data ? {} : { failed: true as const }) } satisfies TileReply, data ? [data.buffer] : []);
     return;
   }
   const data = await load(m.src, m.z, m.x, m.y);
