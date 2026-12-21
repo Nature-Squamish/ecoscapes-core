@@ -127,6 +127,9 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `director/tree.ts` | The story's cards down the left of the director, in order and nested as the story has them: click one to pick it (and go to it), fold a part or chapter away, drag one (with the cards under it) to a new place, ↑ ↓ to move through them. |
 | `director/viewer/ViewerPage.astro` | The Story Viewer: a story file dropped in (or chosen) is checked against the site -- its headings, settings, layers and colours -- and then viewed as readers will see it, or presented, or (with errors) sent to the Story Director to fix. |
 | `director/viewer/viewer.ts` | The Story Viewer's workings: a story file dropped or chosen, read in this browser, checked as the site would check it (the story's own problems, and its maps: layers, colours, years and charts the site has); then the story shown as readers see it, or in Present mode (the story page in preview, drawing the file kept here under its own name, apart from the Story Director's), or put into the Story Director to fix. |
+| `director/voice-worker.ts` | The Director's narration voice, in a worker so the page stays usable: Kokoro (kokoro-js, the model kept by the browser once fetched) reads a card a sentence at a time, saying the words in the pronunciation list as written there, and hands back the sound and when each sentence starts. |
+| `director/voice.ts` | Narration made in the Story Director: a card's words as they're to be read, sent to the voice (./voice-worker), and what comes back made into a clip kept with the story's photos, for its preview and download. |
+| `director/words.ts` | The box a card's words are written in, in the Story Director. |
 
 ## The site add-on (a story's 360° photo and photo sharing) (`site/`)
 
@@ -251,6 +254,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/story/tags.ts` | Legend tags in a story's words: &lt;Freshwater> becomes a small box in that legend entry's colour, with its entry shown on hover and the colour picked out on the map when clicked. |
 | `shared/story/views.ts` | What a story's map does at each step, worked out from its steps: each card's layers and camera, filled in from the card above where the story leaves them out, and each section's closer looks. |
 | `shared/story/voice.ts` | The reader's choice of narrating voice, where a story has two. |
+| `shared/story/vtt.ts` | A subtitle file (.vtt) read into a card's captions: a sentence each and when it starts. |
 | `shared/streams.mjs` | The portal's streamed layers (docs/LAYER-SPEC.md, "A streamed layer"): drawn from their makers' services each time. |
 | `shared/tiles.mjs` | Where a portal's map files are: portal.md's tiles: block -- the tile host the site reads them from, the R2 bucket `npm run layer -- upload` writes them to, and the folder on it this version's layers and outlines sit in. |
 | `shared/tools/boundary-folders.mjs` | Reads a portal's boundaries/ folder: folders of GeoJSON files, each one boundary, with an optional QGIS style (.qlr) of the same name beside it, and gives them as features to add to boundaries.geojson's (the study area), each marked with its folder and how to draw it. |
