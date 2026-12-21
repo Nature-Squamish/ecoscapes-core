@@ -60,11 +60,14 @@ const wordsOf = (list: string) =>
     .filter(([w, s]) => w && s).sort((a, b) => b[0].length - a[0].length);
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** A word as looked up: any capitals, and either apostrophe. */
+const keyOf = (w: string) => w.toLowerCase().replace(/’/g, "'");
+
 /** A sentence as sounds: listed words and [word](/sounds/) as written, the rest Kokoro's own. */
 async function sounds(sentence: string, list: ReturnType<typeof wordsOf>, voice: string) {
-  const found = list.map(([w]) => escape(w));
+  const found = list.map(([w]) => escape(w).replace(/['’]/g, "['’]"));
   const each = new RegExp(`\\[([^\\]\\n]+)\\]\\(([/~][^)\\n]*)\\)${found.length ? `|(?<![\\p{L}\\p{N}_])(?:${found.join('|')})(?![\\p{L}\\p{N}_])` : ''}`, 'giu');
-  const listed = new Map(list.map(([w, s]) => [w.toLowerCase(), s]));
+  const listed = new Map(list.map(([w, s]) => [keyOf(w), s]));
   let out = '', from = 0;
   const plain = async (t: string) => {
     if (!t.trim()) return void (out += t ? ' ' : '');
@@ -72,7 +75,7 @@ async function sounds(sentence: string, list: ReturnType<typeof wordsOf>, voice:
   };
   for (const m of sentence.matchAll(each)) {
     await plain(sentence.slice(from, m.index));
-    const how: string = m[2] ?? listed.get(m[0].toLowerCase())!;
+    const how: string = m[2] ?? listed.get(keyOf(m[0]))!;
     out += how.startsWith('~') ? await ownSounds(how.slice(1), voice) : how.replace(/^\/|\/$/g, '');
     from = m.index + m[0].length;
   }

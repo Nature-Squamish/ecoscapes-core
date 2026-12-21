@@ -698,6 +698,7 @@ stopped between cards. Keep the tab open while it runs.
 
 Words the voice says wrongly go in the portal's `pronunciations.txt`, one to
 a line, `word = sounds` (IPA, as Kokoro writes it) or `word = ~respelling`;
+a word matches with any capitals and either apostrophe (`'` or `’`).
 In a card's `narration:` the word in square brackets, followed by its sounds
 between slashes in round ones, does that one place only. The Director
 starts from that file, and keeps changes made there in the browser.
