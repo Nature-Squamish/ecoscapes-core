@@ -10,10 +10,11 @@ import { moduleHref, portalHas, portalText } from '../../shared/lib/portal';
 import { megaMenu } from './mega-menu';
 import { searchBox } from './search-box';
 import { parseStory } from '../../shared/story/parse';
+import { previewOf } from '../../shared/lib/catalogue';
 import type { StoryFile } from '../../shared/story/files';
 
 /** One menu: an act and its chapters, each with where it links to. */
-export type Section = { name: string; href: string; topics: { name: string; href: string; about?: string }[] };
+export type Section = { name: string; href: string; topics: { name: string; href: string; about?: string; photo?: string }[] };
 
 /** Each story a menu, its chapters the items. A chapter opens its story's
  *  welcome, which then starts there (?welcome#, story-page.ts), the page's own
@@ -24,10 +25,12 @@ export function menuSections(stories: StoryFile[], here?: { slug: string; first:
     const story = moduleHref('stories', `${s.slug}/`);
     const page = s.slug === here?.slug ? '' : story;
     const chapters = parseStory(s.text, () => true).steps.filter((c) => c.kind === 'chapter');
+    // A stand-in for each chapter's card until menu.md names a photo of its own.
+    const photo = previewOf(s.slug, s.text, `/media/stories/${s.slug}/`).image;
     return {
       name: s.name,
       href: page || `#${here!.first}`,
-      topics: chapters.map((c) => ({ name: c.name.split(':')[0], href: `${story}?welcome#${c.id}`, about: c.name.split(':').slice(1).join(':').trim() })),
+      topics: chapters.map((c) => ({ name: c.name.split(':')[0], href: `${story}?welcome#${c.id}`, about: c.name.split(':').slice(1).join(':').trim(), photo })),
     };
   });
 }
@@ -106,12 +109,12 @@ function menus(html: string) {
 const escHtml = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 function remake(menu: string, s: Section, name: string) {
   // A menu already made is copied for another (Stories from Connectivity's), so without its chapter's line.
-  const sub = menu.match(/<li[^>]*><a href="[^"]*"[^>]*>[\s\S]*?<\/li>/)![0].replace(/ id="menu-item-\d+"| data-about="[^"]*"/g, '');
+  const sub = menu.match(/<li[^>]*><a href="[^"]*"[^>]*>[\s\S]*?<\/li>/)![0].replace(/ id="menu-item-\d+"| data-(?:about|photo)="[^"]*"/g, '');
   const items = s.topics
     .map((t) =>
       sub
         // Replaced by function, so a $ in a name or address is kept as it is.
-        .replace(/href="[^"]*"/, () => `href="${escHtml(t.href)}"${t.about ? ` data-about="${escHtml(t.about)}"` : ''}`)
+        .replace(/href="[^"]*"/, () => `href="${escHtml(t.href)}"${t.about ? ` data-about="${escHtml(t.about)}"` : ''}${t.photo ? ` data-photo="${escHtml(t.photo)}"` : ''}`)
         .replace(/(<\/svg><\/span>)[^<]*(<\/a>)/, (_, a: string, b: string) => `${a}${escHtml(t.name)}${b}`),
     )
     .join('\n');

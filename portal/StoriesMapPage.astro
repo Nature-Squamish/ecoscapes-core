@@ -190,6 +190,8 @@ const data = JSON.stringify(stories).replace(/</g, '\\u003c');
     // The side bar: the list, or, once a story is picked, a preview of it and a way to start it.
     const rail = document.getElementById('rail')!;
     const detail = document.getElementById('detail')!;
+    // How much of the map's left the side bar covers, with a little room beside it.
+    function clearOfRail() { return rail.offsetLeft + rail.offsetWidth + 36; }
     function showDetail(s: S | null) {
       rail.classList.toggle('detail', !!s);
       detail.hidden = !s;
@@ -244,7 +246,7 @@ const data = JSON.stringify(stories).replace(/</g, '\\u003c');
       // Picking is a choice, so the map moves to show all its stops (and goes back when it's put down).
       const sb = new maplibregl.LngLatBounds();
       s.hops.forEach((h) => sb.extend(h.at));
-      if (s.hops.length > 1) map.fitBounds(sb, { padding: { top: 180, bottom: 110, left: 400, right: 90 }, maxZoom: 12, duration: 800 });
+      if (s.hops.length > 1) map.fitBounds(sb, { padding: { top: 180, bottom: 110, left: clearOfRail(), right: 90 }, maxZoom: 12, duration: 800 });
     }
     map.on('load', () => {
       map.addSource(SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -255,7 +257,7 @@ const data = JSON.stringify(stories).replace(/</g, '\\u003c');
 
     const b = new maplibregl.LngLatBounds();
     stories.forEach((s) => b.extend(s.at));
-    map.fitBounds(b, { padding: { top: 200, bottom: 90, left: 400, right: 80 }, maxZoom: 9.5, duration: 0 });
+    map.fitBounds(b, { padding: { top: 200, bottom: 90, left: clearOfRail(), right: 80 }, maxZoom: 9.5, duration: 0 });
     tidy();
 
     // Rail: the same stories as a list. Hover opens that story's chip into its card; click picks it.
@@ -268,7 +270,7 @@ const data = JSON.stringify(stories).replace(/</g, '\\u003c');
       flipIfLow(els.get(s.slug)!);
       els.get(s.slug)!.classList.add('peek');
       // The card opens down from its pin and the list covers the left: put the card in the middle of what's left.
-      if (!picked) map.easeTo({ center: s.at, offset: [170, -120], duration: 600 });
+      if (!picked) map.easeTo({ center: s.at, offset: [clearOfRail() / 2 - 20, -120], duration: 600 });
     });
     list.addEventListener('mouseout', (e) => { const s = slugOf(e); if (s) els.get(s)!.classList.remove('peek', 'flip'); });
     list.addEventListener('click', (e) => {
@@ -291,7 +293,7 @@ const data = JSON.stringify(stories).replace(/</g, '\\u003c');
   html, body { height: 100%; overflow: hidden; margin: 0; background: #0a1620; }
   #map { position: fixed; inset: 0; }
   #rail {
-    position: fixed; z-index: 5; top: 104px; left: 24px; bottom: 40px; width: 320px; padding: 22px 22px 18px;
+    position: fixed; z-index: 5; top: 104px; left: 24px; bottom: 40px; width: clamp(380px, 38vw, 520px); padding: 22px 22px 18px;
     display: flex; flex-direction: column; border-radius: 12px; color: var(--brand-ink, #fff);
     background: rgba(8, 20, 30, 0.82); backdrop-filter: blur(6px); border: 0.5px solid rgba(255, 255, 255, 0.18);
     font: 400 14px/1.55 var(--brand-font, Poppins, sans-serif);
@@ -341,13 +343,23 @@ const data = JSON.stringify(stories).replace(/</g, '\\u003c');
   #map:has(.pin:hover) .pin:not(:hover) .card, #map:has(.pin.peek) .pin:not(.peek) .card { opacity: 0; visibility: hidden; transition: opacity 0.15s, visibility 0s 0.15s; }
   .picked .pin:not(.sel) .card { opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s 0.25s; }
 
-  /* Picked: the list gives way to a preview of the story. */
+  /* Picked: the list gives way to a preview of the story over its photo. */
+  #rail.detail { padding: 0; overflow: hidden; }
   #rail.detail > :not(#detail) { display: none; }
-  #detail { display: flex; flex-direction: column; align-items: flex-start; overflow: auto; }
+  #detail { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: flex-start; overflow: auto; padding: 22px 26px 20px; }
   #detail[hidden] { display: none; }
-  #detail .back { margin: 0 0 14px; padding: 0; border: 0; background: none; color: #c3ced6; font: 600 13px/1 var(--brand-font, Poppins, sans-serif); cursor: pointer; }
+  #detail .back { flex: none; margin: 0 0 14px; padding: 0; border: 0; background: none; color: #c3ced6; font: 600 13px/1 var(--brand-font, Poppins, sans-serif); cursor: pointer; }
   #detail .back:hover { color: #fff; }
-  #detail img { display: block; width: 100%; height: 170px; object-fit: cover; border-radius: 10px; margin-bottom: 14px; }
+  /* Over the photo, the way back sits on it as a small pill. */
+  #detail:has(img) .back { position: absolute; z-index: 3; top: 14px; left: 14px; margin: 0; padding: 9px 14px; border-radius: 30px; background: rgba(8, 20, 30, 0.7); backdrop-filter: blur(6px); color: #fff; }
+  /* The photo fills the whole card (it's placed against the rail, so it stays put if the text scrolls), the words sit
+     at the foot of it, and a black fade behind them keeps them readable. */
+  #detail img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: left center; }
+  #rail.detail:has(img)::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(to bottom, transparent 35%, rgba(0, 0, 0, 0.65) 60%, rgba(0, 0, 0, 0.92) 100%); }
+  #detail:has(img) { padding-top: 70px; }
+  #detail:has(img) > :not(img, .back) { position: relative; z-index: 2; flex: none; }
+  #detail:has(img) .over { margin-top: auto; }
+  #detail:has(img) :is(p, .by, .tip) { color: #e6edf0; }
   #detail .over { font-size: 11px; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: var(--c); }
   #detail h2 { margin: 4px 0 8px; font-size: 24px; font-weight: 800; line-height: 1.2; color: #fff; }
   #detail p { margin: 0 0 8px; color: #d6e1e7; }

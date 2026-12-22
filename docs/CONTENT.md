@@ -201,7 +201,11 @@ notes, for the writer to add.
   desktop: the menu's intro on the left, its links beside it. A `## Landscapes`
   heading per menu, then `### A title`, a paragraph or two, and
   `- Link name: a line about it` for any link wanting one (a story chapter's
-  line comes from after the colon in its name).
+  line comes from after the colon in its name). The name has to match the
+  link's exactly, so rename the line when a chapter is renamed. A chapter's
+  card shows a photo: its story's cover, or one of its own, named after its
+  line as a story names a photo (`![]` then the file in brackets), by its path
+  inside `story/`.
   A `draft: yes` line above the first heading stamps the story "DRAFT STORY -
   THIS IS NOT FINAL CONTENT" along the bottom (the Director's **⋯** → Draft
   stamp writes it).
