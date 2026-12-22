@@ -30,7 +30,7 @@ export type ShownView = { map: string | null; at?: [number, number, number]; pit
 /** A closer look's pinned card: its name, words and spot, and its own map
  *  if it has one (left out: the closer look's; null: bare land). */
 export type LookPin = Area & { name: string; html: string; pin?: [number, number]; map?: string | null; tuck?: true; present?: string };
-export type Look = ShownView & Area & { name: string; html: string; pin?: [number, number]; story?: false; lightbox?: true; tuck?: true; pins?: LookPin[]; years?: string; present?: string; audio?: string; narration?: string; cues?: number[]; cues2?: number[]; yearsAt?: { year: number; from: number; to: number }[]; legend?: { name: string; from: number; to: number }[] };
+export type Look = ShownView & Area & { name: string; html: string; pin?: [number, number]; story?: false; lightbox?: true; tuck?: true; pins?: LookPin[]; years?: string; present?: string; audio?: string; narration?: string; cues?: number[]; cues2?: number[]; layersAt?: Step['layersAt']; yearsAt?: { year: number; from: number; to: number }[]; legend?: { name: string; from: number; to: number }[] };
 
 
 /** A step's or pinned card's own area, label and all, if it has one: not
@@ -90,7 +90,7 @@ export function looksOf(steps: Step[], shown: Shown[]) {
   steps.forEach((s, i) => {
     if (s.kind !== 'stop') return;
     (looks[steps[s.section].node] ??= []).push({ name: s.name, html: paras(s.text), ...viewOf(shown, i), ...(s.pin ? { pin: s.pin } : {}), ...(s.story === false ? { story: false } : {}), ...(s.lightbox ? { lightbox: true as const } : {}), ...(s.tuck ? { tuck: true as const } : {}), ...areaOf(s), ...(s.years ? { years: s.years } : {}), ...(s.present ? { present: s.present } : {}),
-      ...(s.audio ? { audio: s.audio } : {}), ...(s.narration ? { narration: s.narration } : {}), ...(s.cues ? { cues: s.cues } : {}), ...(s.cues2 ? { cues2: s.cues2 } : {}), ...(s.legend ? { legend: s.legend } : {}), ...(s.yearsAt ? { yearsAt: s.yearsAt } : {}),
+      ...(s.audio ? { audio: s.audio } : {}), ...(s.narration ? { narration: s.narration } : {}), ...(s.cues ? { cues: s.cues } : {}), ...(s.cues2 ? { cues2: s.cues2 } : {}), ...(s.legend ? { legend: s.legend } : {}), ...(s.layersAt ? { layersAt: s.layersAt } : {}), ...(s.yearsAt ? { yearsAt: s.yearsAt } : {}),
       ...(s.pins?.length ? { pins: s.pins.map((p) => ({ name: p.name, html: paras(p.text), ...(p.pin ? { pin: p.pin } : {}), ...(p.map !== undefined ? { map: p.map } : {}), ...(p.tuck ? { tuck: true as const } : {}), ...(p.present ? { present: p.present } : {}), ...areaOf(p) })) } : {}) });
   });
   return looks;
@@ -111,12 +111,18 @@ export function mapProblems(steps: Step[], shown: Shown[], layers: Set<string>, 
         if (no.length) out.push({ line: s.line, message: `"${s.name}": its map has no ${no.join(', ')}: it has ${[...have].sort().join(', ')}` });
       }
     }
+    if (s.views && s.pano) out.push({ line: s.line, message: `"${s.name}": view-at: doesn't go on a card with a 360° photo` });
     if (s.yearsAt) {
       const all = mapStack(shown[i].map).flatMap((x) => yearsOf[x.id] ?? []);
       const have = new Set(s.years && s.years !== 'yes' ? s.years.split(',').map(Number) : all);
       const no = [...new Set(s.yearsAt.map((x) => x.year).filter((y) => !have.has(y)))];
       if (!all.length) out.push({ line: s.line, message: `"${s.name}": years-at: holds its map at a year, and none of its layers has years` });
       else if (no.length) out.push({ line: s.line, message: `"${s.name}": years-at: has no ${no.join(', ')} to show: it has ${[...have].sort().join(', ')}` });
+    }
+    if (s.layersAt) {
+      const on = new Set(mapStack(shown[i].map).map((x) => x.id));
+      const no = [...new Set(s.layersAt.map((x) => x.id).filter((id) => !on.has(id)))];
+      if (no.length) out.push({ line: s.line, message: `"${s.name}": layers-at: times ${no.join(', ')}, which its map doesn't have` });
     }
     // <Freshwater>: a legend entry the card's map has none of (where the layers' keys are known).
     if (legends) {

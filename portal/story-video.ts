@@ -37,6 +37,7 @@ type Render = {
   /** How long the card is held when it has no recording (hold:), seconds. */
   hold(i: number): number | null;
   heard(t: number | null): void;
+  moves(i: number): boolean;
 };
 type Clock = { hold(): void; runFor(ms: number): void };
 type Frame = Window & { __render?: Render; __clock?: Clock };
@@ -238,7 +239,7 @@ async function film(url: string, o: { narrate: boolean; hold: number; host: HTML
       const hold = rec ? Math.max(LEAST_HOLD, rec.duration + AFTER_VOICE) : asked ?? (step.pano ? 2 : o.hold);
       const timed = rec ? rec.duration : asked;
       // Nothing else moving: it creeps in, so the picture isn't dead.
-      const creeps = !step.orbit && !years && !step.pano;
+      const creeps = !step.orbit && !years && !step.pano && !r.moves(step.i);
       const z0 = creeps ? r.camera().zoom : 0;
       const heldFrames = Math.round(hold * FPS);
       for (let f = 0; f < heldFrames; f++) {

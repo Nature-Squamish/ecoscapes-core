@@ -276,6 +276,7 @@ export function readView({ help, place, step, changed, audio, look, key, refs, c
   });
   addEventListener('story:at', settle);
   addEventListener('story:look', settle);
+  addEventListener('story:followed', settle);
   sound.addEventListener('play', nudge);
   sound.addEventListener('pause', nudge);
   sound.addEventListener('pause', showPlay);

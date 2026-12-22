@@ -9,7 +9,7 @@ import { createStoryFile } from './lib/story-file';
 import type { Change } from './lib/build';
 import * as B from './lib/build';
 import { DRAFT_KEY, readDraft, type Draft } from '../shared/story/preview';
-import { parseStory, slug, storyCategory, storyCover, storyCredit, storyDraft, storyIntro, storyListed, storyTitle, withCategory, withCover, withCredit, withDraft, withIntro, withListed, withTitle, type CreditKey, type Problem } from '../shared/story/parse';
+import { parseStory, slug, storyCategory, storyCover, storyCredit, storyDraft, storyIntro, storyListed, storyTitle, withCategory, withCover, withCredit, withDraft, withIntro, withListed, withTitle, readPlace, storyPinLine, withPinLine, type CreditKey, type Problem } from '../shared/story/parse';
 import { allFiles, dropFiles, putFile } from '../shared/story/local-media';
 import { createStage, isStory, screenOf, type Mode } from './stage';
 import { RECORDINGS_KEY } from '../shared/story/preview';
@@ -18,7 +18,8 @@ import { createForm, stepLine, layersShown } from './form';
 import { createTree } from './tree';
 import './tip';
 import { keptFor, mergeAreaFiles, tidyKept, zipStory } from './media';
-import { createNarration, stale } from './narration';
+import { createNarration, stale, type Which } from './narration';
+import { editViews, viewsIn } from '../shared/story/view-at';
 import { createPages } from './pages';
 import { createSite, siteFiles, siteFrom, siteMissing, type Site } from './site';
 import { aiPrompt, day, esc, fitVersions, starter, store, time, VERSIONS, type Config } from './state';
@@ -177,6 +178,7 @@ siteRow.addEventListener('click', () => siting(true));
 
 // ---- Intro: the welcome page's words (intro: lines above the first heading) ----
 const introRow = $('intro-row'), introWords = $<HTMLTextAreaElement>('intro-words');
+const introPin = $<HTMLInputElement>('intro-pin');
 const credits = [...$('intro-form').querySelectorAll<HTMLInputElement>('[data-credit]')];
 /** The intro in the panel, in place of the card picked; or back. */
 function introducing(on: boolean) {
@@ -189,6 +191,8 @@ function introducing(on: boolean) {
   if (on) {
     introWords.value = storyIntro(editor.text()).join('\n');
     for (const f of credits) f.value = storyCredit(editor.text(), f.dataset.credit as CreditKey);
+    introPin.value = storyPinLine(editor.text());
+    $('intro-pin-say').textContent = '';
   }
   tree.draw();
 }
@@ -202,6 +206,14 @@ function topChanged(text: string) {
 }
 introWords.addEventListener('input', () => topChanged(withIntro(editor.text(), introWords.value)));
 for (const f of credits) f.addEventListener('input', () => topChanged(withCredit(editor.text(), f.dataset.credit as CreditKey, f.value)));
+// Written once the field is left, so half a number is never in the story.
+introPin.addEventListener('change', () => {
+  const typed = introPin.value.trim(), place = readPlace(typed);
+  $('intro-pin-say').textContent = typed && !place ? 'That doesn’t look like a place. Try something like -123.16, 49.72.' : '';
+  if (typed && !place) return;
+  introPin.value = place ?? '';
+  topChanged(withPinLine(editor.text(), place));
+});
 let introSave = 0;
 
 let cards: B.Card[] = B.readCards(draft.text);
@@ -211,6 +223,8 @@ let problems: Problem[] = [];
 let shownLine = 0;
 /** The card being framed, by its place; -1 none. And the line to start framing at, once the story's there. */
 let framingN = -1, frameAt = 0;
+/** Which of its extra views is being framed (-1 one to be added); undefined: the card's own. */
+let framingView: number | undefined;
 /** A change the form or the cards are making: the form isn't drawn again for it. */
 let own = false;
 
@@ -309,6 +323,7 @@ const narration = createNarration({
     const d = cfg.layers.find((x) => x.id === l.id);
     return d && !d.outline ? (d.legend ?? []).map((e) => ({ name: e.label.replace(/_/g, ' '), colour: e.colour })) : [];
   }),
+  layers: (c) => layersShown(cards, c).map((l) => ({ id: l.id, name: cfg.layers.find((x) => x.id === l.id)?.name ?? l.id })),
   // The years the card's map can be held at: its years: line's, or all.
   years: (c) => {
     const all = [...new Set(layersShown(cards, c).flatMap((l) => cfg.layers.find((x) => x.id === l.id)?.years ?? []))].sort((a, b) => a - b);
@@ -352,8 +367,10 @@ const cardActions: Parameters<typeof createForm>[1] = {
   problemsOf,
   clip: (c) => narration.html(c),
   timing: (c) => narration.timing(c),
+  viewTiming: (c) => narration.viewTiming(c),
   framingN: () => framingN,
-  frame: (c) => frame(c),
+  framingView: () => framingView,
+  frame: (c, k) => frame(c, k),
   show: (c) => stage.go(stepAt(stepLine(cards, c))),
   send: (m) => stage.send(m),
   go: (n) => cards[n] && pickAt(cards[n].head, true),
@@ -446,7 +463,7 @@ const stage = createStage($('stage'), cfg.preview, {
     shownLine = m.line;
     const n = steps().length, c = cards.find((x) => x.head + 1 === m.line);
     if (c) showAt(m.at);
-    if (frameAt && m.line === frameAt) (stage.send({ type: 'direct', on: true }), (frameAt = 0));
+    if (frameAt && m.line === frameAt) (startFraming(), (frameAt = 0));
     // Picked here too, unless it's being typed in, framed, or a pinned card under it is picked.
     const p = picked();
     if (form.typing() || framingN >= 0 || (p && stepLine(cards, p) === m.line) || !c) return tree.draw();
@@ -470,6 +487,7 @@ const stage = createStage($('stage'), cfg.preview, {
     const c = cards[framingN] ?? cards.find((x) => x.head + 1 === line);
     if (!c) return;
     const get = (k: string) => text.match(new RegExp(`^${k}:\\s*(.*)$`, 'm'))?.[1];
+    if (framingView !== undefined && framingN >= 0) return viewFramed(c, framingView, get);
     const pin = c.kind === 'look' ? (get('pin') ?? c.set.pin) : c.set.pin;
     make(B.setView(editor.lines(), c, { at: get('at'), pitch: get('pitch'), bearing: get('bearing'), pin }), { done: `View saved to <b>${esc(c.name)}</b>.` });
     // The story told now, so it comes back to the new view as framing ends.
@@ -492,7 +510,7 @@ const stage = createStage($('stage'), cfg.preview, {
     stage.send({ type: 'sound', do: 'state' });
     form.swapped();
     if (siteUi.placing()) stage.send({ type: 'pin', on: true, at: null });
-    if (framingN >= 0) stage.send({ type: 'direct', on: true });
+    if (framingN >= 0) startFraming();
   },
   state(s) {
     drawing = s;
@@ -568,39 +586,72 @@ recStop.addEventListener('click', () => {
   recStop.disabled = true;
   recSay.textContent = 'Stopping after this card…';
 });
-$('record-all').addEventListener('click', async () => {
+/** What each menu button asks before it starts, and says if there's nothing to do. */
+const RECORD: Record<Which, { ask: (n: number) => string; none: string }> = {
+  all: { ask: () => 'Make narration for every card, one after another?', none: 'No card here can be narrated.' },
+  new: { ask: (n) => `Make new narration for the ${n === 1 ? 'card' : `${n} cards`} whose words have changed?`, none: 'No card’s words have changed since it was recorded.' },
+  missing: { ask: (n) => `Make narration for the ${n === 1 ? 'card' : `${n} cards`} without any?`, none: 'Every card already has narration.' },
+};
+async function recordCards(which: Which) {
   if (narration.busy() || !recBar.hidden) return note('Narration is already being made. Please wait for it to finish.');
-  if (!confirm('Make narration for every card, one after another? Cards will use the new clips. Recordings you already have are left in their files.')) return;
+  const due = narration.toRecord(cards, which);
+  if (!due.length) return note(RECORD[which].none);
+  const kept = which === 'missing' ? '' : ' Cards will use the new clips. Recordings you already have are left in their files.';
+  const own = which === 'new' ? due.filter(narration.own).length : 0;
+  const theirs = own ? ` ${own === 1 ? 'One of them uses' : `${own} of them use`} a recording you added, which a voice made here will replace.` : '';
+  if (!confirm(`${RECORD[which].ask(due.length)}${kept}${theirs}`)) return;
   recStopped = recStop.disabled = false;
   recBar.hidden = false;
-  const got = await narration.recordAll(() => cards, (t) => !recStopped && (recSay.textContent = t), () => recStopped);
+  const got = await narration.record(which, () => cards, (t) => !recStopped && (recSay.textContent = t), () => recStopped);
   recBar.hidden = true;
   if (!got.failed) note(`${got.done} of ${got.of} cards recorded. Keep this tab’s story safe: <b>Download</b> it, or save it to the portal.`);
-});
+}
+for (const which of ['all', 'new', 'missing'] as const) $(`record-${which}`).addEventListener('click', () => void recordCards(which));
+
+/** One of a card's extra views framed: written to its view-at: lines, and the preview left on it. */
+function viewFramed(c: B.Card, k: number, get: (k: string) => string | undefined) {
+  const at = (get('at') ?? '').split(',').map(Number) as [number, number, number];
+  if (at.length !== 3 || !at.every(Number.isFinite)) return;
+  const shot = { at, pitch: Number(get('pitch') ?? 45), bearing: Number(get('bearing') ?? 0) };
+  const next = editViews(c.set['view-at'], k, (v) => ({ ...v, ...shot }));
+  const n = k < 0 ? viewsIn(c.set['view-at']).length : k;
+  make(B.setSetting(editor.lines(), c, 'view-at', next), { form: true, done: `View ${n + 2} saved to <b>${esc(c.name)}</b>.` });
+  clearTimeout(showSoon);
+  stage.changed();
+  frame(null);
+  stage.send({ type: 'card-view', k: n });
+}
 
 // ---- Framing a view on the map ----
 const frameBar = $('frame-bar');
 /** Framing card `c` on the map, or (null) not. */
-function frame(c: B.Card | null) {
+function frame(c: B.Card | null, k?: number) {
   if (!c) {
+    framingView = undefined;
     frameAt = 0;
     if (framingN >= 0) stage.send({ type: 'direct', on: false });
     return framed(-1);
   }
   form.stop();
+  framingView = k;
   const line = stepLine(cards, c);
   // Views are framed on a laptop's screen in Explore view.
   if (stage.story()) setView(screenOf(stage.mode()) === 'ipad' && !stage.turned() ? 'ipad' : 'desktop');
-  if (shownLine === line && !stage.loading()) stage.send({ type: 'direct', on: true });
+  if (shownLine === line && !stage.loading()) startFraming();
   else ((frameAt = line), stage.go(stepAt(line)));
   framed(c.n);
+}
+/** The preview set to be moved about; a view being framed again is flown to first. */
+function startFraming() {
+  stage.send({ type: 'direct', on: true });
+  if (framingView !== undefined && framingView >= 0) stage.send({ type: 'card-view', k: framingView });
 }
 /** Framing card n now (-1: not): the bar and the form to say so. */
 function framed(n: number) {
   framingN = n;
   app.classList.toggle('framing', n >= 0);
   frameBar.hidden = n < 0;
-  $('fb-card').textContent = n >= 0 ? `Setting the view for “${cards[n]?.name}”` : '';
+  $('fb-card').textContent = n < 0 ? '' : framingView === undefined ? `Setting the view for “${cards[n]?.name}”` : framingView < 0 ? `Adding a view to “${cards[n]?.name}”` : `Setting view ${framingView + 2} of “${cards[n]?.name}”`;
   if (n >= 0 && sel !== n) ((sel = n), tree.draw());
   form.draw();
 }

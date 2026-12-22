@@ -219,6 +219,7 @@ notes, for the writer to add.
   first heading: `pin: -123.16, 49.72` (where, as a card's `at:`),
   `pin-title: Its heading` (else the story's name) and `pin-text: A line or
   two.` A site gets a pin with its own icon, at its post, without these.
+  In the Story Director it's **Pin**, under **Intro**, **On the maps**.
   On the stories map (`/story/`) a site sits at its post too: the `lat` and
   `lng` in its `site.md`, whatever its `pin:` says.
   `icon: tree-pine` there picks the story's icon on the stories map (a
@@ -399,6 +400,10 @@ pitch: 55
 bearing: -30
 orbit: yes                       (turns slowly once there, clockwise; orbit: yes a
                                   turns anticlockwise, orbit: no holds still)
+view-at: 8 | -123.15, 49.7, 13 | 55 | -30 | Estuary
+                                 (another view on the same card, one line
+                                  each: see "More views on a card" below.
+                                  Parts, chapters and sections)
 doc: Topography                  (force the "Learn more" heading)
 chart: yes                       (a chart on the card's Chart tab (under the
                                   card on a phone): its map's top layer, or a
@@ -480,6 +485,31 @@ action: Can you find one near you?
 Two or three short sentences. **bold**, *italic* and [links](https://…) work
 (web, `mailto:` and `tel:` links, or a path on the site; any other kind shows
 as plain words).
+
+**More views on a card: `view-at:`.** A card can have more places for the
+camera to go while the reader stays on it. Only the camera moves: the words,
+the map's layers and the story line stay as they are. One line for each view:
+
+```markdown
+at: -123.10, 49.72, 11
+view-at: 8 | -123.15, 49.7, 13 | 55 | -30 | Estuary
+view-at: 17 | -123.14, 49.68, 12.5 | 60 | 40 | Stawamus
+view-at: - | -122.95, 50.11, 12 | 50 | 0 | Whistler
+```
+
+The parts, between `|`, are: the second of the card's narration (or of its
+`hold:` time) when the camera goes there, or `-` for a view only picked by
+hand; the place (longitude, latitude, zoom); the tilt; the turn; then, each of
+which can be left out, `orbit` (turn slowly round the place once there,
+clockwise; `orbit a` anticlockwise) and a name. The card's `orbit:` is for its
+own view only. The card shows a numbered button for each view, its own
+view (`at:`) first; on a phone they stand across the top of the map. A reader
+who moves the map by hand is left where they are: the narration moves the
+camera again once they press a view's button or go to another card. Not on a
+closer look, or a card with a 360° photo. In the Story Director they're on the
+**View** tab, under **More views**: **Add view**, frame it on the map, then
+**Use this view**. With a recording or a `hold:` time, a timeline below sets
+when each comes on: play, pause, **Set to playhead**, or drag its marker.
 
 **Legend tags.** Put a colour from the map's legend between `<` and `>` and
 readers see a small box in that colour, so they know what to look for:
@@ -675,7 +705,7 @@ story and tick **Narration seconds**: the card's time shows in the corner as
 it plays.
 
 The Director times these for you: on a card with a map that has a key, the
-**Map** tab has **Highlight the legend**, under Timing, once the card has a recording or a
+**Map** tab has **Time the map**, under Timing, once the card has a recording or a
 time to show it for. Pick a class and it gets a row on a timeline as long as
 that: drag the ends of its bar (or the whole bar) to when it comes on and goes
 off, or press **+** for another time. Arrow keys move an end a second at a
@@ -685,6 +715,21 @@ written for you.
 **Timing the legend.** The Map tab's **Play** works the preview's own
 player, so the map shows each highlight as it comes. Pause where you want one
 to start, drag its bar to the playhead (it snaps), and play on.
+
+**Showing a whole layer in time.** A `layers-at:` line holds back layers of
+the card's map until the narration reaches them:
+
+```markdown
+map: human-footprint
+map: habitat-cores
+layers-at: habitat-cores 8-20, habitat-cores 20-30@0.5
+```
+
+Here the cores are hidden until 8 seconds, shown until 20, then half solid
+until 30. A layer is named by its id and must be on the card's `map:` line;
+`@0.5` is how solid it is in that time (left out, as the map has it). Layers
+not named show all along, and when the recording is over every layer is back.
+In the Director, the same panel as the legend's has a button for each layer.
 
 **Making narration in the Director.** A card's Sound tab has **Make
 narration**, or **Record again** where it has a clip. The voice is Kokoro, read a little slower than its own pace (0.9), run
@@ -697,8 +742,11 @@ elsewhere keeps its file: the new clip has a name of its own, and taking the
 file and its `.vtt` together. The card gets its `audio:` line, and from the
 `.vtt` its `narration:` and `cues:` lines; both files go in the download and
 with **Save to portal**.
-**Record all narration** in the ⋯ menu does every card in turn, and can be
-stopped between cards. Keep the tab open while it runs.
+**Record all narration** in the ⋯ menu does every card in turn. **Record new
+narration** does only the cards whose words have changed since they were
+recorded, and **Record missing narration** only those with no clip (or whose
+clip isn't in the story's folder). Each can be stopped between cards. Keep the
+tab open while it runs.
 
 Words the voice says wrongly go in the portal's `pronunciations.txt`, one to
 a line, `word = sounds` (IPA, as Kokoro writes it) or `word = ~respelling`;

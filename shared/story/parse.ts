@@ -2,6 +2,7 @@
 // through: parts, chapters, sections and closer looks, each with its words and
 // what the map does. Plain text in, plain data out, so the same reading runs
 // when the site is built (Home) and in the browser (the director).
+import { readViewAt, VIEW_AT_WANTS, type ViewAt } from './view-at';
 import { BOUNDARY_NAMES } from './boundary-names';
 import { OUTLINE_LOOK } from './map-stack';
 
@@ -189,6 +190,12 @@ export type Step = View & Walked & {
   /** Years its map is held at while it's narrated (years-at:), each from one
    *  second of the recording to another; between them the years go round. */
   yearsAt?: { year: number; from: number; to: number }[];
+  /** Whole layers of its map shown only at set times while it's narrated
+   *  (layers-at:), each at its own opacity if it says one (0 to 1). */
+  layersAt?: { id: string; from: number; to: number; opacity?: number }[];
+  /** Extra camera views (view-at:, a line for each), flown to as the narration
+   *  reaches their seconds, or picked by hand. Not on a closer look. */
+  views?: ViewAt[];
   /** Something to try on the map (action:), offered in Explore on Next. */
   action?: string;
   /** The documentation heading it tells, when the story names one (doc:). */
@@ -457,7 +464,7 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
       continue;
     }
     const s = steps.at(-1);
-    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years-at|years|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|area-colour|area-color|area-fill|label|label-at|label-style|display|pano|present|audio|action|narration|reference|cues|legend|hold):\s*(.*)$/);
+    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years-at|years|layers-at|view-at|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|area-colour|area-color|area-fill|label|label-at|label-style|display|pano|present|audio|action|narration|reference|cues|legend|hold):\s*(.*)$/);
     if (set && pinned) {
       const [, key, v] = set;
       const pin = v.split(',').map(Number);
@@ -527,6 +534,18 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
         if (!found.length || found.reduce((n, m) => n + m[0].length, 0) !== v.trim().length || found.some((m) => Number(m[3]) <= Number(m[2]))) {
           problem('"years-at:" wants a year and its seconds, from and to, like: years-at: 1995 3-8, 2022 8-12');
         } else (s.yearsAt ??= []).push(...found.map((m) => ({ year: Number(m[1]), from: Number(m[2]), to: Number(m[3]) })));
+      } else if (key === 'layers-at') {
+        // "habitat-cores 8-20@0.5": a layer of the card's map, from and to, and how solid.
+        const each = /\s*([^\s,@]+)\s+(\d+)\s*-\s*(\d+)(?:\s*@\s*(\d*\.?\d+))?(?:\s*,|\s+|$)/gy;
+        const found = [...v.trim().matchAll(each)];
+        if (!found.length || found.reduce((n, m) => n + m[0].length, 0) !== v.trim().length || found.some((m) => Number(m[3]) <= Number(m[2]) || Number(m[4] ?? 1) > 1)) {
+          problem('"layers-at:" wants a layer of its map and its seconds, from and to, then if wanted @ and an opacity from 0 to 1, like: layers-at: human-footprint 8-20@0.5');
+        } else (s.layersAt ??= []).push(...found.map((m) => ({ id: m[1], from: Number(m[2]), to: Number(m[3]), ...(m[4] ? { opacity: Number(m[4]) } : {}) })));
+      } else if (key === 'view-at') {
+        const view = readViewAt(v);
+        if (s.kind === 'stop') problem('"view-at:" goes on a part, chapter or section, not a closer look');
+        else if (!view) problem(VIEW_AT_WANTS);
+        else (s.views ??= []).push(view);
       } else if (key === 'action') {
         // Asked of the reader in Explore as they press Next (story-page.ts).
         if (s.kind === 'stop') problem('"action:" goes on a part, chapter or section, not a closer look');
@@ -681,6 +700,25 @@ function withTop(text: string, key: string, value: string | null) {
   top = top.replace(new RegExp(`^${key}:[^\\n]*\\n(\\n)?`, 'm'), '');
   return `${top}${value === null ? '' : `${key}: ${value}\n\n`}${text.slice(end)}`;
 }
+/** Where a story asks to be pinned (a `pin:` line above its first heading:
+ *  longitude, latitude), as written; blank without one. */
+export function storyPinLine(text: string) {
+  const top = text.replace(/<!--[\s\S]*?-->/g, '').split(/^#{1,4}\s/m)[0];
+  return top.match(/^pin:[ \t]*(.*?)[ \t\r]*$/m)?.[1] ?? '';
+}
+/** The story pinned there, or (null) its pin taken out. */
+export const withPinLine = (text: string, value: string | null) => withTop(text, 'pin', value);
+
+/** A place typed or pasted, as a pin: line has it. Maps give latitude first,
+ *  which is turned round where it can only be that. Null if it isn't a place. */
+export function readPlace(v: string) {
+  const m = /^\s*(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)\s*$/.exec(v);
+  if (!m) return null;
+  let [lng, lat] = [Number(m[1]), Number(m[2])];
+  if (Math.abs(lat) > 90 && Math.abs(lng) <= 90) [lng, lat] = [lat, lng];
+  return Math.abs(lng) <= 180 && Math.abs(lat) <= 90 ? `${lng}, ${lat}` : null;
+}
+
 /** The picture a story is shown by on the list of stories (a `cover:` line above
  *  its first heading, the file's name); none without one. */
 export function storyCover(text: string) {

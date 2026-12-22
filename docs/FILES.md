@@ -252,6 +252,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/story/render.ts` | A story's steps as the page shows them: its part titles and chapter and section cards, and the line down the left (the rail map). |
 | `shared/story/story-icons.ts` | The icons a story can choose with `icon:` above its first heading: a few of Lucide's, by name. |
 | `shared/story/tags.ts` | Legend tags in a story's words: &lt;Freshwater> becomes a small box in that legend entry's colour, with its entry shown on hover and the colour picked out on the map when clicked. |
+| `shared/story/view-at.ts` | A card's extra camera views (view-at: lines): reading one and writing it back. |
 | `shared/story/views.ts` | What a story's map does at each step, worked out from its steps: each card's layers and camera, filled in from the card above where the story leaves them out, and each section's closer looks. |
 | `shared/story/voice.ts` | The reader's choice of narrating voice, where a story has two. |
 | `shared/story/vtt.ts` | A subtitle file (.vtt) read into a card's captions: a sentence each and when it starts. |

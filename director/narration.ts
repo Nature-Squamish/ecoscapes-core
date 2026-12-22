@@ -32,6 +32,8 @@ type Ctx = {
   entries(c: B.Card): Entry[];
   years(c: B.Card): number[];
   write(c: B.Card, key: Line | 'hold', value: string | null): void;
+  /** The layers of the card's map, for the same. */
+  layers(c: B.Card): { id: string; name: string }[];
   /** The preview's player, for the legend's timeline. */
   sound(act: Drive, t?: number): void;
   /** The statuses changed: the cards' marks and the clip's place drawn again. */
@@ -43,6 +45,9 @@ type Ctx = {
   made(c: B.Card, audio: string, cues: string | null, narration?: string): boolean;
 };
 
+/** Which cards a run over the story records: every one, those whose words have
+ *  changed since their clip (new), or those with no clip (missing). */
+export type Which = 'all' | 'new' | 'missing';
 const spoken = (c: B.Card) => c.kind !== 'pinned' && !/#END\b/.test(c.num);
 export const stale = (s?: ClipStatus) => s?.state === 'changed' || s?.state === 'missing' || !!s?.off;
 const words = (t: string) => t.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '');
@@ -207,11 +212,26 @@ export function createNarration(o: Ctx) {
     input.click();
   }
 
-  /** Every card read, one after another; `say` is told where it has got to,
+  /** The cards a run would record. */
+  function toRecord(cards: B.Card[], which: Which) {
+    return cards.filter((c) => {
+      if (!spoken(c)) return false;
+      if (which === 'all') return true;
+      const s = status(c);
+      if (which === 'new') return s?.state === 'changed' || !!s?.off;
+      // No status (the built site, or not checked yet): by the card's own line.
+      return s ? s.state === 'none' || s.state === 'missing' : !c.set.audio;
+    });
+  }
+
+  /** Whether the card's clip is one someone added, not one made here. */
+  const own = (c: B.Card) => voice.clip(c)?.own ?? ['recording', 'own'].includes(status(c)?.state ?? '');
+
+  /** Those cards read, one after another; `say` is told where it has got to,
    *  and `stopped` asked before each. A card that fails ends it. */
-  async function recordAll(cards: () => B.Card[], say: (t: string) => void, stopped: () => boolean) {
+  async function record(which: Which, cards: () => B.Card[], say: (t: string) => void, stopped: () => boolean) {
     // Found again by name each time: the lines move as each card's are written.
-    const all = cards().filter(spoken).map((c) => ({ name: c.name, num: c.num }));
+    const all = toRecord(cards(), which).map((c) => ({ name: c.name, num: c.num }));
     const lost = new Set<string>();
     let done = 0;
     for (const [n, was] of all.entries()) {
@@ -271,6 +291,18 @@ export function createNarration(o: Ctx) {
     return body && `<div class="nar timing">${body}</div>`;
   }
 
+  /** On the View tab: the card's extra views timed to its recording, or to the
+   *  time it's held for. A line saying what's needed where it has neither. */
+  function viewTiming(c: B.Card) {
+    if (!spoken(c)) return '';
+    const here = voice.clip(c), s = here ? undefined : status(c);
+    let body = '';
+    if (here) body = times.views(c, here.url);
+    else if (s?.clip && s.state !== 'missing' && s.state !== 'elsewhere' && s.state !== 'none') body = times.views(c, `${o.where().media}${s.clip}`);
+    else if (!c.set.audio) body = times.views(c, '', Number(c.set.hold) || 0);
+    return body || '<p class="hint">To move between these as the card is read, make its narration on the <b>Sound</b> tab, or set how long it shows for under <b>Timing</b> on the Map tab.</p>';
+  }
+
   function click(e: Event, c: B.Card | null) {
     const b = (e.target as Element).closest<HTMLElement>('[data-nar]');
     if (!b || !c) return;
@@ -316,6 +348,6 @@ export function createNarration(o: Ctx) {
     if (d.matches?.('[data-words]')) wordsOpen = d.open;
   }, true);
 
-  return { recordAll, busy: () => !!making, heard: (m: Heard) => times.heard(m), refresh, status, html, timing, click, input, stop: times.stop };
+  return { record, toRecord, own, busy: () => !!making, heard: (m: Heard) => times.heard(m), refresh, status, html, timing, viewTiming, click, input, stop: times.stop };
 }
 export type Narration = ReturnType<typeof createNarration>;

@@ -41,6 +41,7 @@ const rampOf = (look: string) => {
   const hex = PALETTES.find((x) => x.id === id)?.stops.map((c) => toHex(c));
   return hex && inverted ? hex.reverse() : hex;
 };
+import { viewDue, type ViewAt } from '../shared/story/view-at';
 import { applyDraft, introDraft, readResume, tellDirector, wordsInPlace } from '../shared/story/preview';
 import { countAll, type Shape, type Source } from '../shared/lib/area-count';
 import { barsOf, chartHtml, classTable, type ChartLayer } from '../shared/story/chart';
@@ -59,7 +60,7 @@ type Shown = Area & { kind: 'act' | 'chapter' | 'section' | 'stop'; id: string; 
 /** Where the map looks for a thing told: its layer, place and tilt. */
 type View = Area & { map: string | null; at?: [number, number, number]; pitch: number; bearing: number; pin?: [number, number]; orbit?: boolean; orbitDir?: -1; centre?: boolean; years?: string | null };
 type Told = View & { name: string; html: string; anchor: string };
-type Look = View & { name: string; html: string; present?: string; audio?: string; narration?: string; cues?: number[]; cues2?: number[]; yearsAt?: { year: number; from: number; to: number }[]; legend?: { name: string; from: number; to: number }[]; story?: false; lightbox?: true; tuck?: true; pins?: (Area & { name: string; html: string; present?: string; pin?: [number, number]; map?: string | null; tuck?: true })[] };
+type Look = View & { name: string; html: string; present?: string; audio?: string; narration?: string; cues?: number[]; cues2?: number[]; layersAt?: { id: string; from: number; to: number; opacity?: number }[]; yearsAt?: { year: number; from: number; to: number }[]; legend?: { name: string; from: number; to: number }[]; story?: false; lightbox?: true; tuck?: true; pins?: (Area & { name: string; html: string; present?: string; pin?: [number, number]; map?: string | null; tuck?: true })[] };
 type Config = {
   /** Each layer's documentation Metadata table(s) and References, as safe HTML. */
   meta?: Record<string, { name: string; methods?: string[]; tables: [string, string][][]; refs: string[]; license?: [string, string][] }>;
@@ -717,7 +718,7 @@ let directSoon = false;
 let drawn: string | null = null, wanted: string | null = null;
 /** A map on screen: its layers, bottom first, each its own source, and the
  *  opacity each is shown at. */
-type Drawn = { lid: string; opacity: number; id: string; look?: string; year?: number; fill?: number }[];
+type Drawn = { lid: string; opacity: number; base: number; id: string; look?: string; year?: number; fill?: number }[];
 let currentLayer: Drawn | null = null, pending: Drawn | null = null, made = 0;
 /** Once the map asked for next is on screen (the years wait for it). */
 let afterShown: (() => void) | null = null;
@@ -729,7 +730,27 @@ const YEAR_DISSOLVE = 1000;
 const opacityOf = (lid: string) => opacityKey(map.getLayer(lid)?.type);
 /** An outline's fill (a layer of its own, under its line), faded with it:
  *  `share` of the way in. */
-const fillTo = (g: Drawn[number], share: number) => g.fill !== undefined && map.getLayer(`${g.lid}-fill`) && map.setPaintProperty(`${g.lid}-fill`, 'fill-opacity', g.fill * share);
+const fillTo = (g: Drawn[number], share: number) => g.fill !== undefined && map.getLayer(`${g.lid}-fill`) && map.setPaintProperty(`${g.lid}-fill`, 'fill-opacity', g.fill * share * (g.base ? g.opacity / g.base : 0));
+/** The layers a layers-at: line holds at another strength just now (0, hidden). */
+let layerHold = new Map<string, number>(), retiming = 0;
+/** What's drawn eased to the strength each layer should have now. */
+function retime() {
+  cancelAnimationFrame(retiming);
+  const all = [...(currentLayer ?? []), ...(pending ?? [])].map((g) => ({ g, from: g.opacity, to: layerHold.get(g.id) ?? g.base })).filter((x) => x.from !== x.to);
+  if (!all.length) return;
+  const start = performance.now();
+  const frame = (now: number) => {
+    const t = FADE ? Math.min(1, (now - start) / FADE) : 1, e = t * t * (3 - 2 * t);
+    for (const { g, from, to } of all) {
+      g.opacity = from + (to - from) * e;
+      if (!currentLayer?.includes(g) || !map.getLayer(g.lid)) continue;
+      map.setPaintProperty(g.lid, opacityOf(g.lid), g.opacity);
+      fillTo(g, 1);
+    }
+    if (t < 1) retiming = requestAnimationFrame(frame);
+  };
+  retiming = requestAnimationFrame(frame);
+}
 const drop = (layers: Drawn) => {
   for (const { lid } of layers) {
     if (map.getLayer(`${lid}-fill`)) map.removeLayer(`${lid}-fill`);
@@ -860,6 +881,7 @@ function putOn(spec: string | null) {
   if (drawn === spec) {
     const then = afterShown;
     afterShown = null;
+    retime(); // the same map on another card: nothing held over
     return void then?.();
   }
   drawn = spec;
@@ -876,7 +898,8 @@ function putOn(spec: string | null) {
   const group: Drawn = layers.map((x) => {
     const st = cfg.layers[x.id].stream;
     const fill = st ? (isFilled(st) ? STREAM_FILL : undefined) : cfg.layers[x.id].outline ? outlineStyle(x.look).fill?.alpha : undefined;
-    return { lid: `story-${++made}`, opacity: x.opacity ?? cfg.layers[x.id].opacity ?? 0.85, id: x.id, look: x.look, year: x.year, ...(fill !== undefined ? { fill } : {}) };
+    const base = x.opacity ?? cfg.layers[x.id].opacity ?? 0.85;
+    return { lid: `story-${++made}`, opacity: layerHold.get(x.id) ?? base, base, id: x.id, look: x.look, year: x.year, ...(fill !== undefined ? { fill } : {}) };
   });
   pending = group;
   // Each under the light, so in the story's order: the first at the bottom.
@@ -1092,14 +1115,15 @@ const fly = (i: number) => {
 let flyLater: (() => void) | null = null;
 /** The last flight: when it began, and how long it takes (ms). */
 let flight = { from: 0, lasts: 0 };
-function flyTo(s: Omit<View, 'map'>, turning: boolean, still: () => boolean, orbits = turning) {
-  if (!ready) return void (flyLater = () => flyTo(s, turning, still, orbits));
+/** `takes`, if given, is how long the flight takes (ms), however far. */
+function flyTo(s: Omit<View, 'map'>, turning: boolean, still: () => boolean, orbits = turning, takes?: number) {
+  if (!ready) return void (flyLater = () => flyTo(s, turning, still, orbits, takes));
   // Off a panorama first (a closer look's place, the view put back, the
   // next card): the photo fades back into the map, then the flight, if the
   // story's still on the same card.
   if (pano.active()) {
     const at = current;
-    return void pano.leave(() => current === at && flyTo(s, turning, still, orbits));
+    return void pano.leave(() => current === at && flyTo(s, turning, still, orbits, takes));
   }
   // The director's preview drawn again: the camera where it was, at the
   // step it was at (a card, or a closer look open on it).
@@ -1120,7 +1144,7 @@ function flyTo(s: Omit<View, 'map'>, turning: boolean, still: () => boolean, orb
   // second more for each level past that (a dive from the whole region down
   // to a valley, or back out), at most 6.5s.
   const dz = Math.abs(to.zoom - map.getZoom());
-  const duration = reduce || instant || arriving ? 0 : Math.min(6500, 2600 + 500 * Math.max(0, dz - 2));
+  const duration = reduce || arriving ? 0 : takes ?? (instant ? 0 : Math.min(6500, 2600 + 500 * Math.max(0, dz - 2)));
   // Off a panorama the view's centre isn't held to the ground (pano.ts):
   // flown down onto it, at its height under the ground's usual
   // exaggeration (which is easing back as it goes), and held there again
@@ -1745,6 +1769,10 @@ const chGroups = [...document.querySelectorAll<HTMLElement>('.ch')];
 const actBars = [...document.querySelectorAll<HTMLElement>('.act-bar')];
 const shade = document.getElementById('shade')!;
 let current = -1;
+/** The card's extra views (view-at:): the one the camera's at (-1 the card's
+ *  own), the one its narration last called for, and whether the reader has
+ *  moved the map by hand, when the narration leaves it where it is. */
+let viewAtNow = -1, viewAtDue = -1, viewAtLeft = false;
 // Counted (shared/lib/track.ts): how far into the story a reader gets and how
 // long it was on screen, sent as they leave, and whether they reached the end.
 let furthest = 0, furthestSent = -1, secondsSent = 0;
@@ -1803,6 +1831,9 @@ function enter(i: number) {
   if (keyPick) pickKey(keyPick.id, []);
   scripted = '';
   swapCards(was, i);
+  resetViews();
+  drawViews();
+  layerHold = new Map(); // before this card's map is put on
   dispatchEvent(new Event('story:at')); // rail lab
   next.disabled = i >= cfg.steps.length;
   const toolNext = document.getElementById('tool-next') as HTMLButtonElement | null;
@@ -4035,6 +4066,7 @@ if (previewing) {
     if (e.origin !== location.origin || e.source !== parent) return;
     if (e.data?.type === 'go') goStep(e.data.at);
     if (e.data?.type === 'sound') storyView?.drive(e.data.do, e.data.t);
+    if (e.data?.type === 'card-view') ((viewAtLeft = false), goView(e.data.k));
     if (e.data?.type === 'capture') void captureCover();
     if (e.data?.type === 'direct') direct(e.data.on);
     if (e.data?.type === 'tidy') document.body.classList.toggle('tidy', !!e.data.on);
@@ -4074,6 +4106,7 @@ if (previewing) {
       }
       // A card's view changed in the director: the camera to it now.
       if (e.data.fly && current >= 0 && cfg.steps[current]) {
+        resetViews();
         const [node, k] = lookPicked?.split('#') ?? [];
         const l = lookPicked ? cfg.looks[node]?.[Number(k)] : null;
         if (l) {
@@ -4279,6 +4312,26 @@ addEventListener('story:clock', (e) => {
   if (id) pickKey(id, ks);
   else if (had && keyPick) pickKey(keyPick.id, []);
 });
+// A card's layers-at: line: each layer it names shown only in its times while
+// it's narrated, at the opacity given. The recording over, all as the map has them.
+addEventListener('story:clock', (e) => {
+  const t = (e as CustomEvent<number | null>).detail;
+  const [node, k] = [lookPicked.split('#')[0], Number(lookPicked.split('#')[1])];
+  const times: { id: string; from: number; to: number; opacity?: number }[] = (lookPicked
+    ? cfg.looks[node]?.[k]?.layersAt
+    : JSON.parse(beatOf(cardOf(current))?.dataset.layersAt ?? 'null')) ?? [];
+  const due = new Map<string, number>();
+  if (t !== null)
+    for (const x of times) {
+      const on = t >= x.from && t < x.to;
+      const own = mapStack(drawn ?? null).find((l) => l.id === x.id)?.opacity ?? cfg.layers[x.id]?.opacity ?? 0.85;
+      if (on) due.set(x.id, x.opacity ?? own);
+      else if (!due.has(x.id)) due.set(x.id, 0);
+    }
+  if (due.size === layerHold.size && [...due].every(([id, v]) => layerHold.get(id) === v)) return;
+  layerHold = due;
+  retime();
+});
 // A card's years-at: line: its map held at a year as its narration reaches
 // those seconds, the years going round between them.
 addEventListener('story:clock', (e) => {
@@ -4303,6 +4356,86 @@ addEventListener('story:clock', (e) => {
     clearTimeout(yearTimer);
     yearTimer = window.setTimeout(() => yearList.length > 1 && toYear((yearList.indexOf(yearNow!) + 1) % yearList.length), YEAR_HOLD);
   }
+});
+// ---- A card's extra views (view-at:) -----------------------------------------------
+// Camera positions of one card, flown to as its narration reaches their
+// seconds, or picked from the numbered buttons on the card (on a phone, over
+// the map). Nothing else changes: the card, its words and its map stay.
+/** How long a flight between views takes (ms): short, to keep up with speech. */
+const VIEW_FLIGHT = 1800;
+function viewsOfCard(i: number): ViewAt[] {
+  return JSON.parse(beatOf(cardOf(i))?.dataset.views ?? '[]');
+}
+function markViews() {
+  for (const b of document.querySelectorAll<HTMLElement>('.view-row button')) b.setAttribute('aria-pressed', String(Number(b.dataset.view) === viewAtNow));
+}
+/** The buttons of the card showing: in it, or on a phone (where it's kept off screen) over the map. */
+function drawViews() {
+  document.querySelectorAll('.view-row').forEach((el) => el.remove());
+  const views = cfg.steps[current] ? viewsOfCard(current) : [];
+  if (!views.length) return;
+  const beat = beatOf(cardOf(current)), phone = matchMedia('(max-width: 900px)').matches;
+  const box = phone ? document.body : beat?.querySelector<HTMLElement>(':scope > .stack > .card, :scope > .act-words');
+  if (!box) return;
+  const row = document.createElement('div');
+  row.className = `view-row${phone ? ' floating' : ''}`;
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', 'Views on the map');
+  row.style.setProperty('--c', beat?.style.getPropertyValue('--c') || '#fff');
+  [undefined, ...views].forEach((v, k) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.view = String(k - 1);
+    b.innerHTML = `<span>${k + 1}</span>`;
+    if (v?.name) b.append(v.name);
+    b.setAttribute('aria-label', `View ${k + 1}${v?.name ? `: ${v.name}` : ''}`);
+    row.append(b);
+  });
+  box.insertBefore(row, box.querySelector(':scope > :is(.looks, .toc, .actions, .howto, .card-legend)'));
+  markViews();
+}
+/** The camera to view k of the card showing (-1: the card's own). */
+function goView(k: number) {
+  const at = current, s = cfg.steps[at], v = viewsOfCard(at)[k];
+  if (!s) return;
+  viewAtNow = v ? k : -1;
+  markViews();
+  // A view turns only if it says so; the card's own, as the card does.
+  const to = v ? { ...s, at: v.at, pitch: v.pitch, bearing: v.bearing, orbitDir: v.orbit === -1 ? v.orbit : undefined } : s;
+  const orbits = !directing && !!(v ? v.orbit : s.orbit);
+  flyTo(to, s.kind === 'act', () => current === at && !shownKey && viewAtNow === (v ? k : -1), orbits, VIEW_FLIGHT);
+}
+/** Another card, or a closer look opened or shut: back to the card's own view, the buttons as new. */
+function resetViews() {
+  (viewAtNow = -1), (viewAtDue = -1), (viewAtLeft = false);
+  markViews();
+}
+addEventListener('story:look', resetViews);
+addEventListener('story:moved', () => (viewAtLeft = true));
+addEventListener('story:words', drawViews);
+matchMedia('(max-width: 900px)').addEventListener('change', drawViews);
+document.addEventListener('click', (e) => {
+  const b = (e.target as Element).closest<HTMLElement>('.view-row button');
+  if (!b) return;
+  e.stopPropagation();
+  viewAtLeft = false;
+  if (!directing) explore(false);
+  // The Read view told: the story needn't wait for the reader any more.
+  dispatchEvent(new Event('story:followed'));
+  const k = Number(b.dataset.view);
+  if (!lookPicked) return goView(k);
+  // A closer look open: shut first, and the view once that's done.
+  closePop(false);
+  setTimeout(() => goView(k));
+}, true);
+addEventListener('story:clock', (e) => {
+  const t = (e as CustomEvent<number | null>).detail;
+  if (t === null || lookPicked || detour || directing || !cfg.steps[current]) return;
+  const due = viewDue(viewsOfCard(current), t);
+  // Only as it changes: a view picked by hand holds until the next one's time.
+  if (due === viewAtDue) return;
+  viewAtDue = due;
+  if (!viewAtLeft) goView(due);
 });
 // <Freshwater> in a card's words: a box in that legend entry's colour, read against the map the card has (a
 // closer look's or an arc's words, against the map showing), clicked to pick that colour out on the map.
@@ -4519,6 +4652,10 @@ if (new URLSearchParams(location.search).has('render')) {
       /** The recording a card plays (the voice the reader has chosen), as an
        *  address, or null: for Export to video (portal/story-video.ts), which
        *  lays it in the film where the card is held. */
+      /** Whether the card moves between views as it's narrated (view-at:). */
+      moves(i: number): boolean {
+        return viewsOfCard(i).some((v) => v.from !== undefined);
+      },
       narration(i: number): string | null {
         const beat = beatOf(cardOf(i));
         const url = inVoice(beat?.dataset.audio, beat?.dataset.cues2);

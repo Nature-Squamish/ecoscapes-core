@@ -165,6 +165,8 @@ const I = {
               <button type="button" id="file-toggle" aria-pressed="false" title="(E)">Edit as Markdown</button>
               <button type="button" id="present-btn" aria-pressed="false" title="As on a projector">Present mode</button>
               <button type="button" id="record-all" title="Make narration for every card, one after another">Record all narration</button>
+              <button type="button" id="record-new" title="Only the cards whose words have changed since they were recorded">Record new narration</button>
+              <button type="button" id="record-missing" title="Only the cards with no narration yet">Record missing narration</button>
               <button type="button" id="draft-toggle" aria-pressed="false" title="Stamp the story “DRAFT STORY - THIS IS NOT FINAL CONTENT” for its readers">Draft stamp: <b>Off</b></button>
               <button type="button" id="listing-chip" aria-haspopup="dialog" aria-expanded="false">Story page: <b>On</b></button>
               <label class="switch"><input type="checkbox" id="site-on" /> Site (360° opening)</label>
@@ -264,6 +266,11 @@ const I = {
           <label class="field"><span>Narrated by</span><input type="text" data-credit="narrated-by" maxlength="80" placeholder="No one" autocomplete="off" /></label>
           <label class="field"><span>Second voice</span><input type="text" data-credit="narrated-by-2" maxlength="80" placeholder="No one" autocomplete="off" /></label>
           <p class="hint">Shown on the welcome page. Leave one blank to leave it out. The second voice is only shown with a narrator, to readers who pick that voice.</p>
+        </section>
+        <section class="f-sec"><h3>On the maps</h3>
+          <label class="field"><span>Pin</span><input type="text" id="intro-pin" placeholder="longitude, latitude" autocomplete="off" spellcheck="false" /></label>
+          <p class="hint" id="intro-pin-say" role="status"></p>
+          <p class="hint">Where the story sits on the stories map. Leave it blank to use the first view in the story. A pin also puts the story on the main map.</p>
         </section>
       </div>
       <div class="form" id="site-form" hidden></div>
@@ -493,7 +500,22 @@ const I = {
   .lt-h[data-edge='to'] { right: -5px; }
   .lt-times { display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--sd-dim); font-variant-numeric: tabular-nums; }
   .lt-times span { display: inline-flex; align-items: center; gap: 2px; }
-  .lt-times b { font-weight: 400; }
+  .lt-times b { font-weight: 400; white-space: nowrap; }
+  body.sd .lt-times select { width: auto; margin-left: 4px; padding: 2px 4px; border: 1px solid var(--sd-line); border-radius: 6px; background: rgba(0, 0, 0, 0.25); font-size: 12px; }
+  .lt-row .lt-name > b { font-weight: 400; color: var(--sd-dim); font-variant-numeric: tabular-nums; }
+  .lt-row button.lt-text { display: inline-block; width: auto; height: auto; padding: 4px 10px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 999px; font: inherit; font-size: 12px; }
+  .lt-mark { position: absolute; top: 2px; bottom: 2px; width: 10px; margin-left: -5px; border-radius: 3px; background: #fff; cursor: ew-resize; touch-action: none; }
+  [data-sec='views'] .lt { margin-top: 14px; }
+  .views { list-style: none; margin: 0 0 10px; padding: 0; }
+  .views li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .views li > b { flex: none; width: 1.4em; font-size: 12.5px; }
+  .views li > span { flex: 1; font-size: 12.5px; color: var(--sd-dim); }
+  .views li input { flex: 1; min-width: 0; }
+  .views li button { flex: none; }
+  /* The turn on its own line, under the name. */
+  .views li select { order: 1; flex: 0 0 calc(100% - 1.4em - 6px); width: auto; margin: 0 0 4px calc(1.4em + 6px); }
+  .views li button.icon { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+  .views li button.icon:hover { background: rgba(255, 255, 255, 0.1); }
   .tip .km.stale::before { content: '\266A'; color: var(--sd-warn); font-style: normal; }
   .row .bad { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sd-warn); }
   .row .here { flex: none; width: 7px; height: 7px; border-radius: 50%; background: transparent; }

@@ -15,6 +15,7 @@ import { BOUNDARY_NAMES } from '../shared/story/boundary-names';
 import { outlineLook, outlineStyle } from '../shared/story/map-stack';
 import { partColour, PART_COLOUR_NAMES, readOrbit, type Problem } from '../shared/story/parse';
 import type { Pop, Opt } from './pop';
+import { editViews, viewsIn } from '../shared/story/view-at';
 import { esc, REGION, store, viewWords, type Config } from './state';
 import { tip } from './tip';
 import { tagPick } from './tagpick';
@@ -37,9 +38,13 @@ export type FormCtx = {
   clip(c: B.Card): string;
   /** When its key's highlights come on, and how long it shows with no clip. */
   timing(c: B.Card): string;
+  /** When its extra views come on. */
+  viewTiming(c: B.Card): string;
+  /** Which of those views is being framed (-1 one being added); undefined: the card's own view. */
+  framingView(): number | undefined;
   /** The card being framed on the map, by its place; -1 none. */
   framingN(): number;
-  frame(c: B.Card | null): void;
+  frame(c: B.Card | null, view?: number): void;
   /** To the card on the map. */
   show(c: B.Card): void;
   send(m: object): void;
@@ -59,6 +64,7 @@ const HELP = {
   timing: 'Light up parts of the legend as the card is read. With no recording, say how long the card shows for, and time it to that.',
   map: 'Pick the map that sits behind this card. You can stack more than one layer.\nChoose “Its chapter’s” to keep the map from the card above, so a few cards in a row can share the same one.',
   view: 'This is where the camera sits for this card: which place, how close, how tilted and which way it faces.\nThe easiest way to set it is Frame it. Move the map to where you want it, then press Use this view.',
+  views: 'Other places the camera can go while readers stay on this card: the map, the words and everything else stay put.\nWith narration, each view can be given a time and the camera moves there as it’s read. Readers can also pick one with the numbered buttons on the card.',
   place: 'Show readers exactly where this closer look is, either with a pin on one spot or an area drawn around it. You can add a label too.',
   area: 'Outline a place on the map for this card, like a park, a watershed or a boundary. Draw it, pick a boundary, or import a small GeoJSON file. You can add a label too.',
   arc: 'What the ontology says threatens this card’s concept, and what protects it: the stops of its story arc, which readers follow with Explore Its Arc. Each one this story has a card for is a link to it. They come from the ontology, so they’re changed there, not here.',
@@ -350,7 +356,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     if (c.kind === 'pinned') return '';
     // A 360° photo's card is seen from where the photo was taken.
     if (panoOfCard(c)) return '';
-    const framing = x.framingN() === c.n, set = !!c.set.at;
+    const framing = x.framingN() === c.n && x.framingView() === undefined, set = !!c.set.at;
     const say = framing
       ? 'Move the map until it looks right, then press <b>Use this view</b>.'
       : set
@@ -373,6 +379,24 @@ export function createForm(el: HTMLElement, x: FormCtx) {
       `<label class="field"><span>Turn (°)</span><input type="text" data-f="bearing" value="${esc(c.set.bearing ?? '')}" placeholder="${c.kind === 'part' ? -15 : 0}" /></label></div>` +
       (set ? '<p class="hint"><button type="button" class="link" data-act="clear-view">Clear the view</button></p>' : '') +
       '</details>', { sum: set ? 'set' : 'not set' });
+  }
+  /** The card's extra views (view-at:): more places on the same card, with no words of their own. */
+  function viewsSec(c: B.Card) {
+    if (c.kind === 'pinned' || c.kind === 'look' || panoOfCard(c) || /#END\b/.test(c.num)) return '';
+    const list = viewsIn(c.set['view-at']), framing = x.framingN() === c.n ? x.framingView() : undefined;
+    const turn = (v: (typeof list)[number]) => (v.orbit ? (v.orbit < 0 ? 'acw' : 'cw') : '');
+    const rows = list.map((v, k) =>
+      `<li data-k="${k}"><b>${k + 2}</b><input type="text" data-f="view-name" value="${esc(v.name ?? '')}" placeholder="Name" aria-label="Name of view ${k + 2}" />` +
+      `<select data-f="view-orbit" aria-label="Slow turn at view ${k + 2}">${opt('', 'No turn', turn(v))}${opt('cw', 'Clockwise', turn(v))}${opt('acw', 'Anticlockwise', turn(v))}</select>` +
+      `<button type="button" class="pill sm" data-act="view-show">Show</button>` +
+      `<button type="button" class="pill sm${framing === k ? ' gold' : ''}" data-act="${framing === k ? 'frame-stop' : 'view-frame'}">${framing === k ? 'Stop' : 'Reframe'}</button>` +
+      `<button type="button" class="icon" data-act="view-remove" title="Remove this view" aria-label="Remove view ${k + 2}">${TRASH}</button></li>`).join('');
+    return sec('views', 'More views', HELP.views,
+      (list.length ? `<ol class="views"><li><b>1</b><span>The card’s own view</span><button type="button" class="pill sm" data-act="view-show" data-k="-1">Show</button></li>${rows}</ol>` : '') +
+      (framing === -1
+        ? '<div class="view-say framing"><span class="dot"></span><span>Move the map until it looks right, then press <b>Use this view</b>.</span></div><div class="btns one"><button type="button" class="pill sm" data-act="frame-stop">Stop framing</button></div>'
+        : '<div class="btns one"><button type="button" class="pill sm" data-act="view-add">Add view</button></div>') +
+      (list.length ? x.viewTiming(c) : ''), { sum: list.length ? String(list.length + 1) : '' });
   }
   function placeSec(c: B.Card) {
     const callout = c.kind === 'look' || c.kind === 'pinned';
@@ -464,7 +488,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     const parts: Record<keyof typeof TABS, string> = {
       words: words(c) + interpretSec(c) + referencesSec(c),
       map: panoSec(c) + mapSec(c) + (timed && sec('timing', 'Timing', HELP.timing, timed)) + arcSec(c),
-      view: viewSec(c) + placeSec(c),
+      view: viewSec(c) + viewsSec(c) + placeSec(c),
       sound: spoken ? sec('sound', 'Recording', HELP.sound, x.clip(c)) : '',
       more: moreSec(c),
     };
@@ -493,6 +517,13 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     const lines = x.lines();
     const ls = layersOf(c);
     if (f === 'name') return x.make(B.rename(c, v));
+    if (f === 'view-name') return x.make(B.setSetting(lines, c, 'view-at', editViews(c.set['view-at'], k, (was) => (was ? { ...was, name: v.trim() } : null))));
+    if (f === 'view-orbit') {
+      const orbit = v === 'cw' ? 1 as const : v === 'acw' ? -1 as const : undefined;
+      x.make(B.setSetting(lines, c, 'view-at', editViews(c.set['view-at'], k, (was) => (was ? { ...was, orbit } : null))), { form: true });
+      // The preview left on the view, to see it turn.
+      return void (x.show(c), x.send({ type: 'card-view', k }));
+    }
     if (f === 'words') return x.make(B.setWords(c, v));
     if (f === 'reference') return void x.make(B.setSetting(lines, c, 'reference', v.split('\n').map((r) => r.trim()).filter(Boolean).join('\n') || null));
     if (f === 'present' || f === 'interpret' || f === 'label' || f === 'narration') {
@@ -814,6 +845,13 @@ export function createForm(el: HTMLElement, x: FormCtx) {
       return x.make(B.setMap(lines, c, ls), { form: true });
     }
     // The view.
+    if (act === 'view-add') return x.frame(c, -1);
+    if (act === 'view-frame') return x.frame(c, k);
+    if (act === 'view-show') return (x.frame(null), x.show(c), x.send({ type: 'card-view', k }));
+    if (act === 'view-remove') {
+      x.frame(null);
+      return x.make(B.setSetting(x.lines(), x.picked()!, 'view-at', editViews(c.set['view-at'], k, () => null)), { form: true });
+    }
     if (act === 'frame') return x.frame(c);
     if (act === 'frame-stop') return x.frame(null);
     if (act === 'clear-view') return x.make(B.setSettings(lines, c, { at: null, pitch: null, bearing: null, centre: null }), { form: true, view: true });
