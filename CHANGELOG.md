@@ -2,6 +2,16 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.16.11 (2026-12-23)
+
+- **Header menus.** A story's menu has a "From the start" link to its welcome, with "Or jump in here" over its parts. In `menu.md`, `- Part name: hide` leaves a part out of the menu, and under `## Stories`, `- /story/<name>/: a line about it` features that story as a card beside a "View all stories" link. Nothing changes under Stories until you add one (docs/CONTENT.md).
+- **An offer to listen.** Someone who scrolls past a story's welcome and presses Next is asked once if they'd like the narration on, on computers and phones. Nothing for a portal to do.
+- **Larger photos on a view.** `view-size: large`, or Photo size in the Story Director, makes the photo pinned to a view bigger. One with no room above its pin now hangs below it.
+- **Views.** A card whose first view is at the very start opens on it. Flyovers glide over the mountains rather than rising and falling with the ground. In the Director, Same as card gives a view the card's own framing.
+- **One legend entry at a time.** Put `only` after an entry's seconds on a `legend:` line and the rest of the layer stays hidden before and after. In the Director: press the highlight's bar, then Before and after.
+- **References** show in small at the foot of a card on a computer, over the map's key, and on part title cards too.
+- **Fix.** The Director could save a view's photo size on the wrong line. It no longer does.
+
 ## v2.16.10 (2026-12-23)
 
 - **A simpler welcome for every story.** The question is now "Which sounds most like you?", with four short answers and icons. "I'm new here" is already picked, so a newcomer starts with one press. The row of the story's parts is gone from the welcome, and more of the film shows. Nothing for a portal to do.
