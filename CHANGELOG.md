@@ -2,6 +2,13 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.16.8 (2026-12-22)
+
+- **30x30 report.** One plain question for each target, with a figure or two and a map. Change report in the panel picks another report for the same area, and the × closes it and takes the area off the map.
+- **Everything we know.** Continuous maps (elevation, species habitat and so on) are now included: how much of the area falls in each legend band, and how it compares with the whole region. In the panel every layer has a Show on the map button and an (i) for its documentation. The map no longer changes as you scroll.
+- **Reports button** on the map's opening screen.
+- **Tool buttons.** The pop-out tools sit half a step off the main column, and lay themselves out from however many buttons they hold.
+
 ## v2.16.7 (2026-12-22)
 
 - **More views on a card.** A card can move the camera to other places while it's read, each with its own name, pin, short card and photo. Readers step through them with previous and next. Nothing for a portal to do.
