@@ -45,6 +45,7 @@ const rampOf = (look: string) => {
 import { viewDue, type ViewAt } from '../shared/story/view-at';
 import { between, flyover, placeOf, type Aim, type Flyover } from '../shared/story/flyover';
 import { readConfig } from '../shared/story/views';
+import { keptAddress } from '../shared/story/local-media';
 import { applyDraft, introDraft, readResume, tellDirector, wordsInPlace } from '../shared/story/preview';
 import { countAll, type Shape, type Source } from '../shared/lib/area-count';
 import { barsOf, chartHtml, classTable, type ChartLayer } from '../shared/story/chart';
@@ -1811,7 +1812,7 @@ atLeave(() => {
   send('story_depth', { story: pageId(), card: furthest, of: cfg.steps.length, seconds });
 });
 // How far each kind of reader gets, to see whether a story is pitched right:
-// one value holding the story, their answer to "Which best describes you?" and
+// one value holding the story, their answer to "Which sounds most like you?" and
 // the mark passed, because Umami's chart can't join two events.
 const WHO = 'ecoscapes:who';
 const marks = [[0, 'start'], [0.25, '25%'], [0.5, '50%'], [0.75, '75%'], [0.9, '90%']] as const;
@@ -3556,7 +3557,7 @@ const storyView = (previewing && !inDirector && !asks.has('read')) || asks.has('
   audio: () => {
     if (detour || current < 0 || current >= cfg.steps.length) return null;
     const open = lookOpen();
-    if (open) return open.pin ? null : inVoice(open.look.audio, open.look.cues2);
+    if (open) return open.pin ? null : inVoice(keptAddress(open.look.audio), open.look.cues2);
     const beat = beatOf(cardOf(current));
     // No recording but a time to be held (hold:): a silent one of that length
     // stands in, so the player, the timed lines and Auto work as they do for a voice.
@@ -3627,7 +3628,8 @@ document.querySelector('.outro-share')?.addEventListener('click', async () => {
 });
 
 // The welcome's ways in (WhoChooser.astro). Picking who's reading brings up
-// the way on, and is remembered; any press that starts the story sets the view
+// the way on, and is remembered (until then the page has "I'm new here" picked,
+// which counts as not said); any press that starts the story sets the view
 // and wakes the narration, so it can play.
 function pickWho(who: string) {
   for (const b of document.querySelectorAll<HTMLElement>('.who')) b.setAttribute('aria-pressed', String(b.dataset.who === who));

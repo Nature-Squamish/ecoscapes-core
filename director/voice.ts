@@ -174,13 +174,15 @@ export function createVoice(portalWords: string, ready: () => void) {
     },
     /** The card read and its clip kept: its audio: and cues: lines' values. */
     async make(c: B.Card, say: (t: string) => void) {
-      const { lead, said } = parts(c), fingerprint = wordsHash(c);
-      const got = await ask({ lead, said, list: words(), voice: voice() }, say);
+      const { lead, said } = parts(c), fingerprint = wordsHash(c), list = words(), by = voice();
+      const got = await ask({ lead, said, list, voice: by }, say);
       say('Saving the clip…');
       const { blob, ext } = await encode(got.audio);
       // Named for its words too: never a recording's name, whose .vtt would
-      // be read as this clip's captions.
-      const name = cleanName(`narration-${c.name} ${c.num.replace(/[{}#]/g, '')} ${fingerprint}.${ext}`);
+      // be read as this clip's captions. And for the voice and pronunciations
+      // it was read with, so one made again is a new file, not the old one's
+      // address with something else at it.
+      const name = cleanName(`narration-${c.name} ${c.num.replace(/[{}#]/g, '')} ${hash(`${fingerprint}|${by}|${list}`)}.${ext}`);
       await putFile('draft', name, blob);
       store.set(MADE, { ...made(), [name]: fingerprint });
       keep(name, blob);

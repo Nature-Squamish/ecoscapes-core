@@ -1,29 +1,29 @@
 ---
-// In short: "Which best describes you?" on a story's welcome, the home story's
+// In short: "Which sounds most like you?" on a story's welcome, the home story's
 // too. Picking brings up the way on beneath: someone new to maps watches the
 // story in Story view (the story alone, narrated), someone who knows them in
 // Explore view (every map tool). Those who make decisions with maps, or research, can watch
 // the story too, or go straight to the map or the data. The choice is
 // remembered, picked next time, and shapes the story's end page
-// (story-page.ts).
+// (story-page.ts). Someone who hasn't said has "I'm new here" picked, so the
+// story is one press away. The icons are Lucide's (ISC).
 interface Props { start: string; map: string; data?: string }
 const { start, map, data } = Astro.props;
 // The way in, as on the landing: gold, with an arrow (Lucide arrow-right, ISC).
 const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></svg>';
 ---
 <div class="welcome-who" role="group" aria-labelledby="who-title">
-  <p class="welcome-who-q" id="who-title">Which best describes you?</p>
-  <p class="welcome-who-hint">Tailor your experience. Change any time.</p>
+  <p class="welcome-who-q" id="who-title">Which sounds most like you?</p>
+  <p class="welcome-who-hint">We use this to set up the story. Change it any time.</p>
   <div class="who-row">
-    <button type="button" class="who" data-who="resident" aria-pressed="false"><strong>I’m new to maps &amp; ecological topics</strong></button>
-    <button type="button" class="who" data-who="manager" aria-pressed="false"><strong>I’m familiar with maps &amp; ecological topics</strong></button>
-    <button type="button" class="who" data-who="planner" aria-pressed="false"><strong>I use maps to make or inform decisions</strong></button>
-    <button type="button" class="who" data-who="scientist" aria-pressed="false"><strong>I’m an academic working in this field</strong></button>
+    <button type="button" class="who" data-who="resident" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/></svg><strong>I’m new here</strong></button>
+    <button type="button" class="who" data-who="manager" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15"/><path d="M15 6v15"/></svg><strong>I know maps</strong></button>
+    <button type="button" class="who" data-who="planner" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/></svg><strong>I use maps at work</strong></button>
+    <button type="button" class="who" data-who="scientist" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18h8"/><path d="M3 22h18"/><path d="M14 22a7 7 0 1 0 0-14h-1"/><path d="M9 14h2"/><path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"/><path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"/></svg><strong>I’m a researcher</strong></button>
   </div>
   {/* One place for all four, kept open so picking moves nothing. */}
   <div class="who-ways">
-    <p class="who-pick">Select the option which best describes you to continue</p>
-    <div class="who-go" data-for="resident" hidden><a class="button gold hero-go" href={`#${start}`} data-view="read"><span class="go-text">Start the story</span><Fragment set:html={arrow} /></a></div>
+    <div class="who-go" data-for="resident"><a class="button gold hero-go" href={`#${start}`} data-view="read"><span class="go-text">Start the story</span><Fragment set:html={arrow} /></a></div>
     <div class="who-go" data-for="manager" hidden><a class="button gold hero-go" href={`#${start}`} data-view="explore"><span class="go-text">Start the story</span><Fragment set:html={arrow} /></a></div>
     <div class="who-go" data-for="planner" hidden>
       <a class="button gold hero-go" href={`#${start}`} data-view="read"><span class="go-text">Start the story</span><Fragment set:html={arrow} /></a>

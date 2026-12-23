@@ -91,8 +91,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `portal/StoriesPage.astro` | The list of stories, a card each: /story-list/, where phones and tablets are sent from the stories map. |
 | `portal/StoryCredits.astro` | One line on a story's welcome: who wrote it, who narrates it (in the voice the reader has picked), and how long it takes. |
 | `portal/WelcomePlayer.astro` | A site photo's narration player: play or pause, start again, and how far through, and which of two voices where the story has two. |
-| `portal/WelcomeRow.astro` | The welcome's row under its words: a small story bar, a piece for each part to jump to. |
-| `portal/WhoChooser.astro` | "Which best describes you?" on a story's welcome, the home story's too. |
+| `portal/WhoChooser.astro` | "Which sounds most like you?" on a story's welcome, the home story's too. |
 | `portal/lib/docs.ts` | Reads the EcoScapes documentation (the markdown file in the project root) into the levels the home page shows: sections, their topics, each topic's parts, and the data layers under each part. |
 | `portal/lib/graph.ts` | The ontology as a living constellation: every concept a dot, laid out as a radial tree (the root in the middle, the three acts round it, their parts further out), drifting gently. |
 | `portal/lib/mega-menu.ts` | The header's full-width menus: each menu a portal's menu.md names drops as a panel, its intro on the left and the menu's own links beside it (cards, or columns under headings where the menu has sub-menus). |

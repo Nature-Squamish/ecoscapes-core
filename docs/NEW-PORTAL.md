@@ -530,7 +530,7 @@ What is sent (`shared/lib/track.ts`), most once a visit:
 | `story_depth` | `story`, `card` (the furthest reached), `of`, `seconds` (time on screen so far) | As the reader leaves a story; again after a new card or 30 seconds more, so the last one in a visit is the total |
 | `story_finished` | `story` | The story's last card reached |
 | `story_reach` | `reach`: story, reader and mark in one, like `story/home · resident · 50%` | The first card, then 25%, 50%, 75% and 90% of the way through. The reader is the welcome's answer (`story_who`'s values), else `not said` |
-| `story_who` | `story`, `who`: resident, manager, planner or scientist | Which best describes you? on a story's welcome: the answer ended on, once a visit |
+| `story_who` | `story`, `who`: resident, manager, planner or scientist | Which sounds most like you? on a story's welcome: the answer ended on, once a visit |
 | `story_narration` | `view`: read or explore | The first narration played |
 | `story_action` | `story` | A card's action offered |
 | `story_detour` | `story`, `arc` | The first time each detour is taken |

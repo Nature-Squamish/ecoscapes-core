@@ -1367,7 +1367,7 @@ body:is(.story-preview, .story-page) :is(.wp-nav, .hero, .connect) { display: no
 body.story-page .hero.home-hero { display: flex; z-index: 2; background: linear-gradient(rgba(7, 15, 22, 0.4), rgba(7, 15, 22, 0.4)), linear-gradient(to top, rgba(7, 15, 22, 0.6), rgba(7, 15, 22, 0) 55%); }
 /* One film behind the hero and the welcome (.home-backdrop), the words sliding
    over it; the welcome darkens it so they read. */
-body.home-story .welcome { background: rgba(7, 15, 22, 0.78); }
+body.home-story .welcome { background: radial-gradient(ellipse at 50% 45%, rgba(7, 15, 22, 0.66), rgba(7, 15, 22, 0.36) 80%); }
 /* The site's header on the home story, and the way back under it. */
 body.story-page.site-nav .wp-nav { display: block; }
 .story-welcome.on-nav { position: fixed; z-index: 39; top: 96px; right: 56px; }
@@ -1413,7 +1413,7 @@ body.story-page.site-nav .wp-nav { display: block; }
    portal's film where it has one; how to use it is asked for there, so not
    again on the title card. */
 .welcome { position: relative; z-index: 2; box-sizing: border-box; min-height: 100dvh; display: grid; place-items: center; padding: 96px 20px 48px; scroll-snap-align: start; overflow: hidden; background: var(--brand-bg); color: #fff; text-align: center; }
-.welcome video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.35; }
+.welcome video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.45; }
 .welcome-in { position: relative; width: min(100%, 720px); }
 .welcome h1 { margin: 0 0 16px; font-size: clamp(30px, 3.6vw, 50px); font-weight: 800; line-height: 1.1; color: #fff; }
 .welcome-lead { margin: 0 auto; max-width: 560px; font-size: clamp(15px, 1.4vw, 18px); line-height: 1.6; color: #dde7ec; }
@@ -1433,7 +1433,10 @@ body.story-page.site-nav .wp-nav { display: block; }
 .welcome-claim { width: min(100%, 900px); text-align: center; }
 .welcome-claim .welcome-kicker { margin: 0 0 14px; color: var(--gold); }
 .welcome-claim h1 { margin: 0 0 20px; font-size: clamp(34px, 4.6vw, 64px); line-height: 1.08; text-wrap: balance; }
-.welcome-claim .welcome-lead { max-width: 600px; font-size: clamp(16px, 1.5vw, 20px); text-wrap: pretty; }
+/* The words sit on the film with no panel behind them, so they carry a shadow. */
+.welcome-claim :is(h1, .welcome-lead, .welcome-kicker, .welcome-credit, .welcome-who-q, .welcome-who-hint) { text-shadow: 0 1px 10px rgba(0, 0, 0, 0.6); }
+.welcome-claim .welcome-credit dt { color: #d3dfe6; }
+.welcome-claim .welcome-lead { color: #fff; max-width: 600px; font-size: clamp(16px, 1.5vw, 20px); text-wrap: pretty; }
 .welcome-claim .welcome-lead + .welcome-lead { margin-top: 10px; }
 .welcome-claim .welcome-actions { flex-direction: column; gap: 10px; margin-top: 34px; }
 .welcome-claim .welcome-go { padding: 16px 44px; font-size: 17px; background: var(--gold); border-color: var(--gold); color: var(--brand-on-accent); }
@@ -1662,27 +1665,25 @@ body:has(#view-menu:not([hidden])) :is(.story-welcome.on-nav, .draft-mark) { vis
 body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .view-toggle, .read-panel) { display: none !important; }
 
 /* ---- I am a… (portal/WhoChooser.astro) -------------------------------------------- */
-.welcome-who { margin: 16px 0 6px; padding: 16px; box-sizing: border-box; border-radius: 18px; border: 1px solid var(--line); background: rgba(var(--glass), 0.86); }
-.welcome-who-q { margin: 0 0 10px; font: 700 13px/1 var(--brand-font); letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
-.welcome-who-hint { margin: -2px 0 10px; font-size: 13px; line-height: 1.45; color: var(--ink-dim); }
+.welcome-who { margin: 0 0 6px; }
+.welcome-who-q { margin: 0 0 6px; font: 700 21px/1.3 var(--brand-font); color: #fff; }
+.welcome-who-hint { margin: 0 0 16px; font-size: 14.5px; line-height: 1.45; color: #fff; }
 .who-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .who {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px 12px; border-radius: 10px; text-align: center; cursor: pointer;
-  background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.22); color: var(--ink); font-family: var(--brand-font); text-decoration: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 14px 10px; border-radius: 10px; text-align: center; cursor: pointer;
+  background: rgba(7, 15, 22, 0.72); border: 1px solid rgba(255, 255, 255, 0.22); color: var(--ink); font-family: var(--brand-font); text-decoration: none;
 }
-.who strong { font-size: 12.5px; line-height: 1.25; }
-.who span { font-size: 11px; line-height: 1.35; color: var(--ink-dim); }
+.who strong { font-size: 14.5px; line-height: 1.25; }
+.who svg { width: 28px; height: 28px; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .who:hover, .who:focus-visible { border-color: var(--gold); }
-.who[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); background: rgba(253, 210, 5, 0.1); }
-.who-ways { display: grid; margin-top: 10px; }
+.who[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); background: rgba(38, 36, 16, 0.86); }
+.who[aria-pressed="true"] svg { stroke: var(--gold); }
+.who-ways { display: grid; margin-top: 24px; }
 .who-go { grid-area: 1 / 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 320px); justify-content: center; align-items: start; gap: 8px; }
 /* Unpicked ones keep their room (over the site's [hidden] rule), unseen. */
 .who-ways > .who-go[hidden] { display: grid !important; visibility: hidden; }
-/* Until one's picked, what to do, in the same place. */
-.who-pick { grid-area: 1 / 1; place-self: center; margin: 0; font: 600 14px/1.4 var(--brand-font); color: var(--gold); text-align: center; text-wrap: balance; }
-.who-row:has(.who[aria-pressed="true"]) + .who-ways .who-pick { visibility: hidden; }
 .who-go .button { margin: 0; text-align: center; justify-content: center; }
-.who-go .hero-go { padding: 10px 30px; font-size: 16px; gap: 8px; }
+.who-go .hero-go { padding: 13px 34px; font-size: 18px; gap: 8px; }
 /* A link that leaves the site: its icon, after the words. */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .ext-icon { flex: none; margin-left: 0.5em; width: 0.95em; height: 0.95em; align-self: center; }
@@ -2107,36 +2108,18 @@ body.presenting .narration-seconds { display: none; }
 .welcome-player .wp-voices button { width: auto; height: 26px; padding: 0 10px; border: 0; border-radius: 999px; background: none; font: 700 11px/1 var(--brand-font); color: var(--ink-dim); white-space: nowrap; }
 .welcome-player .wp-voices button:hover { color: #fff; }
 .welcome-player .wp-voices button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.18); color: #fff; }
-
-
-/* The welcome's row: a small story bar with a piece for each part
-   (portal/WelcomeRow.astro). */
-.welcome-row { width: 100%; margin: 20px 0 0; text-align: left; }
-/* The space under the row is the space between its cards. */
-.welcome-claim .welcome-row + .welcome-who { margin-top: 10px; }
-.welcome-bar { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 8px; box-sizing: border-box; min-height: 64px; padding: 10px 14px 12px; border: 1px solid var(--line); border-radius: 18px; background: rgba(var(--glass), 0.86); }
-.wr-head { margin: 0; font: 800 10px/1 var(--brand-font); letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
 .welcome-player[hidden] { display: none; }
-.welcome-bar ol { display: flex; gap: 8px; width: 100%; margin: 0; padding: 0; list-style: none; }
-.welcome-bar li { flex: 1 1 0; min-width: 0; }
-.welcome-bar a { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; row-gap: 6px; align-items: start; color: var(--ink); text-decoration: none; }
-.welcome-bar i { grid-column: 1 / -1; height: 4px; border-radius: 3px; background: var(--c); transition: transform 0.15s; transform-origin: center top; }
-.welcome-bar b { font: 800 11px/1.25 var(--brand-font); color: var(--c); }
-.welcome-bar span { font: 600 11.5px/1.25 var(--brand-font); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
-.welcome-bar a:hover i, .welcome-bar a:focus-visible i { transform: scaleY(1.6); }
-.welcome-bar a:hover span, .welcome-bar a:focus-visible span { color: var(--gold); }
-@media (max-width: 900px) { .welcome-bar { min-height: 0; padding: 10px 12px; } }
 
 /* The welcome with its chooser, kept to one screen. */
 .welcome-claim h1 { margin-bottom: 14px; font-size: clamp(28px, 3.4vw, 46px); }
 .welcome-claim .welcome-lead { max-width: 640px; font-size: clamp(14px, 1.2vw, 17px); line-height: 1.5; }
-.welcome-claim .welcome-who { margin-top: 16px; }
+.welcome-claim .welcome-who { margin-top: clamp(26px, 6vh, 52px); }
 @media (max-width: 900px) {
   .welcome:has(.welcome-claim) { padding: 68px 16px 24px; }
   .welcome-claim .welcome-kicker { margin-bottom: 8px; }
   .welcome-claim h1 { margin-bottom: 8px; font-size: 27px; }
   .welcome-claim .welcome-lead { font-size: 13.5px; line-height: 1.45; }
-  .welcome-claim .welcome-who { margin-top: 16px; }
+  .welcome-claim .welcome-who { margin-top: 28px; }
   .welcome-claim .who-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .welcome-claim .who-go .button { padding-inline: 8px; font-size: 13px; }
 }

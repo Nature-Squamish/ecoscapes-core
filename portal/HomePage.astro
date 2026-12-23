@@ -5,7 +5,6 @@
 // part comes up. The words and maps come from <portal>/home/home.md, the graph from
 // <portal>/ontology/ontology.json (portal/tools/extract-ontology.py).
 import WhoChooser from './WhoChooser.astro';
-import WelcomeRow from './WelcomeRow.astro';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { parse as parseYaml } from 'yaml';
 import { dirname, join, resolve } from 'node:path';
@@ -264,8 +263,6 @@ const dataLink = landed?.data;
 const resourcesLink = landed?.resources;
 /** The portal's documentation (home/landing.md's docs:), once it has one. */
 const docsLink = landed?.docs;
-/** Its parts, as the welcome's small story bar has them. */
-const overview = welcome ? parts.map((a) => ({ id: a.id, name: a.name, colour: model.colourOf(a) })) : [];
 
 /** The panoramas the story's cards fly into (pano:), from the posts: each
  *  one's photo, where it was taken, where north sits on it, and the way it
@@ -580,7 +577,6 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
         <h1 id="welcome-title">{given.name}</h1>
         {lead.map((t) => <p class="welcome-lead" set:html={t} />)}
         <StoryCredits writer={writer} narrators={narrators} minutes={minutes} />
-        <WelcomeRow parts={overview.length > 1 ? overview : []} />
         <WhoChooser start={steps[0].id} map={asset("/map/")} data={dataLink} />
       </div>
     </section>

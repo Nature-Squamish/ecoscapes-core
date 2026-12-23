@@ -156,10 +156,10 @@ notes, for the writer to add.
   The Intro row also has the credit lines below (Written by, Narrated by and
   the second voice).
   Every story's welcome, the home story's too, asks **Which
-  best describes you?**: new to maps and ecology (Read), knows them (Explore),
-  uses maps to make decisions, or a researcher (the map and the data offered
-  first, with the story still a press away). Until one is picked, a line under
-  them says to choose one to continue. The answer is remembered and
+  sounds most like you?**: I'm new here (Read), I know maps (Explore),
+  I use maps at work, or I'm a researcher (the map and the data offered
+  first, with the story still a press away). I'm new here
+  is already picked for someone who hasn't said. The answer is remembered and
   marked next time, and the story's end page offers what suits it: Resources
   and more stories; the Map and more stories; the Map and the documentation; or
   the data and the Map's methods. Keep the line to one claim a newcomer should care about, and the

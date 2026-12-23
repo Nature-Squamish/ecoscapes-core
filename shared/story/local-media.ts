@@ -114,19 +114,25 @@ export async function showKept(root: ParentNode, base: string | undefined, scope
 export const swapKept = (root: ParentNode) => swapIn(root);
 let shown: { base: string | undefined; byName: Map<string, LocalFile> } = { base: undefined, byName: new Map() };
 let watching: MutationObserver | null = null;
+const addressOf = (f: LocalFile) => {
+  let u = urls.get(f.key);
+  if (!u || u.added !== f.added) {
+    if (u) URL.revokeObjectURL(u.url);
+    u = { url: URL.createObjectURL(f.blob), added: f.added };
+    urls.set(f.key, u);
+  }
+  return u.url;
+};
+const nameIn = (src: string) => (shown.base && src.startsWith(shown.base) ? src.slice(shown.base.length) : !src.includes('/') ? src : '');
+/** A file's address as the story has it, or its kept copy's if there is one:
+ *  for what isn't on the page to be swapped (a closer look's narration). */
+export function keptAddress(src: string | undefined) {
+  const f = src && shown.byName.size ? shown.byName.get(decodeURIComponent(nameIn(src))) : undefined;
+  return f ? addressOf(f) : src;
+}
 function swapIn(root: ParentNode) {
-  const { base, byName } = shown;
+  const { byName } = shown;
   if (!byName.size) return;
-  const addressOf = (f: LocalFile) => {
-    let u = urls.get(f.key);
-    if (!u || u.added !== f.added) {
-      if (u) URL.revokeObjectURL(u.url);
-      u = { url: URL.createObjectURL(f.blob), added: f.added };
-      urls.set(f.key, u);
-    }
-    return u.url;
-  };
-  const nameIn = (src: string) => (base && src.startsWith(base) ? src.slice(base.length) : !src.includes('/') ? src : '');
   // Narration clips the same way: each card's data-audio.
   for (const el of [...(root instanceof HTMLElement && root.dataset.audio ? [root] : []), ...root.querySelectorAll<HTMLElement>('[data-audio]')]) {
     const f = byName.get(decodeURIComponent(nameIn(el.dataset.audio!)));
