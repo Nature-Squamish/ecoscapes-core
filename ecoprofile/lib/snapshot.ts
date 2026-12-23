@@ -7,9 +7,11 @@ import type { Protocol } from 'pmtiles';
 import { pmtilesAction, pmtilesProtocol } from '../../shared/lib/pmtiles';
 import { studyStyle } from '../../shared/lib/study-style';
 import { ownTable, valueProtocol } from '../../shared/lib/value-tiles';
-import { grey, type Shape } from '../../shared/lib/area-count';
+import type { Shape } from '../../shared/lib/area-count';
+import { grey } from '../../shared/lib/area-count';
 import { abs } from '../../shared/lib/save';
 import type { MapAsk, ReportLayer } from './render';
+import { splitProtocol, splits } from './split';
 
 type LngLat = [number, number];
 export type ShotOpts = { layers: Record<string, ReportLayer>; basemap: string; glyphs: string; limit: [LngLat, LngLat]; study: Shape; area: Shape };
@@ -80,6 +82,7 @@ function setUp() {
   maplibregl.addProtocol('pmtiles', pmtilesAction(protocol));
   maplibregl.addProtocol('pmvalue', valueProtocol(protocol, (key) => tables.get(key)) as unknown as maplibregl.AddProtocolAction);
   maplibregl.addProtocol('pmline', lineProtocol(protocol) as unknown as maplibregl.AddProtocolAction);
+  maplibregl.addProtocol('pmsplit', splitProtocol(protocol) as unknown as maplibregl.AddProtocolAction);
   return protocol;
 }
 
@@ -157,6 +160,8 @@ const LOCATOR = { w: 900, h: 1050 };
 /** A map added at the report's end: a page of its own, square, so the first
  *  fits under its section's heading with its key. */
 const PAGE = { w: 900, h: 900 };
+/** A two-colour map's size, drawn: square, and small enough that its names still read in half a page's width. */
+const SPLIT_SIDE = 640;
 /** The maps drawn at once, each on a hidden map of its own taking asks from one shared queue: a few at a time
  *  (the waits are for tiles, not the processor), no more than a phone's graphics can hold. A report of dozens
  *  of maps (Everything We Know) took as long as each one waiting for the last. */
@@ -248,6 +253,19 @@ async function shoot(queue: IterableIterator<[number, MapAsk]>, o: ShotOpts, put
         map.addLayer({ id: 'r-area-fill', type: 'fill', source: 'r-area', paint: { 'fill-color': '#1f75a6', 'fill-opacity': 0.55 } });
         map.addLayer({ id: 'r-edge', type: 'line', source: 'r-area', paint: { 'line-color': '#0b4577', 'line-width': 2 } });
         map.fitBounds(boxOf(o.study), { padding: 24, duration: 0 });
+      } else if (a.split) {
+        // Under the base map's names, so the reader can tell where they're looking.
+        const names = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
+        const s = a.split, sid = `r-split-${splits.length}`;
+        splits.push({ ...s, file: abs(o.layers[s.layer].src), byFile: abs(o.layers[s.by].src) });
+        box.style.width = box.style.height = `${SPLIT_SIDE}px`;
+        map.resize();
+        map.addSource(sid, { type: 'raster', tiles: [`pmsplit://${splits.length - 1}/{z}/{x}/{y}`], tileSize: 256, minzoom: 6, maxzoom: 12 });
+        map.addLayer({ id: sid, type: 'raster', source: sid, paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }, names);
+        drawn.push(sid);
+        map.addLayer({ id: 'r-mask-fill', type: 'fill', source: 'r-mask', paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.6 } }, names);
+        map.addLayer({ id: 'r-edge', type: 'line', source: 'r-area', paint: { 'line-color': '#0b4577', 'line-width': 2 } }, names);
+        map.fitBounds(boxOf(o.area), { padding: 28, duration: 0, maxZoom: LAYER_ZOOM });
       } else {
         for (const id of a.layers) {
           const l = o.layers[id], sid = `r-${id}`;
@@ -275,7 +293,7 @@ async function shoot(queue: IterableIterator<[number, MapAsk]>, o: ShotOpts, put
       }
       await settle();
       put(k, map.getCanvas().toDataURL('image/jpeg', 0.9));
-      if (a.page) {
+      if (a.page || a.split) {
         if (map.getLayer('r-halo')) map.removeLayer('r-halo');
         box.style.width = '960px';
         box.style.height = '640px';

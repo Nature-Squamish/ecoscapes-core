@@ -372,6 +372,20 @@ note at the foot of the file. `npm run build` stops on a tag, layer, class,
 measure or documentation heading that doesn't exist, naming the line. A
 layer it counts needs an area sample (the layer build makes one).
 
+It can also be written as questions and answers, a page each, with
+`layout: questions` in its settings: each `## CODE: Question?` is a section,
+the line under it starting with `>` is its answer, and `{{answers}}` lists
+them all at the front. `colours` gives each code its colour, and `credits`
+says who made a layer where the layer's own credit leaves someone out.
+`{{when A < B}}`, `{{else}}` and `{{end}}` choose the words by the area's
+figures (join two comparisons with `and`; one `{{when}}` can't go inside
+another). Every percentage among its words is written with the km² it stands
+for. `{{needed T3 30}}` writes what's still to protect for a measure to reach
+a percentage. Each large figure and each of the front list's has a **Show on
+map** button, on screen only, which shows just the land it counts: on the map
+beside the panel, or in its section's picture on the report's own page. Beside
+the map, one question is open at a time and the map shows its layers.
+
 ### `home/home.md` and `story/<name>/<name>.md`
 
 The full guide is in the comment at the top of `home/home.md`. A story in

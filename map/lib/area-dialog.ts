@@ -1,6 +1,7 @@
 // In short: The dialog for choosing the area a report is on: draw it, upload a shape, the one already on the map, or a boundary EcoScapes has; and what to call it.
 /** Opens after the reports dialog is put away (reports-dialog.ts), never over it.
- *  Draw goes straight to the map; the choice is handed to the page
+ *  Draw and upload go straight to the map, and the dialog comes back once the
+ *  area is there; one already there is picked, then Generate report. The choice is handed to the page
  *  (map/page/area.ts). A name typed here is what the report calls an area drawn
  *  or uploaded (a boundary has its own). Borrows the layer picker's styles. */
 import { ensurePickerStyle } from '../../shared/lib/layer-picker';
@@ -35,6 +36,7 @@ export function openAreaDialog(o: {
 .ad-way b { font-size: 0.92rem; }
 .ad-way span { font-size: 0.78rem; color: var(--ink-dim, #aab); }
 .ad-way:hover, .ad-way:focus-visible { border-color: var(--accent, #fc3); outline: none; }
+.ad-way[aria-pressed="true"] { border-color: var(--accent, #fc3); box-shadow: inset 0 0 0 1px var(--accent, #fc3); }
 .ad-body h5 { margin: 0.4rem 0 0; font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent, #fc3); }
 .ad-bounds { display: grid; gap: 0.3rem; max-height: 14rem; overflow-y: auto; }
 .ad-bounds .ad-way { padding: 0.45rem 0.8rem; }`;
@@ -48,11 +50,11 @@ export function openAreaDialog(o: {
     `<button type="button" class="lp-x" data-x aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg></button></div>` +
     `<div class="ad-body">` +
     `<label>Name it (shown in the report, optional)<input type="text" class="ad-name" maxlength="80" autocomplete="off" placeholder="e.g. North lot" /></label>` +
-    (o.drawn ? `<button type="button" class="ad-way" data-at="drawn"><b>The area on the map</b><span>${esc(o.drawn)}</span></button>` : '') +
+    (o.drawn ? `<button type="button" class="ad-way" data-at="drawn" aria-pressed="true"><b>The area on the map</b><span>${esc(o.drawn)}</span></button>` : '') +
     `<button type="button" class="ad-way" data-at="draw"><b>Draw on the map</b><span>Click the corners of the place.</span></button>` +
     `<button type="button" class="ad-way" data-at="upload"><b>Upload a shape</b><span>A GeoJSON, KML or zipped shapefile.</span></button>` +
-    (o.boundaries.length ? `<h5>Or a boundary we have</h5><div class="ad-bounds">` + o.boundaries.map((x) => `<button type="button" class="ad-way" data-b="${esc(x.id)}"><b>${esc(x.name)}</b>${x.folder ? `<span>${esc(x.folder)}</span>` : ''}</button>`).join('') + `</div>` : '') +
-    `</div><div class="lp-foot">${o.back ? '<button type="button" class="lp-cancel" data-back style="margin-right:auto">Back</button>' : ''}<button type="button" class="lp-cancel" data-x>Cancel</button></div></div>`;
+    (o.boundaries.length ? `<h5>Or a boundary we have</h5><div class="ad-bounds">` + o.boundaries.map((x) => `<button type="button" class="ad-way" data-b="${esc(x.id)}" aria-pressed="false"><b>${esc(x.name)}</b>${x.folder ? `<span>${esc(x.folder)}</span>` : ''}</button>`).join('') + `</div>` : '') +
+    `</div><div class="lp-foot">${o.back ? '<button type="button" class="lp-cancel" data-back style="margin-right:auto">Back</button>' : ''}<button type="button" class="lp-cancel" data-x>Cancel</button><button type="button" class="lp-add" data-go${o.drawn ? '' : ' hidden'}>Generate report</button></div></div>`;
   document.body.append(el);
   const nameIn = el.querySelector<HTMLInputElement>('.ad-name')!;
   nameIn.value = o.named ?? '';
@@ -74,7 +76,14 @@ export function openAreaDialog(o: {
       close();
       return o.back?.();
     }
-    const way = t.closest<HTMLElement>('[data-at], [data-b]');
+    let way = t.closest<HTMLElement>('[data-at], [data-b]');
+    // An area there already (on the map, or a boundary) is only picked: Generate report goes on.
+    if (way && (way.dataset.b || way.dataset.at === 'drawn')) {
+      el.querySelectorAll('[aria-pressed]').forEach((x) => x.setAttribute('aria-pressed', String(x === way)));
+      el.querySelector<HTMLElement>('[data-go]')!.hidden = false;
+      return;
+    }
+    if (t.closest('[data-go]')) way = el.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (way) {
       const name = nameIn.value.trim();
       const at: AreaChoice = way.dataset.b ? { at: 'boundary', id: way.dataset.b } : ({ at: way.dataset.at, name } as AreaChoice);

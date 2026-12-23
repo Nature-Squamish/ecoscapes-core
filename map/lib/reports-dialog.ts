@@ -14,10 +14,10 @@ const bits = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 /** The preset reports, and the layers (by id) each counts. The 30x30 is the full report (map/page/area.ts opens it
  *  beside the map), its layers the ones it reads; the others are counted in the area as a
  *  custom report is. A layer a portal hasn't is left out. */
-export const PRESETS: { id: string; name: string; text: string; ids?: string[]; all?: boolean; example?: boolean }[] = [
-  { id: '30x30', name: '30x30 report', text: 'How much of the area is protected, its habitat and corridors, and how it measures against the 30x30 targets. Read it here and save it as a PDF.', ids: ['landcover', 'iucn-categories', 'priority-linkages-maxws', 't12-ripariannetworks-biv', 't2-habitatrestoration-biv', 'cef-resource-development', 't3-habitatprotection-biv', 't8-climateregugia-biv', 't11a-esv'] },
-  { id: 'connectivity', name: 'Wildlife connectivity', text: 'The corridors and barriers in the area, and how well animals can move through it.', ids: ['priority-linkages-maxws', 'long-range-carnivore-linkages', 'composite-habitat-cores', 'habitat-core-permeability', 'landscape-features', 'wildlife-collisions'] },
-  { id: 'land-cover', name: 'Land cover and change', text: 'What the ground is made of, and how it has changed over the years.', ids: ['landcover', 'dominant-tree-species', 'wetland-riparian-classes', 'forest-40yr-trend', 'forest-habitat-change', 'urban-ag-lands'] },
+export const PRESETS: { id: string; name: string; text: string; ids?: string[]; all?: boolean; example?: boolean; /** Kept, but left out of the list. */ archived?: boolean }[] = [
+  { id: '30x30', name: '30x30 report', text: 'One plain question for each target, answered for your area with a figure or two and a map. Read it here and save it as a PDF.', ids: ['iucn-categories', 'landcover', 'priority-linkages-maxws', 't12-ripariannetworks-biv', 'cef-resource-development', 't2-habitatrestoration-biv', 't3-habitatprotection-biv', 't8-climateregugia-biv', 't11a-esv'] },
+  { id: 'connectivity', archived: true, name: 'Wildlife connectivity', text: 'The corridors and barriers in the area, and how well animals can move through it.', ids: ['priority-linkages-maxws', 'long-range-carnivore-linkages', 'composite-habitat-cores', 'habitat-core-permeability', 'landscape-features', 'wildlife-collisions'] },
+  { id: 'land-cover', archived: true, name: 'Land cover and change', text: 'What the ground is made of, and how it has changed over the years.', ids: ['landcover', 'dominant-tree-species', 'wetland-riparian-classes', 'forest-40yr-trend', 'forest-habitat-change', 'urban-ag-lands'] },
   { id: 'everything', name: 'Everything we know', text: 'Every layer EcoScapes can count, across the area: what each shows, its map and chart, and what the documentation says about it. One long report.', all: true },
 ];
 
@@ -32,12 +32,15 @@ export function openReportsDialog(o: {
   /** The report picked, and on to choosing the area (this dialog is already put away). */
   choose: (report: ReportChoice) => void;
   returnFocus?: HTMLElement | null;
+  /** What the button says, where the area is already chosen. */
+  action?: string;
 }) {
   ensurePickerStyle();
   if (!document.getElementById('rd-style')) {
     const st = document.createElement('style');
     st.id = 'rd-style';
     st.textContent = `
+.rd-dialog { height: min(46rem, 100%); }
 .rd-body { overflow: hidden; grid-template-columns: minmax(15rem, 0.8fr) minmax(0, 1.6fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; gap: 0 2rem; padding-bottom: 0.6rem; }
 .rd-col { min-width: 0; min-height: 0; overflow-y: auto; padding-right: 0.4rem; scrollbar-width: thin; }
 .rd-note { margin: 0.5rem 0 0.2rem; font-size: 0.82rem; color: var(--ink-dim, #aab); }
@@ -47,12 +50,12 @@ export function openReportsDialog(o: {
 .rd-card:hover, .rd-card:focus-visible { border-color: var(--accent, #fc3); outline: none; }
 .rd-card[aria-pressed="true"] { border-color: var(--accent, #fc3); background: rgba(255,255,255,.06); }
 .rd-card small { font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent, #fc3); }
-.rd-ics { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.6rem; margin-top: 0.6rem; }
-.rd-ic { position: relative; display: grid; gap: 0.2rem; align-content: start; padding: 0.65rem 2.2rem 0.65rem 0.8rem; border: 1px solid var(--line, rgba(255,255,255,.2)); border-radius: 0.8rem; background: rgba(255,255,255,.03); }
-.rd-ic small { font-size: 0.64rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent, #fc3); }
-.rd-ic b { font-size: 0.92rem; }
-.rd-ic p { margin: 0; font-size: 0.78rem; line-height: 1.4; color: var(--ink-dim, #aab); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.rd-ic .lp-info { position: absolute; top: 0.6rem; right: 0.6rem; }
+.rd-ics { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 0.45rem; margin-top: 0.6rem; }
+.rd-ic { position: relative; display: grid; gap: 0.15rem; align-content: start; padding: 0.5rem 0.65rem; border: 1px solid var(--line, rgba(255,255,255,.2)); border-radius: 0.65rem; background: rgba(255,255,255,.03); }
+.rd-ic small { padding-right: 1.6rem; font-size: 0.58rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent, #fc3); }
+.rd-ic b { font-size: 0.82rem; line-height: 1.3; }
+.rd-ic p { margin: 0; font-size: 0.72rem; line-height: 1.35; color: var(--ink-dim, #aab); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rd-ic .lp-info { position: absolute; top: 0.4rem; right: 0.4rem; }
 .rd-find { width: 100%; box-sizing: border-box; margin: 0.5rem 0 0.4rem; padding: 0.45rem 0.9rem; border: 1px solid var(--line, rgba(255,255,255,.2)); border-radius: 999px; background: rgba(255,255,255,.05); color: inherit; font: inherit; font-size: 0.9rem; }
 .rd-find:focus { outline: none; border-color: var(--ink-dim, #aab); }
 .rd-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0 0 0.5rem; }
@@ -77,12 +80,12 @@ export function openReportsDialog(o: {
   const el = document.createElement('div');
   el.className = 'lp';
   el.innerHTML =
-    `<div class="lp-card" role="dialog" aria-modal="true" aria-labelledby="rd-title">` +
+    `<div class="lp-card rd-dialog" role="dialog" aria-modal="true" aria-labelledby="rd-title">` +
     `<div class="lp-head"><h3 id="rd-title">Area report</h3>` +
     `<button type="button" class="lp-x" data-x aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg></button></div>` +
     `<div class="lp-body rd-body">` +
     `<section class="rd-col"><h4>Reports</h4>` +
-    PRESETS.map((p) => `<button type="button" class="rd-card" data-preset="${p.id}" aria-pressed="false"><b>${esc(p.name)}</b><span>${esc(p.text)}</span></button>`).join('') +
+    PRESETS.filter((p) => !p.archived).map((p) => `<button type="button" class="rd-card" data-preset="${p.id}" aria-pressed="false"><b>${esc(p.name)}</b><span>${esc(p.text)}</span></button>`).join('') +
     `<button type="button" class="rd-card" data-preset="custom" aria-pressed="false"><b>Custom report</b><span>Choose the layers, or indicators, to report on.</span></button>` +
     `</section>` +
     // The indicators of the preset picked.
@@ -100,7 +103,7 @@ export function openReportsDialog(o: {
       )
       .join('') +
     `<p class="lp-none" hidden>No layers match.</p></section></div>` +
-    `<div class="lp-foot"><span class="lp-count" aria-live="polite"></span><button type="button" class="lp-cancel" data-x>Cancel</button><button type="button" class="lp-add" disabled>Select report area</button></div></div>`;
+    `<div class="lp-foot"><span class="lp-count" aria-live="polite"></span><button type="button" class="lp-cancel" data-x>Cancel</button><button type="button" class="lp-add" disabled>${esc(o.action ?? 'Select report area')}</button></div></div>`;
   document.body.append(el);
 
   const add = el.querySelector<HTMLButtonElement>('.lp-add')!, count = el.querySelector<HTMLElement>('.lp-count')!;
@@ -122,7 +125,7 @@ export function openReportsDialog(o: {
     view('preset').querySelector('h4')!.textContent = `In the ${p.name}`;
     view('preset').querySelector('.rd-note')!.textContent = ids.length
       ? p.id === '30x30'
-        ? `The report reads ${ids.length} layers, each against its target.`
+        ? `30x30 is the global goal to protect 30% of land and water by 2030. This report checks your area against that goal and the targets that go with it, using the ${ids.length} layers below.`
         : `${ids.length} layer${ids.length === 1 ? '' : 's'}, each counted across the area you choose.`
       : "This portal doesn't have the layers for this report.";
     view('preset').querySelector('.rd-ics')!.innerHTML = ids

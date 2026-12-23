@@ -42,7 +42,7 @@ const everyLayer = (): EverythingLayer[] => {
   const meta = docsFor(LAYERS.filter((e) => e.map));
   const themeName = (id: string) => (themesJson as { id: string; name: string }[]).find((t) => t.id === id)?.name ?? 'Other';
   return mapLayers()
-    .filter((l) => (l.kind === 'classes' || l.kind === 'categories') && l.sample && !l.stream)
+    .filter((l) => (l.kind === 'classes' || l.kind === 'categories' || l.kind === 'continuous') && l.sample && !l.stream)
     .map((l) => {
       const heading = meta[l.id]?.name;
       const w = heading ? wordsUnder(heading) : null;
@@ -66,7 +66,7 @@ const hasDocs = (heading: string, part: string) => {
 const targets = targetsJson as { id: string; name: string; text: string; levels: Record<string, { target?: string; text?: string }> }[];
 const bad = checkNames(r, known, hasDocs, new Set(targets.map((t) => t.id)));
 if (bad.length) fail(bad[0]);
-const protects = Object.values(r.settings!.measures).some((m) => m.reads === 'protected') || r.tags.some((t) => ['protected', 'of-protected', 'region-of-protected'].includes(t.name));
+const protects = Object.values(r.settings!.measures).some((m) => m.reads === 'protected') || r.tags.some((t) => ['protected', 'of-protected', 'region-of-protected', 'better', 'worse', 'protected-bars'].includes(t.name));
 if (protects && !known.has(__PROTECTED_LAYER__)) throw new Error(`${portalRel('portal.md')}: protected: no layer ${__PROTECTED_LAYER__}, which the report measures against`);
 
 // The layers it counts or draws: each needs its area sample.
@@ -77,16 +77,18 @@ const use = (id: string) => !pending.has(id) && all[id] && used.add(id);
 for (const m of Object.values(s.measures)) use(m.layer);
 for (const t of r.tags) {
   if (['share', 'region-share'].includes(t.name)) t.args.forEach((a) => !s.measures[a] && use(a));
-  if (['bars', 'grid', 'value-by'].includes(t.name)) t.args.forEach(use);
+  if (['bars', 'grid', 'value-by', 'value-top'].includes(t.name)) t.args.forEach(use);
   if (t.name === 'map') t.args.filter((a) => a !== 'over').forEach(use);
-  if (['protected', 'of-protected', 'region-of-protected'].includes(t.name)) use(__PROTECTED_LAYER__);
+  if (['protected', 'of-protected', 'region-of-protected', 'better', 'worse', 'protected-bars', 'split-map'].includes(t.name)) use(__PROTECTED_LAYER__);
 }
-const walkIfs = (bs: Block[]): string[] => bs.flatMap((b) => (b.kind === 'if' ? [...b.layers, ...walkIfs(b.blocks)] : []));
+const walkIfs = (bs: Block[]): string[] => bs.flatMap((b) => (b.kind === 'if' ? [...b.layers, ...walkIfs(b.blocks)] : b.kind === 'when' ? b.tests.flatMap((t) => [t.a, t.b]).flatMap((x) => (typeof x === 'number' ? [] : x.args.filter((a) => !s.measures[a]))) : []));
 walkIfs(r.blocks).forEach(use);
 for (const id of used) if (!all[id].sample) fail({ line: 1, message: `${id} has no area sample to count from (npm run layer -- sync)` });
 
 const entry = await getEntry('portal', 'portal');
 if (!entry) throw new Error('portal.md is missing');
+// The layers the documentation says more about.
+const documented = new Set(Object.keys(docsFor(LAYERS.filter((e) => e.map))));
 const config = {
   report: {
     title: s.title,
@@ -108,18 +110,20 @@ const config = {
             ...(m.none ? { none: m.none } : {}),
             ...(m.target !== undefined ? { target: m.target } : {}),
             ...(m.targetFrom ? { targetFrom: m.targetFrom } : {}),
+            ...(m.name ? { name: m.name } : {}),
           },
         ];
       }),
     ),
     pending: [...pending],
     unfolded: s.unfolded,
+    ...(s.layout ? { layout: s.layout, colours: s.colours, credits: s.credits } : {}),
     // Every layer it counts or draws; and every other with a sample, for the
     // maps a reader adds at its end ({{extra-maps}}).
     layers: Object.fromEntries(
       [...new Set([...used, ...(r.tags.some((t) => t.name === 'extra-maps') ? Object.values(all).filter((l) => l.sample && !pending.has(l.id)).map((l) => l.id) : [])])].map((id) => {
         const l = all[id];
-        return [id, { id, name: l.name, kind: l.kind, source: l.source, legend: l.legend, enc: l.enc, colours: l.colours, labels: l.labels, values: l.values, src: tile(l.src), sample: { ...l.sample!, src: tile(l.sample!.src) }, ...(l.count ? { count: { ...l.count, src: tile(l.count.src) } } : {}) }];
+        return [id, { id, name: l.name, ...(documented.has(id) ? { doc: true } : {}), kind: l.kind, source: l.source, legend: l.legend, enc: l.enc, colours: l.colours, labels: l.labels, values: l.values, src: tile(l.src), sample: { ...l.sample!, src: tile(l.sample!.src) }, ...(l.count ? { count: { ...l.count, src: tile(l.count.src) } } : {}) }];
       }),
     ),
     docs,
@@ -172,11 +176,11 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
     <a class="r-back" id="r-back" href={asset('/map/')}>← Back to the map</a>
     <span class="r-title"><b>Area analysis <span class="r-beta" title="Still being tested: check the numbers before relying on them">Beta</span></b><span class="r-state" id="r-state" role="status">Counting the area…</span></span>
     <span class="r-brief-tools"><button type="button" id="r-choose" aria-pressed="false">Choose what shows</button><button type="button" id="r-full">Full report</button></span>
-    <span class="r-folds" id="r-folds" hidden><button type="button" data-folds="open">Open all</button><button type="button" data-folds="close">Close all</button></span>
+    <button class="r-change" id="r-change" type="button" aria-haspopup="dialog">Change report</button>
     <button class="r-focus" id="r-focus" type="button" aria-pressed="true" title="Fade the map outside the area, for contrast" hidden>Focus</button>
     <button class="r-theme" id="r-theme" type="button" title="Switch between a dark and a light page (the PDF is always white)">Light</button>
     <button class="r-print" id="r-print" type="button" disabled>Save as PDF</button>
-    <button class="r-close" id="r-close" type="button" aria-label="Close the analysis" title="Close the analysis" hidden>
+    <button class="r-close" id="r-close" type="button" aria-label="Close the report and remove the area" title="Close the report and remove the area" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
     </button>
   </div>
@@ -192,7 +196,7 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
       <p class="r-cover-credit" id="r-cover-credit"></p>
     </div>
   </section>
-  <main class="r-page" id="report" data-config={JSON.stringify(config)}>
+  <main class:list={['r-page', s.layout === 'questions' && 'r-questions']} id="report" data-config={JSON.stringify(config)}>
     <header class="r-head">
       <img class="r-logo" src={OWN_LOGO ?? asset('/img/ecoscapes-logo.png')} alt="EcoScapes" width="190" style={OWN_LOGO ? 'filter: invert(1)' : undefined} />
       <img class="r-logo-dark" src={LOGO} alt="EcoScapes" width="190" />
@@ -226,9 +230,8 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
   .r-state { opacity: 0.8; }
   .r-title { flex: 1; display: flex; gap: 12px; align-items: baseline; min-width: 0; }
   .r-title b { display: none; }
-  .r-folds button { padding: 6px 12px; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 30px; background: none; color: #fff; font: 400 12.5px var(--brand-font); cursor: pointer; }
-  .r-folds button:hover { background: rgba(255, 255, 255, 0.12); }
-  .r-folds { display: flex; gap: 6px; }
+  /* Another report on the same area: the map's to offer, so the panel's alone. */
+  .r-change { display: none; }
   .r-print { padding: 8px 18px; border: 0; border-radius: 30px; background: var(--brand-accent); color: var(--brand-on-accent); font: 700 13px var(--brand-font); cursor: pointer; }
   .r-print:disabled { opacity: 0.5; cursor: progress; }
   .r-page { box-sizing: border-box; width: min(8.5in, 100% - 32px); margin: 24px auto 60px; padding: 16mm 16mm 20mm; background: #fff; box-shadow: 0 4px 24px rgba(0, 0, 0, 0.12); }
@@ -456,6 +459,18 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
   .r-bars ul, .r-value ul { display: grid; grid-auto-rows: 1fr; margin: 0; padding: 0; list-style: none; }
   .r-bars li, .r-value li { display: grid; grid-template-columns: minmax(0, 17em) 1fr 4.2em; align-items: center; gap: 10px; padding: 2px 0; font-size: 11.5px; }
   .r-bars li > span:last-child, .r-value li > span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  /* A continuous map's strip is its key: the map's own, above it, would say it all twice. So are a chart's bars in
+     the panel, where there's no picture of a map for a key to read (on paper there is, and it stays). */
+  .r-map:has(+ .r-spread) .r-key, .r-panel .r-map:has(+ .r-bars) .r-key { display: none; }
+  .r-strip { display: flex; height: 16px; overflow: hidden; background: #f0f3f5; border-radius: 4px; }
+  .r-strip i { background: var(--k); box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.2); }
+  .r-bars.r-spread ul { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 5px; }
+  .r-bars.r-spread li { display: flex; gap: 5px; }
+  .r-spread li i { width: 10px; height: 10px; border-radius: 2px; background: var(--k); box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.3); }
+  .r-spread p { margin: 4px 0 0; font-size: 11.5px; }
+  .r-panel [data-pick] { cursor: pointer; }
+  .r-panel [data-pick]:hover, .r-panel [data-pick]:focus-visible { filter: brightness(1.25); }
+  .r-panel .r-picking [data-pick][aria-pressed="false"] { opacity: 0.35; }
   .r-track { height: 16px; background: #f0f3f5; border-radius: 0 4px 4px 0; }
   .r-track i { display: block; height: 100%; min-width: 2px; background: var(--k); border-radius: 0 4px 4px 0; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.2); }
   .r-pair { display: grid; gap: 2px; }
@@ -511,11 +526,12 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
   .r-brief .r-brief-tools { display: flex; gap: 6px; }
   .r-brief .r-brief-tools button { padding: 5px 10px; border: 1px solid var(--line); border-radius: 9px; background: none; color: var(--ink); font: inherit; font-size: 11.5px; cursor: pointer; white-space: nowrap; }
   .r-brief .r-brief-tools button:hover, .r-brief #r-choose[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
-  .r-brief :is(.r-skip, .r-folds), .r-brief:not(.r-choosing) .r-off, .r-brief .r-pick { display: none !important; }
+  .r-brief .r-skip, .r-brief:not(.r-choosing) .r-off, .r-brief .r-pick { display: none !important; }
   .r-brief.r-choosing .r-pick { display: inline-block !important; margin-right: 8px; accent-color: var(--accent); }
   .r-panel .r-state { color: var(--ink-dim); opacity: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .r-panel .r-folds button, .r-panel .r-close { padding: 5px 10px; border: 1px solid var(--line); border-radius: 9px; background: none; color: var(--ink); font: inherit; font-size: 11.5px; cursor: pointer; }
-  .r-panel .r-folds button:hover, .r-panel .r-close:hover { background: var(--bg-lift); border-color: var(--accent); }
+  .r-panel .r-change, .r-panel .r-close { padding: 5px 10px; border: 1px solid var(--line); border-radius: 9px; background: none; color: var(--ink); font: inherit; font-size: 11.5px; cursor: pointer; }
+  .r-panel .r-change:hover, .r-panel .r-close:hover { background: var(--bg-lift); border-color: var(--accent); }
+  .r-panel .r-change { display: block; white-space: nowrap; }
   .r-panel .r-close { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 50%; }
   .r-panel .r-close[hidden] { display: none; }
   .r-panel .r-focus { padding: 5px 10px; border: 1px solid var(--line); border-radius: 9px; background: none; color: var(--ink); font: inherit; font-size: 11.5px; cursor: pointer; }
@@ -574,7 +590,7 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
   .r-panel .r-gauge figcaption > span { color: var(--ink-dim); }
   .r-panel .r-beside { grid-template-columns: 1fr; gap: 6px; }
   .r-panel .r-bars figcaption, .r-panel .r-value figcaption, .r-panel .r-grid figcaption, .r-panel .r-grid-x, .r-panel .r-grid-y { color: var(--ink-dim); }
-  .r-panel .r-track { background: #1f2925; }
+  .r-panel .r-track, .r-panel .r-strip { background: #1f2925; }
   .r-panel .r-value li small { color: var(--ink-dim); }
   .r-panel .r-table { display: table; font-size: 11.5px; }
   .r-panel .r-table th { border-bottom-color: var(--line); color: var(--ink-dim); font-weight: 500; }
@@ -597,6 +613,9 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
   .r-panel .r-inset { float: none; width: auto; margin: 0 0 10px; }
   .r-panel .r-shot { aspect-ratio: auto; border: 0; background: none; }
   .r-panel .r-show { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+  .r-panel .r-shot:has(.r-info) { display: flex; align-items: center; gap: 8px; }
+  .r-panel .r-info { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: none; color: var(--ink-dim); font: italic 700 13px/1 Georgia, serif; cursor: pointer; }
+  .r-panel .r-info:hover, .r-panel .r-info:focus-visible { color: var(--ink); border-color: var(--accent); }
   .r-panel .r-show svg { flex: none; width: 16px; height: 16px; color: var(--ink-dim); }
   .r-panel .r-show:hover { border-color: var(--accent); }
   .r-panel .r-show.on { border-color: var(--accent); background: rgba(127, 209, 166, 0.1); }
@@ -675,6 +694,104 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
   .r-pdf .r-bars ul, .r-pdf .r-value ul { grid-auto-rows: auto; }
   .r-pdf .r-bars li, .r-pdf .r-value li { padding: 1px 0; font-size: 11px; }
 
+  /* ---- The question-and-answer report (template.ts `layout: questions`): a
+     question a page, its answer large under it, a figure or two, one picture. */
+  .r-code { flex: none; display: inline-block; box-sizing: border-box; min-width: 48px; padding: 3px 8px; border-radius: 6px; background: var(--k); color: #fff; font-size: 12px; font-weight: 700; text-align: center; letter-spacing: 0.02em; }
+  .r-questions .r-q { margin: 34px 0 0; }
+  .r-questions .r-q > summary, .r-pdf .r-questions .r-q > summary { gap: 12px; padding: 0 0 10px; background: none; border: 0; border-bottom: 2px solid var(--brand-panel); border-radius: 0; color: var(--brand-panel); }
+  .r-questions .r-q > summary:hover { background: none; }
+  .r-questions .r-q > summary::before { order: 3; margin: 0 6px 0 auto; border-color: currentColor; }
+  .r-page.r-questions .r-q > summary h2, .r-pdf .r-page.r-questions .r-q > summary h2 { flex: 1; padding: 0; color: inherit; font-size: 21px; line-height: 1.25; font-weight: 700; }
+  .r-page.r-questions section.r-q > h2, .r-pdf .r-page.r-questions section.r-q > h2 { margin: 0 0 12px; padding: 0 0 10px; background: none; border: 0; border-bottom: 2px solid var(--brand-panel); border-radius: 0; color: var(--brand-panel); font-size: 21px; font-weight: 700; }
+  .r-questions .r-answer { margin: 12px 0 9px; font-size: 16.5px; line-height: 1.45; font-weight: 500; color: #16232e; }
+  .r-questions .r-answer b { font-weight: 700; }
+  .r-keys { display: flex; gap: 12px; margin: 0 0 14px; break-inside: avoid; }
+  .r-keyfig { flex: 1; min-width: 0; padding: 10px 14px; border-radius: 8px; background: #f1f5f8; }
+  .r-keyfig > b { display: block; font-size: 27px; line-height: 1.15; font-weight: 700; color: var(--brand-panel); }
+  .r-page .r-keyfig > p { margin: 2px 0 0; font-size: 12px; line-height: 1.4; color: #3b4a56; }
+  .r-keyfig.on-map { box-shadow: inset 5px 0 0 var(--k); padding-left: 17px; }
+  .r-page .r-keyfig > .r-land { font-weight: 600; color: #16232e; }
+  .r-keyfig small { display: block; margin-top: 2px; font-size: 11px; color: #6a7883; }
+  .r-split .r-shot { aspect-ratio: 1; }
+  /* A question's map on the left, its words and figures beside it. */
+  .r-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; margin: 12px 0 8px; }
+  .r-cols .r-split { margin: 0; }
+  .r-words > :first-child { margin-top: 0; }
+  .r-cols .r-words .r-keys { flex-direction: column; flex-wrap: nowrap; gap: 8px; }
+  .r-cols .r-keys > .r-keyfig { flex: none; }
+  /* Show just this figure's ground on the map: on screen only. */
+  .r-only { display: block; margin-top: 6px; padding: 3px 10px; border: 1px solid #b9c7d2; border-radius: 20px; background: none; color: var(--brand-panel); font: 600 11px var(--brand-font); cursor: pointer; }
+  .r-only:hover { border-color: var(--brand-panel); }
+  .r-only[aria-pressed='true'] { background: var(--brand-panel); border-color: var(--brand-panel); color: #fff; }
+  .r-answer-n .r-only { margin-left: auto; white-space: nowrap; }
+  .r-pdf .r-only { display: none; }
+  .r-panel .r-only, .r-dark .r-only { color: #fff; border-color: rgba(255, 255, 255, 0.35); }
+  .r-panel .r-only[aria-pressed='true'], .r-dark .r-only[aria-pressed='true'] { background: #ffc629; border-color: #ffc629; color: #13202b; }
+  .r-page .r-split .r-key ul { gap: 4px 18px; font-size: 12.5px; color: #222; }
+  .r-split .r-key i { width: 14px; height: 14px; border-radius: 3px; }
+  .r-questions .r-map { margin: 0 0 12px; }
+  .r-questions .r-inset { width: 25%; margin: 0 0 6px 20px; }
+  .r-answers { clear: both; margin: 14px 0 0; padding: 0; list-style: none; }
+  .r-answers li { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 14px; align-items: start; padding: 11px 0; border-top: 1px solid #dbe3ea; cursor: pointer; break-inside: avoid; }
+  .r-page .r-answers h3 { margin: 0 0 2px; font-size: 14.5px; line-height: 1.3; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--brand-panel); }
+  .r-page .r-answers p { margin: 0; font-size: 12.5px; line-height: 1.45; }
+  .r-answer-n { min-width: 62px; font-size: 24px; line-height: 1.1; color: var(--brand-panel); text-align: right; font-variant-numeric: tabular-nums; }
+  .r-answer-n small { display: block; max-width: 138px; margin: 3px 0 0 auto; font-size: 11px; line-height: 1.25; font-weight: 500; color: #3b4a56; }
+  .r-prot li > b small { margin-left: 6px; font-size: 11px; font-weight: 500; white-space: nowrap; color: #6a7883; }
+  .r-prot, .r-top { margin: 4px 0 14px; break-inside: avoid; }
+  .r-prot figcaption, .r-top figcaption { display: flex; flex-wrap: wrap; gap: 3px 16px; margin-bottom: 8px; font-size: 11.5px; color: #333; }
+  .r-prot figcaption i, .r-top figcaption i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 3px; background: var(--k); vertical-align: -2px; }
+  .r-prot figcaption i.l { width: 0; height: 14px; border-radius: 0; border-left: 2.5px solid #111; background: none; }
+  .r-prot ul, .r-top ul { margin: 0; padding: 0; list-style: none; }
+  .r-prot li { display: grid; grid-template-columns: 16.5em 1fr 8.6em; gap: 12px; align-items: center; padding: 3px 0; font-size: 12.5px; }
+  .r-prot li > b { text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .r-prot-t { position: relative; display: flex; height: 18px; background: #eceff2; }
+  .r-prot-t > i:not(.r-line) { display: block; height: 100%; background: var(--k); }
+  .r-prot-t > .r-line { position: absolute; top: -4px; bottom: -4px; width: 0; margin-left: -1px; border-left: 2.5px solid #111; }
+  .r-prot .r-prot-x { padding: 0; }
+  .r-prot-x .r-prot-t { height: 15px; background: none; }
+  .r-prot-x em { position: absolute; transform: translateX(-50%); font-size: 10.5px; font-style: normal; color: #6a7883; }
+  .r-prot-x em:first-child { transform: none; }
+  .r-top li { display: grid; grid-template-columns: 10em 1fr; gap: 12px; align-items: center; padding: 5px 0; font-size: 12.5px; }
+  .r-vt { display: flex; align-items: center; gap: 8px; height: 17px; }
+  .r-vt i { height: 14px; min-width: 2px; border-radius: 0 3px 3px 0; background: var(--k); }
+  .r-vt em { font-style: normal; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .r-pdf .r-questions .r-q { margin: 0; }
+  .r-pdf .r-questions { font-size: 13px; }
+  /* The questions and their answers all on the first page. */
+  .r-pdf .r-questions .r-inset { width: 15%; }
+  .r-pdf .r-questions .r-answers { margin-top: 6px; }
+  .r-pdf .r-questions .r-answers li { padding: 5px 0; }
+  .r-pdf .r-page .r-answers p { font-size: 11.5px; line-height: 1.38; }
+  .r-pdf .r-page .r-answers h3 { font-size: 13.5px; }
+  /* The map itself is beside it. */
+  .r-panel .r-questions .r-inset { display: none; }
+  /* A button that shows the layer on that map, which draws it in its own colours: no two-colour key. */
+  .r-panel .r-split .r-shot { aspect-ratio: auto; }
+  .r-panel .r-split figcaption { display: none; }
+  .r-panel .r-cols { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 8px; }
+  /* No map beside them in the panel: the figures side by side, as many as fit. */
+  .r-panel .r-cols .r-words .r-keys { flex-direction: row; flex-wrap: wrap; }
+  .r-panel .r-cols .r-keys > .r-keyfig { display: flex; flex-direction: column; flex: 1 1 120px; }
+  .r-panel .r-keyfig .r-only { align-self: flex-start; margin-top: auto; white-space: nowrap; }
+  .r-panel .r-questions .r-q { margin: 8px 0; }
+  .r-panel .r-questions .r-q > summary { padding: 10px 12px; border-bottom: 0; color: var(--ink); }
+  .r-panel .r-page.r-questions .r-q > summary h2 { font-size: 13.5px; }
+  .r-panel .r-page.r-questions section.r-q > h2 { border-color: var(--line); color: var(--ink); font-size: 15px; letter-spacing: 0; text-transform: none; }
+  .r-panel :is(.r-answer, .r-answers h3, .r-answer-n, .r-keyfig > b, .r-vt em) { color: var(--ink) !important; }
+  .r-panel .r-questions .r-answer { font-size: 14.5px; }
+  .r-panel .r-keys { flex-wrap: wrap; }
+  .r-panel .r-keyfig { flex: 1 1 130px; background: var(--bg); }
+  .r-panel :is(.r-keyfig p, .r-keyfig small, .r-answer-n small, .r-prot li > b small, .r-prot figcaption, .r-top figcaption, .r-prot-x em, .r-split .r-key ul) { color: var(--ink-dim) !important; }
+  .r-panel .r-answers li { grid-template-columns: 50px minmax(0, 1fr) auto; gap: 10px; border-top-color: var(--line); }
+  .r-panel .r-answer-n { min-width: 0; font-size: 18px; }
+  .r-panel .r-answer-n small { max-width: 84px; }
+  .r-panel .r-prot li { grid-template-columns: 1fr 8.6em; gap: 2px 10px; }
+  .r-panel .r-prot li > span:first-child { grid-column: 1 / -1; }
+  .r-panel .r-prot-t { background: #1f2925; }
+  .r-panel .r-prot-x .r-prot-t { background: none; }
+  .r-panel :is(.r-line, i.l) { border-left-color: #fff !important; }
+
   /* The paper report the PDF is made from: out of sight, but laid out and
      drawn (a frame off the screen might not be). */
   .r-printframe { position: fixed; left: 0; top: 0; width: 8.5in; height: 11in; border: 0; opacity: 0; pointer-events: none; z-index: -1; }
@@ -744,18 +861,25 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
     .r-dark .r-short { color: #f0a07f; }
     .r-dark .r-reset { background: rgba(217, 164, 0, 0.14); color: #e7c14d; }
     .r-dark .r-bars figcaption, .r-dark .r-value figcaption, .r-dark .r-grid-x, .r-dark .r-grid-y, .r-dark .r-grid figcaption { color: #b3c4d0; }
-    .r-dark .r-track { background: #16303f; }
+    .r-dark .r-track, .r-dark .r-strip { background: #16303f; }
     .r-dark .r-track i { box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.2); }
     .r-dark .r-value .w i, .r-dark .r-pair i.w { background: #3f9a62; }
     .r-dark .r-align { border-left-color: #4f9fd6; background: #122a3c; }
     .r-dark .r-docs-head { color: #6fb6e6; }
+    .r-dark .r-page.r-questions :is(.r-q > h2, .r-q > summary, .r-q > summary h2, .r-answer, .r-answers h3, .r-answer-n, .r-keyfig > b) { color: #fff; }
+    .r-dark .r-page.r-questions :is(.r-q > h2, .r-q > summary) { border-bottom-color: #4f9fd6; }
+    .r-dark .r-keyfig, .r-dark .r-prot-t { background: #16303f; }
+    .r-dark .r-prot-x .r-prot-t { background: none; }
+    .r-dark .r-page :is(.r-keyfig > p, .r-keyfig small, .r-answer-n small, .r-prot li > b small, .r-prot figcaption, .r-top figcaption, .r-prot-x em, .r-split .r-key ul) { color: #a3b6c4; }
+    .r-dark .r-answers li { border-top-color: #23415a; }
+    .r-dark :is(.r-line, i.l) { border-left-color: #fff !important; }
   }
 
   @page cover { margin: 0; @bottom-center { content: none; } }
   @page { size: letter; margin: 14mm 14mm 16mm; @bottom-center { content: 'EcoScapes · Biodiversity Profile Report · ' counter(page) ' of ' counter(pages); font: 8pt var(--brand-font); color: #777; } }
   @media print {
     html, body { background: #fff; }
-    .r-bar, .r-reset { display: none; }
+    .r-bar, .r-reset, .r-only { display: none; }
     .r-fold > summary { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     .r-fold > summary::before { display: none; }
     .r-set input { width: 2.4em; padding: 0; border: 0; background: none !important; }
@@ -766,7 +890,7 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
        isn't (Safari), and on A4 as well as Letter. */
     .r-cover { page: cover; width: 100%; height: auto; aspect-ratio: 8.5 / 11; max-height: 100vh; margin: 0; box-shadow: none; break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     .r-page h2 { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-    .r-cell, .r-track i, .r-key i, .r-pair i, .r-align, .r-coming, .r-badge { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .r-cell, .r-track i, .r-strip i, .r-key i, .r-code, .r-keyfig, .r-prot i, .r-prot-t, .r-top i, .r-pair i, .r-align, .r-coming, .r-badge { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   }
   @media (max-width: 640px) {
     .r-page { padding: 18px; }
@@ -774,12 +898,17 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
     .r-bar { flex-wrap: wrap; }
     .r-table { display: block; overflow-x: auto; }
     .r-bars li, .r-value li { grid-template-columns: minmax(0, 11.5em) minmax(4em, 1fr) 3.6em; }
+    .r-keys { flex-wrap: wrap; }
+    .r-cols { grid-template-columns: minmax(0, 1fr); }
+    .r-keyfig { flex: 1 1 130px; }
+    .r-prot li { grid-template-columns: 1fr 8.6em; gap: 2px 10px; }
+    .r-prot li > span:first-child { grid-column: 1 / -1; }
   }
 </style>
 
 <script>
   import { decodeShape } from '../map/lib/area';
-  import { makeReport, type MapAsk, type ReportConfig, type Targets } from './lib/render';
+  import { makeReport, type MapAsk, type ReportConfig, type SplitAsk, type Targets } from './lib/render';
   import type { Callout } from './lib/snapshot';
   // The map drawing (MapLibre) and the PDF maker (jsPDF, the screenshot
   // library) only when they're used: the panel's own copy of the report never
@@ -792,7 +921,8 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
     m.download(file, m.pdfName(title));
   };
   import { hectares, type Shape } from '../shared/lib/area-count';
-  import { pickLayers } from './lib/everything';
+  import { pickLayers, shortened } from './lib/everything';
+  import { esc } from '../shared/story/parse';
   import { TIPS } from '../shared/lib/map-tips';
 
   type LngLat = [number, number];
@@ -801,7 +931,6 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
   const body = document.getElementById('r-body')!;
   const state = document.getElementById('r-state')!;
   const print = document.getElementById('r-print') as HTMLButtonElement;
-  const folds = document.getElementById('r-folds')!;
   const q = new URLSearchParams(location.hash.slice(1));
   // Everything We Know, cut to some of its layers (#layers=a,b,c) and named (#title=): the map's preset and custom reports.
   const only = (q.get('layers') ?? '').split(',').filter(Boolean);
@@ -819,6 +948,10 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
   // of sight for the panel's PDF, or the paper report on its own page.
   const panel = document.documentElement.classList.contains('r-panel');
   const printing = q.get('print') === '1' && window.parent !== window;
+  // Its layers kept short. In the panel the documentation is behind each one's (i), so its words are left
+  // out (the maps stay: each is only a button). On paper, the whole report leaves a continuous map's out,
+  // and that map with them.
+  if (location.pathname.includes('/everything') && (panel || !only.length)) cfg.report.blocks = shortened(cfg.report.blocks, (id) => panel || cfg.report.layers[id]?.kind === 'continuous', panel);
   const tell = (msg: Record<string, unknown>) => window.parent.postMessage({ ecoscapesReport: true, ...msg }, location.origin);
   /** A line in the bar; for the paper report made out of sight, sent to the
    *  panel too, for its Save report button. */
@@ -870,7 +1003,7 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
   if (panel) {
     const c = document.getElementById('r-close')!;
     c.hidden = false;
-    c.addEventListener('click', () => tell({ close: true }));
+    c.addEventListener('click', () => tell({ close: true, remove: true }));
     addEventListener('keydown', (e: KeyboardEvent) => e.key === 'Escape' && !(e.target as Element).closest?.('input') && tell({ close: true }));
     document.getElementById('r-foot')!.hidden = false;
     // Focus: the map faded outside the area (the map does it; this keeps the choice).
@@ -960,7 +1093,7 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
       // The foot of each page: the area's name over the report's own line (a
       // drawn area has no name of its own: the report's line alone).
       const own = q.get('name') ? name : '';
-      return await (await pdf()).reportPdf(document.querySelector<HTMLElement>('.r-cover'), el, pdfTitle(), [own, `${cfg.report.title} · EcoScapes ${cfg.report.version} · made ${made}`], say);
+      return await (await pdf()).reportPdf(document.querySelector<HTMLElement>('.r-cover'), el, pdfTitle(), [own, `${cfg.report.title} · EcoScapes ${cfg.report.version} · made ${made}`], say, cfg.report.layout === 'questions' ? { contents: false, text: true } : {});
     } finally {
       if (was.dark) html.classList.add('r-dark');
       if (!was.pdf) html.classList.remove('r-pdf');
@@ -994,10 +1127,7 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
     try { localStorage.setItem('ecoscapes-report-theme', dark ? 'dark' : 'light'); } catch {}
     markTheme();
   });
-  folds.addEventListener('click', (e) => {
-    const b = (e.target as Element).closest<HTMLButtonElement>('[data-folds]');
-    if (b) sections().forEach((d) => (d.open = b.dataset.folds === 'open'));
-  });
+  document.getElementById('r-change')!.addEventListener('click', () => tell({ changeReport: true }));
 
   // ---- Save report (the panel) -------------------------------------------------
   // The paper report, in a frame out of sight: counted, its maps drawn, then
@@ -1118,6 +1248,9 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
 
     // ---- The maps, in the panel: on the map itself ----------------------------
     let asks: MapAsk[] = [];
+    /** The ground behind each figure (render.ts), and the one being shown alone. */
+    let pieces: SplitAsk[] = [];
+    let alone = -1;
     let showing = -1;
     const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z" /><path d="M9 4v13M15 7v13" /></svg>';
     function buttons() {
@@ -1126,13 +1259,45 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
         const words = a.inset ? 'The whole area' : a.layers.map((id) => cfg.report.layers[id]?.name ?? id).join(', ');
         f.querySelector('.r-shot')!.innerHTML =
           `<button type="button" class="r-show${k === showing ? ' on' : ''}" data-show="${k}">${EYE}<span>${words}</span><small>${k === showing ? 'On the map' : 'Show on the map'}</small></button>`;
+        // What the layer is: its documentation, which the map opens (only it has the dialog).
+        const l = a.inset ? undefined : cfg.report.layers[a.layers[0]];
+        if (panel && l?.doc) f.querySelector('.r-shot')!.insertAdjacentHTML('beforeend', `<button type="button" class="r-info" data-info="${esc(l.id)}" aria-label="About ${esc(l.name)}" title="About ${esc(l.name)}">i</button>`);
       });
+    }
+    // ---- A bar, or a strip's part: that ground alone on the map, as the dashboard's bars do ----
+    /** Of each layer, the entries of its key picked out. */
+    const picked = new Map<string, Set<number>>();
+    function markPicks() {
+      body.querySelectorAll<HTMLElement>('[data-pick]').forEach((b) => {
+        const set = picked.get(b.dataset.pick!);
+        b.setAttribute('role', 'button');
+        b.tabIndex = 0;
+        b.setAttribute('aria-pressed', String(!!set && b.dataset.of!.split(',').every((i) => set.has(Number(i)))));
+        b.closest('figure')!.classList.toggle('r-picking', !!set?.size);
+      });
+    }
+    function pick(b: HTMLElement) {
+      const id = b.dataset.pick!, of = b.dataset.of!.split(',').map(Number);
+      const set = new Set(picked.get(id));
+      const on = of.every((i) => set.has(i));
+      of.forEach((i) => (on ? set.delete(i) : set.add(i)));
+      // Its map first, where it isn't the one showing (which lets go of any other layer's picks).
+      const k = asks.findIndex((a) => !a.inset && a.layers[0] === id);
+      if (k >= 0 && (k !== showing || alone >= 0)) show(k);
+      picked.clear();
+      if (set.size) picked.set(id, set);
+      markPicks();
+      tell({ pick: { id, labels: [...set].map((i) => cfg.report.layers[id].legend[i].label) } });
     }
     /** A map of the report's shown on the map: its layers on, the area fitted. */
     function show(k: number) {
       const a = asks[k];
       if (!a) return;
       showing = k;
+      alone = -1;
+      mark();
+      picked.clear();
+      markPicks();
       tell({ show: { layers: a.inset ? [] : a.layers, over: a.inset ? [] : a.over } });
       buttons();
     }
@@ -1140,35 +1305,91 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
       body.addEventListener('click', (e) => {
         const b = (e.target as Element).closest<HTMLElement>('[data-show]');
         if (b) show(Number(b.dataset.show));
+        const bar = (e.target as Element).closest<HTMLElement>('[data-pick]');
+        if (bar) pick(bar);
+        const i = (e.target as Element).closest<HTMLElement>('[data-info]');
+        if (i) tell({ info: { id: i.dataset.info, name: cfg.report.layers[i.dataset.info!]?.name ?? '' } });
       });
-      // Scrolling: the map of the part being read is on the map, a moment after the scrolling stops. The part
-      // is the last map above a line a third of the way down the panel (the first one in view, near the top).
-      const scroller = document.querySelector<HTMLElement>('.r-page');
-      let settle = 0;
-      const follow = () => {
-        if (!scroller) return;
-        const box = scroller.getBoundingClientRect(), line = box.top + box.height / 3;
-        let pick = -1;
-        for (const f of body.querySelectorAll<HTMLElement>('[data-map]')) {
-          const r = f.getBoundingClientRect();
-          if (!r.height || r.bottom < box.top || r.top > box.bottom) continue;
-          if (pick < 0 || r.top <= line) pick = Number(f.dataset.map);
-        }
-        if (pick >= 0 && pick !== showing) show(pick);
-      };
-      scroller?.addEventListener('scroll', () => (clearTimeout(settle), (settle = window.setTimeout(follow, 250))), { passive: true });
+      body.addEventListener('keydown', (e) => {
+        const bar = (e.target as Element).closest<HTMLElement>('[data-pick]');
+        if (!bar || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        pick(bar);
+      });
       // A section opened: its map on the map. (toggle doesn't bubble.)
       body.addEventListener(
         'toggle',
         (e) => {
           const d = e.target as HTMLDetailsElement;
-          if (!d.matches?.('details.r-fold') || !d.open) return;
+          if (!d.matches?.('details.r-fold')) return;
+          // The question closed, and no other open: its layers off the map.
+          if (!d.open) {
+            if (cfg.report.layout === 'questions' && !body.querySelector('details.r-q[open]')) (showing = alone = -1), mark(), tell({ show: { layers: [], over: [] } }), buttons();
+            return;
+          }
           const f = d.querySelector<HTMLElement>('[data-map]');
           if (f) show(Number(f.dataset.map));
         },
         true,
       );
     }
+
+    // ---- A figure's button: just its ground on the map ------------------------
+    const mark = () =>
+      body.querySelectorAll<HTMLElement>('.r-only').forEach((b) => {
+        const on = Number(b.dataset.only) === alone;
+        b.setAttribute('aria-pressed', String(on));
+        b.textContent = on ? 'Showing on map' : 'Show on map';
+      });
+    /** The map in a button's section; on the front list, its question's. */
+    const mapFor = (b: Element) => {
+      const li = b.closest<HTMLElement>('[data-go]');
+      const sec = li ? body.querySelector(`[data-fold="${li.dataset.go}"]`) : b.closest('.r-section');
+      return { sec: sec as HTMLDetailsElement | null, k: Number(sec?.querySelector<HTMLElement>('.r-split')?.dataset.map ?? -1) };
+    };
+    /** On the page the maps are pictures: the section's one drawn again with that ground alone. */
+    async function swap(part: SplitAsk, k: number) {
+      const a: MapAsk = { ...asks[k], split: part };
+      if (!drawn.has(sig(a)))
+        await (await snap()).snapshots([a], { layers: cfg.report.layers, basemap: cfg.basemap, glyphs: cfg.glyphs, limit: cfg.limit, study: cfg.report.study, area }, (_, url) => drawn.set(sig(a), { url }));
+      return drawn.get(sig(a))!.url;
+    }
+    body.addEventListener(
+      'click',
+      (e) => {
+        const b = (e.target as Element).closest<HTMLElement>('.r-only');
+        if (!b) return;
+        // Not a click on the line of the front list it sits in.
+        e.stopPropagation();
+        const n = Number(b.dataset.only), part = pieces[n], { sec, k } = mapFor(b);
+        if (!part) return;
+        const off = alone === n;
+        if (panel) {
+          if (off) return void (k >= 0 ? show(k) : tell({ show: { layers: [], over: [] } }));
+          alone = n;
+          // The section's map counts as the one showing, so pressing again goes back to it.
+          showing = k;
+          const src = (id: string) => new URL(cfg.report.layers[id].src, location.href).href;
+          tell({ show: { layers: [], over: [], part: { ...part, file: src(part.layer), byFile: src(part.by) } } });
+          body.querySelectorAll('.r-show.on').forEach((x) => (x.classList.remove('on'), (x.querySelector('small')!.textContent = 'Show on the map')));
+          return mark();
+        }
+        if (k < 0) return;
+        if (sec && !sec.open) sec.open = true;
+        alone = off ? -1 : n;
+        mark();
+        turn = turn
+          .then(async () => {
+            // Every other section's map back to the whole picture.
+            asks.forEach((a, j) => a.split && j !== k && drawn.has(sig(a)) && fill(j, drawn.get(sig(a))!.url));
+            const url = off ? drawn.get(sig(asks[k]))?.url : await swap(part, k);
+            if (url && alone === (off ? -1 : n)) fill(k, url);
+          })
+          .catch((err) => console.error(err));
+        body.querySelector(`[data-map="${k}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      },
+      true,
+    );
 
     /** The Summary (brief=1): At a glance's first words and its chart, then
      *  each target's line (its folded section, its reading beside it), those
@@ -1222,7 +1443,9 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
     async function write() {
       const open = sections().map((d) => d.open);
       const typing = (document.activeElement as HTMLElement | null)?.dataset?.target;
-      const { html, maps } = await report.render(targets, extras);
+      const { html, maps, parts } = await report.render(targets, extras);
+      pieces = parts;
+      alone = -1;
       const scroll = el.scrollTop;
       body.innerHTML = html;
       asks = maps;
@@ -1230,8 +1453,8 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
       // Made to be printed (the panel's Save report): every section open from
       // the start. Safari doesn't wait on beforeprint for a frame printed by
       // its parent, so opening them then leaves the PDF all headings.
-      sections().forEach((d, k) => (d.open = printing || (open[k] ?? false)));
-      if (panel) buttons();
+      sections().forEach((d, k) => (d.open = printing || !!open[k]));
+      if (panel) buttons(), picked.clear(), markPicks();
       else maps.forEach((a, k) => {
         const d = drawn.get(sig(a));
         if (d) fill(k, d.url, d.callout);
@@ -1280,6 +1503,25 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
       await turn;
       if (adding) body.querySelector(`.r-extra:last-of-type`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
+    /** The folding sections open one at a time, in every report (printing still opens the lot). */
+    const closeOthers = (keep: Element) =>
+      sections().forEach((d) => !d.contains(keep) && (d.open = false));
+    body.addEventListener('click', (e) => {
+      const head = (e.target as Element).closest('details.r-fold > summary, details.r-targets > summary'), d = head?.parentElement as HTMLDetailsElement | undefined;
+      if (!d || d.open) return;
+      closeOthers(d);
+      // Those closed above it would carry its heading out of sight.
+      requestAnimationFrame(() => d.scrollIntoView({ block: 'nearest' }));
+    });
+    // A line of the front page's answers: on to its question.
+    body.addEventListener('click', (e) => {
+      const li = (e.target as Element).closest<HTMLElement>('[data-go]');
+      const d = li && body.querySelector<HTMLDetailsElement>(`[data-fold="${li.dataset.go}"]`);
+      if (!d) return;
+      closeOthers(d);
+      d.open = true;
+      d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
     // The search: every layer whose name has the words typed.
     body.addEventListener('input', (e) => {
       const box = e.target as HTMLInputElement;
@@ -1326,12 +1568,12 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
       }
       say('Counting the area…');
       const maps = await write();
-      folds.hidden = !sections().length;
       // For the Map's count of reports that finish (map/page/area.ts).
       tell({ counted: true });
-      const size = `${Math.round(hectares(area)).toLocaleString('en-CA')} ha`;
+      // The question report gives its size itself, in the km² it keeps to.
+      const size = cfg.report.layout === 'questions' ? '' : `${Math.round(hectares(area)).toLocaleString('en-CA')} ha`;
       if (panel) {
-        state.textContent = `${name} · ${size}`;
+        state.textContent = [name, size].filter(Boolean).join(' · ');
         save.disabled = false;
       } else {
         say(maps.length ? 'Drawing the maps…' : '');

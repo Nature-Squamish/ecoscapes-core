@@ -605,11 +605,11 @@ const header = orgHeader();
         <!-- An area for a report: drawn on the map, its size and share of the
              study area shown here, then the report on it (lib/area.ts). -->
         <div class="pop-wrap area-wrap" id="area-wrap">
-          <button class="step way" id="area-btn" data-track="map_tool" data-track-tool="area" type="button" aria-expanded="false" aria-controls="area-menu" aria-label="Area report" aria-haspopup="dialog" title="Area report: draw an area and see what EcoScapes knows about it">
+          <button class="step way" id="area-btn" data-track="map_tool" data-track-tool="area" type="button" aria-expanded="false" aria-controls="area-menu" aria-label="Reports" aria-haspopup="dialog" title="Reports: draw an area and see what EcoScapes knows about it">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M5 7l7-3.5 7 5-2 9.5H7.5z" stroke-dasharray="2.6 2.2" /><circle cx="5" cy="7" r="1.6" fill="currentColor" /><circle cx="12" cy="3.5" r="1.6" fill="currentColor" /><circle cx="19" cy="8.5" r="1.6" fill="currentColor" /><circle cx="17" cy="18" r="1.6" fill="currentColor" /><circle cx="7.5" cy="18" r="1.6" fill="currentColor" />
             </svg>
-            <span class="way-label" aria-hidden="true">Area</span>
+            <span class="way-label" aria-hidden="true">Reports</span>
           </button>
         </div>
       <!-- Summary: a dashboard of figures for what's on screen
@@ -655,7 +655,7 @@ const header = orgHeader();
           <span class="way-label" aria-hidden="true">Places</span>
         </button>
       </div>
-      <div class={portalComments() ? 'pair four' : 'pair three all'} id="pair-interpret">
+      <div class="pair" id="pair-interpret">
         <div class="pair-out">
         <!-- The inspector: on, a tap on the map drops a pin (and the next moves
              it), and the tag over your dot reads what is at the pin instead. -->
@@ -707,7 +707,7 @@ const header = orgHeader();
       <!-- The basic tools. Map view opens out into the base map and 3D; Locate
            is its own button (off, following you, following with the compass);
            Clear is at the foot. -->
-      <div class={config.boundaries.length ? 'pair four' : 'pair three'} id="pair-mapview">
+      <div class="pair" id="pair-mapview">
         <div class="pair-out">
       <div class="tilt-wrap">
         <label class="tilt" id="tilt" aria-hidden="true">
@@ -771,7 +771,7 @@ const header = orgHeader();
           <span class="way-label" aria-hidden="true">Clear</span>
         </button>
         <!-- Only while there is an area on the map (page/area.ts): takes just that away, in line with the bin. -->
-        <span class="area-acts"><button id="area-go-btn" type="button" title="Make the report on this area" hidden>Generate report</button><button id="area-clear-btn" type="button" aria-label="Delete the area" title="Delete the drawn area, leaving the maps" hidden>Delete area</button></span>
+        <span class="area-acts"><button id="area-clear-btn" type="button" aria-label="Delete the area" title="Delete the drawn area, leaving the maps" hidden>Delete area</button></span>
         </div>
       <!-- A phone's, at the foot: folds the column away but for the
            search, and back. -->
@@ -1758,8 +1758,6 @@ const header = orgHeader();
   .area-acts button { padding: 0.4rem 0.8rem; border: 1px solid var(--danger); border-radius: 999px; background: rgba(var(--glass, 5, 12, 18), 0.92); color: var(--danger); font: inherit; font-size: 0.78rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
   .area-acts button:hover { background: var(--danger); color: #fff; }
   .area-acts button[hidden] { display: none; }
-  .area-acts #area-go-btn { padding: 0.45rem 1rem; border-color: var(--accent, #fc3); background: var(--accent, #fc3); color: var(--bg, #0b1620); }
-  .area-acts #area-go-btn:hover { background: var(--accent, #fc3); filter: brightness(1.1); color: var(--bg, #0b1620); }
 
   /* ---- Compare ------------------------------------------------------------
      Two maps on: the focus (under) and the connection (on top). The focus
@@ -2278,7 +2276,7 @@ const header = orgHeader();
      column would run under the logo): they go up from the button in a
      column of their own, just to its left (map/page/tools.ts sets
      --adv-foot, the button's foot over the column's). */
-  .map-side.adv-beside .side-advanced { position: absolute; right: calc(100% + 0.6rem); bottom: var(--adv-foot, 0px); }
+  .map-side.adv-beside .side-advanced { position: absolute; right: calc(var(--tool, 46px) * 0.05 + 100%); bottom: calc(var(--adv-foot, 0px) + (var(--tool, 46px) + var(--tool-gap, 0.6rem)) / 2); }
   /* The emblem in the top corner, the size of a button; pointed at, it
      grows into the logo: the emblem slides left to where it sits in the
      logo and the words come up beside it, a soft shadow under them to read
@@ -2450,12 +2448,12 @@ const header = orgHeader();
     .ways { display: contents; }
     .map-side .way-label { display: none; }
     /* One column still: a little smaller and closer. */
-    .map-side { row-gap: 0.4rem; }
+    .map-side { row-gap: 0.4rem; --tool-gap: 0.4rem; }
     .map-side .step { width: 44px; height: 44px; }
   }
   /* A phone: the column's buttons a little smaller and closer, for more of the map. */
   @media (max-width: 56.24rem) {
-    .map-page .map-side { --tool: 40px; gap: 0.5rem; }
+    .map-page .map-side { --tool: 40px; --tool-gap: 0.5rem; gap: 0.5rem; }
     .map-page .map-side .step { width: 40px; height: 40px; }
     .map-page .map-side .step svg { width: 20px; height: 20px; }
   }
@@ -3324,6 +3322,8 @@ const header = orgHeader();
   :global(.probe-pin svg) { display: block; width: 100%; height: 100%; }
   /* The tag reading at the pin, not at you: its border in the accent says so. */
   :global(.here-tag.at-pin) { border-color: var(--accent); }
+  /* A report open: its area is what's being read, so What's here, the dropped pin and your own dot are put away. */
+  .map-page.analysing :global(:is(.here-tag, .probe-pin, .me-wrap)) { display: none; }
   .place-me[aria-pressed='true'] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
   .placing :global(.maplibregl-canvas) { cursor: crosshair; }
   /* The ways in (search, web): a column of circles. Pointed at, a tool's
@@ -3357,10 +3357,6 @@ const header = orgHeader();
   /* A tool that has split into its buttons keeps its own name: over the top
      of the blob, its right side level with the right edge of the blob's buttons (3px past them, and its 1px outline), so it stands clear of the column above and grows leftward and growing leftward for a longer name (--up is how far the blob reaches above
      the main button: the top button's place, and the blob's margin). */
-  .pair { --up: calc(var(--s) * 0.675 + 3px); }
-  .pair.four { --up: calc(var(--s) * 3.375 + 3px); }
-  @media (min-width: 56.25rem) { .pair.three { --up: calc(var(--s) * 2.1 + 3px); } }
-  .pair.three.all { --up: calc((var(--s) + 10px) * 1.5 + 3px); }
   .pair.open:not(.closing) > .pair-main:not(#adv-btn) .way-label {
     top: auto; left: auto; bottom: calc(100% + var(--up) + 8px); right: calc(var(--s) * 1.05 - 4px);
     opacity: 1; visibility: visible; transform: none;

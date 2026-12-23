@@ -87,6 +87,11 @@ type PaintName = Parameters<typeof map.setPaintProperty>[1];
 const setPaint = (id: string, paint: Record<string, unknown>) => {
   for (const [k, v] of Object.entries(paint)) map.setPaintProperty(id, k as PaintName, v as never);
 };
+/** Terrain shading, unticked in the Map view panel: remembered in this browser. */
+const SHADING = 'ecoscapes-terrain-shading';
+let shading = (() => {
+  try { return localStorage.getItem(SHADING) !== '0'; } catch { return true; }
+})();
 export function addLight() {
   if (!map.getSource('relief') || map.getLayer('light')) return;
   reliefPaint = Object.fromEntries(Object.keys(usualPaint()).map((k) => [k, map.getPaintProperty('relief', k as PaintName)]));
@@ -102,7 +107,8 @@ export function syncLight() {
   if (!map.getLayer('light')) return;
   const sun = !document.getElementById('sun-bar')!.hidden;
   const any = sun || satellite || config.layers.some((l) => state.get(l.id)?.on);
-  map.setLayoutProperty('light', 'visibility', any ? 'visible' : 'none');
+  map.setLayoutProperty('relief', 'visibility', shading ? 'visible' : 'none');
+  map.setLayoutProperty('light', 'visibility', shading && any ? 'visible' : 'none');
   map.setLayoutProperty('glow', 'visibility', sun ? 'visible' : 'none');
   lightChanged?.();
 }
@@ -547,6 +553,7 @@ function putBase() {
   // if it is out, put back over the ground's.
   if (reliefPaint) reliefPaint = { ...reliefPaint, ...reliefColours(light) };
   map.once('style.load', () => {
+    syncLight();
     if (!sunBar.hidden) lightBySun();
     // The names in the new ground's colours.
     showTowns();
@@ -573,6 +580,20 @@ function putBase() {
   new MutationObserver(sync).observe(three, { attributes: true, attributeFilter: ['aria-pressed'] });
   document.getElementById('view-menu')!.querySelector('[data-contours]')?.closest('label')?.before(box);
   sync();
+}
+// Terrain shading: a tick under Terrain, over the contour lines'.
+{
+  const box = document.createElement('label');
+  box.className = 'view-name';
+  box.innerHTML = '<input type="checkbox" />Terrain shading';
+  const tick = box.querySelector('input')!;
+  tick.checked = shading;
+  tick.addEventListener('change', () => {
+    shading = tick.checked;
+    try { localStorage.setItem(SHADING, shading ? '1' : '0'); } catch {}
+    syncLight();
+  });
+  document.getElementById('view-menu')!.querySelector('[data-contours]')?.closest('label')?.before(box);
 }
 // Plain version: The panel that opens beside its button: the ground (dark,
 // light or satellite) and which names are written on it.

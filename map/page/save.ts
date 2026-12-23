@@ -9,8 +9,8 @@ import './under-you';
 import { stamp, settled as settledOn, SAVE_FONT, download, downloadCanvas } from '../../shared/lib/save';
 import { drawSheet, grab as grabOf, logoImage, screengrab, sheetAspect, shoot, type SheetInfo, type Shot } from '../../shared/lib/map-sheet';
 import { config, el } from './setup';
-import { areaClose, boundaryKeys, panLimit, pickedKey, shownKey, writeAddress } from './colours';
-import { map } from './address';
+import { areaClose, boundaryKeys, pickedKey, shownKey, writeAddress } from './colours';
+import { map, holdToLimit } from './address';
 import { ground } from './light';
 import { YEAR_FADE } from './time';
 import { legendLayers, years } from './legend';
@@ -106,7 +106,7 @@ async function saveFull() {
   const [[bw, bs], [be, bn]] = config.limit;
   let s: Shot;
   try {
-    map.setMaxBounds(null);
+    map.setTransformConstrain(null);
     ground.hold(true);
     map.jumpTo({ ...map.cameraForBounds(config.limit, { padding: 6 })!, pitch: 0, bearing: 0 });
     const nw = map.project([bw, bn]), se = map.project([be, bs]);
@@ -114,7 +114,7 @@ async function saveFull() {
   } finally {
     map.jumpTo(before);
     ground.hold(false);
-    map.setMaxBounds(panLimit);
+    map.setTransformConstrain(holdToLimit);
   }
   await drawSheet(s, sheetInfo(), `ecoscapes-map-full-${stamp()}.png`);
 }

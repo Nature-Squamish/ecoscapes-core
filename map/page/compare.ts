@@ -320,7 +320,7 @@ function paneLight(p: Pane) {
       const v = map.getPaintProperty(id, k);
       if (v !== undefined) m.setPaintProperty(id, k, v);
     }
-  m.setLayoutProperty('light', 'visibility', map.getLayoutProperty('light', 'visibility') ?? 'visible');
+  for (const id of ['relief', 'light']) m.setLayoutProperty(id, 'visibility', map.getLayoutProperty(id, 'visibility') ?? 'visible');
 }
 setLightChanged(() => panes.forEach(paneLight));
 /** Extra map `i` shown, holding `id` and nothing else; made the first time

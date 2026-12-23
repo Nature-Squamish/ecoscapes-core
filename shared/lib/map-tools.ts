@@ -61,8 +61,9 @@ export function wireMove(map: maplibregl.Map, root: HTMLElement) {
   }
 }
 
-/** Tools that are really two or three (Map view: 3D, the ground's turn, the base
- *  map card), each one button. Pointed at with a mouse, or pressed on a touch
+/** Tools that are really several (Map view: 3D, the ground's turn, the base
+ *  map card), each one button. Any number: put a button in `.pair-out` and it
+ *  takes its place, the column and its blob laid out from the count showing. Pointed at with a mouse, or pressed on a touch
  *  screen, it splits like a cell into its buttons in a column to its left, joined
  *  by a blob (map-tools.css); pointed away from, or the map, or Escape, and they
  *  fold back in. A button that has a card folds them in and opens the card by
@@ -72,11 +73,25 @@ export function wirePairs(root: ParentNode = document) {
   const pairs = [...root.querySelectorAll<HTMLElement>('.pair')];
   const pairMain = (p: HTMLElement) => p.querySelector<HTMLElement>(':scope > .pair-main')!;
   const folding = new WeakMap<HTMLElement, number>();
+  /** Counts and numbers the buttons that show, for the CSS to place them by. */
+  const lay = (p: HTMLElement) => {
+    const shown = [...p.querySelector(':scope > .pair-out')!.children].filter((c): c is HTMLElement => !(c as HTMLElement).hidden && getComputedStyle(c).display !== 'none');
+    p.style.setProperty('--n', String(shown.length));
+    shown.forEach((c, i) => c.style.setProperty('--i', String(i)));
+  };
+  pairs.forEach((p) => {
+    lay(p);
+    // A button added, taken or hidden later moves the rest.
+    new MutationObserver(() => lay(p)).observe(p.querySelector(':scope > .pair-out')!, { childList: true, subtree: true, attributeFilter: ['hidden'] });
+  });
+  // A screen's rules can hide one (the tilt, on a touch screen).
+  addEventListener('resize', () => pairs.forEach(lay));
   /** Opens a pair out, or folds it back in: the two buttons slide back into the
    *  middle one, and the blob goes with them, before they're put away. */
   const openPair = (p: HTMLElement, open: boolean) => {
     pairMain(p).setAttribute('aria-expanded', String(open));
     if (open) {
+      lay(p);
       clearTimeout(folding.get(p));
       closePairs(p);
       p.classList.remove('closing');

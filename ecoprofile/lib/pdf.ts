@@ -122,8 +122,10 @@ async function fontCssNow() {
  *  `page` (the paper report, laid out at the page's width) in pages. `say`
  *  hears how far it's got; `footLines` (the area's name, or none for a drawn
  *  area, over the report's title, the EcoScapes and when) go at the foot of
- *  every page. */
-export async function reportPdf(cover: HTMLElement | null, page: HTMLElement, title: string, footLines: [string, string], say: (text: string) => void) {
+ *  every page. `contents: false`: no contents page (a short report whose
+ *  first page is its own). `text`: its words laid over the pictures unseen, so
+ *  they can be searched, copied and read aloud. */
+export async function reportPdf(cover: HTMLElement | null, page: HTMLElement, title: string, footLines: [string, string], say: (text: string) => void, o: { contents?: boolean; text?: boolean } = {}) {
   const pdf = new jsPDF({ unit: 'pt', format: 'letter', compress: true });
   // The fonts, once, for every drawing; none found, and it's left to try.
   const css = await fontCss().catch(() => '');
@@ -191,6 +193,7 @@ export async function reportPdf(cover: HTMLElement | null, page: HTMLElement, ti
     say('Making the PDF: the cover');
     const c = await domToCanvas(cover, { scale: SCALE, backgroundColor: '#0a0d0c', font, ...slow });
     add(c, 0, 0, PAGE.w, PAGE.h);
+    if (o.text) hiddenText(pdf, cover, 0, cover.getBoundingClientRect().height, 0, 0);
     // Let go at once (Safari holds canvases' memory until their size is 0).
     c.width = c.height = 0;
   }
@@ -199,8 +202,8 @@ export async function reportPdf(cover: HTMLElement | null, page: HTMLElement, ti
   const pages = cuts(page, height);
   // The contents, after the cover: a line for each section, the page it starts
   // on. Numbered from the contents, so the report's pages are 2 on.
-  const first = 2;
-  total = pages.length + 1;
+  const first = o.contents === false ? 1 : 2;
+  total = pages.length + first - 1;
   const pageTop = page.getBoundingClientRect().top;
   const entries = [...page.querySelectorAll<HTMLElement>('.r-section')].filter((sec) => sec.offsetParent !== null).map((sec) => {
     const y = sec.getBoundingClientRect().top - pageTop;
@@ -209,23 +212,25 @@ export async function reportPdf(cover: HTMLElement | null, page: HTMLElement, ti
     const h2 = sec.querySelector('h2');
     return { name: h2?.textContent?.trim() ?? '', page: at + first };
   });
-  say('Making the PDF: the contents');
-  const toc = contents(entries, width);
-  page.parentElement!.append(toc);
-  try {
-    const c = await domToCanvas(toc, { scale: SCALE, width, backgroundColor: '#ffffff', font, ...slow });
-    if (cover) pdf.addPage('letter');
-    add(c, MARGIN.x, MARGIN.top, width * PT, (c.height / SCALE) * PT);
-    // Each line a link to its page (the report's pages come after this one).
-    const tTop = toc.getBoundingClientRect().top;
-    toc.querySelectorAll<HTMLElement>('li').forEach((li, k) => {
-      const r = li.getBoundingClientRect();
-      pdf.link(MARGIN.x, MARGIN.top + (r.top - tTop) * PT, width * PT, r.height * PT, { pageNumber: entries[k].page + (cover ? 1 : 0) });
-    });
-    c.width = c.height = 0;
-    foot(1);
-  } finally {
-    toc.remove();
+  if (o.contents !== false) {
+    say('Making the PDF: the contents');
+    const toc = contents(entries, width);
+    page.parentElement!.append(toc);
+    try {
+      const c = await domToCanvas(toc, { scale: SCALE, width, backgroundColor: '#ffffff', font, ...slow });
+      if (cover) pdf.addPage('letter');
+      add(c, MARGIN.x, MARGIN.top, width * PT, (c.height / SCALE) * PT);
+      // Each line a link to its page (the report's pages come after this one).
+      const tTop = toc.getBoundingClientRect().top;
+      toc.querySelectorAll<HTMLElement>('li').forEach((li, k) => {
+        const r = li.getBoundingClientRect();
+        pdf.link(MARGIN.x, MARGIN.top + (r.top - tTop) * PT, width * PT, r.height * PT, { pageNumber: entries[k].page + (cover ? 1 : 0) });
+      });
+      c.width = c.height = 0;
+      foot(1);
+    } finally {
+      toc.remove();
+    }
   }
   // Drawing the report is the slow part (each drawing copies all of it, its
   // maps and fonts with it), so several pages are drawn at once and cut
@@ -292,8 +297,9 @@ export async function reportPdf(cover: HTMLElement | null, page: HTMLElement, ti
         g.fillStyle = '#ffffff';
         g.fillRect(0, 0, one.width, one.height);
         g.drawImage(all, 0, Math.round((p.y - c.y) * SCALE), all.width, one.height, 0, 0, one.width, one.height);
-        pdf.addPage('letter');
+        if (cover || k || first > 1) pdf.addPage('letter');
         add(one, MARGIN.x, MARGIN.top, width * PT, p.h * PT);
+        if (o.text) hiddenText(pdf, page, p.y, p.h, MARGIN.x, MARGIN.top);
         foot(k + first);
         // Let go at once (Safari holds canvases' memory until their size is 0).
         one.width = one.height = 0;
@@ -304,6 +310,33 @@ export async function reportPdf(cover: HTMLElement | null, page: HTMLElement, ti
     destroyContext(ctx);
   }
   return pdf.output('blob');
+}
+
+/** The words of `el` between `y` and `y + h` down it, put on the PDF's page unseen where the picture has them, so
+ *  a reader can search and copy them and a screen reader read them. The PDF's own font has the Latin letters
+ *  only: one it hasn't (the ḵ in Átl'ḵa7tsem) goes in as its plain letter. */
+function hiddenText(pdf: jsPDF, el: HTMLElement, y: number, h: number, left: number, top: number) {
+  const box = el.getBoundingClientRect(), range = document.createRange();
+  const plain = (t: string) =>
+    [...t.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...')].map((c) => (c.charCodeAt(0) < 256 ? c : c.normalize('NFD').replace(/[^\x20-\x7e]/g, ''))).join('');
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  pdf.setFont('helvetica', 'normal');
+  for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) {
+    const at = n.parentElement;
+    if (!at || !n.data.trim() || at.closest('style, script, [hidden], [aria-hidden="true"]') || !at.getClientRects().length) continue;
+    for (const m of n.data.matchAll(/\S+/g)) {
+      range.setStart(n, m.index);
+      range.setEnd(n, m.index + m[0].length);
+      const r = range.getBoundingClientRect(), y0 = r.top - box.top;
+      const word = plain(m[0]);
+      if (!r.width || !word || y0 < y - 1 || y0 >= y + h - 1) continue;
+      const size = parseFloat(getComputedStyle(at).fontSize) * PT;
+      pdf.setFontSize(size);
+      const wide = pdf.getTextWidth(word);
+      // A space after each, so words read apart; stretched to the width they're drawn at.
+      pdf.text(`${word} `, left + (r.left - box.left) * PT, top + (y0 - y + r.height * 0.76) * PT, { renderingMode: 'invisible', horizontalScale: wide ? (r.width * PT) / wide : 1 });
+    }
+  }
 }
 
 /** A file's name from the report's: no characters a file can't have. */

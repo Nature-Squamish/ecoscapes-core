@@ -24,14 +24,17 @@ import { countAll, type CountGrid, type Joint, type Sample, type Shape, type Sou
 import { barsOf, classTable, ground, pct, type ChartLayer } from '../../shared/story/chart';
 import { valueOf } from '../../shared/lib/model';
 import { esc, inline } from '../../shared/story/parse';
-import { paired } from './paired';
-import type { Block, Tag } from './template';
+import { paired, parts } from './paired';
+import { answerList, codeChip, headingOf, keyFigure, km2, kmOf, listOf, protectedBars, SPLIT, valueTop, type Answer, type Palette } from './plain';
+import type { Block, Tag, Term } from './template';
 
 export type ReportLayer = ChartLayer & {
   id: string;
   src: string;
   sample?: Sample;
   values?: Record<number, number>;
+  /** The documentation has more on it: the panel puts an (i) by its map's button. */
+  doc?: boolean;
   /** Its counting copy: what the report counts from, on `grid`. */
   count?: { src: string; z: number; fitted?: boolean };
 };
@@ -52,13 +55,20 @@ export type ReportConfig = {
   version: string;
   /** The grid the layers' counting copies are on (area-count.ts CountGrid). */
   grid?: CountGrid;
+  /** The question-and-answer report (template.ts Settings), its targets' colours and its layers' credits. */
+  layout?: 'questions';
+  colours?: Record<string, string>;
+  credits?: Record<string, string>;
 };
 /** A map the report shows, for snapshot.ts to draw: its layers, bottom first
  *  (those `over` it drawn as outlines, protected areas hatched), and whether
  *  it's the inset (the whole study area, the area marked on it), or the
  *  locator (the whole study area large, the area boxed, a call-out of it
  *  close up). */
-export type MapAsk = { layers: string[]; over: string[]; inset?: boolean; locator?: boolean; page?: boolean };
+export type MapAsk = { layers: string[]; over: string[]; inset?: boolean; locator?: boolean; page?: boolean; split?: SplitAsk };
+/** A map of one kind of ground in two colours: a layer's bytes that are it, and another's that part it
+ *  (the land protected, say). `rest`: the second's ground outside the first drawn too, faintly. */
+export type SplitAsk = { layer: string; bytes: number[]; by: string; byBytes: number[]; palette: Palette; rest: boolean; only?: 'yes' | 'no' | 'all' };
 export type ReportMeasure = {
   layer: string;
   classes: number[];
@@ -72,11 +82,16 @@ export type ReportMeasure = {
   none?: string;
   target?: number;
   targetFrom?: string;
+  name?: string;
 };
 /** Targets the reader set, by measure, as percentages. */
 export type Targets = Record<string, number>;
 
 const PROTECTED = __PROTECTED_LAYER__;
+/** The measure of the protected areas' layer that counts parks and reserves, apart from other conserved land
+ *  ({{protected-bars}}): the template's, by this name. */
+const STRICT = 'parks';
+const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** How the area's numbers were counted, for the report's notes on its data. */
 const howCounted = (c: Joint) => {
@@ -272,6 +287,59 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
     const s = await share(base, 'here');
     return s !== null && s < 0.0005 ? cfg.measures[base].says : null;
   }
+  /** How much of a measure's ground is protected by one kind of protection: the classes another measure, of the
+   *  protected areas' layer, counts (parks and reserves, say). */
+  async function secured(mid: string, by: string, of: 'here' | 'whole' = 'here') {
+    const m = cfg.measures[mid], k = cfg.measures[by];
+    if (!m || !k || m.pending || k.pending || !built(m.layer) || !built(k.layer)) return null;
+    const c = await both(m.layer, k.layer, of);
+    const t = table(m.layer), u = table(k.layer);
+    let all = 0, safe = 0;
+    for (let a = 1; a < 256; a++) {
+      if (!m.classes.includes(t[a])) continue;
+      for (let b = 0; b < 256; b++) {
+        const ha = c.ha[a * 256 + b];
+        all += ha;
+        if (b && k.classes.includes(u[b])) safe += ha;
+      }
+    }
+    return all ? safe / all : 0;
+  }
+  /** Each class of `by` (land cover): its share of the ground and of a layer's worth (dollars). */
+  async function worths(value: string, by: string, of: 'here' | 'whole' = 'here') {
+    if (!built(value) || !built(by)) return null;
+    const c = await both(by, value, of), l = cfg.layers[value], t = table(by);
+    const legend = cfg.layers[by].legend, area = new Float64Array(legend.length), worth = new Float64Array(legend.length);
+    for (let a = 1; a < 256; a++) {
+      if (t[a] < 0) continue;
+      for (let b = 1; b < 256; b++) {
+        const ha = c.ha[a * 256 + b];
+        if (!ha) continue;
+        area[t[a]] += ha;
+        worth[t[a]] += ha * valueOf({ lo: l.enc.lo, hi: l.enc.hi, values: l.values }, b);
+      }
+    }
+    const W = worth.reduce((x, y) => x + y, 0);
+    return legend.map((e, i) => ({ label: e.label, ha: area[i], worth: W ? worth[i] / W : 0 }));
+  }
+  /** The share of a layer's worth that comes from a measure's kinds of land. */
+  async function worthOf(value: string, kinds: string, of: 'here' | 'whole' = 'here') {
+    const v = cfg.measures[value], k = cfg.measures[kinds];
+    if (!v || !k || v.pending || k.pending) return null;
+    const rows = await worths(v.layer, k.layer, of);
+    return rows && rows.reduce((s, r, i) => s + (k.classes.includes(i) ? r.worth : 0), 0);
+  }
+  /** A measure's ground in the area, in hectares. */
+  async function groundOf(mid: string, of: 'here' | 'whole' = 'here') {
+    const m = cfg.measures[mid], s = await share(mid, of);
+    return s === null ? null : s * (await (of === 'here' ? here : whole)(m.layer)).area;
+  }
+  /** What protecting the rest of a measure's ground would add: the share of the area that is that ground, and
+   *  isn't protected. */
+  async function moreOf(mid: string, of: 'here' | 'whole' = 'here') {
+    const s = await share(mid, of), safe = await protectedShare(mid, of);
+    return s === null || safe === null ? null : s * (1 - safe);
+  }
   /** A measure as it's read against its target. */
   const read = (mid: string, of: 'here' | 'whole') => {
     const r = cfg.measures[mid]?.reads;
@@ -311,9 +379,84 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
     warm(cfg.blocks);
     const studyArea = (await area0).area;
     const counts = await counts0;
+    const isWhole = counts.area / studyArea > 0.995;
+    /** The measures less protected than the area as a whole, or (`worse` false) at least as well: at the whole
+     *  percents shown. Those with no ground here are in neither. */
+    async function against(mids: string[], worse: boolean) {
+      const all = (await share(PROTECTED, 'here')) ?? 0;
+      const out: string[] = [];
+      for (const m of mids) {
+        const s = await protectedShare(m);
+        if (s !== null && !(await nothing(m)) && gapOf(s, all) < 0 === worse) out.push(cfg.measures[m].name ?? cfg.measures[m].says);
+      }
+      return out;
+    }
+    /** A figure by its tag's name and arguments: a share, and the ground it's a share of in hectares (null for a
+     *  share of dollars). `rest`: what a value leaves, so the two add up to all of it. Null while its layer is to come. */
+    async function figure(what: string, [a, b]: string[], of: 'here' | 'whole' = 'here'): Promise<{ share: number; ground: number | null } | null> {
+      const s =
+        what === 'value' ? await read(a, of)
+        : what === 'rest' ? await read(a, of).then((v) => (v === null ? null : 1 - v))
+        : what === 'share' ? await share(a, of)
+        : what === 'secured' ? await secured(a, b, of)
+        : what === 'of-protected' ? await ofProtected(a, of)
+        : what === 'more' ? await moreOf(a, of)
+        : what === 'worth' ? await worthOf(a, b, of)
+        : null;
+      if (s === null) return null;
+      if (what === 'worth') return { share: s, ground: null };
+      // The protected ground it's a share of, so that its km² are the ones the measure's own protected share gives.
+      if (what === 'of-protected') return { share: s, ground: s ? (((await groundOf(a, of)) ?? 0) * ((await protectedShare(a, of)) ?? 0)) / s : 0 };
+      const m = cfg.measures[a];
+      const base = what === 'secured' ? a : what === 'share' || what === 'more' ? undefined : m?.reads === 'protected' ? a : m?.reads === 'within' ? m.within : undefined;
+      return { share: s, ground: base ? await groundOf(base, of) : (of === 'here' ? counts : await area0).area };
+    }
+    /** A figure among the words. With `layout: questions` its ground comes with it, always in km²: "22% (693 km²)". */
+    const written = (f: { share: number; ground: number | null } | null) =>
+      f === null ? COMING : `<b>${pct(f.share)}</b>${cfg.layout === 'questions' && f.ground !== null ? ` (${km2(f.share * f.ground)})` : ''}`;
+    /** One side of a {{when}}: a percentage as it's shown (0 for next to nothing), or a count of measures. */
+    async function valueOfTerm(t: Term): Promise<number> {
+      if (typeof t === 'number') return t;
+      const [a] = t.args;
+      if (t.name === 'better' || t.name === 'worse') return (await against(t.args, t.name === 'worse')).length;
+      const s =
+        t.name === 'value' ? await read(a, 'here')
+        : t.name === 'of-protected' ? await ofProtected(a)
+        : t.name === 'more' ? await moreOf(a)
+        : t.name === 'mapped' ? shareIn(await here(a), a)
+        : t.name === 'area-share' ? counts.area / studyArea
+        : await share(a, 'here');
+      const v = s ?? 0;
+      return v < 0.0005 ? 0 : v < 0.0995 ? Math.round(v * 1000) / 10 : Math.round(v * 100);
+    }
+    async function holds(b: Extract<Block, { kind: 'when' }>) {
+      for (const { a, op, b: c } of b.tests) {
+        const [x, y] = [await valueOfTerm(a), await valueOfTerm(c)];
+        if (!(op === '<' ? x < y : op === '<=' ? x <= y : op === '=' ? x === y : op === '>=' ? x >= y : x > y)) return false;
+      }
+      return true;
+    }
     async function inlineTag(t: Tag): Promise<string> {
       const [a] = t.args;
       switch (t.name) {
+        case 'ground': {
+          const ha = await groundOf(a);
+          return ha === null ? COMING : `<b>${cfg.layout === 'questions' ? km2(ha) : ground(ha)}</b>`;
+        }
+        case 'needed': {
+          // What would have to be protected for a measure to reach a percentage: of its ground, and in km².
+          const s = await protectedShare(a), all = await groundOf(a);
+          return written(s === null || all === null ? null : { share: Math.max(0, Number(t.args[1]) / 100 - s), ground: all });
+        }
+        case 'rest':
+        case 'more':
+        case 'secured':
+        case 'worth':
+        case 'region-secured':
+          return written(await figure(t.name.replace('region-', ''), t.args, t.name.startsWith('region-') ? 'whole' : 'here'));
+        case 'better':
+        case 'worse':
+          return esc(listOf(await against(t.args, t.name === 'worse')));
         case 'title':
           return esc(cfg.title);
         case 'date':
@@ -321,13 +464,12 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
         case 'made':
           return `${esc(made)}, with EcoScapes ${esc(cfg.version)}`;
         case 'area':
-          return a === 'name' ? esc(name) : a === 'hectares' ? ground(counts.area) : pct(counts.area / studyArea);
+          return a === 'name' ? esc(name) : a === 'hectares' ? (cfg.layout === 'questions' ? km2(counts.area) : ground(counts.area)) : pct(counts.area / studyArea);
         case 'says':
           return esc(cfg.measures[a]?.says ?? '');
         case 'share':
         case 'region-share': {
-          const s = await share(a, t.name === 'share' ? 'here' : 'whole');
-          return s === null ? COMING : `<b>${pct(s)}</b>`;
+          return written(await figure('share', t.args, t.name === 'share' ? 'here' : 'whole'));
         }
         case 'protected': {
           const s = await protectedShare(a);
@@ -335,13 +477,11 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
         }
         case 'of-protected':
         case 'region-of-protected': {
-          const s = await ofProtected(a, t.name === 'of-protected' ? 'here' : 'whole');
-          return s === null ? COMING : `<b>${pct(s)}</b>`;
+          return written(await figure('of-protected', t.args, t.name === 'of-protected' ? 'here' : 'whole'));
         }
         case 'value':
         case 'region-value': {
-          const s = await read(a, t.name === 'value' ? 'here' : 'whole');
-          return s === null ? COMING : `<b>${pct(s)}</b>`;
+          return written(await figure('value', t.args, t.name === 'value' ? 'here' : 'whole'));
         }
         case 'target': {
           const g = targetOf(a);
@@ -411,6 +551,7 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
       };
       for (const b of bs) {
         if (b.kind === 'heading' || b.kind === 'para') tags(b.text);
+        else if (b.kind === 'when') go(holds(b).then((yes) => warm(yes ? b.blocks : b.otherwise)));
         else if (b.kind === 'if') {
           // Its blocks only once it's known they're shown.
           if (b.layers.every(built)) go(Promise.all(b.layers.map(haOf)).then((has) => has.every((ha) => ha > 0) && warm(b.blocks)));
@@ -426,12 +567,26 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
             case 'target-table':
               a.forEach((m) => measure(m));
               break;
+            case 'key': {
+              const [name, ...of] = parts(a)[0].split(' ');
+              go(figure(name, of));
+              go(figure(name, of, 'whole'));
+              break;
+            }
+            case 'protected-bars':
+              a.slice(1).forEach((m) => m !== 'all' && (go(protectedShare(m)), go(secured(m, STRICT))));
+              break;
+            case 'value-top':
+              go(worths(a[0], a[1]));
+              break;
             case 'radar':
               a.forEach((arg) => go(read(arg.replace(/\*+$/, ''), 'here')));
               break;
             case 'bars':
             case 'grid':
               if (built(a[0])) go(here(a[0]));
+              // A continuous map's chart is also set against the whole region.
+              if (built(a[0]) && cfg.layers[a[0]].kind === 'continuous') go(whole(a[0]));
               break;
             case 'value-by':
               if (built(a[0]) && built(a[1])) go(both(a[1], a[0]));
@@ -443,6 +598,29 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
 
     // ---- What draws ------------------------------------------------------------
     const maps: MapAsk[] = [];
+    /** The ground behind each large figure, for its "Show on map" button. */
+    const parts_: SplitAsk[] = [];
+    /** What a figure counts, as ground to draw: a measure's, the protected or unprotected part of it, or the
+     *  part inside another measure's. Null where there is none to draw (its layer still to come). */
+    function partOf(what: string, [a, b]: string[], palette: Palette): number | null {
+      const all = Array.from({ length: 255 }, (_, k) => k + 1);
+      const of = (mid: string) => ({ layer: cfg.measures[mid].layer, bytes: bytesOf(mid) });
+      const m = cfg.measures[what === 'worth' ? b : a];
+      if (!m || m.pending || !built(m.layer)) return null;
+      const guarded = (mid: string, only: 'yes' | 'no') => ({ ...of(mid), by: PROTECTED, byBytes: all, only });
+      const inside = (it: string, by: string, only: 'yes' | 'no') => ({ ...of(it), by: cfg.measures[by].layer, byBytes: bytesOf(by), only });
+      const whole = (mid: string) => ({ ...of(mid), by: cfg.measures[mid].layer, byBytes: all, only: 'all' as const });
+      const s =
+        what === 'share' ? whole(a)
+        : what === 'worth' ? whole(b)
+        : what === 'secured' ? inside(a, b, 'yes')
+        : what === 'of-protected' ? guarded(a, 'yes')
+        : what === 'more' ? guarded(a, 'no')
+        : what === 'value' ? (m.reads === 'within' ? inside(a, m.within!, 'yes') : m.reads === 'protected' ? guarded(a, 'yes') : whole(a))
+        : what === 'rest' ? (m.reads === 'within' ? inside(m.within!, a, 'no') : m.reads === 'protected' ? guarded(a, 'no') : null)
+        : null;
+      return s ? parts_.push({ ...s, palette, rest: false }) - 1 : null;
+    }
     /** A map's key: each layer's colours (a two-measure layer's are its
      *  grid, below), then what's drawn over it. */
     const keyOf = (main: string[], over: string[]) => {
@@ -454,9 +632,62 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
       const overKey = over.length ? `<ul class="r-over">${over.map((id) => `<li class="${id === PROTECTED ? 'hatch' : 'edge'}"><i></i>${esc(cfg.layers[id].name)}</li>`).join('')}</ul>` : '';
       return key + overKey;
     };
+    /** The bytes of a layer's that a measure counts. */
+    const bytesOf = (mid: string) => {
+      const m = cfg.measures[mid], t = classTable(cfg.layers[m.layer]);
+      return Array.from({ length: 255 }, (_, k) => k + 1).filter((b) => m.classes.includes(t[b]));
+    };
     async function blockTag(t: Tag): Promise<string> {
       const a = t.args;
       switch (t.name) {
+        case 'answers':
+          return '<p>\u0000answers</p>';
+        case 'key': {
+          // `yes` or `no`: the map's colour for that ground beside it (`calm`: the two blues). `front: words`: the
+          // figure the list at the front shows, and what it is.
+          const [what, says = '', ...how] = parts(a);
+          const [name, ...of] = what.split(' ');
+          const s = await figure(name, of), front = how.find((x) => x.startsWith('front:'));
+          const part = s && s.share > 0 ? partOf(name, of, how.includes('calm') ? 'calm' : 'gap') : null;
+          if (inSection && front && s) (inSection.figure = pct(s.share)), (inSection.says = front.slice(6).trim()), (inSection.part = part);
+          const w = isWhole ? null : await figure(name, of, 'whole');
+          const side = how.includes('yes') ? 'yes' : how.includes('no') ? 'no' : null;
+          return keyFigure(s ? pct(s.share) : COMING, inline(says), s && s.ground !== null ? kmOf(s.share * s.ground, s.ground) : null, w && pct(w.share), side && SPLIT[how.includes('calm') ? 'calm' : 'gap'][side], part);
+        }
+        case 'split-map': {
+          // One kind of ground in two colours: protected or not (or two kinds of it), its key in the template's words.
+          const [what, yes = 'Protected', no = 'Not protected', ...how] = parts(a);
+          const [mid, , by] = what.split(' ');
+          const m = cfg.measures[mid], prot = by === 'protected', byLayer = prot ? PROTECTED : cfg.measures[by].layer;
+          if (m.pending || !built(m.layer) || !built(byLayer)) return `<figure class="r-map r-pending"><p>${COMING}</p></figure>`;
+          const pal: Palette = how.includes('calm') ? 'calm' : 'gap';
+          const split: SplitAsk = { layer: m.layer, bytes: bytesOf(mid), by: byLayer, byBytes: prot ? Array.from({ length: 255 }, (_, k) => k + 1) : bytesOf(by), palette: pal, rest: prot };
+          maps.push({ layers: [m.layer], over: prot ? [PROTECTED] : [], split });
+          const li = (k: string, w: string) => `<li><i style="--k:${k}"></i>${esc(w)}</li>`;
+          return `<figure class="r-map r-split" data-map="${maps.length - 1}"><div class="r-shot"></div><figcaption><div class="r-key"><ul>${li(SPLIT[pal].yes, yes)}${li(SPLIT[pal].no, no)}${prot ? li(SPLIT[pal].rest, 'Other protected land') : ''}</ul></div></figcaption></figure>`;
+        }
+        case 'protected-bars': {
+          // The area as a whole ("all"), and each measure's ground: how much is in parks and reserves, how much otherwise conserved.
+          const rows = await Promise.all(
+            a.slice(1).map(async (m) => {
+              const all = m === 'all' ? await share(PROTECTED, 'here') : (await nothing(m)) ? null : await protectedShare(m);
+              const strict = m === 'all' ? await share(STRICT, 'here') : await secured(m, STRICT);
+              return all === null || strict === null ? null : { name: m === 'all' ? 'All the land here' : upper(cfg.measures[m].name ?? cfg.measures[m].says), strict, other: Math.max(0, all - strict), ground: m === 'all' ? counts.area : ((await groundOf(m)) ?? 0) };
+            }),
+          );
+          const overall = await share(PROTECTED, 'here'), goal = targetOf(a.slice(1).find((m) => m !== 'all') ?? '');
+          const shown = rows.filter((r) => r !== null);
+          if (!shown.length) return '';
+          return protectedBars(shown, a[0] === 'goal' ? (goal === null ? null : { at: goal, says: `The ${pct(goal)} goal` }) : overall === null ? null : { at: overall, says: `All the land here: ${pct(overall)}` });
+        }
+        case 'value-top': {
+          const rows = await worths(a[0], a[1]);
+          return rows ? valueTop(rows, counts.area) : `<p>${COMING}</p>`;
+        }
+        case 'credits': {
+          const used = [...new Set([...kept.keys()].flatMap((k) => k.split(':').slice(1)))].filter(built).map((id) => cfg.layers[id]);
+          return `<div class="r-sources"><ul>${used.map((l) => `<li><b>${esc(l.name)}</b>: ${esc(cfg.credits?.[l.id] ?? l.source ?? '')}</li>`).join('')}</ul><p>${howCounted(counts)}</p></div>`;
+        }
         case 'area-map':
           maps.push({ layers: [], over: [], inset: true, locator: true });
           return `<figure class="r-map r-locator" data-map="${maps.length - 1}"><div class="r-shot"></div><figcaption>The report area (boxed, and close up) in the EcoScapes study area.</figcaption></figure>`;
@@ -544,10 +775,11 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
           if (!built(a[0])) return `<p>${esc(a[0])}: ${COMING}</p>`;
           const l = cfg.layers[a[0]], c = await here(a[0]);
           const r = barsOf(l, l.legend, c);
+          if (l.kind === 'continuous') return spread(l, r, c, await whole(a[0]));
           const most = Math.max(...r.bars.map((b) => b.share)) || 1;
           return (
-            `<figure class="r-bars"><figcaption><b>${esc(l.name)}</b>: share of the area</figcaption><ul>` +
-            r.bars.map((b) => `<li><span>${esc(b.label)}</span><span class="r-track"><i style="width:${((b.share / most) * 100).toFixed(1)}%;--k:${esc(b.colour)}"></i></span><span>${pct(b.share)}</span></li>`).join('') +
+            `<figure class="r-bars"><figcaption><b>${esc(l.name)}</b>: how much of the area each one covers</figcaption><ul>` +
+            r.bars.map((b) => `<li${picks(l, b.of)}><span>${esc(b.label)}</span><span class="r-track"><i style="width:${((b.share / most) * 100).toFixed(1)}%;--k:${esc(b.colour)}"></i></span><span>${pct(b.share)}</span></li>`).join('') +
             '</ul></figure>'
           );
         }
@@ -584,6 +816,9 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
       return '';
     }
 
+    /** The question-and-answer report's sections: each question with its answer and first figure, for its front page. */
+    const answers: Answer[] = [];
+    let inSection: Answer | null = null;
     async function blocks(bs: Block[]): Promise<string> {
       const out: string[] = [];
       let open: '' | 'section' | 'details' = '';
@@ -610,7 +845,14 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
           if (b.level === 2 && !(i > 0 && bs[i - 1].kind === 'heading' && (bs[i - 1] as { level: number }).level === 1)) {
             ofSection = h;
             if (open) out.push(`</div></${open}>`);
-            if (cfg.unfolded.includes(b.text)) {
+            if (cfg.layout === 'questions') {
+              const { code, says } = headingOf(h);
+              const key = !cfg.unfolded.includes(b.text);
+              if (key) answers.push((inSection = { code, question: says, answer: '', figure: '', says: '' }));
+              else inSection = null;
+              out.push(key ? `<details class="r-section r-fold r-q" data-fold="${folds++}"><summary>${codeChip(code, cfg.colours ?? {})}<h2>${says}</h2></summary><div>` : `<section class="r-section r-q"><h2>${h}</h2><div>`);
+              open = key ? 'details' : 'section';
+            } else if (cfg.unfolded.includes(b.text)) {
               out.push(`<section class="r-section"><h2>${h}</h2><div>`);
               open = 'section';
             } else {
@@ -630,10 +872,19 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
           // a page of its own, it would otherwise read as something new.
           const of = b.level === 3 && ofSection && /^Reading the (map|chart)$/i.test(b.text.trim()) ? `<span class="r-of">${ofSection}</span>` : '';
           out.push(`<h${b.level}>${of}${h}</h${b.level}>`);
+        } else if (b.kind === 'para' && /^>>? /.test(b.text)) {
+          // The section's answer: large under its question, and (one >) in the list at the front.
+          const says = await words(b.text.replace(/^>>? /, ''), b.line);
+          if (inSection && !b.text.startsWith('>>')) inSection.answer += (inSection.answer ? ' ' : '') + says;
+          out.push(`<p class="r-answer">${says}</p>`);
         } else if (b.kind === 'para' && b.text.startsWith('|')) out.push(await table(b.text, b.line));
         else if (b.kind === 'para' && b.text.split('\n').some((l) => LIST_ITEM.test(l))) out.push(await listed(b.text, b.line));
         else if (b.kind === 'para') out.push(`<p>${await words(b.text, b.line)}</p>`);
-        else if (b.kind === 'tag') out.push(await blockTag(b.tag));
+        else if (b.kind === 'tag') {
+          // Large figures one after another: a row of them.
+          const isKey = (x?: Block) => x?.kind === 'tag' && x.tag.name === 'key';
+          out.push((isKey(b) && !isKey(bs[i - 1]) ? '<div class="r-keys">' : '') + (await blockTag(b.tag)) + (isKey(b) && !isKey(next) ? '</div>' : ''));
+        } else if (b.kind === 'when') out.push(await blocks((await holds(b)) ? b.blocks : b.otherwise));
         else if (b.kind === 'if') {
           const there = b.layers.every(built) && (await Promise.all(b.layers.map(haOf))).every((ha) => ha > 0);
           if (there) out.push(await blocks(b.blocks));
@@ -644,13 +895,17 @@ export function makeReport(cfg: ReportConfig, area: Shape, name: string) {
     }
     // The sources last, once everything else has been counted.
     const sourcesAt: Tag[] = [];
-    const hold = (bs: Block[]) => bs.map((b) => (b.kind === 'tag' && b.tag.name === 'sources' ? (sourcesAt.push(b.tag), { kind: 'para', text: '\u0000sources', line: b.tag.line } as Block) : b));
+    const hold = (bs: Block[]) => bs.map((b) => (b.kind === 'tag' && (b.tag.name === 'sources' || b.tag.name === 'credits') ? (sourcesAt.push(b.tag), { kind: 'para', text: '\u0000sources', line: b.tag.line } as Block) : b));
     let html = await blocks(hold(cfg.blocks));
     for (const t of sourcesAt) html = html.replace('<p>\u0000sources</p>', await blockTag(t));
+    // Answers one after another run on as one paragraph, as they'd be said.
+    html = html.replace(/(?:<p class="r-answer">(?:(?!<\/p>).)*<\/p>){2,}/gs, (run) => run.replaceAll('</p><p class="r-answer">', ' '));
+    html = html.replace('<p>\u0000answers</p>', () => answerList(answers, cfg.colours ?? {}));
+    if (cfg.layout === 'questions') html = beside(html);
     // Written: every count it needs is kept, so the layers' decoded pieces
     // can go (see `sources`). One asked for later makes its source afresh.
     sources.clear();
-    return { html, maps };
+    return { html, maps, parts: parts_ };
   }
 }
 
@@ -759,6 +1014,43 @@ function radar(rows: { m: string; here: number | null; target: number | null }[]
   );
 }
 
+/** A bar, or a strip's part: which of its layer's key it counts, for the panel to show that alone on the map. */
+const picks = (l: ReportLayer, of: number[]) => ` data-pick="${esc(l.id)}" data-of="${of.join(',')}"`;
+
+/** A continuous layer, kept short: its legend's bands as one strip, the share
+ *  of the area in each written under it, and a line setting the area against
+ *  the whole region. */
+function spread(l: ReportLayer, r: ReturnType<typeof barsOf>, here: Joint, whole: Joint) {
+  const shown = r.bars.filter((b) => b.ha > 0);
+  const title = '<figcaption>How much of the area falls in each range</figcaption>';
+  if (!shown.length) return `<figure class="r-bars r-spread">${title}<p>No data here.</p></figure>`;
+  const strip = shown.map((b) => `<i${picks(l, b.of)} title="${esc(b.label)}" style="width:${(b.share * 100).toFixed(2)}%;--k:${esc(b.colour)}"></i>`).join('');
+  const key = shown.map((b) => `<li${picks(l, b.of)}><i style="--k:${esc(b.colour)}"></i>${esc(b.label)} <b>${pct(b.share)}</b></li>`).join('');
+  const covers = r.area && r.mapped / r.area < 0.98 ? `Mapped on ${pct(r.mapped / r.area)} of the area.` : '';
+  const note = [compared(l, here, whole), covers].filter(Boolean).join(' ');
+  return `<figure class="r-bars r-spread">${title}<div class="r-strip">${strip}</div><ul>${key}</ul>${note ? `<p>${note}</p>` : ''}</figure>`;
+}
+
+/** The area's typical value (the one half its mapped ground is under) against
+ *  the region's ground: how much of it is lower, or higher. Said of nothing
+ *  where the values go round in a circle (a compass bearing: one colour at
+ *  both ends), as none is then higher than another. */
+function compared(l: ReportLayer, here: Joint, whole: Joint) {
+  const colours = (l.colours ?? []).map(([, c]) => c.toLowerCase()).filter((c, i, all) => c !== all[i - 1]);
+  if (new Set(colours).size < colours.length) return '';
+  let mapped = 0, all = 0;
+  for (let b = 1; b < 256; b++) (mapped += here.ha[b]), (all += whole.ha[b]);
+  if (!mapped || !all) return '';
+  let typical = 1;
+  for (let sum = here.ha[1]; sum < mapped / 2 && typical < 255; ) sum += here.ha[++typical];
+  let below = 0;
+  for (let b = 1; b < typical; b++) below += whole.ha[b];
+  const above = all - below - whole.ha[typical];
+  // Much of the region at the very same value: neither higher nor lower says it.
+  if (Math.max(below, above) < all / 2 && whole.ha[typical] > all / 4) return 'Typically about the same as much of the region.';
+  return below >= above ? `Typically higher than ${pct(below / all)} of the region.` : `Typically lower than ${pct(above / all)} of the region.`;
+}
+
 /** A nine-class layer as its 3x3 key, each cell its share of the area: the
  *  first measure across, low to high, the second up. */
 /** An axis's name as its key writes it ("RipSensitivity", "Buffer"), made
@@ -823,4 +1115,24 @@ function valueBy(value: ReportLayer, by: ReportLayer, c: Joint) {
       .join('') +
     `</ul></figure>`
   );
+}
+
+/** A question's map on the left, and beside it what is said before the first chart; the charts and notes under both. */
+function beside(html: string) {
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  for (const body of t.content.querySelectorAll('.r-q > div')) {
+    const map = body.querySelector(':scope > figure.r-split');
+    if (!map) continue;
+    const cols = document.createElement('div'), words = document.createElement('div');
+    cols.className = 'r-cols';
+    words.className = 'r-words';
+    for (const el of [...body.children]) {
+      if (el.matches('.r-split, .r-prot, .r-top')) break;
+      words.append(el);
+    }
+    cols.append(map, words);
+    body.prepend(cols);
+  }
+  return t.innerHTML;
 }

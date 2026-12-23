@@ -43,6 +43,8 @@ export type AreaOpts = {
   /** The report on an area: opened beside the map, with the area's corners
    *  (encoded, as for the address) and its name, if it has one. */
   report: (area: string, name: string) => void;
+  /** An area just drawn or uploaded: the dialog comes back, for Generate report. */
+  ready: () => void;
   /** Boundaries to pick from, ready drawn: the biosphere region, the Squamish
    *  Estuary, the District of Squamish. */
   boundaries: { id: string; name: string; folder?: string; shape: Shape }[];
@@ -210,6 +212,7 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
     placeHandles();
     render();
     o.changed();
+    o.ready();
   }
   /** Drawing given up: the area there before, if any. */
   function cancel() {
@@ -327,6 +330,7 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
     try {
       const { shape: s, name } = await readAreaFile(f);
       put(s, given || name);
+      o.ready();
     } catch (e) {
       o.say(String((e as Error).message ?? e));
     }
@@ -404,7 +408,7 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
     draw: start,
     /** Whether one is being drawn. */
     drawing: () => drawing,
-    /** The report on the area now there is (the page's Generate report). */
+    /** The report on the area now there is (the dialog's Generate report). */
     reportNow,
     /** Ask for a file (from a click). */
     upload: () => file.click(),

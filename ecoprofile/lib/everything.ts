@@ -64,6 +64,18 @@ export function pickLayers(blocks: Block[], keep: Set<string>): Block[] {
   return rebuild(chunks, wanted);
 }
 
+/** The report's blocks with the layers `short` says are kept brief: the
+ *  documentation's words under each left out, and its own map unless `maps`. */
+export function shortened(blocks: Block[], short: (id: string) => boolean, maps = false): Block[] {
+  let brief = false;
+  return blocks.filter((b) => {
+    if (b.kind === 'heading') brief = false;
+    if (b.kind !== 'tag') return true;
+    if (b.tag.name === 'map' && b.tag.args.length === 1 && short(b.tag.args[0])) return (brief = true) && maps;
+    return !(brief && b.tag.name === 'docs');
+  });
+}
+
 function rebuild(chunks: { level: number; blocks: Block[] }[], wanted: (c: { blocks: Block[] }) => boolean): Block[] {
   const out: Block[] = [];
   let k = 0;

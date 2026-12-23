@@ -85,7 +85,6 @@ export const map = new maplibregl.Map({
   // A shared view opens flat and turns and tilts once loaded, so the 3D
   // ground rises with it (terrain.ts).
   ...(shared.view ? { center: shared.view.center, zoom: shared.view.zoom } : { bounds: config.bounds }),
-  maxBounds: panLimit,
   fitBoundsOptions: { padding: 20 },
   attributionControl: false,
   dragRotate: false,
@@ -104,6 +103,28 @@ export const map = new maplibregl.Map({
   maxTileCacheSize: 96,
   style: studyStyle({ basemap: abs(config.basemap), glyphs: abs(config.glyphs), limit: config.limit }),
 });
+/** The map held to panLimit, but zoomed out as far as shows the whole of it.
+ *  (MapLibre's maxBounds stops where it fills the screen, so a wide screen
+ *  never saw it top to bottom.) The site's header lies over the top of the
+ *  map, so the fit is to what shows below it. On the axis with room to
+ *  spare, it's centred. */
+export const holdToLimit: maplibregl.TransformConstrainFunction = (center, zoom) => {
+  const M = maplibregl.MercatorCoordinate;
+  const a = M.fromLngLat(panLimit[0]), b = M.fromLngLat(panLimit[1]), at = M.fromLngLat(center);
+  // The header's height, as portal/lib/wp-header.ts sets it; none framed.
+  const nav = document.body.classList.contains('embed') ? 0 : parseFloat(document.documentElement.style.getPropertyValue('--nav-h')) || 0;
+  const w = el.clientWidth || 1, h = (el.clientHeight || 1) - nav;
+  // 512 px is the whole world at zoom 0; y runs southwards.
+  const z = Math.max(zoom, Math.log2(Math.min(w / (b.x - a.x), h / (a.y - b.y)) / 512));
+  const hold = (v: number, lo: number, hi: number, size: number) => {
+    const half = size / (512 * 2 ** z) / 2;
+    return hi - lo <= 2 * half ? (lo + hi) / 2 : Math.min(hi - half, Math.max(lo + half, v));
+  };
+  // The middle of what shows is half the header below the map's own middle.
+  const drop = nav / 2 / (512 * 2 ** z);
+  return { center: new M(hold(at.x, a.x, b.x, w), hold(at.y + drop, b.y, a.y, h) - drop).toLngLat(), zoom: z };
+};
+map.setTransformConstrain(holdToLimit);
 // Counted (shared/lib/track.ts): what the map couldn't load or draw.
 map.on('error', (e) => (console.error(e.error), trackError('map', e.error)));
 // In dev only, the map to the console, for looking into what is drawn.

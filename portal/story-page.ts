@@ -418,7 +418,7 @@ tools.innerHTML =
   `<button type="button" class="step" id="tool-save" aria-expanded="false" aria-controls="tool-save-menu" aria-label="Save the map" title="Save the map as a picture">${ICONS.save}</button>` +
   '</div>' +
   GOO_FILTER +
-  '<div class="pair three" id="pair-mapview"><div class="pair-out">' +
+  '<div class="pair" id="pair-mapview"><div class="pair-out">' +
   '<button type="button" class="step" id="tool-3d" aria-pressed="true" aria-label="3D view" title="3D view: the cards\' views tilted over the ground, or flat from above"><span class="step-text">3D</span></button>' +
   GROUND_BUTTON +
   '<div class="tool-view-wrap" id="view-wrap">' +
