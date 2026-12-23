@@ -9,7 +9,7 @@ import './under-you';
 import { stamp, settled as settledOn, SAVE_FONT, download, downloadCanvas } from '../../shared/lib/save';
 import { drawSheet, grab as grabOf, logoImage, screengrab, sheetAspect, shoot, type SheetInfo, type Shot } from '../../shared/lib/map-sheet';
 import { config, el } from './setup';
-import { areaClose, panLimit, pickedKey, shownKey, writeAddress } from './colours';
+import { areaClose, boundaryKeys, panLimit, pickedKey, shownKey, writeAddress } from './colours';
 import { map } from './address';
 import { ground } from './light';
 import { YEAR_FADE } from './time';
@@ -85,6 +85,7 @@ async function copyLink() {
 const sheetInfo = (title = 'Sea-to-Sky EcoScapes map'): SheetInfo => ({
   title,
   logo: config.logo,
+  boundaries: boundaryKeys.list(),
   layers: legendLayers().map((l) => ({ name: l.name, about: l.about, kind: l.kind, legend: pickedKey(l.id, l.legend), source: l.source })),
 });
 /** The canvas as it is drawn next: it is only readable during a render. */

@@ -11,7 +11,7 @@ import { abs, esc } from '../../shared/lib/save';
 import { BASEMAP_CREDIT } from '../../shared/lib/terrain';
 import { splitLook } from '../../shared/lib/palettes';
 import { config, el, type Layer, embed } from './setup';
-import { fewer, groupsOf, looks, only, relook, saveAddress, setFewer, setLook, shownKey, specOf, themesFor, toggleOnly } from './colours';
+import { boundaryKeys, fewer, groupsOf, looks, only, relook, saveAddress, setFewer, setLook, shownKey, specOf, themesFor, toggleOnly } from './colours';
 import { sampleBytes, type Sample } from '../../shared/lib/area-count';
 import { classTable } from '../../shared/story/chart';
 import { ownTable } from '../../shared/lib/value-tiles';
@@ -171,16 +171,25 @@ export function renderLegend() {
   syncLight();
   const lensId = lensUi?.showing();
   const on = legendLayers();
-  legendEl.hidden = on.length === 0;
+  const edges = boundaryKeys.list();
+  legendEl.hidden = !on.length && !edges.length;
   // No map on: a button to get started (it opens the search).
   const start = document.getElementById('start-btn');
   if (start) start.hidden = on.length > 0;
-  legendDots.innerHTML = on.map((l) => `<i style="background:${esc(swatch(l))}"></i>`).join('');
+  legendDots.innerHTML = [...on.map(swatch), ...edges.map((b) => b.edge)].map((c) => `<i style="background:${esc(c)}"></i>`).join('');
+  // The boundaries' card, above the layers' as their lines are drawn over them.
+  const edgeCard = edges.length
+    ? '<div class="lg-card"><div class="lg-name"><b>Boundaries</b></div>' +
+      edges
+        .map((b) => `<div class="lg-one"><i style="box-sizing:border-box;border-radius:3px;border:2px ${b.dashed ? 'dashed' : 'solid'} ${esc(b.edge)};background:color-mix(in srgb, ${esc(b.fill)} ${Math.round(b.opacity * 100)}%, transparent)"></i>${esc(b.name)}</div>`)
+        .join('') +
+      '</div>'
+    : '';
   // A long key scrolls: drawn again, it stays where it was scrolled to.
   const scrolled = legendBody.scrollTop;
   // On a phone the key has an X of its own, to close it (the trash by each layer takes it off the map).
   const bar = `<div class="lg-bar"><span>Legend</span><button class="lg-close" type="button" data-close aria-label="Close the legend" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg></button></div>`;
-  legendBody.innerHTML = bar + on
+  legendBody.innerHTML = bar + edgeCard + on
     .map((l) => {
       const key = l.legend;
       const body =

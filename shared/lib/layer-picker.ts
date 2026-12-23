@@ -64,6 +64,29 @@ const STYLE = `
 .lp-focus input:checked ~ .eye-on { display: block; color: var(--accent, #fc3); }
 .lp-focus input:checked ~ .eye-off { display: none; }
 .lp-focus input:checked ~ span:last-child { color: var(--ink, #fff); }
+.lp-main { flex: 1; min-height: 0; display: flex; }
+.lp-main > .lp-body { min-width: 0; }
+.bs { flex: none; width: 23rem; overflow-y: auto; padding: 0 1.1rem 0.6rem 0.8rem; border-left: 1px solid var(--line, rgba(255,255,255,.2)); }
+.bs h4 { margin: 0.9rem 0 0.2rem; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent, #fc3); }
+.bs p { margin: 0.2rem 0 0.6rem; font-size: 0.78rem; color: var(--ink-dim, #aab); }
+.bs ul { margin: 0; padding: 0; list-style: none; }
+.bs-row { margin-bottom: 0.4rem; border: 1px solid var(--line, rgba(255,255,255,.2)); border-radius: 0.6rem; background: rgba(255, 255, 255, 0.04); }
+.bs-row.is-drag { border-color: var(--accent, #fc3); background: rgba(255, 255, 255, 0.11); }
+.bs-head { display: flex; align-items: center; gap: 0.45rem; padding: 0.35rem; font-size: 0.9rem; cursor: grab; user-select: none; -webkit-user-select: none; }
+.is-drag .bs-head { cursor: grabbing; }
+.bs-name { flex: 1; min-width: 0; }
+.bs-chip { flex: none; width: 1.1rem; height: 1.1rem; border-radius: 0.3rem; border: 2px solid; }
+.bs-btn { appearance: none; flex: none; display: grid; place-items: center; width: 1.8rem; height: 1.8rem; padding: 0; border: 0; border-radius: 0.4rem; background: none; color: var(--ink-dim, #aab); cursor: pointer; }
+.bs-btn:hover, .bs-btn[aria-expanded="true"] { color: var(--ink, #fff); background: rgba(255, 255, 255, 0.1); }
+.bs-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bs-grip { width: 1.3rem; cursor: grab; touch-action: none; }
+.bs-style { display: grid; grid-template-columns: 3rem 1fr; align-items: center; gap: 0.5rem 0.6rem; padding: 0.5rem 0.7rem 0.6rem; border-top: 1px solid var(--line, rgba(255,255,255,.2)); font-size: 0.78rem; color: var(--ink-dim, #aab); }
+.bs-style[hidden] { display: none; }
+.bs-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.bs-line button { appearance: none; padding: 0.2rem 0.55rem; border: 1px solid var(--line, rgba(255,255,255,.3)); border-radius: 999px; background: none; color: var(--ink, #fff); font: inherit; cursor: pointer; }
+.bs-line button[aria-pressed="true"] { border-color: var(--accent, #fc3); background: var(--accent, #fc3); color: var(--bg, #0b1620); }
+.bs-line input[type="range"] { flex: 1; min-width: 5rem; accent-color: var(--accent, #fc3); }
+.bs-line output { width: 2.6rem; text-align: right; font-variant-numeric: tabular-nums; }
 .lp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.7rem; padding: 0.7rem 1.1rem; border-top: 1px solid var(--line, rgba(255,255,255,.2)); }
 .lp-count { margin-right: auto; font-size: 0.85rem; color: var(--ink-dim, #aab); }
 .lp-cancel { appearance: none; padding: 0.5rem 1rem; border: 0; background: none; color: var(--ink-dim, #aab); font: inherit; font-size: 0.9rem; cursor: pointer; }
@@ -80,6 +103,8 @@ const STYLE = `
   .lp-x { grid-column: 2; grid-row: 1; width: 1.8rem; height: 1.8rem; }
   .lp-x svg { width: 14px; height: 14px; }
   .lp-body { padding: 0 0.8rem 0.4rem; }
+  .lp-main { flex-direction: column; }
+  .bs { width: auto; max-height: 45%; padding: 0 0.8rem 0.3rem; border-left: 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.2)); order: -1; }
   .lp-body h4 { margin: 0.6rem 0 0.15rem; padding-bottom: 0.3rem; font-size: 0.7rem; }
   .lp-body h5 { margin: 0.45rem 0 0.1rem; font-size: 0.66rem; }
   .lp-pick { gap: 0.5rem; padding: 0.22rem 0.3rem; font-size: 0.82rem; }
@@ -109,6 +134,8 @@ const STYLE = `
   .lp-pick i { width: 0.5rem; height: 0.5rem; }
   .lp-info { width: 1rem; height: 1rem; font-size: 0.6rem; }
   .lp-with { padding: 0.4rem 0.8rem; }
+  .bs { width: 18rem; }
+  .bs-head { font-size: 0.75rem; }
   .lp-with > span { font-size: 0.6rem; }
   .lp-with button { padding: 0.2rem 0.55rem; font-size: 0.7rem; }
   .lp-foot { gap: 0.5rem; padding: 0.5rem 0.8rem; }
@@ -132,11 +159,11 @@ export function openLayerPicker(o: {
   layers: PickLayer[];
   on: Set<string>;
   colourOf?: (id: string) => string;
-  /** Given (with `colourOf` giving #rrggbb), the colour dot is a colour picker, told each new colour at once (boundaries). */
-  onColour?: (id: string, colour: string) => void;
   onAdd: (ids: string[]) => void;
   /** Given, the ones in `on` can be unticked too, and the button then also tells it which were taken off (boundaries). */
   onRemove?: (ids: string[]) => void;
+  /** Given, stands in a column right of the list, told what is ticked as it opens and at every tick (the boundaries' order and styles). */
+  side?: { el: HTMLElement; ticked: (ids: string[]) => void };
   /** Given, a "Focus on this boundary" switch in the foot (an eye, struck through when off): dims everything outside the boundary. Changing it lights up the button; told when that is pressed (after the ticks), not before. */
   focus?: { on: boolean; onChange: (on: boolean) => void };
   /** The button's words ("Add to map"). */
@@ -170,7 +197,7 @@ export function openLayerPicker(o: {
     `<div class="lp-head"><h3 id="lp-title">${esc(o.title ?? 'All maps')}</h3>` +
     `<input class="lp-find" type="search" autocomplete="off" spellcheck="false" placeholder="${esc(o.findLabel ?? 'Search the maps')}" aria-label="${esc(o.findLabel ?? 'Search the maps')}" />` +
     `<button type="button" class="lp-x" data-x aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg></button></div>` +
-    `<div class="lp-body">` +
+    `<div class="lp-main"><div class="lp-body">` +
     [...groups]
       .map(
         ([chapter, secs]) =>
@@ -183,7 +210,7 @@ export function openLayerPicker(o: {
                   .map(
                     (l) =>
                       `<label class="lp-pick${o.on.has(l.id) && !o.onRemove ? ' is-on' : ''}" data-find="${esc(bits(`${l.name} ${l.extra ?? ''} ${sec} ${chapter}`).join(' '))}"><input type="checkbox" value="${esc(l.id)}"${o.on.has(l.id) ? (o.onRemove ? ' checked' : ' checked disabled') : ''} />` +
-                      `${o.onColour ? `<input type="color" class="lp-swatch" value="${esc(o.colourOf?.(l.id) ?? '#aaaaaa')}" data-col="${esc(l.id)}" aria-label="Colour of ${esc(l.name)}" />` : `<i style="background:${esc(o.colourOf?.(l.id) ?? 'var(--ink-dim, #aab)')}"></i>`}<span>${esc(l.name)}</span>${o.onInfo ? `<button type="button" class="lp-info" data-info="${esc(l.id)}" aria-label="About ${esc(l.name)}" title="About this map">i</button>` : ''}</label>`,
+                      `<i data-col="${esc(l.id)}" style="background:${esc(o.colourOf?.(l.id) ?? 'var(--ink-dim, #aab)')}"></i><span>${esc(l.name)}</span>${o.onInfo ? `<button type="button" class="lp-info" data-info="${esc(l.id)}" aria-label="About ${esc(l.name)}" title="About this map">i</button>` : ''}</label>`,
                   )
                   .join('') +
                 `</div>`,
@@ -192,7 +219,7 @@ export function openLayerPicker(o: {
           `</section>`,
       )
       .join('') +
-    `<p class="lp-none" hidden>${esc(o.noneLabel ?? 'No maps match.')}</p></div>` +
+    `<p class="lp-none" hidden>${esc(o.noneLabel ?? 'No maps match.')}</p></div></div>` +
     (o.related && SHOW_WITH ? `<div class="lp-with" hidden><span>Works well with</span><ul></ul></div>` : '') +
     `<div class="lp-foot">` + (o.focus ? `<label class="lp-focus"><input type="checkbox" role="switch"${o.focus.on ? ' checked' : ''} aria-label="Focus on this boundary: dim everything outside it" /><span class="lp-sw" aria-hidden="true"></span>` +
       `<svg class="eye-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>` +
@@ -205,7 +232,9 @@ export function openLayerPicker(o: {
   const dropped = () => (o.onRemove ? [...el.querySelectorAll<HTMLInputElement>('.lp-pick input:not(:checked)')].map((i) => i.value).filter((v) => o.on.has(v)) : []);
   const focusSw = el.querySelector<HTMLInputElement>('.lp-focus input');
   const focusChanged = () => !!o.focus && !!focusSw && focusSw.checked !== o.focus.on;
+  if (o.side) el.querySelector('.lp-main')!.append(o.side.el);
   const sync = () => {
+    o.side?.ticked([...el.querySelectorAll<HTMLInputElement>('.lp-pick input[type="checkbox"]:checked')].map((i) => i.value));
     const n = ticked().length, off = dropped().length;
     add.disabled = !n && !off && !focusChanged();
     // A star by the maps that work well with the ones picked (or already on).
@@ -232,8 +261,7 @@ export function openLayerPicker(o: {
     count.textContent = [n ? `${n} to add` : '', off ? `${off} to remove` : ''].filter(Boolean).join(', ');
   };
   el.addEventListener('change', (e) => {
-    const col = (e.target as Element).closest<HTMLInputElement>('.lp-swatch');
-    if (col) return o.onColour?.(col.dataset.col!, col.value);
+    if (o.side?.el.contains(e.target as Node)) return;
     sync();
   });
   sync();

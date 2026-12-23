@@ -447,7 +447,11 @@ const showAreaClear = () => {
   const go = document.getElementById('area-go-btn');
   if (go) go.hidden = !areaParam() || !analysis.hidden;
 };
+/** The area tool, and who else hears its area change: for the tools after this one (page/boundary-stats.ts). None where the portal has no reports. */
+export let mapArea: ReturnType<typeof areaTool> | null = null;
+export const areaHeard = new Set<() => void>();
 function areaChanged() {
+  areaHeard.forEach((hear) => hear());
   saveAddress();
   showAreaClear();
   if (analysis.hidden) return;
@@ -527,6 +531,7 @@ if (config.grid && config.report) {
       ruler.stop();
     },
   });
+  mapArea = area;
   setAreaParam(area.param);
   setAreaName(area.name);
   setAreaClose(area.close);

@@ -41,7 +41,8 @@
  *  18. area.ts                    an area, and its report
  *  19. phone.ts                   a phone's folded controls
  *  20. boundaries.ts              boundaries added from the Map view panel
+ *  21. boundary-stats.ts          the figures for a boundary
  */
-import './boundaries';
+import './boundary-stats';
 // Every part has started: the controls, drawn faded out until now, come in together (the style in MapPage.astro).
 document.querySelector('.map-page')?.classList.add('ready');

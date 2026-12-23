@@ -18,6 +18,7 @@ import { renderLegend } from './legend';
 import { panes } from './compare';
 import { hereAgain } from './under-you';
 import { partFilter } from '../../shared/lib/streams';
+import type { SheetBoundary } from '../../shared/lib/map-sheet';
 
 // ---- How each layer is coloured ------------------------------------------
 // Plain version: The data files only hold numbers. This is where those numbers
@@ -243,12 +244,18 @@ export function setLook(id: string, theme: string | null) {
 let addressTimer = 0;
 /** An area drawn for a report, for the address; and its panel put away
  *  when another menu opens (The area, below, sets both). */
-/** The boundaries added from the Map view panel (page/boundaries.ts), kept in the address (boundaries=). */
+/** The boundaries added from the Map view panel (page/boundaries.ts), the top one last, kept in the address in that order (boundaries=). */
 export const boundaryOn = new Set<string>();
 /** The boundary the map is focused on: everything outside it dimmed (page/boundaries.ts), kept in the address (focus=). */
 export const boundaryFocus = { id: '' };
 /** The colours picked for boundaries (#rrggbb by id), kept in the address (bcolor=). */
 export const boundaryColour = new Map<string, string>();
+/** The edge widths (pixels) and dashes picked for boundaries, by id, kept in the address (bline=). */
+export const boundaryLine = new Map<string, { width: number; dashed: boolean }>();
+/** The boundaries on the map as a key names them, the top one first (boundaries.ts fills it in). */
+export const boundaryKeys: { list: () => SheetBoundary[] } = { list: () => [] };
+/** The fills picked for boundaries (#rrggbb and 0 to 1, by id), kept in the address (bfill=). */
+export const boundaryFill = new Map<string, { colour: string; opacity: number }>();
 export let areaParam = () => '';
 export let areaName = () => '';
 export let areaClose = () => {};
@@ -276,6 +283,8 @@ export function writeAddress() {
     boundaryOn.size ? `boundaries=${[...boundaryOn].join(',')}` : '',
     boundaryFocus.id ? `focus=${boundaryFocus.id}` : '',
     boundaryColour.size ? `bcolor=${[...boundaryColour].map(([id, c]) => `${id}:${c.slice(1)}`).join(',')}` : '',
+    boundaryLine.size ? `bline=${[...boundaryLine].map(([id, l]) => `${id}:${l.width}:${l.dashed ? 1 : 0}`).join(',')}` : '',
+    boundaryFill.size ? `bfill=${[...boundaryFill].map(([id, f]) => `${id}:${f.colour.slice(1)}:${+f.opacity.toFixed(2)}`).join(',')}` : '',
     areaParam() ? `area=${encodeURIComponent(areaParam())}` : '',
     measureParam() ? `measure=${encodeURIComponent(measureParam())}` : '',
     areaParam() && areaName() ? `name=${encodeURIComponent(areaName())}` : '',

@@ -35,7 +35,7 @@ const press = (id) => async (page) => {
 const STEPS = [
   ['open', '', async () => {}],
   ...['keys-btn', 'credits-btn', 'legend-toggle', 'search-btn', 'web-btn', 'lens-btn', 'three-d', 'view-btn',
-    'inspect-btn', 'measure-btn', 'area-btn', 'save-btn', 'side-fold', 'clear-btn'].map((id) => [id, '', press(id)]),
+    'inspect-btn', 'stats-btn', 'measure-btn', 'boundaries-btn', 'area-btn', 'save-btn', 'side-fold', 'clear-btn'].map((id) => [id, '', press(id)]),
   ['inspect-click', '', async (page) => { await press('inspect-btn')(page); await page.waitForTimeout(600); await page.mouse.click(820, 470); }],
   ['measure-two-points', '', async (page) => { await press('measure-btn')(page); await page.waitForTimeout(600); await page.mouse.click(700, 400); await page.waitForTimeout(300); await page.mouse.dblclick(900, 520); }],
   ['map-click', '', async (page) => { await page.mouse.click(820, 470); }],

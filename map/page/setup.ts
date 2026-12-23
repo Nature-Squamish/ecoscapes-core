@@ -4,6 +4,7 @@
  *  One of the modules map/MapPage.astro's script is made of (map/page/index.ts
  *  lists them, and why their order matters). Each has what it shares marked
  *  `export`, and names what it uses of the others below. */
+import type { BoundaryStats } from '../lib/area-stats';
 import * as maplibregl from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { pmtilesAction, pmtilesProtocol } from '../../shared/lib/pmtiles';
@@ -79,7 +80,7 @@ type Config = {
   study: Shape;
   grid: Grid | null;
   report: string;
-  boundaries: { id: string; name: string; folder?: string; style?: { color: string | null; width: number | null; fill: string | null; fillOpacity: number }; shape: Shape }[];
+  boundaries: { id: string; name: string; folder?: string; style?: { color: string | null; width: number | null; fill: string | null; fillOpacity: number }; shape: Shape; stats: BoundaryStats }[];
 };
 
 export const el = document.getElementById('map')!;

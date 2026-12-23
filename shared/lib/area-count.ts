@@ -310,12 +310,19 @@ export function hectares(shape: Shape) {
     // any of its polygons), times the strip's ground.
     let y0 = Infinity, y1 = -Infinity;
     for (const p of shape) for (const [, y] of p[0]) (y0 = Math.min(y0, y)), (y1 = Math.max(y1, y));
+    // Each polygon with the latitudes it spans, so a strip looks only at those it crosses.
+    const polys = shape.map((poly) => {
+      let foot = Infinity, top = -Infinity;
+      for (const r of poly) for (const [, y] of r) (foot = Math.min(foot, y)), (top = Math.max(top, y));
+      return { poly, foot, top };
+    });
     const STRIPS = 8192, dy = (y1 - y0) / STRIPS;
     let m2 = 0;
     for (let k = 0; k < STRIPS; k++) {
       const y = y0 + (k + 0.5) * dy;
       let row: number[] = [];
-      for (const poly of shape) {
+      for (const { poly, foot, top } of polys) {
+        if (y < foot || y > top) continue;
         const xs: number[] = [];
         for (const r of poly)
           for (let i = 0, j = r.length - 1; i < r.length; j = i++)

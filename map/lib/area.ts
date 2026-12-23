@@ -402,6 +402,8 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
     clear,
     /** Start drawing. */
     draw: start,
+    /** Whether one is being drawn. */
+    drawing: () => drawing,
     /** The report on the area now there is (the page's Generate report). */
     reportNow,
     /** Ask for a file (from a click). */

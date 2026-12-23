@@ -182,7 +182,10 @@ boundaries/
 Each folder is a column in the Boundaries list (the fourth button when you
 point at Map view, opening a dialog like the layers', with a search box, where
 boundaries are ticked on and off) and a heading in the area pickers for a
-report. A file in the top of `boundaries/` goes under "Boundaries".
+report. A file in the top of `boundaries/` goes under "Boundaries". The ones
+ticked are listed at the top, to change their order, edge colour, fill colour
+and fill opacity; a shared link keeps all four. *Boundary stats*, under
+*Interpret*, gives the furthest points, area and elevations of any of them.
 
 **A file is one boundary**, however many polygons it holds (a zone in
 thousands of pieces is fine). Its id is its path without `.geojson`

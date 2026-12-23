@@ -63,12 +63,16 @@ export const shared = (() => {
     looks: list('look')
       .map((p) => p.split(':') as [string, string])
       .filter(([id, theme]) => ids.has(id) && [...PALETTES.map((x) => x.id), 'distinct', 'bold', 'soft'].includes(splitLook(theme).id)),
-    // boundaries=biosphere-region,study-area -- outlines added from the Map view panel (checked against the portal's own in boundaries.ts).
+    // boundaries=biosphere-region,study-area -- outlines added from the Map view panel, the top one last (checked against the portal's own in boundaries.ts).
     boundaries: list('boundaries'),
     // focus=biosphere/biosphere-boundary -- everything outside that boundary dimmed (checked against the portal's own in boundaries.ts).
     focus: q.get('focus') ?? '',
     // bcolor=biosphere-region:ff8800 -- the colour picked for a boundary's outline.
     bcolor: list('bcolor').map((p) => p.split(':') as [string, string]).filter(([, c]) => /^[0-9a-f]{6}$/i.test(c ?? '')),
+    // bline=biosphere-region:5:1 -- the width picked for a boundary's outline, and 1 if dashed.
+    bline: list('bline').map((p) => p.split(':') as [string, string, string]).filter(([, w]) => Number(w) >= 0.5 && Number(w) <= 8),
+    // bfill=biosphere-region:ff8800:0.3 -- the colour picked to fill a boundary, and how solid (0 for no fill).
+    bfill: list('bfill').map((p) => p.split(':') as [string, string, string]).filter(([, c, a]) => /^[0-9a-f]{6}$/i.test(c ?? '') && Number(a) >= 0 && Number(a) <= 1),
     view,
   };
 })();

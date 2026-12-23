@@ -27,6 +27,7 @@ import { viewPanelHtml } from '../shared/lib/map-view';
 import { GOTO_ICON, gotoPanelHtml } from '../shared/lib/goto';
 import { sampleGrid, studyArea } from '../shared/lib/study-area';
 import { simplify, type Shape as AreaShape } from '../shared/lib/area-count';
+import { boundaryStats } from './lib/area-stats';
 import boundariesJson from '@portal/boundaries.geojson?raw&all';
 import allThemes from '@portal/themes.json';
 import connectionsJson from '@portal/connections.json';
@@ -227,8 +228,9 @@ const config = {
   // Boundaries an area can be picked from, for its report, and added to the
   // map from the Map view panel: every one in <portal>/boundaries.geojson,
   // to about 10 m; the study area to about 100 m, as it's large and its
-  // report counts from the samples anyway.
-  boundaries: (JSON.parse(boundariesJson).features as AreaFeature[]).map((f) => ({ id: f.properties.id, name: f.properties.name, folder: f.properties.folder || undefined, style: f.properties.style, shape: simplify(f.geometry.coordinates, f.properties.id === 'study-area' ? 0.001 : f.properties.folder ? 0.0003 : 0.0001) })),
+  // report counts from the samples anyway. Its stats (page/boundary-stats.ts)
+  // are measured here, before the thinning.
+  boundaries: (JSON.parse(boundariesJson).features as AreaFeature[]).map((f) => ({ id: f.properties.id, name: f.properties.name, folder: f.properties.folder || undefined, style: f.properties.style, shape: simplify(f.geometry.coordinates, f.properties.id === 'study-area' ? 0.001 : f.properties.folder ? 0.0003 : 0.0001), stats: boundaryStats(f.geometry.coordinates) })),
   bear: {
     title: data.bear.title,
     body: data.bear.body,
@@ -653,7 +655,7 @@ const header = orgHeader();
           <span class="way-label" aria-hidden="true">Places</span>
         </button>
       </div>
-      <div class={portalComments() ? 'pair three all' : 'pair'} id="pair-interpret">
+      <div class={portalComments() ? 'pair four' : 'pair three all'} id="pair-interpret">
         <div class="pair-out">
         <!-- The inspector: on, a tap on the map drops a pin (and the next moves
              it), and the tag over your dot reads what is at the pin instead. -->
@@ -663,6 +665,13 @@ const header = orgHeader();
             <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" /><circle cx="12" cy="12" r="3" />
           </svg>
           <span class="way-label" aria-hidden="true">Inspect</span>
+        </button>
+        <!-- Boundary stats: a boundary's furthest points, centre, area, extents and elevations (page/boundary-stats.ts). -->
+        <button class="step way" id="stats-btn" data-track="map_tool" data-track-tool="boundary-stats" type="button" aria-expanded="false" aria-controls="stats-menu" aria-label="Boundary stats" title="Boundary stats: the furthest points, area and elevations of a boundary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 4.5l7.5 6-2.5 9H7l-2.5-9z" /><circle cx="12" cy="12.8" r="1.3" fill="currentColor" /><path d="M12 1.5v1M21.5 10.5h1M1.5 10.5h1M12 21.5v1" />
+          </svg>
+          <span class="way-label" aria-hidden="true">Boundary stats</span>
         </button>
         <!-- The ruler: on, each click on the map a point of a line, its length
              shown at its end (lib/measure.ts). -->
@@ -683,7 +692,8 @@ const header = orgHeader();
           </button>
         )}
         </div>
-        <button class="step way pair-main" type="button" aria-expanded="false" aria-controls="pair-interpret" aria-label="Interpret" title="Interpret: see what is at a place, measure a distance, or comment on the map">
+        <div class="view-menu stats-menu" id="stats-menu" role="group" aria-label="Boundary stats" hidden></div>
+        <button class="step way pair-main" type="button" aria-expanded="false" aria-controls="pair-interpret" aria-label="Interpret" title="Interpret: see what is at a place, a boundary's stats, measure a distance, or comment on the map">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><!-- Lucide "scan-search" (ISC licence: README.md, Licence) --><path d="M3 7V5a2 2 0 0 1 2-2h2" /><path d="M17 3h2a2 2 0 0 1 2 2v2" /><path d="M21 17v2a2 2 0 0 1-2 2h-2" /><path d="M7 21H5a2 2 0 0 1-2-2v-2" /><circle cx="12" cy="12" r="3" /><path d="m16 16-1.9-1.9" /></svg>
           <span class="way-label" aria-hidden="true">Interpret</span>
         </button>
@@ -2587,6 +2597,27 @@ const header = orgHeader();
   #area-btn[aria-expanded='true'] { border-color: var(--accent); color: var(--accent); }
   :global(.area-handle) { width: 14px; height: 14px; border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 2px var(--accent); cursor: grab; }
   :global(.area-handle:active) { cursor: grabbing; }
+  /* Boundary stats (page/boundary-stats.ts, which writes the card). */
+  /* Taller than the room over its button, which sits high in the column: so
+     from under the site's header down, beside the column. */
+  .view-menu.stats-menu { position: fixed; top: calc(var(--safe-t) + 0.9rem); right: calc(0.9rem + 46px + 0.7rem); bottom: auto; width: 21rem; max-width: calc(100vw - 5.5rem); max-height: calc(100dvh - var(--safe-t) - 6.5rem - env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
+  @media (max-width: 56.24rem) { .view-menu.stats-menu { top: calc(var(--safe-t) + 0.6rem + 2.4rem + 0.3rem); max-height: 52dvh; } }
+  .stats-menu :global(.stats-head) { display: flex; align-items: center; justify-content: space-between; }
+  .stats-menu :global(button) { appearance: none; border: 1px solid var(--line); border-radius: 9px; background: none; color: var(--ink); font: inherit; font-size: 0.76rem; cursor: pointer; }
+  .stats-menu :global(button:hover), .stats-menu :global(button:focus-visible) { background: var(--bg-lift); }
+  .stats-menu :global(.stats-x) { border: 0; width: 1.7rem; height: 1.7rem; font-size: 1.1rem; line-height: 1; color: var(--ink-dim); }
+  .stats-menu :global(.stats-acts) { display: flex; gap: 0.3rem; margin-bottom: 0.5rem; }
+  .stats-menu :global(.stats-acts button) { flex: 1; padding: 0.4rem 0.3rem; }
+  .stats-menu :global(.stats-figs) { margin: 0 0.3rem 0.4rem; }
+  .stats-menu :global(.stats-figs div) { display: flex; justify-content: space-between; gap: 1rem; padding: 0.22rem 0; border-bottom: 1px solid var(--line); font-size: 0.8rem; }
+  .stats-menu :global(.stats-figs dt) { color: var(--ink-dim); }
+  .stats-menu :global(.stats-figs dd) { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .stats-menu :global(.stats-spot) { display: grid; grid-template-columns: 1.3rem 1fr auto; align-items: center; gap: 0.5rem; width: 100%; padding: 0.3rem; border: 0; text-align: left; }
+  .stats-menu :global(.stats-spot b) { color: var(--accent); text-align: center; }
+  .stats-menu :global(.stats-spot span:last-child) { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .stats-menu :global(.stats-spot small) { display: block; font-size: 0.68rem; font-weight: 400; color: var(--ink-dim); }
+  /* Let through to a drawn area's corners, which it can stand on. */
+  :global(.stats-mark) { pointer-events: none; display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 3px; border-radius: 999px; border: 2px solid #fff; background: #0d1210; color: #fff; font-size: 0.68rem; font-weight: 700; line-height: 1; }
   /* The ruler's points, and its length by the last. */
   :global(.measure-handle) { width: 12px; height: 12px; border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 2px #ffd166; cursor: grab; }
   :global(.measure-handle:active) { cursor: grabbing; }

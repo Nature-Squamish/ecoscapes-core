@@ -14,9 +14,11 @@ import { brandColour, brandRgba } from './brand-colour';
  *  categories layer's swatches, else a ramp from its first entry to its
  *  last), and where its data is from. */
 export type SheetLayer = { name: string; about?: string; kind: string; legend: { colour: string; label: string }[]; source?: string };
-/** What a saved map says: its title, the layers on it (the top one first),
- *  and the logo's address. */
-export type SheetInfo = { title: string; layers: SheetLayer[]; logo: string };
+/** A boundary on a saved map: its name, and its edge and fill as drawn. */
+export type SheetBoundary = { id: string; name: string; edge: string; dashed: boolean; fill: string; opacity: number };
+/** What a saved map says: its title, the layers and boundaries on it (the
+ *  top one first), and the logo's address. */
+export type SheetInfo = { title: string; layers: SheetLayer[]; boundaries?: SheetBoundary[]; logo: string };
 export type Shot = { shot: HTMLCanvasElement; crop: { x: number; y: number; w: number; h: number }; zoom: number; lat: number; bearing: number; pitch: number; pxPerCss: number };
 
 /** Who the layers are from, and the map under them. */
@@ -43,7 +45,7 @@ export const grab = (map: maplibregl.Map) =>
 export async function screengrab(map: maplibregl.Map, info: SheetInfo) {
   const src = await grab(map);
   const dpr = src.width / map.getContainer().clientWidth;
-  const names = info.layers.map((l) => l.name);
+  const names = [...info.layers, ...(info.boundaries ?? [])].map((l) => l.name);
   const pad = 18 * dpr, line = 17 * dpr;
   const out = document.createElement('canvas');
   out.width = src.width;
@@ -114,7 +116,8 @@ export function sheetWords(ctx: CanvasRenderingContext2D, width: number, info: S
   // two columns when there is more than one, each to the shorter column.
   const shown = info.layers;
   const gap = 30 * u, lh = 15 * u;
-  const cols = shown.length > 1 ? 2 : 1;
+  const bounds = info.boundaries ?? [];
+  const cols = shown.length + (bounds.length ? 1 : 0) > 1 ? 2 : 1;
   const colW = (width - gap * (cols - 1)) / cols;
   const catW = 150 * u;
   const blocks = shown.map((l) => {
@@ -127,18 +130,22 @@ export function sheetWords(ctx: CanvasRenderingContext2D, width: number, info: S
     return { l, about, cats, perRow, cellW, h: 20 * u + about.length * lh + 8 * u + keyH + 22 * u };
   });
   const colH = Array(cols).fill(0) as number[];
-  const placed = blocks.map((b) => {
-    const c = colH.indexOf(Math.min(...colH));
-    const at = { ...b, col: c, y: colH[c] };
-    colH[c] += b.h;
+  /** Into the shorter column. */
+  const put = (h: number) => {
+    const col = colH.indexOf(Math.min(...colH));
+    const at = { col, y: colH[col] };
+    colH[col] += h;
     return at;
-  });
+  };
+  const placed = blocks.map((b) => ({ ...b, ...put(b.h) }));
+  // The boundaries' key: one block, a row each.
+  const edges = bounds.length ? { list: bounds, ...put(20 * u + 8 * u + bounds.length * 17 * u + 22 * u) } : null;
   font(10);
   const sources = wrap(credits(info.layers), width);
   const headH = 50 * u;
-  const keysH = blocks.length ? 20 * u + Math.max(...colH) : 0;
+  const keysH = Math.max(...colH) ? 20 * u + Math.max(...colH) : 0;
   const footH = 24 * u + headH + 20 * u + keysH + 10 * u + sources.length * lh + 6 * u;
-  return { u, font, shown, gap, lh, colW, blocks, placed, colH, sources, headH, footH };
+  return { u, font, shown, gap, lh, colW, placed, edges, colH, sources, headH, footH };
 }
 
 /** A finished map's map box, width over height, for the whole picture to
@@ -157,7 +164,7 @@ export async function drawSheet({ shot, crop, zoom, lat, bearing, pitch, pxPerCs
   const logo = await logoImage(info.logo);
   const out = document.createElement('canvas');
   const ctx = out.getContext('2d')!;
-  const { u, font, shown, gap, lh, colW, blocks, placed, colH, sources, headH, footH } = sheetWords(ctx, crop.w, info);
+  const { u, font, shown, gap, lh, colW, placed, edges, colH, sources, headH, footH } = sheetWords(ctx, crop.w, info);
   const M = 36 * u;
   out.width = Math.round(crop.w + M * 2);
   out.height = Math.round(crop.h + M * 2 + footH);
@@ -208,14 +215,15 @@ export async function drawSheet({ shot, crop, zoom, lat, bearing, pitch, pxPerCs
   ctx.fillText(info.title, tx, y + 22 * u);
   ctx.fillStyle = brandColour('ink-dim');
   font(13);
-  const sub = shown.length ? shown.map((l) => l.name).join(' · ') : 'The base map';
+  const on = [...shown, ...(info.boundaries ?? [])];
+  const sub = on.length ? on.map((l) => l.name).join(' · ') : 'The base map';
   let fitted = sub;
   while (ctx.measureText(fitted).width > M + crop.w - tx && fitted.length > 4) fitted = fitted.slice(0, -2);
   ctx.fillText(fitted === sub ? sub : `${fitted}…`, tx, y + 44 * u);
 
   // The keys.
   y += headH + 20 * u;
-  if (blocks.length) {
+  if (placed.length || edges) {
     ctx.fillStyle = brandColour('line');
     ctx.fillRect(M, y, crop.w, 1.5 * u);
     y += 20 * u;
@@ -254,6 +262,32 @@ export async function drawSheet({ shot, crop, zoom, lat, bearing, pitch, pxPerCs
         ctx.textAlign = 'right';
         ctx.fillText(key.at(-1)!.label, bx + rw, by + 12 * u + 15 * u);
         ctx.textAlign = 'left';
+      }
+    }
+    if (edges) {
+      const bx = M + edges.col * (colW + gap);
+      let by = y + edges.y;
+      ctx.fillStyle = brandColour('ink');
+      font(12, 650);
+      ctx.fillText('Boundaries', bx, (by += 12 * u));
+      by += 8 * u;
+      font(10.5);
+      for (const b of edges.list) {
+        // Its fill as solid as on the map, its edge round it.
+        ctx.globalAlpha = b.opacity;
+        ctx.fillStyle = b.fill;
+        ctx.fillRect(bx + u, by + 2 * u, 15 * u, 11 * u);
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = b.edge;
+        ctx.lineWidth = 2 * u;
+        ctx.setLineDash(b.dashed ? [4 * u, 2.5 * u] : []);
+        ctx.strokeRect(bx + u, by + 2 * u, 15 * u, 11 * u);
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#c9d2cc';
+        let t = b.name;
+        while (ctx.measureText(t).width > colW - 26 * u && t.length > 4) t = t.slice(0, -2);
+        ctx.fillText(t === b.name ? t : `${t}…`, bx + 23 * u, by + 11.5 * u);
+        by += 17 * u;
       }
     }
     y += Math.max(...colH);

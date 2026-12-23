@@ -15,6 +15,7 @@
 import proj4 from 'proj4';
 import { unzipSync, strFromU8 } from 'fflate';
 import { simplify, type Shape } from '../../shared/lib/area-count';
+import { BC_ALBERS } from './area-stats';
 
 type LngLat = [number, number];
 type Ring = LngLat[];
@@ -24,7 +25,7 @@ type Ring = LngLat[];
 const MOST = 4000;
 
 // The projections BC data comes in, for a GeoJSON that names one.
-proj4.defs('EPSG:3005', '+proj=aea +lat_0=45 +lon_0=-126 +lat_1=50 +lat_2=58.5 +x_0=1000000 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs');
+proj4.defs('EPSG:3005', BC_ALBERS);
 for (const z of [9, 10, 11]) {
   proj4.defs(`EPSG:269${String(z).padStart(2, '0')}`, `+proj=utm +zone=${z} +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs`);
   proj4.defs(`EPSG:326${String(z).padStart(2, '0')}`, `+proj=utm +zone=${z} +datum=WGS84 +units=m +no_defs`);
@@ -32,8 +33,9 @@ for (const z of [9, 10, 11]) {
 
 /** The biggest file read as an area (50 MB). */
 const MAX_BYTES = 50e6;
-/** The area in a file, and a name for it (the file's, without its ending). */
-export async function readAreaFile(file: File): Promise<{ shape: Shape; name: string }> {
+/** The area in a file, and a name for it (the file's, without its ending);
+ *  `full`: with every corner it has, for one that won't go in a link. */
+export async function readAreaFile(file: File, full = false): Promise<{ shape: Shape; name: string }> {
   const name = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'The area uploaded';
   const ext = file.name.toLowerCase().split('.').pop();
   // An area's outline is kilobytes, or a few megabytes at most: a file far
@@ -71,7 +73,7 @@ export async function readAreaFile(file: File): Promise<{ shape: Shape; name: st
   const all = shape.flat(2);
   if (all.some(([x, y]) => !(Math.abs(x) <= 180 && Math.abs(y) <= 90)))
     throw new Error("Its coordinates aren't longitude and latitude, and the file doesn't say what they are (a shapefile needs its .prj).");
-  return { shape: thin(shape), name };
+  return { shape: full ? shape : thin(shape), name };
 }
 
 const close = (r: Ring): Ring => (r.length && (r[0][0] !== r.at(-1)![0] || r[0][1] !== r.at(-1)![1]) ? [...r, r[0]] : r);
