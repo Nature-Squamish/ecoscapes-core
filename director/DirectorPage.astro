@@ -236,6 +236,8 @@ const I = {
           </div>
         </div>
       </div>
+      <!-- The card's timeline: its views, layers, highlights and years on one clock. -->
+      <div class="timeline" id="timeline" hidden></div>
       <!-- Framing a view: the map is free to move, and this bar keeps it. -->
       <div class="frame-bar" id="frame-bar" hidden>
         <div class="fb-say"><b id="fb-card"></b><span>Drag to move, scroll to zoom, and right-drag (or Ctrl-drag) to tilt and turn.</span></div>
@@ -456,66 +458,67 @@ const I = {
   .row .kids { flex: none; font-size: 11px; color: var(--sd-dim); }
   .row .stale { flex: none; display: flex; color: var(--sd-warn); }
   .nar { margin-top: 12px; }
-  .nar.timing { margin-top: 0; }
-  .nar.timing > .hold { margin-top: 0; padding-top: 0; border-top: 0; }
-  .f-sec:has(.nar.timing:empty) { display: none; }
   .nar p { margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; color: var(--sd-dim); }
   .nar.stale p { color: var(--sd-warn); }
   .nar .btns { display: flex; flex-wrap: wrap; gap: 8px; }
   /* Timing the key's highlights (director/legend-times.ts). */
-  .lt { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
-  .lt h4 { margin: 0 0 4px; font-size: 12.5px; }
-  .nar .lt p { color: var(--sd-dim); }
-  .make { margin-top: 12px; }
-  .make .btns { align-items: center; }
-  .make select, .make input, .make textarea { min-width: 0; padding: 6px 9px; border: 1px solid var(--sd-line); border-radius: 8px; background: rgba(0, 0, 0, 0.25); color: inherit; font: inherit; font-size: 12.5px; }
-  .make textarea { display: block; width: 100%; box-sizing: border-box; font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; }
-  .say-add { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-  .say-add input { flex: 1; width: 8em; }
-  .nar-say:empty { display: none; }
-  .nar .hold { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
-  .nar .hold label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; font-size: 12.5px; }
-  .nar .hold input { width: 4.2em; padding: 3px 6px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 6px; background: transparent; color: inherit; font: inherit; }
-  .nar .hold .lt { margin-top: 8px; }
-  .lt-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-  .lt-bar input { flex: 1; min-width: 0; }
-  .lt-now { min-width: 6em; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
-  .lt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-  .lt-chips button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
-  .lt i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
-  .lt ul { margin: 0 0 12px; padding: 0; list-style: none; font-size: 12.5px; }
-  .lt-row { margin-bottom: 10px; }
-  .lt-name { display: flex; align-items: center; gap: 6px; }
-  .lt-name i { background: var(--k); }
-  .lt-name span { flex: 1; min-width: 0; }
-  .lt-row button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
-  .lt-row button:hover { background: rgba(255, 255, 255, 0.1); }
-  .lt-row button svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
-  /* The timeline: the clock's place a line down it, a bar for each time. */
-  .lt-track { position: relative; height: 26px; margin: 4px 7px; border-radius: 6px; background: rgba(0, 0, 0, 0.3); }
+  /* The card's timeline, under the preview. */
+  .timeline { flex: none; padding: 8px 12px 10px; background: var(--sd-raised); border-top: 1px solid var(--sd-line); color: var(--sd-ink); font-size: 12.5px; }
+  .timeline[hidden], .sd-app:has(#intro-form:not([hidden])) .timeline, .sd-stage:has(#site-view:not([hidden])) .timeline { display: none; }
+  .timeline .hold { margin-bottom: 6px; color: var(--sd-dim); }
+  .timeline .hold:only-child { margin: 0; }
+  .timeline .hold input { width: 4.2em; margin: 0 2px; padding: 2px 6px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 6px; background: transparent; color: inherit; font: inherit; }
+  .lt { position: relative; --lt-names: 176px; --lt-end: 72px; }
+  .lt-bar, .lt-row { display: grid; grid-template-columns: var(--lt-names) minmax(0, 1fr) var(--lt-end); align-items: center; gap: 8px; }
+  .lt-bar > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .lt-bar input { width: 100%; min-width: 0; margin: 0; }
+  .lt-bar > button { justify-self: end; }
+  .lt-now { font-weight: 400; color: var(--sd-dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .lt ul { max-height: 132px; overflow-y: auto; margin: 4px 0 0; padding: 0; list-style: none; }
+  .lt-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .lt-name i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--k); }
+  .lt-name span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .lt-name button { flex: none; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; opacity: 0.45; cursor: pointer; }
+  .lt-name button:hover, .lt-name button:focus-visible { opacity: 1; background: rgba(255, 255, 255, 0.1); }
+  .lt-name button svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+  /* Inset by half the slider's thumb, so a time sits under the playhead on it. */
+  .lt-track { position: relative; height: 20px; margin: 2px 7px; border-radius: 5px; background: rgba(0, 0, 0, 0.3); }
   .lt-track::after { content: ''; position: absolute; top: 0; bottom: 0; left: var(--head, 0%); width: 1px; background: var(--sd-gold); pointer-events: none; }
-  .lt-bar-on { position: absolute; top: 4px; bottom: 4px; border-radius: 4px; background: var(--k); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5); cursor: grab; touch-action: none; }
-  .lt-h { position: absolute; top: -4px; bottom: -4px; width: 10px; border-radius: 3px; background: #fff; cursor: ew-resize; }
-  .lt-h[data-edge='from'] { left: -5px; }
-  .lt-h[data-edge='to'] { right: -5px; }
-  .lt-times { display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--sd-dim); font-variant-numeric: tabular-nums; }
-  .lt-times span { display: inline-flex; align-items: center; gap: 2px; }
-  .lt-times b { font-weight: 400; white-space: nowrap; }
-  body.sd .lt-times select { width: auto; margin-left: 4px; padding: 2px 4px; border: 1px solid var(--sd-line); border-radius: 6px; background: rgba(0, 0, 0, 0.25); font-size: 12px; }
-  .lt-row .lt-name > b { font-weight: 400; color: var(--sd-dim); font-variant-numeric: tabular-nums; }
-  .lt-row button.lt-text { display: inline-block; width: auto; height: auto; padding: 4px 10px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 999px; font: inherit; font-size: 12px; }
-  .lt-mark { position: absolute; top: 2px; bottom: 2px; width: 10px; margin-left: -5px; border-radius: 3px; background: #fff; cursor: ew-resize; touch-action: none; }
-  [data-sec='views'] .lt { margin-top: 14px; }
+  .lt-bar-on { position: absolute; top: 3px; bottom: 3px; border-radius: 4px; background: var(--k); cursor: grab; touch-action: none; }
+  .lt-bar-on.on { box-shadow: 0 0 0 2px #fff; }
+  .lt-h { position: absolute; top: -2px; bottom: -2px; width: 8px; border-radius: 3px; background: #fff; opacity: 0.7; cursor: ew-resize; }
+  .lt-bar-on:is(:hover, .on) .lt-h { opacity: 1; }
+  .lt-h[data-edge='from'] { left: -4px; }
+  .lt-h[data-edge='to'] { right: -4px; }
+  .lt-mark { position: absolute; top: 1px; display: grid; place-items: center; min-width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: #fff; color: #10192b; font-size: 11px; font-weight: 700; cursor: ew-resize; touch-action: none; }
+  .lt-mark.on { box-shadow: 0 0 0 2px var(--sd-gold); }
+  .lt-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+  .lt-foot:empty { display: none; }
+  .lt-foot span { color: var(--sd-dim); font-variant-numeric: tabular-nums; }
+  .lt-foot button { margin-left: auto; }
+  body.sd .lt-foot select { width: auto; margin-left: 4px; padding: 2px 4px; border: 1px solid var(--sd-line); border-radius: 6px; background: rgba(0, 0, 0, 0.25); font-size: 12px; }
+  .lt-menu { position: absolute; right: 0; bottom: calc(100% + 12px); z-index: 20; width: min(360px, 100%); max-height: 50vh; overflow-y: auto; padding: 12px; border: 1px solid var(--sd-line); border-radius: 12px; background: var(--sd-raised); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); }
+  .lt-menu[hidden] { display: none; }
+  .lt-menu p { margin: 0 0 8px; color: var(--sd-dim); }
+  .lt-menu h4 { margin: 0 0 6px; font-size: 12px; }
+  .lt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .lt-chips button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+  .lt-chips button:hover { background: rgba(255, 255, 255, 0.1); }
+  .lt-chips i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+  @media (max-width: 1100px) { .lt { --lt-names: 160px; } }
   .views { list-style: none; margin: 0 0 10px; padding: 0; }
-  .views li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
-  .views li > b { flex: none; width: 1.4em; font-size: 12.5px; }
-  .views li > span { flex: 1; font-size: 12.5px; color: var(--sd-dim); }
-  .views li input { flex: 1; min-width: 0; }
-  .views li button { flex: none; }
-  /* The turn on its own line, under the name. */
-  .views li select { order: 1; flex: 0 0 calc(100% - 1.4em - 6px); width: auto; margin: 0 0 4px calc(1.4em + 6px); }
-  .views li button.icon { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
-  .views li button.icon:hover { background: rgba(255, 255, 255, 0.1); }
+  .views li { display: flex; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--sd-line); }
+  .views li.dragging { background: var(--sd-raised); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); }
+  .v-grip { flex: none; display: grid; place-items: center; width: 22px; height: 30px; margin-right: 4px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--sd-dim); cursor: grab; touch-action: none; }
+  .views li.dragging .v-grip { cursor: grabbing; }
+  body.sd .views .v-row { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; padding: 9px 2px; border: 0; background: none; text-align: left; font-size: 13px; cursor: pointer; }
+  .v-row b { flex: none; width: 1.4em; }
+  .v-row span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .v-row em { flex: none; font-style: normal; font-size: 12px; color: var(--sd-dim); }
+  .v-body { flex-basis: 100%; display: grid; gap: 10px; padding: 2px 0 14px calc(1.4em + 8px); }
+  .v-body .btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+  .v-body .icon { display: grid; place-items: center; width: 28px; height: 28px; margin-left: auto; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+  .v-body .icon:hover { background: rgba(255, 255, 255, 0.1); }
   .tip .km.stale::before { content: '\266A'; color: var(--sd-warn); font-style: normal; }
   .row .bad { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sd-warn); }
   .row .here { flex: none; width: 7px; height: 7px; border-radius: 50%; background: transparent; }

@@ -336,11 +336,16 @@ const narration = createNarration({
     tree.draw();
     // Only its own lines: the box above may be being typed in.
     const at = $('form').querySelector('.nar'), c = picked();
-    if (at && c) at.outerHTML = at.classList.contains('timing') ? narration.timing(c) : narration.html(c);
+    if (at && c) at.outerHTML = narration.html(c);
+    const timeline = c && !/#END\b/.test(c.num) && c.kind !== 'pinned' ? narration.timing(c) : '';
+    $('timeline').innerHTML = timeline;
+    $('timeline').hidden = !timeline;
   },
 });
-$('form').addEventListener('click', (e) => narration.click(e, picked()));
-for (const kind of ['input', 'change']) $('form').addEventListener(kind, (e) => narration.input(e.target as HTMLInputElement, kind === 'change', picked()));
+for (const id of ['form', 'timeline']) {
+  $(id).addEventListener('click', (e) => narration.click(e, picked()));
+  for (const kind of ['input', 'change']) $(id).addEventListener(kind, (e) => narration.input(e.target as HTMLInputElement, kind === 'change', picked()));
+}
 /** The recordings with captions, for the preview (it can't read their files). */
 function tellRecordings() {
   const got: Record<string, { clip: string; narration: string; cues: number[] }> = {};
@@ -367,7 +372,6 @@ const cardActions: Parameters<typeof createForm>[1] = {
   problemsOf,
   clip: (c) => narration.html(c),
   timing: (c) => narration.timing(c),
-  viewTiming: (c) => narration.viewTiming(c),
   framingN: () => framingN,
   framingView: () => framingView,
   frame: (c, k) => frame(c, k),
@@ -420,7 +424,9 @@ const KIND_SAY: Record<B.Kind, string> = {
 const KIND_NEEDS: Record<B.Kind, string> = { part: '', chapter: 'Select a part first', section: 'Select a chapter first', look: 'Select a chapter or section first', pinned: 'Select a closer look first' };
 $('add-btn').addEventListener('click', (e) => {
   const at = e.currentTarget as HTMLElement, lines = editor.lines();
-  const opts: Opt[] = B.KINDS.map((k) => {
+  // Closer looks aren't offered any more (a view with a card does it); the ones
+  // a story has are still edited and moved.
+  const opts: Opt[] = B.KINDS.filter((k) => k !== 'look' && k !== 'pinned').map((k) => {
     const ok = B.addAt(cards, picked(), k, lines.length) !== null;
     return { value: k, off: ok ? undefined : KIND_NEEDS[k], html: `<span class="nm"><b>${B.KIND_NAME[k]}</b><small>${ok ? KIND_SAY[k] : KIND_NEEDS[k]}</small></span>` };
   });
@@ -1119,13 +1125,13 @@ function guide() {
     '<div class="d-in"><h2>How the Story Director works</h2>' +
     '<p class="g-lede">Each story is a series of cards that plays over the map. You’ll find your cards on the left, the story as readers will see it in the middle, and whichever card you’re working on to the right. Everything saves as you go.</p>' +
     '<div class="g-grid">' +
-    '<section><h3><i>1</i>Plan your cards</h3><p>Stories are made of four kinds of card. A <b>part</b> starts a new theme. A <b>chapter</b> is a topic within it. A <b>section</b> is a single idea with its own map. A <b>closer look</b> zooms in on one place. Use <b>+ Add a card</b> to add one, and drag cards around to reorder them.</p></section>' +
+    '<section><h3><i>1</i>Plan your cards</h3><p>Stories are made of three kinds of card. A <b>part</b> starts a new theme. A <b>chapter</b> is a topic within it. A <b>section</b> is a single idea with its own map. To point at places while a card is read, add views on its <b>View</b> tab, each with a pin or a small card if you like. Use <b>+ Add a card</b> to add one, and drag cards around to reorder them.</p></section>' +
     '<section><h3><i>2</i>Write each card</h3><p>Click a card to open it on the right. Write it under <b>Words</b>, pick a layer under <b>Map</b> to sit behind it, and look in <b>More</b> for the extras. Not sure what something does? The little <b>?</b> next to each heading will tell you.</p></section>' +
     '<section><h3><i>3</i>Set the view</h3><p>Press <b>Frame it</b> under View, then move the map until it looks right. Drag to pan, scroll to zoom, and right-drag (or Ctrl-drag) to tilt and turn. When you’re happy, press <b>Use this view</b>.</p></section>' +
     '<section><h3><i>4</i>Fix any problems</h3><p>Keep an eye on the button in the toolbar. It says <b>Up to date</b> when all’s well, and tells you if there are errors, like a map that doesn’t exist. Cards with a problem get an orange dot, and the details are at the top of the card.</p></section>' +
     '<section><h3><i>5</i>See how it looks</h3><p>Switch between <b>Desktop</b>, <b>iPad</b> and <b>Phone</b>, and <b>Story</b> and <b>Explore</b> view, at the top, or choose <b>Present mode</b> under <b>⋯</b>. A card’s <b>Sound</b> tab plays and makes its clip. <b>Preview</b> opens the whole story in a new tab, just as readers will see it. Press <b>P</b> there to present it with speaker notes.</p></section>' +
     '<section><h3><i>6</i>Save and share it</h3><p>Your work saves in this browser automatically, and you can find older copies under <b>⋯</b>, <b>Open another story</b>, in History. When you’re ready, <b>Download</b> your story (also under <b>⋯</b>) and send in the file. It’s only on your computer until you do.</p></section>' +
-    '<section class="g-wide"><h3><i>✎</i>Rather type it out?</h3><p>Choose <b>Edit as Markdown</b> under <b>⋯</b> to work on the story file directly. Headings make the cards (<code># Part</code>, <code>## Chapter</code>, <code>### Section</code>, <code>#### Closer look</code>), and settings like <code>map:</code> go just under each heading. If you’d like to plan on paper first, there’s a template under <b>Prefer to work offline?</b>, and <b>Write with AI</b> (in Open another story) gives you a prompt for ChatGPT, Claude or another assistant.</p></section>' +
+    '<section class="g-wide"><h3><i>✎</i>Rather type it out?</h3><p>Choose <b>Edit as Markdown</b> under <b>⋯</b> to work on the story file directly. Headings make the cards (<code># Part</code>, <code>## Chapter</code>, <code>### Section</code>), and settings like <code>map:</code> go just under each heading. If you’d like to plan on paper first, there’s a template under <b>Prefer to work offline?</b>, and <b>Write with AI</b> (in Open another story) gives you a prompt for ChatGPT, Claude or another assistant.</p></section>' +
     '<section class="g-wide"><h3><i>⌘</i>Shortcuts</h3><div class="g-keys">' +
     '<kbd>X</kbd><span>Set the card’s view</span><kbd>E</kbd><span>Switch to Markdown and back</span>' +
     '<kbd>↑ ↓</kbd><span>Move through your cards</span><kbd>⌘ ↵</kbd><span>Refresh the story</span>' +

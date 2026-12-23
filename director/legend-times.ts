@@ -1,9 +1,9 @@
-// In short: Timing a card's legend: highlights and years in the Story Director.
-// Pick a class of its map's key, or a year, and it gets a row on a timeline as
-// long as the card's recording: drag the ends of its bar to when it comes on
-// and goes off, or add more bars. The times are written as the card's legend:
-// and years-at: lines. A card with no recording has a clock instead, as long
-// as the time it's held for (hold:), and is timed the same way.
+// In short: The Story Director's timeline, under the preview: one clock for
+// everything a card does as it's read. Its views are markers; its map's whole
+// layers, key highlights and years are bars, dragged to when they come on and
+// go off. + Add puts something on at the playhead. The times are written in
+// the card's view-at:, layers-at:, legend: and years-at: lines. A card with no
+// recording has a clock instead, as long as the time it's held for (hold:).
 import type * as B from './lib/build';
 import { editViews, viewsIn } from '../shared/story/view-at';
 import { esc } from './state';
@@ -83,6 +83,8 @@ export function createLegendTimes(o: Ctx) {
   /** The recording (or held card) the panel is timing. */
   let src = '';
   let card: B.Card | null = null;
+  /** The bar or view marker picked, whose times and choices show under the timeline. */
+  let picked: { line: Line | 'view'; i: number } | null = null;
   /** The bar being dragged: the timeline isn't placed again under it. */
   let dragging = false;
 
@@ -95,8 +97,10 @@ export function createLegendTimes(o: Ctx) {
     bar.style.left = pc(from);
     bar.style.width = `calc(${pc(to)} - ${pc(from)})`;
     for (const h of bar.querySelectorAll<HTMLElement>('[data-edge]')) h.setAttribute('aria-valuenow', String(h.dataset.edge === 'from' ? from : to));
-    const said = bar.closest('.lt-row')?.querySelector(`[data-said="${bar.dataset.i}"]`);
-    if (said) said.textContent = `${from}–${to} s`;
+    if (picked?.line === bar.dataset.line && picked?.i === Number(bar.dataset.i)) {
+      const said = bar.closest('.lt')?.querySelector('[data-said]');
+      if (said) said.textContent = `${from}–${to} s`;
+    }
   }
   function tick() {
     const box = document.querySelector<HTMLElement>('.lt');
@@ -150,6 +154,7 @@ export function createLegendTimes(o: Ctx) {
     const each = bar.parentElement!.getBoundingClientRect().width / span();
     let now = times[i] && { from: times[i].from, to: times[i].to };
     if (!now) return;
+    pick({ line, i });
     dragging = true;
     const move = (m: PointerEvent) => {
       let by = (m.clientX - e.clientX) / each;
@@ -202,6 +207,7 @@ export function createLegendTimes(o: Ctx) {
     e.preventDefault();
     const k = Number(m.dataset.k), was = viewsIn(card.set['view-at'])[k]?.from;
     if (was === undefined) return;
+    pick({ line: 'view', i: k });
     const each = m.parentElement!.getBoundingClientRect().width / span();
     let now = was;
     dragging = true;
@@ -244,28 +250,9 @@ export function createLegendTimes(o: Ctx) {
     src = key;
     sound.reset(clipSrc ? 0 : held);
   }
-  const player = (clipSrc: string) =>
-    '<div class="lt-bar"><button type="button" class="pill sm" data-nar="lt-play">Play</button>' +
-    `<input type="range" data-lt="seek" min="0" max="1" step="0.1" value="0" aria-label="${clipSrc ? 'Where in the recording' : 'Where in the card’s time'}" /><b class="lt-now">0 s</b></div>`;
-
-  /** On the View tab: when the camera goes to each of the card's extra views. */
-  function views(c: B.Card, clipSrc: string, held = 0) {
-    const list = viewsIn(c.set['view-at']);
-    if (!list.length || (!clipSrc && !(held > 0))) return '';
-    take(c, clipSrc, held);
-    const rows = list.map((v, k) => {
-      const name = esc(`${k + 2}${v.name ? ` ${v.name}` : ''}`);
-      return `<li class="lt-row"><div class="lt-name"><span>${name}</span>` +
-        (v.from === undefined
-          ? `<button type="button" class="lt-text" data-nar="lt-view-set" data-k="${k}">Set to playhead</button></div>`
-          : `<b>${v.from} s</b><button type="button" data-nar="lt-view-off" data-k="${k}" title="Only pick it by hand" aria-label="Take the time off view ${k + 2}">${CROSS}</button></div>` +
-            `<div class="lt-track"><span class="lt-mark" data-k="${k}" role="slider" tabindex="0" aria-label="View ${k + 2} comes on, seconds" aria-valuemin="0" aria-valuenow="${v.from}" style="left:${pc(v.from)}"></span></div>`) +
-        '</li>';
-    }).join('');
-    setTimeout(tick);
-    return `<div class="lt"><h4>When the camera moves</h4>${player(clipSrc)}<ul>${rows}</ul>` +
-      '<p>Play, pause where you want a view to come on, then press <b>Set to playhead</b>. Drag its marker to adjust. Views with no time are only picked by hand.</p></div>';
-  }
+  const player = (clipSrc: string, more: string) =>
+    '<div class="lt-bar"><div><button type="button" class="pill sm" data-nar="lt-play">Play</button><b class="lt-now">0 s</b></div>' +
+    `<input type="range" data-lt="seek" min="0" max="1" step="0.1" value="0" aria-label="${clipSrc ? 'Where in the recording' : 'Where in the card’s time'}" />${more}</div>`;
 
   /** Another bar for `name`: in the first free stretch from where the clock is, else from the start. */
   function add(line: Line, name: string) {
@@ -277,67 +264,117 @@ export function createLegendTimes(o: Ctx) {
     if (from === undefined) return;
     const next = Math.min(end, ...mine.filter((t) => t.from > from).map((t) => t.from));
     // A whole layer comes on and stays; a highlight, a few seconds.
-    save(line, [...times, { name, from, to: line === 'layers-at' ? next : Math.min(next, from + 4) }]);
+    const bar = { name, from, to: line === 'layers-at' ? next : Math.min(next, from + 4) };
+    // Picked, where it will be once they're written in order.
+    picked = { line, i: [...times, bar].sort((a, b) => a.from - b.from).indexOf(bar) };
+    save(line, [...times, bar]);
   }
 
-  /** The panel under the card's narration, '' where its map has no key or years.
+  /** A layer's, class's or year's name as the timeline says it, and its colour. */
+  function named(c: B.Card, line: Line, name: string) {
+    const layer = line === 'layers-at' ? o.layers(c).find((l) => l.id === name) : undefined;
+    const colour = o.entries(c).find((e) => same(e.name, name))?.colour;
+    const known = line === 'layers-at' ? !!layer : line === 'legend' ? colour !== undefined : o.years(c).includes(Number(name));
+    return { shown: layer?.name ?? name, colour: colour ?? '#8ab4f8', known };
+  }
+  const viewName = (c: B.Card, k: number) => viewsIn(c.set['view-at'])[k]?.name || `View ${k + 2}`;
+  /** What can be done with the bar or marker picked. */
+  function foot() {
+    const c = card;
+    if (!c || !picked) return '';
+    const { line, i } = picked;
+    if (line === 'view') {
+      const v = viewsIn(c.set['view-at'])[i];
+      if (v?.from === undefined) return '';
+      return `<b>${esc(viewName(c, i))}</b><span>${v.from} s</span><button type="button" class="pill sm" data-nar="lt-view-off" data-k="${i}">Take off the timeline</button>`;
+    }
+    const times = read(c.set[line]), t = times[i];
+    if (!t) return '';
+    const opacity = line !== 'layers-at' ? '' : `<label>Opacity <select data-lt="op" data-i="${i}"><option value="">As on the map</option>` +
+      [...new Set([...SOLID, ...(t.op === undefined ? [] : [t.op])])].sort((a, b) => b - a).map((v) => `<option value="${v}"${v === t.op ? ' selected' : ''}>${Math.round(v * 100)}%</option>`).join('') + '</select></label>';
+    return `<b>${esc(named(c, line, t.name).shown)}</b><span data-said>${t.from}–${t.to} s</span>${opacity}<button type="button" class="pill sm" data-nar="lt-del" data-line="${line}" data-i="${i}">Remove</button>`;
+  }
+  function pick(p: typeof picked) {
+    picked = p;
+    const box = document.querySelector('.lt');
+    if (!box) return;
+    box.querySelector('.lt-foot')!.innerHTML = foot();
+    for (const el of box.querySelectorAll<HTMLElement>('.lt-bar-on, .lt-mark'))
+      el.classList.toggle('on', el.classList.contains('lt-mark') ? p?.line === 'view' && p.i === Number(el.dataset.k) : p?.line === el.dataset.line && p?.i === Number(el.dataset.i));
+  }
+  if (typeof document !== 'undefined') document.addEventListener('focusin', (e) => {
+    const el = (e.target as Element).closest?.<HTMLElement>('.lt-h, .lt-mark');
+    if (!el) return;
+    const bar = el.closest<HTMLElement>('.lt-bar-on');
+    pick(bar ? { line: bar.dataset.line as Line, i: Number(bar.dataset.i) } : { line: 'view', i: Number(el.dataset.k) });
+  });
+  /** The + Add list shut by a press anywhere else, or Escape. */
+  const shut = () => {
+    const menu = document.querySelector<HTMLElement>('.lt-menu');
+    if (menu) menu.hidden = true;
+    document.querySelector('[data-nar="lt-menu"]')?.setAttribute('aria-expanded', 'false');
+  };
+  if (typeof document !== 'undefined') {
+    document.addEventListener('pointerdown', (e) => (e.target as Element).closest?.('.lt-menu, [data-nar="lt-menu"]') || shut());
+    document.addEventListener('keydown', (e) => e.key === 'Escape' && shut());
+  }
+
+  /** The timeline for a card, '' where there's nothing on it to time.
    *  `clipSrc` is its recording; with none, `held` seconds is the time it's held for. */
   function html(c: B.Card, clipSrc: string, held = 0) {
-    const entries = o.entries(c), years = o.years(c), layers = o.layers(c);
-    if ((!entries.length && !years.length && !layers.length) || (!clipSrc && !(held > 0))) return '';
+    const entries = o.entries(c), years = o.years(c), layers = o.layers(c), list = viewsIn(c.set['view-at']);
+    if ((!entries.length && !years.length && !layers.length && !list.length) || (!clipSrc && !(held > 0))) return '';
+    if (card && (card.name !== c.name || card.num !== c.num)) picked = null;
     take(c, clipSrc, held);
-    /** How solid the layer is while that bar is on; left alone, as the map has it. */
-    const solid = (t: Time & { i: number }) =>
-      `<select data-lt="op" data-i="${t.i}" aria-label="Opacity from ${t.from} to ${t.to} seconds"><option value="">As on the map</option>` +
-      [...new Set([...SOLID, ...(t.op === undefined ? [] : [t.op])])].sort((a, b) => b - a).map((v) => `<option value="${v}"${v === t.op ? ' selected' : ''}>${Math.round(v * 100)}%</option>`).join('') + '</select>';
-    const colour = (name: string) => entries.find((e) => same(e.name, name))?.colour;
-    /** A row for each name timed on a line. */
+    const row = (label: string, track: string, extra = '') => `<li class="lt-row"${extra}><div class="lt-name">${label}</div><div class="lt-track">${track}</div></li>`;
+    const on = (line: Line | 'view', i: number) => (picked?.line === line && picked.i === i ? ' on' : '');
+    const marks = list.map((v, k) => v.from === undefined ? '' :
+      `<span class="lt-mark${on('view', k)}" data-k="${k}" role="slider" tabindex="0" title="${esc(viewName(c, k))}" aria-label="${esc(viewName(c, k))} comes on, seconds" aria-valuemin="0" aria-valuenow="${v.from}" style="left:${pc(v.from)}">${k + 2}</span>`).join('');
     const rows = (line: Line) => {
       const times = read(c.set[line]);
       return [...new Set(times.map((t) => t.name))].map((name) => {
-        const layer = line === 'layers-at' ? layers.find((l) => l.id === name) : undefined;
-        const known = line === 'layers-at' ? !!layer : line === 'legend' ? colour(name) !== undefined : years.includes(Number(name));
-        const shown = layer?.name ?? name;
-        const mine = times.flatMap((t, i) => (t.name === name ? [{ ...t, i }] : []));
-        const where = `data-line="${line}" data-name="${esc(name)}"`;
+        const { shown, colour, known } = named(c, line, name);
         const end = (edge: 'from' | 'to', at: number) =>
           `<span class="lt-h" data-edge="${edge}" role="slider" tabindex="0" aria-label="${esc(shown)} ${edge === 'from' ? 'comes on' : 'goes off'}, seconds" aria-valuemin="0" aria-valuenow="${at}"></span>`;
-        return `<li class="lt-row" style="--k:${esc(colour(name) ?? '#8ab4f8')}"><div class="lt-name"><i></i><span>${esc(shown)}${known ? '' : ` <em>(not in this map’s ${line === 'legend' ? 'key' : line === 'years-at' ? 'years' : 'layers'})</em>`}</span>` +
-          `<button type="button" data-nar="lt-add" ${where} title="Add another time" aria-label="Add another time for ${esc(shown)}">${PLUS}</button>` +
-          `<button type="button" data-nar="lt-drop" ${where} title="Take it off the timeline" aria-label="Take ${esc(shown)} off the timeline">${CROSS}</button></div>` +
-          '<div class="lt-track">' +
-          mine.map((t) => `<div class="lt-bar-on" data-line="${line}" data-i="${t.i}" style="left:${pc(t.from)};width:calc(${pc(t.to)} - ${pc(t.from)})">${end('from', t.from)}${end('to', t.to)}</div>`).join('') +
-          '</div><div class="lt-times">' +
-          mine.map((t) => `<span><b data-said="${t.i}">${t.from}–${t.to} s</b>${line === 'layers-at' ? solid(t) : ''}${mine.length > 1 ? `<button type="button" data-nar="lt-del" data-line="${line}" data-i="${t.i}" aria-label="Remove ${t.from} to ${t.to} seconds">${CROSS}</button>` : ''}</span>`).join('') +
-          '</div></li>';
+        const bars = times.flatMap((t, i) => (t.name !== name ? [] : [`<div class="lt-bar-on${on(line, i)}" data-line="${line}" data-i="${i}" title="${t.from}–${t.to} s" style="left:${pc(t.from)};width:calc(${pc(t.to)} - ${pc(t.from)})">${end('from', t.from)}${end('to', t.to)}</div>`])).join('');
+        return row(`<i></i><span title="${esc(shown)}">${esc(shown)}${known ? '' : ' <em>(not on this map)</em>'}</span>` +
+          `<button type="button" data-nar="lt-drop" data-line="${line}" data-name="${esc(name)}" title="Take it off the timeline" aria-label="Take ${esc(shown)} off the timeline">${CROSS}</button>`, bars, ` style="--k:${esc(colour)}"`);
       }).join('');
     };
-    const chip = (line: Line, name: string, dot = '', label = name) =>
-      read(c.set[line]).some((t) => same(t.name, name)) ? '' :
-      `<button type="button" data-nar="lt-add" data-line="${line}" data-name="${esc(name)}">${dot && `<i style="background:${esc(dot)}"></i>`}${esc(label)}</button>`;
-    const chips = entries.map((e) => chip('legend', e.name, e.colour)).join('') + years.map((y) => chip('years-at', String(y))).join('');
-    const whole = layers.map((l) => chip('layers-at', l.id, '', l.name)).join('');
-    const listed = rows('layers-at') + rows('legend') + rows('years-at');
+    const chip = (act: string, attrs: string, label: string, dot = '') => `<button type="button" data-nar="${act}" ${attrs}>${dot && `<i style="background:${esc(dot)}"></i>`}${esc(label)}</button>`;
+    const group = (title: string, chips: string) => (chips ? `<h4>${title}</h4><div class="lt-chips">${chips}</div>` : '');
+    const listed = (list.length ? row('<span>Views</span>', marks) : '') + rows('layers-at') + rows('legend') + rows('years-at');
+    const choices =
+      group('Move to a view', list.map((v, k) => (v.from === undefined ? chip('lt-view-set', `data-k="${k}"`, viewName(c, k)) : '')).join('')) +
+      group('Show a layer', layers.map((l) => chip('lt-add', `data-line="layers-at" data-name="${esc(l.id)}"`, l.name)).join('')) +
+      group('Highlight in the key', entries.map((e) => chip('lt-add', `data-line="legend" data-name="${esc(e.name)}"`, e.name, e.colour)).join('')) +
+      group('Hold a year', years.map((y) => chip('lt-add', `data-line="years-at" data-name="${y}"`, String(y))).join(''));
     setTimeout(tick);
-    return `<div class="lt"><h4>Time the map</h4>` +
-      player(clipSrc) +
+    return `<div class="lt">${player(clipSrc, choices ? '<button type="button" class="pill sm gold" data-nar="lt-menu" aria-expanded="false">+ Add</button>' : '')}` +
       (listed ? `<ul>${listed}</ul>` : '') +
-      (chips ? `<p>Pick what to highlight, then drag the ends of its bar.${years.length ? ' Between the years you time, the map plays through them.' : ''}</p><div class="lt-chips">${chips}</div>` : '') +
-      (whole ? `<p>Or pick a whole layer to show only during its bar: it stays hidden until then.</p><div class="lt-chips">${whole}</div>` : '') +
-      (listed ? '<button type="button" class="pill sm" data-nar="lt-clear">Clear all</button>' : '') + '</div>';
+      `<div class="lt-foot">${foot()}</div>` +
+      (choices ? `<div class="lt-menu" hidden><p>Added where the playhead is.</p>${choices}${LINES.some((l) => c.set[l]) ? '<button type="button" class="pill sm" data-nar="lt-clear">Clear all bars</button>' : ''}</div>` : '') + '</div>';
   }
 
-  /** A press in the panel; true if it was one of these, so the form is redrawn. */
+  /** A press in the timeline; true if it was one of these. */
   function click(b: HTMLElement) {
     const act = b.dataset.nar!, line = b.dataset.line as Line;
     if (!act.startsWith('lt-') || !card) return false;
-    if (act === 'lt-play') (sound.paused ? sound.play() : sound.pause());
-    else if (act === 'lt-view-set') timeView(Number(b.dataset.k), Math.floor(sound.currentTime));
-    else if (act === 'lt-view-off') timeView(Number(b.dataset.k), undefined);
+    if (act === 'lt-menu') {
+      const menu = document.querySelector<HTMLElement>('.lt-menu')!;
+      menu.hidden = !menu.hidden;
+      b.setAttribute('aria-expanded', String(!menu.hidden));
+      return true;
+    }
+    if (act === 'lt-play') return ((sound.paused ? sound.play() : sound.pause()), true);
+    shut();
+    const k = Number(b.dataset.k), i = Number(b.dataset.i);
+    if (act === 'lt-view-set') ((picked = { line: 'view', i: k }), timeView(k, Math.floor(sound.currentTime)));
+    else if (act === 'lt-view-off') ((picked = null), timeView(k, undefined));
     else if (act === 'lt-add') add(line, b.dataset.name!);
-    else if (act === 'lt-drop') save(line, read(card.set[line]).filter((t) => t.name !== b.dataset.name));
-    else if (act === 'lt-del') save(line, read(card.set[line]).filter((_, i) => i !== Number(b.dataset.i)));
-    else if (act === 'lt-clear') for (const l of LINES) if (card.set[l]) save(l, []);
+    else if (act === 'lt-drop') ((picked = null), save(line, read(card.set[line]).filter((t) => t.name !== b.dataset.name)));
+    else if (act === 'lt-del') ((picked = null), save(line, read(card.set[line]).filter((_, n) => n !== i)));
+    else if (act === 'lt-clear') { picked = null; for (const l of LINES) if (card.set[l]) save(l, []); }
     return true;
   }
 
@@ -351,5 +388,5 @@ export function createLegendTimes(o: Ctx) {
     save('layers-at', times);
   }
 
-  return { html, views, click, input, heard: (m: Heard) => sound.heard(m), stop: () => sound.pause() };
+  return { html, click, input, heard: (m: Heard) => sound.heard(m), stop: () => sound.pause() };
 }

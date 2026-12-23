@@ -60,11 +60,11 @@ const attr = (s: string | number) => esc(String(s));
 /** A card's narration (audio:) and what's timed to it, as the data-* its beat
  *  keeps them in, for the Read view's player to find. Every name it can give
  *  is in AUDIO_DATA, so a beat already on the page can be brought up to date. */
-export const AUDIO_DATA = ['audio', 'action', 'narration', 'cues', 'cues2', 'secs', 'hold', 'legend', 'years-at', 'layers-at', 'views'] as const;
+export const AUDIO_DATA = ['audio', 'action', 'narration', 'cues', 'cues2', 'secs', 'hold', 'pause', 'legend', 'years-at', 'layers-at', 'views'] as const;
 export const audioData = (s: Step): Partial<Record<(typeof AUDIO_DATA)[number], string>> => ({
   ...(s.audio ? { audio: s.audio } : {}), ...(s.action ? { action: s.action } : {}), ...(s.narration ? { narration: s.narration } : {}),
   ...(s.cues ? { cues: s.cues.join(' ') } : {}), ...(s.cues2 ? { cues2: s.cues2.join(' ') } : {}), ...(s.secs ? { secs: String(s.secs) } : {}),
-  ...(s.hold ? { hold: String(s.hold) } : {}), ...(s.legend ? { legend: JSON.stringify(s.legend) } : {}), ...(s.yearsAt ? { 'years-at': JSON.stringify(s.yearsAt) } : {}),
+  ...(s.hold ? { hold: String(s.hold) } : {}), ...(s.pause !== undefined ? { pause: String(s.pause) } : {}), ...(s.legend ? { legend: JSON.stringify(s.legend) } : {}), ...(s.yearsAt ? { 'years-at': JSON.stringify(s.yearsAt) } : {}),
   ...(s.layersAt ? { 'layers-at': JSON.stringify(s.layersAt) } : {}),
   ...(s.views && !s.pano ? { views: JSON.stringify(s.views) } : {}),
 });

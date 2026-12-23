@@ -15,7 +15,7 @@ import { BOUNDARY_NAMES } from '../shared/story/boundary-names';
 import { outlineLook, outlineStyle } from '../shared/story/map-stack';
 import { partColour, PART_COLOUR_NAMES, readOrbit, type Problem } from '../shared/story/parse';
 import type { Pop, Opt } from './pop';
-import { editViews, viewsIn } from '../shared/story/view-at';
+import { editViews, moveView, viewsIn, type ViewAt } from '../shared/story/view-at';
 import { esc, REGION, store, viewWords, type Config } from './state';
 import { tip } from './tip';
 import { tagPick } from './tagpick';
@@ -39,7 +39,6 @@ export type FormCtx = {
   /** When its key's highlights come on, and how long it shows with no clip. */
   timing(c: B.Card): string;
   /** When its extra views come on. */
-  viewTiming(c: B.Card): string;
   /** Which of those views is being framed (-1 one being added); undefined: the card's own view. */
   framingView(): number | undefined;
   /** The card being framed on the map, by its place; -1 none. */
@@ -61,10 +60,9 @@ const DOWN = ICON('<path d="M12 5v14"/><path d="M6 13l6 6 6-6"/>');
 const HELP = {
   words: 'The main text is what people read on this card. Keep it short. A few sentences is plenty, because the map does a lot of the talking. You can add photos and videos here too.\nThe presentation text is what shows on the map when you present. Your main text becomes your speaker notes.',
   sound: 'What a reader hears on this card.\nThe words to be read are under Words, then Spoken.',
-  timing: 'Light up parts of the legend as the card is read. With no recording, say how long the card shows for, and time it to that.',
   map: 'Pick the map that sits behind this card. You can stack more than one layer.\nChoose “Its chapter’s” to keep the map from the card above, so a few cards in a row can share the same one.',
   view: 'This is where the camera sits for this card: which place, how close, how tilted and which way it faces.\nThe easiest way to set it is Frame it. Move the map to where you want it, then press Use this view.',
-  views: 'Other places the camera can go while readers stay on this card: the map, the words and everything else stay put.\nWith narration, each view can be given a time and the camera moves there as it’s read. Readers can also pick one with the numbered buttons on the card.',
+  views: 'Other places the camera can go while readers stay on this card: the map, the words and everything else stay put.\nWith narration, each view can be given a time and the camera moves there as it’s read. Readers can also step through them on the card.\nEach can put a pin on the map, with a small card of words and a photo.',
   place: 'Show readers exactly where this closer look is, either with a pin on one spot or an area drawn around it. You can add a label too.',
   area: 'Outline a place on the map for this card, like a park, a watershed or a boundary. Draw it, pick a boundary, or import a small GeoJSON file. You can add a label too.',
   arc: 'What the ontology says threatens this card’s concept, and what protects it: the stops of its story arc, which readers follow with Explore Its Arc. Each one this story has a card for is a link to it. They come from the ontology, so they’re changed there, not here.',
@@ -73,6 +71,7 @@ const HELP = {
   interpret: 'Optional. A line or two that explains how to read this card’s map: what the colours mean, and what to look for. It shows under the main text with the heading “Interpret this layer”. Leave it blank and nothing is added.\nType < to name a colour from the map’s legend, like <Freshwater>. It shows as a small box in that colour, and readers can click it to see just that colour on the map.',
   more: 'The things you’ll only need now and then: a chart of the map’s numbers, a slow turn of the map, how photos show, and hiding a card.',
 };
+const GRIP = ICON('<circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/>');
 const TRASH = ICON('<path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6 7l1 13h10l1-13"/>');
 const CHEV = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
 
@@ -133,6 +132,8 @@ export function createForm(el: HTMLElement, x: FormCtx) {
 
   // ---- Placing a pin, drawing an area: on the map, told to the preview ----
   let pinningN = -1, areaN = -1, areaHow: AreaHow = null;
+  /** The view whose pin is being placed; -1, the card's own (a closer look's). */
+  let pinningK = -1;
   const pinOf = (c: B.Card) => pairOf(c.set.pin) ?? null;
   const areaOfCard = (c: B.Card) => {
     const rings = (c.set.area ?? '').split('|').map((r) => r.split(';').map(pairOf));
@@ -150,10 +151,10 @@ export function createForm(el: HTMLElement, x: FormCtx) {
       ...(c.set['label-style'] === 'heading' ? { labelStyle: 'heading' as const } : {}),
     };
   };
-  function pinning(n: number) {
-    pinningN = n;
+  function pinning(n: number, k = -1) {
+    (pinningN = n), (pinningK = k);
     const c = x.cards()[n];
-    x.send({ type: 'pin', on: n >= 0, at: c ? pinOf(c) : null });
+    x.send({ type: 'pin', on: n >= 0, at: !c ? null : k < 0 ? pinOf(c) : viewsIn(c.set['view-at'])[k]?.pin ?? null });
   }
   function drawing(n: number, how: AreaHow) {
     areaN = n;
@@ -380,24 +381,99 @@ export function createForm(el: HTMLElement, x: FormCtx) {
       (set ? '<p class="hint"><button type="button" class="link" data-act="clear-view">Clear the view</button></p>' : '') +
       '</details>', { sum: set ? 'set' : 'not set' });
   }
-  /** The card's extra views (view-at:): more places on the same card, with no words of their own. */
+  /** The quiet after the card is read, before the story moves on. */
+  function pauseSec(c: B.Card) {
+    if (c.kind === 'look') return '';
+    const now = c.set.pause?.trim() ?? '';
+    const secs = [...new Set(['0', '2', '3', '5', '8', '12', ...(now ? [now] : [])])].sort((a, b) => Number(a) - Number(b));
+    return sec('pause', 'Pause afterwards', 'When the card has been read, the story waits this long before moving on, so readers can take it in.\nThey can still press Next sooner.',
+      `<label class="field"><span>Wait before the next card</span><select data-f="pause">${opt('', 'Usual (1 second)', now)}${secs.map((s) => opt(s, s === '0' ? 'No pause' : `${s} seconds`, now)).join('')}</select></label>`);
+  }
+  /** The view opened up in the list, by its card's place and its own. */
+  let openView = '';
+  /** View `from` of the card picked moved to place `to`, the one opened up staying open. */
+  function reorder(from: number, to: number) {
+    const c = x.picked();
+    if (!c || from === to || to < 0 || to >= viewsIn(c.set['view-at']).length) return draw();
+    const [n, open] = openView.split(':').map(Number);
+    if (n === c.n) openView = `${n}:${open === from ? to : open - (open > from ? 1 : 0) + (open - (open > from ? 1 : 0) >= to ? 1 : 0)}`;
+    if (pinningN >= 0) pinning(-1);
+    x.make(B.setSetting(x.lines(), c, 'view-at', moveView(c.set['view-at'], from, to)), { form: true });
+  }
+  // A view dragged by its grip, the others making room; written when let go.
+  el.addEventListener('pointerdown', (e) => {
+    const grip = (e.target as Element).closest<HTMLElement>('[data-grip]');
+    const li = grip?.closest<HTMLElement>('li'), ol = li?.parentElement;
+    if (!li || !ol || e.button || x.framingN() >= 0) return;
+    e.preventDefault();
+    const from = Number(li.dataset.k);
+    li.classList.add('dragging');
+    const move = (m: PointerEvent) => {
+      const before = [...ol.children].find((o) => {
+        const r = o.getBoundingClientRect();
+        return o !== li && m.clientY < r.top + r.height / 2;
+      });
+      if (before !== li.nextElementSibling) ol.insertBefore(li, before ?? null);
+    };
+    const end = (up: PointerEvent) => {
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', end);
+      removeEventListener('pointercancel', end);
+      li.classList.remove('dragging');
+      // Drawn again meanwhile, or called off: left as it was.
+      if (!li.isConnected || up.type === 'pointercancel') return draw();
+      reorder(from, [...ol.children].indexOf(li));
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', end);
+    addEventListener('pointercancel', end);
+  });
+  el.addEventListener('keydown', (e) => {
+    const grip = (e.target as Element).closest<HTMLElement>('[data-grip]');
+    const by = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+    if (!grip || !by) return;
+    e.preventDefault();
+    const from = kOf(grip);
+    reorder(from, from + by);
+    el.querySelector<HTMLElement>(`.views li[data-k="${from + by}"] [data-grip]`)?.focus();
+  });
+
+  /** The card's extra views (view-at:): more places on the same card, a line
+   *  each, one opened at a time for its pin, card and turn. */
   function viewsSec(c: B.Card) {
     if (c.kind === 'pinned' || c.kind === 'look' || panoOfCard(c) || /#END\b/.test(c.num)) return '';
     const list = viewsIn(c.set['view-at']), framing = x.framingN() === c.n ? x.framingView() : undefined;
-    const turn = (v: (typeof list)[number]) => (v.orbit ? (v.orbit < 0 ? 'acw' : 'cw') : '');
-    const rows = list.map((v, k) =>
-      `<li data-k="${k}"><b>${k + 2}</b><input type="text" data-f="view-name" value="${esc(v.name ?? '')}" placeholder="Name" aria-label="Name of view ${k + 2}" />` +
-      `<select data-f="view-orbit" aria-label="Slow turn at view ${k + 2}">${opt('', 'No turn', turn(v))}${opt('cw', 'Clockwise', turn(v))}${opt('acw', 'Anticlockwise', turn(v))}</select>` +
-      `<button type="button" class="pill sm" data-act="view-show">Show</button>` +
-      `<button type="button" class="pill sm${framing === k ? ' gold' : ''}" data-act="${framing === k ? 'frame-stop' : 'view-frame'}">${framing === k ? 'Stop' : 'Reframe'}</button>` +
-      `<button type="button" class="icon" data-act="view-remove" title="Remove this view" aria-label="Remove view ${k + 2}">${TRASH}</button></li>`).join('');
+    const rows = list.map((v, k) => {
+      const open = openView === `${c.n}:${k}` || framing === k || (pinningN === c.n && pinningK === k);
+      const has = [v.from === undefined ? '' : `${v.from} s`, v.pin ? 'pin' : '', v.card || v.photo ? 'card' : ''].filter(Boolean).join(' · ');
+      const head = `<button type="button" class="v-row" data-act="view-open" aria-expanded="${open}"><b>${k + 2}</b><span>${esc(v.name || `View ${k + 2}`)}</span><em>${has}</em></button>`;
+      const grip = list.length > 1 ? `<button type="button" class="v-grip" data-grip title="Drag to reorder" aria-label="Move view ${k + 2}: drag it, or press up or down">${GRIP}</button>` : '';
+      if (!open) return `<li data-k="${k}">${grip}${head}</li>`;
+      const placing = pinningN === c.n && pinningK === k, turn = v.orbit ? (v.orbit < 0 ? 'acw' : 'cw') : '';
+      return `<li data-k="${k}" class="open">${grip}${head}<div class="v-body">` +
+        `<label class="field"><span>Name</span><input type="text" data-f="view-name" value="${esc(v.name ?? '')}" placeholder="View ${k + 2}" /></label>` +
+        `<div class="btns"><button type="button" class="pill sm${placing ? ' gold' : ''}" data-act="view-pin">${placing ? 'Done placing' : v.pin ? 'Move pin' : 'Add pin'}</button>` +
+        (v.pin ? '<button type="button" class="pill sm" data-act="view-unpin">Remove pin</button>' : '') + '</div>' +
+        (placing ? '<p class="hint">Click the map where the pin should go. You can drag it afterwards.</p>' : '') +
+        `<label class="field"><span>Card</span><textarea data-f="view-card" rows="3" placeholder="A few words to show by the pin (optional)">${esc(v.card ?? '')}</textarea></label>` +
+        `<div class="btns"><button type="button" class="pill sm" data-act="view-photo">${v.photo ? 'Change photo' : 'Add photo'}</button>` +
+        (v.photo ? '<button type="button" class="pill sm" data-act="view-unphoto">Remove photo</button>' : '') + '</div>' +
+        `<label class="field"><span>Slow turn</span><select data-f="view-orbit">${opt('', 'None', turn)}${opt('cw', 'Clockwise', turn)}${opt('acw', 'Anticlockwise', turn)}</select></label>` +
+        '<div class="btns"><button type="button" class="pill sm" data-act="view-show">Show</button>' +
+        `<button type="button" class="pill sm${framing === k ? ' gold' : ''}" data-act="${framing === k ? 'frame-stop' : 'view-frame'}">${framing === k ? 'Stop' : 'Reframe'}</button>` +
+        `<button type="button" class="icon" data-act="view-remove" title="Remove this view" aria-label="Remove view ${k + 2}">${TRASH}</button></div></div></li>`;
+    }).join('');
     return sec('views', 'More views', HELP.views,
-      (list.length ? `<ol class="views"><li><b>1</b><span>The card’s own view</span><button type="button" class="pill sm" data-act="view-show" data-k="-1">Show</button></li>${rows}</ol>` : '') +
+      (list.length ? `<ol class="views">${rows}</ol>` : '') +
       (framing === -1
         ? '<div class="view-say framing"><span class="dot"></span><span>Move the map until it looks right, then press <b>Use this view</b>.</span></div><div class="btns one"><button type="button" class="pill sm" data-act="frame-stop">Stop framing</button></div>'
-        : '<div class="btns one"><button type="button" class="pill sm" data-act="view-add">Add view</button></div>') +
-      (list.length ? x.viewTiming(c) : ''), { sum: list.length ? String(list.length + 1) : '' });
+        : '<div class="btns one"><button type="button" class="pill sm" data-act="view-add">Add view</button></div>'), { sum: list.length ? String(list.length) : '' });
   }
+  /** One view of the card picked, changed. */
+  const changeView = (k: number, to: (v: ViewAt) => ViewAt | null, o?: { form?: boolean }) => {
+    const c = x.picked();
+    if (c) x.make(B.setSetting(x.lines(), c, 'view-at', editViews(c.set['view-at'], k, (was) => (was ? to(was) : null))), o);
+  };
   function placeSec(c: B.Card) {
     const callout = c.kind === 'look' || c.kind === 'pinned';
     const asArea = !!c.set.area || areaN === c.n;
@@ -480,19 +556,23 @@ export function createForm(el: HTMLElement, x: FormCtx) {
 
   function draw() {
     const c = x.picked();
-    if (!c) return void (el.innerHTML = '<p class="empty">Pick a card on the left, or add one.</p>');
+    // The timeline under the preview: the picked card's.
+    const dock = document.getElementById('timeline')!;
+    if (!c) return void ((dock.hidden = true), (dock.innerHTML = ''), (el.innerHTML = '<p class="empty">Pick a card on the left, or add one.</p>'));
     const top = el.scrollTop;
     // Each tab's sections; a tab with none for this card isn't offered.
     const spoken = c.kind !== 'pinned' && !/#END\b/.test(c.num);
     const timed = spoken ? x.timing(c) : '';
     const parts: Record<keyof typeof TABS, string> = {
       words: words(c) + interpretSec(c) + referencesSec(c),
-      map: panoSec(c) + mapSec(c) + (timed && sec('timing', 'Timing', HELP.timing, timed)) + arcSec(c),
+      map: panoSec(c) + mapSec(c) + arcSec(c),
       view: viewSec(c) + viewsSec(c) + placeSec(c),
-      sound: spoken ? sec('sound', 'Recording', HELP.sound, x.clip(c)) : '',
+      sound: spoken ? sec('sound', 'Recording', HELP.sound, x.clip(c)) + pauseSec(c) : '',
       more: moreSec(c),
     };
     const on = parts[tab] ? tab : 'words';
+    dock.innerHTML = timed;
+    dock.hidden = !timed;
     el.innerHTML = head(c) + `<div class="f-title-row"><input type="text" class="f-title" data-f="name" value="${esc(c.name)}" aria-label="Its title" spellcheck="true" /></div>` + notes(c) +
       '<div class="f-tabs" role="tablist">' + (Object.keys(TABS) as (keyof typeof TABS)[]).filter((t) => parts[t]).map((t) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${t === on}">${TABS[t]}</button>`).join('') + '</div>' +
       parts[on];
@@ -517,10 +597,11 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     const lines = x.lines();
     const ls = layersOf(c);
     if (f === 'name') return x.make(B.rename(c, v));
-    if (f === 'view-name') return x.make(B.setSetting(lines, c, 'view-at', editViews(c.set['view-at'], k, (was) => (was ? { ...was, name: v.trim() } : null))));
+    if (f === 'view-name') return changeView(k, (was) => ({ ...was, name: v.trim() }));
+    if (f === 'view-card') return changeView(k, (was) => ({ ...was, card: v.trim() }));
+    if (f === 'pause') return x.make(B.setSetting(lines, c, 'pause', v || null), { form: true });
     if (f === 'view-orbit') {
-      const orbit = v === 'cw' ? 1 as const : v === 'acw' ? -1 as const : undefined;
-      x.make(B.setSetting(lines, c, 'view-at', editViews(c.set['view-at'], k, (was) => (was ? { ...was, orbit } : null))), { form: true });
+      changeView(k, (was) => ({ ...was, orbit: v === 'cw' ? 1 : v === 'acw' ? -1 : undefined }), { form: true });
       // The preview left on the view, to see it turn.
       return void (x.show(c), x.send({ type: 'card-view', k }));
     }
@@ -601,7 +682,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
   el.addEventListener('input', (e) => {
     const t = e.target as HTMLInputElement;
     // The presentation text is one line: a line break pasted in is a space.
-    if (['present', 'interpret', 'narration'].includes(t.dataset.f!) && /\n/.test(t.value)) t.value = t.value.replace(/\s*\n\s*/g, ' ');
+    if (['present', 'interpret', 'narration', 'view-card'].includes(t.dataset.f!) && /\n/.test(t.value)) t.value = t.value.replace(/\s*\n\s*/g, ' ');
     if (t.matches('.words')) t.parentElement!.querySelector('[data-wc]')!.textContent = t.dataset.f === 'reference' ? String(t.value.split('\n').filter((r) => r.trim()).length) : countWords(t.value);
     if (t.dataset.f === 'layer-op') return void (t.parentElement!.querySelector('.op')!.textContent = `${Math.round(Number(t.value) * 100)}%`);
     if (t.type !== 'text' && t.tagName !== 'TEXTAREA' && !t.matches('.words')) return;
@@ -611,7 +692,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
   // Enter in the presentation text: it's one line, so that's it done.
   el.addEventListener('keydown', (e) => {
     const t = e.target as HTMLElement;
-    if (e.key === 'Enter' && ['present', 'interpret', 'narration'].includes(t.dataset.f!)) (e.preventDefault(), (t as HTMLTextAreaElement).blur());
+    if (e.key === 'Enter' && ['present', 'interpret', 'narration', 'view-card'].includes(t.dataset.f!)) (e.preventDefault(), (t as HTMLTextAreaElement).blur());
   });
   // < in the words: the legend entries on the card's map, to name one.
   tagPick(el, () => {
@@ -845,7 +926,32 @@ export function createForm(el: HTMLElement, x: FormCtx) {
       return x.make(B.setMap(lines, c, ls), { form: true });
     }
     // The view.
-    if (act === 'view-add') return x.frame(c, -1);
+    if (act === 'view-open') {
+      openView = openView === `${c.n}:${k}` ? '' : `${c.n}:${k}`;
+      if (pinningN >= 0) pinning(-1);
+      if (openView) (x.frame(null), x.show(c), x.send({ type: 'card-view', k }));
+      return draw();
+    }
+    if (act === 'view-add') return ((openView = `${c.n}:${viewsIn(c.set['view-at']).length}`), x.frame(c, -1));
+    if (act === 'view-pin') {
+      if (areaN >= 0) drawing(-1, null);
+      if (pinningN === c.n && pinningK === k) pinning(-1);
+      else (x.frame(null), x.show(c), x.send({ type: 'card-view', k }), pinning(c.n, k));
+      return draw();
+    }
+    if (act === 'view-unpin') {
+      if (pinningN >= 0) pinning(-1);
+      return changeView(k, ({ pin: _pin, ...was }) => was, { form: true });
+    }
+    if (act === 'view-unphoto') return changeView(k, ({ photo: _photo, ...was }) => was, { form: true });
+    if (act === 'view-photo') {
+      return void chooseFiles(false, async (files) => {
+        if (!files.length) return;
+        const { names, warn } = await addMedia(files);
+        if (warn.length) x.note(warn.map(esc).join('<br>'));
+        if (names[0] && x.picked()?.n === c.n) changeView(k, (was) => ({ ...was, photo: names[0] }), { form: true });
+      });
+    }
     if (act === 'view-frame') return x.frame(c, k);
     if (act === 'view-show') return (x.frame(null), x.show(c), x.send({ type: 'card-view', k }));
     if (act === 'view-remove') {
@@ -918,7 +1024,9 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     },
     pinFrom(at: [number, number], done: boolean) {
       const c = x.cards()[pinningN];
-      if (c && done) x.make(B.setSetting(x.lines(), c, 'pin', `${at[0]}, ${at[1]}`), { form: c.n === x.picked()?.n });
+      if (!c || !done) return;
+      const value = pinningK < 0 ? `${at[0]}, ${at[1]}` : editViews(c.set['view-at'], pinningK, (v) => (v ? { ...v, pin: at } : null));
+      x.make(B.setSetting(x.lines(), c, pinningK < 0 ? 'pin' : 'view-at', value), { form: c.n === x.picked()?.n });
     },
     areaFrom(m: { area?: [number, number][]; also?: [number, number][][]; labelAt?: [number, number]; done: boolean }) {
       const c = x.cards()[areaN];
@@ -929,7 +1037,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
       if (c.n === x.picked()?.n) draw();
     },
     /** A fresh preview in: told the pin's being placed, or the area drawn. */
-    swapped: () => (pinningN >= 0 && pinning(pinningN), areaN >= 0 && drawing(areaN, areaHow)),
+    swapped: () => (pinningN >= 0 && pinning(pinningN, pinningK), areaN >= 0 && drawing(areaN, areaHow)),
   };
 }
 export type Form = ReturnType<typeof createForm>;

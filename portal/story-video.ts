@@ -24,7 +24,7 @@ const MOST_FRAMES = FPS * 20;
 /** How far a card with nothing else moving creeps in over a held second. */
 const DRIFT_PER_SECOND = 0.03;
 
-type Step = { i: number; id: string; kind: string; name: string; orbit?: boolean; pano: string | null; years?: unknown };
+type Step = { i: number; id: string; kind: string; name: string; orbit?: boolean; pano: string | null; years?: unknown; pause?: number };
 type State = { ready: boolean; current: number; arrived: boolean; moving: boolean; tiles: boolean; loading: boolean; year: number | null; years: number[] };
 type Render = {
   steps(): Step[];
@@ -118,7 +118,7 @@ async function film(url: string, o: { narrate: boolean; hold: number; host: HTML
         if (d && isFinite(d)) lengths.set(s.i, d);
       }));
     }
-    const guess = (s: Step) => 3 + (lengths.has(s.i) ? Math.max(LEAST_HOLD, lengths.get(s.i)! + AFTER_VOICE) : s.pano ? 2 : o.hold);
+    const guess = (s: Step) => 3 + (lengths.has(s.i) ? Math.max(LEAST_HOLD, lengths.get(s.i)! + (s.pause ?? AFTER_VOICE)) : s.pano ? 2 : o.hold);
 
     /** The sound in, and the file out. */
     const format = new mb.Mp4OutputFormat({ fastStart: o.file ? false : 'in-memory' });
@@ -236,7 +236,7 @@ async function film(url: string, o: { narrate: boolean; hold: number; host: HTML
       const years = Array.isArray(step.years) ? true : !!step.years;
       // No recording, but a time the card asks to be held for (hold:): its timed lines run to it.
       const asked = rec ? null : r.hold(step.i);
-      const hold = rec ? Math.max(LEAST_HOLD, rec.duration + AFTER_VOICE) : asked ?? (step.pano ? 2 : o.hold);
+      const hold = rec ? Math.max(LEAST_HOLD, rec.duration + (step.pause ?? AFTER_VOICE)) : asked ?? (step.pano ? 2 : o.hold);
       const timed = rec ? rec.duration : asked;
       // Nothing else moving: it creeps in, so the picture isn't dead.
       const creeps = !step.orbit && !years && !step.pano && !r.moves(step.i);

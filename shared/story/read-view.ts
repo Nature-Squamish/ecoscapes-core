@@ -12,6 +12,7 @@
 // for a press.
 
 import { keepAwake } from '../lib/keep-awake';
+import { nextSpeed, setSpeed, speedChosen, speedLabel } from './speed';
 import { chooseVoice, inVoice, voiceChosen } from './voice';
 import { trackOnce } from '../lib/track';
 
@@ -21,7 +22,7 @@ const STORE = 'ecoscapes:story-view';
  *  Null before the story starts and past its end. */
 /** `starts`: the number (from 0) of each part's first card, for the line of
  *  parts across the top of a phone. */
-export type ReadPlace = { part: string; at: number; of: number; colour: string; starts?: number[]; secs?: number; after?: number } | null;
+export type ReadPlace = { part: string; at: number; of: number; colour: string; starts?: number[]; secs?: number; after?: number; pause?: number } | null;
 type Options = {
   /** Quick Start Guide, from its button at the end of the bar in Read (a computer's). */
   help?: () => void;
@@ -95,6 +96,7 @@ export function readView({ help, place, step, changed, audio, look, key, refs, c
     '<div class="ra-track" role="slider" tabindex="0" aria-label="How far through" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>' +
     '<span class="ra-time">0:00</span>' +
     '<button type="button" class="ra-auto" aria-pressed="true" title="When a card\'s narration ends, go on to the next">Auto</button>' +
+    '<button type="button" class="ra-speed" title="Change how fast it\'s read"></button>' +
     '<button type="button" class="ra-voice" title="Hear it in the other voice" hidden></button>' +
     '<button type="button" class="ra-off"></button>' +
     '<button type="button" class="ra-ai" aria-expanded="false" aria-controls="ra-pop">AI voice</button>' +
@@ -197,6 +199,17 @@ export function readView({ help, place, step, changed, audio, look, key, refs, c
   const showVoice = () => (voiceB.textContent = `Voice ${voiceChosen()}`);
   showVoice();
   voiceB.addEventListener('click', () => chooseVoice(voiceChosen() === 1 ? 2 : 1));
+  // How fast it's read (shared/story/speed.ts). The Director plays at the
+  // recording's own, and so does the silence a card is held with (hold:).
+  const speedB = box.querySelector<HTMLButtonElement>('.ra-speed')!;
+  speedB.hidden = !!preview;
+  const rate = () => (preview || src?.startsWith('blob:') ? 1 : speedChosen());
+  const showSpeed = () => {
+    speedB.textContent = speedLabel();
+    speedB.setAttribute('aria-label', `Reading speed ${speedLabel()}`);
+  };
+  showSpeed();
+  speedB.addEventListener('click', nextSpeed);
   // Narration switched off altogether (Explore's choice; Story view is the
   // narrated one): no voice and no captions until it's switched back on.
   const offB = box.querySelector<HTMLButtonElement>('.ra-off')!;
@@ -244,15 +257,16 @@ export function readView({ help, place, step, changed, audio, look, key, refs, c
     const d = sound.duration;
     if (sound.paused || !Number.isFinite(d) || !d) return;
     began = sound.currentTime;
-    run = track.querySelector('i')!.animate([{ transform: `scaleX(${began / d})` }, { transform: 'scaleX(1)' }], { duration: Math.max(0, d - began) * 1000, easing: 'linear', fill: 'forwards' });
+    run = track.querySelector('i')!.animate([{ transform: `scaleX(${began / d})` }, { transform: 'scaleX(1)' }], { duration: (Math.max(0, d - began) * 1000) / sound.playbackRate, easing: 'linear', fill: 'forwards' });
   };
   for (const e of ['playing', 'seeked', 'durationchange']) sound.addEventListener(e, glide);
   for (const e of ['pause', 'waiting', 'seeking', 'emptied', 'ended']) sound.addEventListener(e, () => (halt(), showTime()));
   sound.addEventListener('timeupdate', () => {
     showTime();
-    if (run && Math.abs(began + Number(run.currentTime) / 1000 - sound.currentTime) > 0.35) glide();
+    if (run && Math.abs(began + (Number(run.currentTime) / 1000) * sound.playbackRate - sound.currentTime) > 0.35) glide();
   });
   sound.addEventListener('loadedmetadata', showTime);
+  sound.addEventListener('ratechange', glide);
   sound.addEventListener('play', () => {
     showPlay();
     if (!src) return;
@@ -286,9 +300,11 @@ export function readView({ help, place, step, changed, audio, look, key, refs, c
     if (sound.currentSrc === SILENT) return;
     // The intro over, Part 1 starts after a breath.
     if (intro) return void (nextTimer = window.setTimeout(finishIntro, 400));
-    // A moment's quiet, then on, the next card's narration starting as it comes up.
+    // A moment's quiet (the card's pause:, to take in what was said), then on,
+    // the next card's narration starting as it comes up.
     // Not from under a reader with the card pulled up.
-    if (auto && listening && !driven && panel.hidden && !moved) nextTimer = window.setTimeout(() => step(1), 1000);
+    const wait = Number(place()?.pause ?? 1) * 1000;
+    if (auto && listening && !driven && panel.hidden && !moved) nextTimer = window.setTimeout(() => panel.hidden && !moved && step(1), wait);
     nudge();
   });
   // Where the card's narration has got to, for what's timed to it (the key's
@@ -347,6 +363,7 @@ export function readView({ help, place, step, changed, audio, look, key, refs, c
     openPop(false);
     if (!want) return void sound.removeAttribute('src');
     sound.src = want;
+    setSpeed(sound, rate());
     sound.currentTime = 0;
     showTime();
     // Not let to play (the page was opened partway through, with no press
@@ -368,6 +385,10 @@ export function readView({ help, place, step, changed, audio, look, key, refs, c
     if (act === 'play') (listening = true), (hushed = false), void sound.play().catch(report);
     else (listening = false), (hushed = true), sound.pause();
   }
+  addEventListener('story:speed', () => {
+    showSpeed();
+    setSpeed(sound, rate());
+  });
   // The other voice picked: the same card, the same way through it.
   addEventListener('story:voice', () => {
     showVoice();
@@ -458,6 +479,7 @@ export function readView({ help, place, step, changed, audio, look, key, refs, c
       : // A computer has the detailed view first.
         (phone.matches || !reading ? '' : row_('detail', 'Explore view')) +
         (box.hidden ? '' : row_('auto', 'Auto play', auto ? 'On' : 'Off')) +
+        (box.hidden || preview ? '' : row_('speed', 'Reading speed', speedLabel())) +
         (box.hidden || !voices ? '' : row_('voice', 'Voice', String(voiceChosen()))) +
         (refs ? row_('refs', 'References', String(refs().length || 'None')) : '') +
         // A computer has the welcome page on a button of its own.
@@ -511,6 +533,7 @@ export function readView({ help, place, step, changed, audio, look, key, refs, c
     else if (act === 'refs') show('refs');
     else if (act === 'menu') show('menu');
     else if (act === 'detail') (show(''), toggle.click());
+    else if (act === 'speed') (nextSpeed(), fillPanel());
     else if (act === 'voice') (chooseVoice(voiceChosen() === 1 ? 2 : 1), fillPanel());
     else if (act === 'lighter') (lighter!.set(!lighter!.on()), fillPanel());
     // The button pressed is gone once the panel is redrawn: not a tap off it.
@@ -642,13 +665,14 @@ export function readView({ help, place, step, changed, audio, look, key, refs, c
     const p = place();
     if (!p) return;
     const playing = !intro && !!src && src === (audio?.() ?? null) && !!sound.duration;
-    const left = Math.max(0, Math.round((p.after ?? 0) + (playing ? sound.duration - sound.currentTime : p.secs ?? 0)));
+    // Where it's being read to them, at the speed it's read.
+    const left = Math.max(0, Math.round(((p.after ?? 0) + (playing ? sound.duration - sound.currentTime : p.secs ?? 0)) / (box.hidden || preview ? 1 : speedChosen())));
     const text = `${p.at} of ${p.of}` + (p.after === undefined ? '' : ` · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`);
     const where = bar.querySelector('.read-where')!;
     if (where.textContent !== text) where.textContent = text;
     if (count.textContent !== text) count.textContent = text;
   };
-  for (const e of ['timeupdate', 'durationchange', 'ended']) sound.addEventListener(e, showLeft);
+  for (const e of ['timeupdate', 'durationchange', 'ended', 'ratechange']) sound.addEventListener(e, showLeft);
 
   let reading = true;
   const draw = () => {

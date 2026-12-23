@@ -70,6 +70,7 @@ export function namedFiles(text: string): string[] {
   // A card's narration clip (audio:), made or added in the Director, and the
   // captions file beside it, where there is one.
   for (const [, f] of text.matchAll(/^audio:\s*(\S+)\s*$/gm)) if (!f.includes('/')) (out.add(f), out.add(f.replace(/\.\w+$/, '.vtt')));
+  for (const [, f] of text.matchAll(/^view-photo:\s*(\S+)\s*$/gm)) if (!f.includes('/')) out.add(f);
   const cover = storyCover(text);
   if (cover && !cover.includes('/')) out.add(cover);
   return [...out];

@@ -37,6 +37,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `map/MapPage.astro` | The whole /map/ page. |
 | `map/lib/area-dialog.ts` | The dialog for choosing the area a report is on: draw it, upload a shape, the one already on the map, or a boundary EcoScapes has; and what to call it. |
 | `map/lib/area-file.ts` | Reads an area from a file someone uploads -- GeoJSON, KML or KMZ, or a zipped shapefile -- into the shape the area reports count inside, in longitude and latitude whatever projection it came in, thinned if it has more corners than a link can carry. |
+| `map/lib/area-stats.ts` | The figures for any boundary: its northernmost, easternmost, southernmost and westernmost points and its centre in BC Albers, its area, perimeter and how far it reaches north to south and east to west; and, read from the terrain file, its elevations and slope. |
 | `map/lib/area.ts` | Drawing an area on the map -- a site, a watershed, anywhere -- for a report on what EcoScapes knows about it; or uploading one from a file, or picking a boundary EcoScapes has (the whole study area, the biosphere region, the Squamish Estuary, the District of Squamish). |
 | `map/lib/dashboard-png.ts` | The dashboard's Export as PNG: a picture of each indicator's chart, with the EcoScapes logo and "Created with EcoScapes" at its foot. |
 | `map/lib/dashboard.ts` | The Map's dashboard: figures for an area of interest (the view, a preset boundary or one drawn), for indicators the reader picks. |
@@ -54,6 +55,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `map/page/address.ts` | Reads the page's address (which layers, what view), makes the map, and writes the address back as things change. |
 | `map/page/area.ts` | Drawing or uploading an area and opening its report beside the map. |
 | `map/page/boundaries.ts` | Boundaries added to the map from the Map view's Boundaries button (the fourth of its blob): a dialog like the layers' (shared/lib/layer-picker.ts) with a column for each folder the portal's boundaries are in (boundaries/&lt;folder>/), ticked on and off. |
+| `map/page/boundary-stats.ts` | Boundary stats, beside Inspect: pick a boundary, or draw or upload one, for its furthest points and centre in BC Albers, its area, perimeter, extents, elevations and slope, marked on the map and copied as a table. |
 | `map/page/colours.ts` | How each layer is coloured: its own colours, a theme, fewer colours, or one class alone. |
 | `map/page/compare.ts` | Comparing layers side by side: the swipe line, the pizza of three or more, the filter's dial and rim, and the opacity sweep. |
 | `map/page/follow.ts` | Keeping the map on where you are as you move. |
@@ -111,7 +113,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `director/DirectorPage.astro` | The Story Director: the story's cards down the left, the story itself in the middle as readers will see it, and the card picked down the right -- its words, map, view, sound and more, a tab each. |
 | `director/app.ts` | The Story Director's workings: the story file (the one copy, kept as plain text until Edit as Markdown first opens its editor), saved in this browser as it changes, with earlier versions; the cards (./tree), the card picked (./form) and the story itself (./stage) kept in step with it and each other; framing a card's view on the map; opening, starting and downloading a story, with its site add-on if it has one (./site); and the keys. |
 | `director/form.ts` | The card picked, down the right of the director: its title and words, its map (layers picked from a searchable list, each with its year, opacity and colours), its view (framed on the map itself), what marks its place (a pin or an area) and the rest under its More tab. |
-| `director/legend-times.ts` | Timing a card's legend: highlights and years in the Story Director. |
+| `director/legend-times.ts` | The Story Director's timeline, under the preview: one clock for everything a card does as it's read. |
 | `director/lib/build.ts` | The story file as the Build tab sees it -- its cards in order, each with its settings and words -- and the changes the tab makes to it: rename, set a setting, set the map's layers, set the words, add, move and delete a card. |
 | `director/lib/editor.ts` | The story file's editor in the director (CodeMirror): markdown with the headings, settings and notes picked out, the card the preview shows lit, and the few calls the page needs -- the text, changes to it, the line the cursor's on, going to a line. |
 | `director/lib/story-file.ts` | The story file, the one copy, as the director keeps it: plain text until Edit as Markdown is first opened, then the editor (./editor, CodeMirror), loaded only then. |
@@ -250,6 +252,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/story/rail-lab.ts` | The story bar, the whole story along the foot of the screen: the card's name, a line a card with each part named under its stretch, and all its chapters in a list. |
 | `shared/story/read-view.ts` | The two views of a story on a computer. |
 | `shared/story/render.ts` | A story's steps as the page shows them: its part titles and chapter and section cards, and the line down the left (the rail map). |
+| `shared/story/speed.ts` | The reader's choice of how fast narration is read. |
 | `shared/story/story-icons.ts` | The icons a story can choose with `icon:` above its first heading: a few of Lucide's, by name. |
 | `shared/story/tags.ts` | Legend tags in a story's words: &lt;Freshwater> becomes a small box in that legend entry's colour, with its entry shown on hover and the colour picked out on the map when clicked. |
 | `shared/story/view-at.ts` | A card's extra camera views (view-at: lines): reading one and writing it back. |

@@ -74,7 +74,7 @@ export type FromPreview =
  *  drawing it again. */
 export function storyShape(text: string) {
   const { steps } = parseStory(text);
-  return JSON.stringify(steps.map(({ text: _t, line: _l, name: _nm, id: _id, node: _nd, references: _rf, present: _pr, chartDesc: _cd, at: _a, map: _m, years: _y, yearsAt: _ya, layersAt: _ly, views: _v, legend: _lg, hold: _h, narration: _n, audio: _au, cues: _cu, cues2: _c2, secs: _se, action: _ac, pitch: _p, bearing: _b, centre: _c, orbit: _o, orbitDir: _od, pin: _pin, area: _ar, boundary: _bd, label: _lb, labelAt: _la, labelStyle: _ls, pins, ...s }) =>
+  return JSON.stringify(steps.map(({ text: _t, line: _l, name: _nm, id: _id, node: _nd, references: _rf, present: _pr, chartDesc: _cd, at: _a, map: _m, years: _y, yearsAt: _ya, layersAt: _ly, views: _v, legend: _lg, hold: _h, pause: _pa, narration: _n, audio: _au, cues: _cu, cues2: _c2, secs: _se, action: _ac, pitch: _p, bearing: _b, centre: _c, orbit: _o, orbitDir: _od, pin: _pin, area: _ar, boundary: _bd, label: _lb, labelAt: _la, labelStyle: _ls, pins, ...s }) =>
     ({ ...s, pins: pins?.map(({ text: _p, line: _pl, pin: _pin, area: _ar, boundary: _bd, label: _lb, labelAt: _la, labelStyle: _ls, ...q }) => q) })));
 }
 /** What each card's map shows, for telling whether the one on screen has to be put on again. */

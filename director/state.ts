@@ -72,7 +72,7 @@ export const day = (t: number) => new Date(t).toLocaleDateString([], { day: 'num
 export const REGION = { at: '-123.06, 50.114, 7.5', pitch: '0', bearing: '0' };
 
 /** A new story: an opening card, then one of each kind of card under a
- *  part, its section's map one the site has. */
+ *  part, its section's map one the site has, with a second view to show. */
 export function starter(layers: Layer[]) {
   const map = (layers.find((l) => l.id === 'composite-habitat-cores') ?? layers.find((l) => !l.outline))?.id;
   return `# Welcome {#ROOT}
@@ -91,15 +91,11 @@ What this chapter covers.
 ${map ? `map: ${map}\n` : ''}at: -123.15, 49.75, 10.5
 pitch: 45
 bearing: 0
+view-at: - | -123.13, 49.70, 12.5 | 55 | 20 | A Place to Point At
+view-pin: -123.13, 49.70
+view-card: A view can show a pin and a few words.
 
 One idea, with its own map.
-
-#### A Closer Look
-at: -123.13, 49.70, 12.5
-pitch: 55
-bearing: 20
-
-A place worth a closer look.
 `;
 }
 
@@ -133,17 +129,17 @@ export function aiPrompt(site?: { layers: Layer[]; places: Place[] }) {
   const settings = lists
     ? `- Straight under a heading, before its text, you can add these lines, one per line:
   - \`map: <id>\`: the card's map, by its id from the list. Add a second \`map:\` line to lay one map over another (an outline over a map, say). For a map with years, a year after the id shows that year (\`map: landcover 2024\`).
-  - \`years: 1985, 2024\`: plays the card's map through those years, which must be years the list gives that map. Not on a closer look.
+  - \`years: 1985, 2024\`: plays the card's map through those years, which must be years the list gives that map.
   - \`at: <longitude>, <latitude>, <zoom>\`: where the camera looks. Zoom 8 is the whole region, 10 a wide view, 11 to 12 a valley or two, 13 up close.
   - \`pitch:\` how far the camera tilts, from 0 (straight down) to 75 (low, looking across). Around 40 to 60 shows the mountains best.
   - \`bearing:\` the way the camera faces, in degrees: 0 north, 90 east, 180 south, -90 west.
-  - \`pin: <longitude>, <latitude>\`: on a closer look, a ring on the place it's about.
+  - \`view-at: - | <longitude>, <latitude>, <zoom> | <pitch> | <bearing> | <name>\`: optional, on a chapter or section. Another place the camera can go while readers stay on the card, after its own \`at:\`. One line per view, one to three a card. Directly under a view's line you can add \`view-pin: <longitude>, <latitude>\` (a pin on the place) and \`view-card: <one or two short sentences>\` (a small card pinned to it).
   - \`interpret:\` on a chapter or section only, and only if I've told you how to read its map: one or two plain sentences, on one line, that explain what the colours mean. It shows under the card's text as \"Interpret this layer\". Leave it out otherwise.
 - A card without a \`map:\` keeps the map before it, so you only need one where the map changes. The views are a first guess, so keep them simple. If you're not sure of a map or a view, leave it out and put your idea in a note instead (see below).
 - Please don't add any other lines under the headings, and no images, HTML or \`#####\` headings.
 - To leave me an idea or a question about a card, put it in a note straight under the heading. Readers never see notes. For example: \`<!-- View: looking north up the valley, from the river mouth. -->\`
 - Don't say a map shows something in a particular place unless I've told you it does. You can't see the maps, so write "look for…" and leave a note asking me to check.`
-    : `- Please don't add any other lines under the headings (no \`map:\`, \`at:\`, \`pitch:\`, \`bearing:\`, \`pin:\` or similar), and no images, HTML or \`#####\` headings. I'll add the maps and views in the Director.
+    : `- Please don't add any other lines under the headings (no \`map:\`, \`at:\`, \`pitch:\`, \`bearing:\`, \`view-at:\` or similar), and no images, HTML or \`#####\` headings. I'll add the maps and views in the Director.
 - To suggest a map or a view for a card, put it in a note straight under the heading. Readers never see notes. For example: \`<!-- Map: Land Cover. View: looking north up the valley. -->\`
 - If I've given you a list of my site's maps, only suggest maps from it. If not, just describe the kind of map you have in mind, like "a map of forest cover".`;
   const example = lists
@@ -157,13 +153,11 @@ Habitat cores are the places big and quiet enough to support many species at onc
 at: -123.15, 49.80, 10.5
 pitch: 50
 bearing: 0
+view-at: - | -123.25, 49.92, 12 | 55 | 0 | The Upper Valley
+view-pin: -123.25, 49.92
+view-card: Steep walls, thick riverside forest and very little disturbance.
 
-Look for the large blocks of colour in the mountains. These are the best-connected places in the region.
-
-#### The Upper Valley
-pin: -123.25, 49.92
-
-The upper valley is almost all core habitat: steep walls, thick riverside forest and very little disturbance.`
+Look for the large blocks of colour in the mountains. These are the best-connected places in the region.`
     : `## Habitat Cores
 <!-- Map: Composite Habitat Cores. View: the whole region from above. -->
 
@@ -172,11 +166,7 @@ Habitat cores are the places big and quiet enough to support many species at onc
 ### Where the Cores Are
 <!-- Map: Composite Habitat Cores. View: tilted, looking along the main valley. -->
 
-Look for the large blocks of colour in the mountains. These are the best-connected places in the region.
-
-#### The Upper Valley
-
-The upper valley is almost all core habitat: steep walls, thick riverside forest and very little disturbance.`;
+Look for the large blocks of colour in the mountains. These are the best-connected places in the region.`;
   const listed = lists ? `\n\n${siteLists(site!)}` : '';
   const exampleNote = lists ? "\n\nThe map ids and positions in this example may not be on my site, so use the ones from my lists." : '';
   return `You're helping me write a story for EcoScapes, a website that tells stories about a landscape using interactive 3D maps. ${intro}
@@ -193,9 +183,8 @@ A story is a series of cards that readers move through one at a time, each one s
 - **Part** (\`#\`): starts a big theme. A short title and about 35 words. Most stories have one to three.
 - **Chapter** (\`##\`): one topic within a part. About 50 words. A part usually has two to four.
 - **Section** (\`###\`): one idea within a chapter, shown on its own map. About 50 words, telling the reader what to look for on the map. A chapter usually has two to four.
-- **Closer look** (\`####\`): optional. Zooms in on one place as an example of what the section is saying. One or two sentences, about 35 words. It goes under a section (or straight under a chapter).
 
-Don't skip a level. A section always sits inside a chapter, and a chapter inside a part. Keep every card short: one idea, two or three short paragraphs at most.
+Don't skip a level, and don't use \`####\` headings. A section always sits inside a chapter, and a chapter inside a part. Keep every card short: one idea, two or three short paragraphs at most.
 
 ## The file format
 

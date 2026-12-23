@@ -2,7 +2,7 @@
 // through: parts, chapters, sections and closer looks, each with its words and
 // what the map does. Plain text in, plain data out, so the same reading runs
 // when the site is built (Home) and in the browser (the director).
-import { readViewAt, VIEW_AT_WANTS, type ViewAt } from './view-at';
+import { addExtra, readViewAt, VIEW_AT_WANTS, type ViewAt } from './view-at';
 import { BOUNDARY_NAMES } from './boundary-names';
 import { OUTLINE_LOOK } from './map-stack';
 
@@ -182,6 +182,9 @@ export type Step = View & Walked & {
   /** How long a card with no recording stays up, seconds (hold:). Its legend
    *  and years lines are timed to it, and the story moves on when it's up. */
   hold?: number;
+  /** The quiet after its narration before the story moves on, seconds
+   *  (pause:); left out, a second. */
+  pause?: number;
   /** The second voice's caption timings, where there's a second recording. */
   cues2?: number[];
   /** Entries of its map's key picked out while it's narrated (legend:), each
@@ -464,7 +467,7 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
       continue;
     }
     const s = steps.at(-1);
-    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years-at|years|layers-at|view-at|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|area-colour|area-color|area-fill|label|label-at|label-style|display|pano|present|audio|action|narration|reference|cues|legend|hold):\s*(.*)$/);
+    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years-at|years|layers-at|view-at|view-pin|view-card|view-photo|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|area-colour|area-color|area-fill|label|label-at|label-style|display|pano|present|audio|action|narration|reference|cues|legend|hold|pause):\s*(.*)$/);
     if (set && pinned) {
       const [, key, v] = set;
       const pin = v.split(',').map(Number);
@@ -527,6 +530,11 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
         if (s.kind === 'stop') problem('"hold:" goes on a card, not a closer look');
         else if (!/^\d+$/.test(v.trim()) || n < 1 || n > 600) problem('"hold:" wants whole seconds, from 1 to 600, like: hold: 12');
         else s.hold = n;
+      } else if (key === 'pause') {
+        const n = Number(v.trim());
+        if (s.kind === 'stop') problem('"pause:" goes on a card, not a closer look');
+        else if (!/^\d+$/.test(v.trim()) || n > 60) problem('"pause:" wants whole seconds, from 0 to 60, like: pause: 4');
+        else s.pause = n;
       } else if (key === 'years-at') {
         // "1995 3-8, 2022 8-12": each year, from and to, in whole seconds.
         const each = /\s*(\d{4})\s+(\d+)\s*-\s*(\d+)(?:\s*,|\s+|$)/gy;
@@ -541,6 +549,12 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
         if (!found.length || found.reduce((n, m) => n + m[0].length, 0) !== v.trim().length || found.some((m) => Number(m[3]) <= Number(m[2]) || Number(m[4] ?? 1) > 1)) {
           problem('"layers-at:" wants a layer of its map and its seconds, from and to, then if wanted @ and an opacity from 0 to 1, like: layers-at: human-footprint 8-20@0.5');
         } else (s.layersAt ??= []).push(...found.map((m) => ({ id: m[1], from: Number(m[2]), to: Number(m[3]), ...(m[4] ? { opacity: Number(m[4]) } : {}) })));
+      } else if (key === 'view-pin' || key === 'view-card' || key === 'view-photo') {
+        const view = s.views?.at(-1);
+        if (!view) problem(`"${key}:" goes under a "view-at:" line: it's what that view shows`);
+        else if (key === 'view-card') view.card = inline(v.trim());
+        else if (key === 'view-photo') view.photo = /^(https?:)?\/\//.test(v.trim()) || v.trim().startsWith('/') ? v.trim() : `${opts.media ?? ''}${v.trim()}`;
+        else if (!addExtra(view, key, v.trim())) problem('"view-pin:" wants a longitude and latitude, like: view-pin: -123.15, 49.7');
       } else if (key === 'view-at') {
         const view = readViewAt(v);
         if (s.kind === 'stop') problem('"view-at:" goes on a part, chapter or section, not a closer look');

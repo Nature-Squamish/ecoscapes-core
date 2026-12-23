@@ -18,6 +18,7 @@ const { src, second, two } = Astro.props;
   </button>
   <div class="wp-track" role="slider" tabindex="0" aria-label="How far through" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
   <span class="wp-time">0:00</span>
+  <button type="button" class="wp-speed" title="Change how fast it's read">1×</button>
   {two && (
     <span class="wp-voices" role="group" aria-label="Which voice">
       <button type="button" data-voice="1" aria-pressed="true">Voice 1</button>

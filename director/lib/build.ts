@@ -14,9 +14,9 @@ export const KIND_NAME: Record<Kind, string> = { part: 'Part', chapter: 'Chapter
 const levelOf = (k: Kind) => KINDS.indexOf(k) + 1;
 
 /** The settings, in the order the tab writes them. */
-const ORDER = ['display', 'map', 'pano', 'chart', 'chart-desc', 'interpret', 'years', 'years-at', 'at', 'pitch', 'bearing', 'view-at', 'pin', 'orbit', 'centre', 'area', 'area-colour', 'area-fill', 'label', 'label-at', 'label-style', 'story', 'lightbox', 'tuck', 'colour', 'doc', 'present', 'action', 'narration', 'reference', 'audio', 'cues', 'hold', 'legend', 'layers-at'] as const;
+const ORDER = ['display', 'map', 'pano', 'chart', 'chart-desc', 'interpret', 'years', 'years-at', 'at', 'pitch', 'bearing', 'view-at', 'pin', 'orbit', 'centre', 'area', 'area-colour', 'area-fill', 'label', 'label-at', 'label-style', 'story', 'lightbox', 'tuck', 'colour', 'doc', 'present', 'action', 'narration', 'reference', 'audio', 'cues', 'hold', 'pause', 'legend', 'layers-at'] as const;
 type Key = (typeof ORDER)[number];
-const SETTING = /^(map|chart-desc|chart|interpret|years-at|years|layers-at|view-at|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|area-colour|area-color|area-fill|label|label-at|label-style|display|pano|present|action|narration|reference|audio|cues|hold|legend):\s*(.*)$/;
+const SETTING = /^(map|chart-desc|chart|interpret|years-at|years|layers-at|view-at|view-pin|view-card|view-photo|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|area-colour|area-color|area-fill|label|label-at|label-style|display|pano|present|action|narration|reference|audio|cues|hold|pause|legend):\s*(.*)$/;
 
 /** A layer on a card's map; `year`, for a layer with years, the one it shows. */
 export type MapLayer = { id: string; year?: number; opacity?: number; look?: string };
@@ -96,6 +96,9 @@ export function readCards(text: string): Card[] {
           const op = plain.find((x) => /^[\d.]+$/.test(x)), look = s >= 0 ? more.slice(s).join(' ') : plain.find((x) => !/^[\d.]+$/.test(x));
           (map = map === 'none' || !map ? [] : map).push({ id, year: year ? Number(year) : undefined, opacity: op === undefined ? undefined : Number(op), look });
         }
+      } else if (key.startsWith('view-') && key !== 'view-at') {
+        // What a view shows, kept under its line.
+        if (v.trim() && set['view-at']) set['view-at'] += `\n${key}: ${v.trim()}`;
       } else if (key === 'reference' || key === 'view-at') {
         if (v.trim()) set[key] = set[key] ? `${set[key]}\n${v.trim()}` : v.trim(); // one line each, gathered
       } else set[(key === 'center' ? 'centre' : key === 'color' ? 'colour' : key) as Exclude<Key, 'map'>] = v.trim(); // the US spellings read as ours, as parse.ts does
@@ -137,7 +140,7 @@ function writeSettings(lines: string[], c: Card, set: Card['set'], map: Card['ma
       if (map === 'none') out.push(c.coming !== undefined && c.map === 'none' ? `map: coming ${c.coming}`.trimEnd() : 'map: none');
       else for (const l of map ?? []) out.push(['map:', l.id, l.year, l.opacity, l.look].filter((x) => x !== undefined && x !== '').join(' '));
     } else if (key === 'reference' || key === 'view-at') {
-      for (const r of (set[key] ?? '').split('\n')) if (r.trim()) out.push(`${key}: ${r.trim()}`);
+      for (const r of (set[key] ?? '').split('\n')) if (r.trim()) out.push(/^view-(pin|card|photo):/.test(r) ? r.trim() : `${key}: ${r.trim()}`);
     } else if (set[key] !== undefined && set[key] !== '') out.push(`${key}: ${set[key]}`);
   }
   const m = masked(lines);

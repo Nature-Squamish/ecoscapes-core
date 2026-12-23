@@ -144,13 +144,13 @@ export function createNarration(o: Ctx) {
           elsewhere: 'Its clip is on another site.',
         }[s.state];
 
-  /** For a card with no recording: how long it stays up, and the key's highlights timed to that. */
+  /** For a card with no recording: how long it stays up, and the timeline as long. */
   function held(c: B.Card) {
     const n = Number(c.set.hold) || 0;
-    return '<div class="hold"><label>Show this card for ' +
-      `<input type="number" min="1" max="600" step="1" data-lt="hold" value="${n || ''}" placeholder="–" aria-label="Seconds this card is shown for" /> seconds</label>` +
-      `<p>${n ? 'With no recording, it moves on by itself after that, as it does when a recording ends.' : 'With no recording, the story stays on this card until the reader moves on. Give it a time and it moves on by itself, and the map’s highlights can be timed to it.'}</p>` +
-      times.html(c, '', n) + '</div>';
+    const tip = n ? 'With no recording, it moves on by itself after this, as it does when a recording ends.' : 'With no recording, the story stays on this card until the reader moves on. Give it a time and it moves on by itself, and things can be timed to it.';
+    return `<div class="hold" title="${tip}"><label>No recording. Show this card for ` +
+      `<input type="number" min="1" max="600" step="1" data-lt="hold" value="${n || ''}" placeholder="–" aria-label="Seconds this card is shown for" /> seconds</label></div>` +
+      times.html(c, '', n);
   }
 
   /** Making a clip here: the voice, the button, and how words are said. */
@@ -275,9 +275,8 @@ export function createNarration(o: Ctx) {
     return `<div class="nar${stale(s) ? ' stale' : ''}"><p>${say(s, c)}</p>${there ? play(s.clip) : ''}${s.state === 'none' ? maker(c, false) : maker(c, !stale(s), there)}</div>`;
   }
 
-  /** On the Map tab: the key's highlights timed to the card's recording, or, with
-   *  none, how long the card shows and the same timed to that. '' where there's
-   *  nothing to set. */
+  /** Under the preview: the timeline of the card's recording, or, with none,
+   *  how long the card shows and its timeline. '' where there's nothing to set. */
   function timing(c: B.Card) {
     if (!spoken(c)) return '';
     const here = voice.clip(c), s = here ? undefined : status(c);
@@ -289,18 +288,6 @@ export function createNarration(o: Ctx) {
     else if (s.state === 'none') body = held(c);
     else if (s.clip && s.state !== 'missing' && s.state !== 'elsewhere') body = times.html(c, `${o.where().media}${s.clip}`);
     return body && `<div class="nar timing">${body}</div>`;
-  }
-
-  /** On the View tab: the card's extra views timed to its recording, or to the
-   *  time it's held for. A line saying what's needed where it has neither. */
-  function viewTiming(c: B.Card) {
-    if (!spoken(c)) return '';
-    const here = voice.clip(c), s = here ? undefined : status(c);
-    let body = '';
-    if (here) body = times.views(c, here.url);
-    else if (s?.clip && s.state !== 'missing' && s.state !== 'elsewhere' && s.state !== 'none') body = times.views(c, `${o.where().media}${s.clip}`);
-    else if (!c.set.audio) body = times.views(c, '', Number(c.set.hold) || 0);
-    return body || '<p class="hint">To move between these as the card is read, make its narration on the <b>Sound</b> tab, or set how long it shows for under <b>Timing</b> on the Map tab.</p>';
   }
 
   function click(e: Event, c: B.Card | null) {
@@ -348,6 +335,6 @@ export function createNarration(o: Ctx) {
     if (d.matches?.('[data-words]')) wordsOpen = d.open;
   }, true);
 
-  return { record, toRecord, own, busy: () => !!making, heard: (m: Heard) => times.heard(m), refresh, status, html, timing, viewTiming, click, input, stop: times.stop };
+  return { record, toRecord, own, busy: () => !!making, heard: (m: Heard) => times.heard(m), refresh, status, html, timing, click, input, stop: times.stop };
 }
 export type Narration = ReturnType<typeof createNarration>;

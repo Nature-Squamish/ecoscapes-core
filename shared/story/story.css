@@ -686,21 +686,33 @@ p.caption { margin-top: -4px; }
 /* No map yet: said in the clear part of the map, right of the words. */
 .pending { position: absolute; z-index: 1; top: 0; bottom: 0; left: 58%; right: calc(var(--side-w) + 28px); display: grid; place-items: center; pointer-events: none; }
 .pending[hidden] { display: none; }
-/* A card's years, along the top of the map, the one shown lit. */
+/* A card's years: a timeline saying which year the map shows, one stretch for
+   each year, filling while it waits for the next. Under the caption, the same
+   width (placed further down, by view). */
 .years {
-  /* In the middle, just above the map's bar along the bottom (14px up, 36px tall). */
-  position: absolute; z-index: 2; bottom: 60px; left: 50%; transform: translateX(-50%);
-  display: flex; gap: 4px; padding: 5px; border-radius: 999px;
-  background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, 0.18);
+  position: fixed; z-index: 29; left: 50%; bottom: calc(16px + var(--lab-foot, 0px)); transform: translateX(-50%); box-sizing: border-box; width: min(520px, calc(100vw - 32px));
+  padding: 8px 12px 6px; border-radius: 12px; border: 2px solid var(--gold); background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  font-family: var(--brand-font); color: var(--ink);
 }
-.years[hidden] { display: none; }
-.years button {
-  border: 0; border-radius: 999px; padding: 6px 12px; background: transparent; color: rgba(255, 255, 255, 0.7);
-  font: 600 14px/1 var(--brand-font); cursor: pointer; font-variant-numeric: tabular-nums;
-}
-.years button:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
-.years button[aria-pressed='true'] { background: var(--blue); color: #fff; }
-.years .y-play { width: 34px; padding: 6px 0; font-size: 12px; }
+.years[hidden], body:not(.in-story) .years { display: none; }
+.years button { border: 0; padding: 0; background: none; color: inherit; cursor: pointer; font-family: var(--brand-font); }
+.y-head { display: flex; align-items: center; gap: 10px; }
+.years .y-play { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--gold); color: var(--brand-on-accent); font-size: 11px; }
+.y-label { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 600; }
+.y-now { font-size: 26px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.y-segs { display: flex; gap: 4px; margin-top: 4px; }
+.years .y-segs button { flex: 1; min-width: 0; padding: 4px 0; font-size: 11.5px; font-weight: 600; line-height: 1; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.years .y-segs button:hover, .years .y-segs button[aria-pressed='true'] { color: #fff; }
+.y-segs i { display: block; height: 6px; margin-bottom: 4px; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, 0.22); }
+.y-segs i::after { content: ''; display: block; width: 0; height: 100%; background: var(--gold); }
+.y-segs :is(.past, [aria-pressed='true']) i::after { width: 100%; }
+.years.playing .y-segs [aria-pressed='true'] i::after { width: 0; }
+.years.playing .y-segs [aria-pressed='true'].run i::after { animation: year-fill var(--hold) linear forwards; }
+@keyframes year-fill { to { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .years.playing .y-segs [aria-pressed='true'] i::after { width: 100%; animation: none !important; } }
+.key-year { padding: 1px 6px; border-radius: 6px; background: var(--blue); color: #fff; font-variant-numeric: tabular-nums; }
+.key-comma { font-size: 0; }
+.key-comma + .key-year { margin-left: 6px; }
 .pending span { color: rgba(255, 255, 255, 0.75); font: 400 15px/1 var(--brand-font); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7); }
 /* A map that couldn't be loaded: said in the threats' orange. */
 .pending.failed span { color: #F2A33A; }
@@ -859,20 +871,6 @@ body.overlay-open .map-tools { visibility: hidden; }
 /* The hidden balloon on a closer look's ring (a phone's; story-page.ts). */
 .look-egg { display: none; }
 .look-egg img { display: block; width: 100%; height: 100%; opacity: 0; pointer-events: none; transform: scale(0.5); }
-/* The years, down the right at the top of the map's buttons, stood on end:
-   the glass of those buttons, 44px across, play at the top. */
-.years {
-  box-sizing: border-box; border: 2px solid var(--gold); background: rgba(var(--glass), 0.5);
-  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: none;
-}
-.years.in-col { position: static; transform: none; flex-direction: column; align-items: stretch; width: 44px; padding: 3px; gap: 2px; border-radius: 22px; margin-bottom: 0.4rem; }
-.years.in-col button { padding: 8px 0; font-size: 11.5px; text-align: center; }
-.years.in-col .y-play { width: auto; padding: 9px 0; }
-/* A laptop's height has no room for them above the buttons (they ran under
-   the site's menu), so they stand beside the column instead. */
-@media (max-height: 60rem) {
-  .years.in-col { position: absolute; left: auto; top: auto; right: calc(100% + 0.6rem); bottom: 0; margin: 0; }
-}
 /* A little more room between the story's arrows and the map's own buttons. */
 /* The bar along the bottom keeps only what the director puts there: in the
    middle of the open map, between the cards and the buttons down the right. */
@@ -903,18 +901,29 @@ body.overlay-open .map-tools { visibility: hidden; }
 .look-item.on svg { stroke: var(--c); }
 .look-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* A card's extra views (view-at:): small numbered buttons, the one showing filled. */
-.view-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.view-row { display: flex; align-items: center; gap: 6px; margin: 12px 0; font-size: 12px; font-weight: 600; }
 .act-words .view-row { justify-content: center; }
-.view-row button { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 10px 4px 4px; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 12px; font-weight: 600; line-height: 1.3; cursor: pointer; }
-.view-row button span { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: var(--c); font-weight: 700; }
-.view-row button:hover { border-color: var(--c); }
-.view-row button[aria-pressed='true'] { border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, transparent); }
+.view-row button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0 0 2px; border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); border-radius: 50%; background: none; color: inherit; font: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
+.view-row button:hover:not(:disabled) { border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, transparent); }
+.view-row button:disabled { opacity: 0.3; cursor: default; }
 .view-row button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.view-row .view-say { min-width: 6em; text-align: center; font-variant-numeric: tabular-nums; }
 /* On a phone, over the map, under the line of parts across the top. */
-.view-row.floating { position: fixed; left: 10px; right: 10px; top: calc(env(safe-area-inset-top, 0px) + 102px); z-index: 5; justify-content: center; margin: 0; pointer-events: none; color: #fff; }
-.view-row.floating button { pointer-events: auto; background: rgba(13, 22, 38, 0.82); }
-.view-row.floating button[aria-pressed='true'] { background: color-mix(in srgb, var(--c) 40%, rgba(13, 22, 38, 0.92)); }
-body:is(:not(.in-story), .presenting, .directing, .overlay-open, .read-intro) .view-row.floating { display: none; }
+.view-row.floating { position: fixed; left: 50%; translate: -50% 0; top: calc(env(safe-area-inset-top, 0px) + 102px); z-index: 5; margin: 0; padding: 4px; border-radius: 999px; background: rgba(13, 22, 38, 0.82); color: #fff; white-space: nowrap; }
+/* A view's pin, and the card pinned to it. */
+.view-mark { display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 4; }
+.view-dot { width: 18px; height: 18px; padding: 0; border: 3px solid #fff; border-radius: 50%; background: var(--c); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.55); }
+button.view-dot { cursor: pointer; }
+.view-card { position: relative; width: 240px; padding: 12px; border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); border-radius: 12px; background: rgba(13, 22, 38, 0.94); color: #fff; font-size: 13px; line-height: 1.45; text-align: left; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
+.view-card[hidden] { display: none; }
+.view-card figure { margin: 0 0 8px; }
+.view-card img { display: block; width: 100%; max-height: 150px; object-fit: cover; border-radius: 8px; }
+.view-card strong { display: block; margin: 0 24px 2px 0; }
+.view-card p { margin: 0; }
+.view-card-x { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 16px; line-height: 1; cursor: pointer; }
+.view-card.floating { position: fixed; left: 10px; right: 10px; bottom: 180px; z-index: 6; width: auto; max-height: 40vh; overflow: auto; }
+body:is(:not(.in-story), .directing, .overlay-open, .read-intro) :is(.view-row.floating, .view-mark, .view-card) { display: none; }
+body.presenting .view-row.floating, body.pinning :is(.view-mark, .view-card) { display: none; }
 /* A closer look's pinned cards: shorter rows, set in under it. */
 .look-item.look-pin { height: calc(var(--row) - 8px); margin-left: 22px; }
 .look-item.look-pin .n { width: 24px; font-weight: 600; }
@@ -1337,8 +1346,7 @@ body.overlay-open .map .maplibregl-ctrl-bottom-right { visibility: hidden; }
   .pending { display: block; left: 30px; right: auto; top: calc(var(--nav-h, 0px) + 10px); bottom: auto; }
   .pending span { display: inline-block; font-size: 13px; }
   /* A small screen: the cards along the bottom, so at the top. */
-  .years { left: 50%; top: calc(var(--nav-h, 0px) + 10px); bottom: auto; }
-  .years button { padding: 5px 8px; font-size: 12px; }
+  .years { top: calc(var(--nav-h, 0px) + 10px); bottom: auto; width: min(360px, calc(100vw - 24px)); }
   .card .over { font-size: 15px; }
   .card .over.where { font-size: 11.5px; }
   .card h2 { font-size: 24px; }
@@ -1514,8 +1522,6 @@ body.presenting .look-panel h3 { font-size: 34px; }
   }
   body.presenting .stack > .card { flex: 0 1 auto; }
 }
-body.presenting .years button { padding: 9px 16px; font-size: 20px; }
-body.presenting .years .y-play { width: 46px; font-size: 16px; }
 /* The emblem, top right, the size it is on /map: just the emblem, the words cut off. */
 .present-brand { display: none; }
 /* Clipped a little outside its box, not at it, so the emblem's shadow isn't
@@ -1639,7 +1645,7 @@ body:has(#view-menu:not([hidden])) :is(.story-welcome.on-nav, .draft-mark) { vis
   .ra-track i { display: block; height: 100%; width: 100%; transform: scaleX(0); transform-origin: left; background: var(--c, var(--gold)); }
   .ra-track:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   .ra-time { flex: none; min-width: 64px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-dim); }
-  .read-audio :is(.ra-auto, .ra-voice, .ra-ai) { padding: 5px 9px; font-size: 11px; font-weight: 700; border-color: rgba(255, 255, 255, 0.2); color: var(--ink-dim); }
+  .read-audio :is(.ra-auto, .ra-speed, .ra-voice, .ra-ai) { padding: 5px 9px; font-size: 11px; font-weight: 700; border-color: rgba(255, 255, 255, 0.2); color: var(--ink-dim); }
   .read-audio .ra-auto[aria-pressed="true"] { color: var(--ink); border-color: var(--c, var(--gold)); }
   .read-audio .ra-ai[aria-expanded="true"] { color: var(--ink); border-color: #fff; }
   .ra-pop { position: absolute; right: 0; bottom: calc(100% + 10px); width: 260px; padding: 12px 14px; border-radius: 10px; background: rgba(6, 15, 24, 0.97); border: 0.5px solid rgba(255, 255, 255, 0.3); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); font-size: 12.5px; line-height: 1.45; color: #dde7ec; }
@@ -1803,7 +1809,7 @@ body.intro-in :is(.beat.now > *, .read-cap) { animation: intro-in 0.8s ease both
   .read-bar .read-next { order: 5; min-height: 40px; padding-block: 0; }
   .read-bar .read-back svg, .read-bar .ra-more svg, .read-bar .ra-replay svg { width: 18px; height: 18px; }
   .read-bar .ra-track { position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 0; }
-  .read-bar .ra-time, .read-bar .read-audio :is(.ra-auto, .ra-voice, .ra-ai) { display: none; }
+  .read-bar .ra-time, .read-bar .read-audio :is(.ra-auto, .ra-speed, .ra-voice, .ra-ai) { display: none; }
   /* The line along the top follows the box's corners, not out past them. */
   .read-bar { overflow: hidden; }
   .read-bar .ra-track:focus-visible { outline-offset: -1px; }
@@ -1888,7 +1894,7 @@ body.intro-in :is(.beat.now > *, .read-cap) { animation: intro-in 0.8s ease both
   /* The narration's line along the top follows the card's rounded corners. */
   .read-bar { overflow: hidden; }
   .read-bar .ra-time { display: none; }
-  .read-bar .read-audio :is(.ra-auto, .ra-voice, .ra-ai) { display: none; }
+  .read-bar .read-audio :is(.ra-auto, .ra-speed, .ra-voice, .ra-ai) { display: none; }
   .read-row { display: none; }
   .read-bar button[aria-expanded="true"] { border-color: #fff; }
   /* The key's and More's panel: the caption's own look, over the bar. */
@@ -2030,8 +2036,8 @@ body.presenting .story-action { display: none; }
 /* Explore with no card up (a part's opening, or the story put away): the
    player and its captions flush left, pushed across as the card comes back. */
 @media (min-width: 901px) {
-  body:not(.reading) :is(.read-bar, .read-cap, .read-panel) { transition: left var(--hide-t, 0.45s) var(--hide-ease, ease); }
-  html body:is(.on-part, .story-hidden):not(.reading) :is(.read-bar, .read-cap, .read-panel) { left: calc(var(--rail-x) + var(--rail-w) + 16px) !important; }
+  body:not(.reading) :is(.read-bar, .read-cap, .read-panel, .years) { transition: left var(--hide-t, 0.45s) var(--hide-ease, ease); }
+  html body:is(.on-part, .story-hidden):not(.reading) :is(.read-bar, .read-cap, .read-panel, .years) { left: calc(var(--rail-x) + var(--rail-w) + 16px) !important; }
 }
 /* The credits: one line of plain text, a separator between each. */
 .welcome-credit { display: flex; flex-wrap: nowrap; justify-content: flex-start; align-items: baseline; white-space: nowrap; width: 100%; box-sizing: border-box; margin: 12px 0 0; padding: 0; text-align: left; }
@@ -2091,6 +2097,11 @@ body.presenting .narration-seconds { display: none; }
 /* A second voice to pick from. */
 .read-audio .ra-voice { white-space: nowrap; }
 .read-audio .ra-voice[hidden] { display: none; }
+/* Reading speed: the same width at each, so nothing beside it moves. */
+.read-audio .ra-speed { min-width: 46px; }
+.read-audio .ra-speed[hidden] { display: none; }
+.welcome-player .wp-speed { flex: none; width: auto; min-width: 44px; height: 26px; padding: 0 8px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 999px; background: none; font: 700 11px/1 var(--brand-font); color: var(--ink-dim); }
+.welcome-player .wp-speed:hover { color: #fff; }
 .wp-voices { display: flex; flex: none; gap: 2px; padding: 3px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.2); }
 /* Words, not the player's round buttons. */
 .welcome-player .wp-voices button { width: auto; height: 26px; padding: 0 10px; border: 0; border-radius: 999px; background: none; font: 700 11px/1 var(--brand-font); color: var(--ink-dim); white-space: nowrap; }
@@ -2311,3 +2322,17 @@ body.in-story .read-panel[data-kind="menu"] .row-hint { margin: -3px 14px 2px; f
 /* A photo pressed: the whole window, over the story and its captions. */
 body .lightbox.full { inset: 0; z-index: 90; padding: 44px 24px 18px; border: 0; border-radius: 0; background: rgba(2, 8, 14, 0.97); }
 body:has(.lightbox.full:not([hidden])) .read-cap { visibility: hidden; }
+
+/* ---- The years' timeline under the caption (on a computer) ------------------------
+   The caption moves up to make room, and takes the same width. */
+@media (min-width: 901px) {
+  body.in-story.reading:not(.presenting) .years { width: min(520px, max(320px, calc(100vw - 984px))); }
+  html body.has-years.in-story:is(.reading.read-narrated, .read-intro):not(.presenting) .read-cap:not([hidden]) { bottom: 111px; width: min(520px, max(320px, calc(100vw - 984px))); max-width: none; }
+  html body.in-story:not(.reading):not(.presenting) .years { left: calc(var(--rail-x) + var(--rail-w) + 16px + var(--card-w) + 14px); transform: none; bottom: calc(var(--card-foot, 14px) + 55px); width: clamp(420px, calc(100vw - var(--rail-x) - var(--rail-w) - 506px), 470px); }
+  html body.has-years.in-story:is(.read-narrated, .read-intro):not(.reading):not(.presenting) .read-cap:not([hidden]) { bottom: calc(var(--card-foot, 14px) + 150px); }
+}
+/* An iPad: beside the bar, where the caption is. */
+@media (min-width: 901px) and (max-width: 1304px) {
+  body.in-story.reading:not(.presenting) .years { left: calc(16px + var(--card-w) + 12px); right: 16px; transform: none; width: auto; max-width: 520px; }
+  html body.has-years.in-story:is(.reading.read-narrated, .read-intro):not(.presenting) .read-cap:not([hidden]) { left: calc(16px + var(--card-w) + 12px); right: 16px; width: auto; max-width: 520px; bottom: 111px; }
+}

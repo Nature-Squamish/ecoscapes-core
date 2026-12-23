@@ -20,6 +20,7 @@ import { GOO_FILTER, GROUND_BUTTON } from '../shared/lib/map-tools-markup';
 import { guide, type Ask } from '../shared/lib/guide';
 import { helpFits, helpSeen, startHelp } from '../shared/lib/help-tour';
 import { keepAwake } from '../shared/lib/keep-awake';
+import { nextSpeed, setSpeed, speedChosen, speedLabel } from '../shared/story/speed';
 import { chooseVoice, inVoice, voiceChosen } from '../shared/story/voice';
 import { keptNames, showNames } from '../shared/lib/map-names';
 import { GOTO_ICON } from '../shared/lib/goto';
@@ -725,7 +726,9 @@ let afterShown: (() => void) | null = null;
 const FADE = reduce ? 0 : 700;
 /** One year into the next: shorter than a year's turn (YEAR_HOLD), so a
  *  fade is never cut off by the one after. */
-const YEAR_DISSOLVE = 1000;
+const YEAR_DISSOLVE = 850;
+/** After it, the old year cleared from under the new, where it was held solid. */
+const YEAR_CLEAR = FADE ? 200 : 0;
 /** The paint property a drawn layer fades by: a line's, or a picture's. */
 const opacityOf = (lid: string) => opacityKey(map.getLayer(lid)?.type);
 /** An outline's fill (a layer of its own, under its line), faded with it:
@@ -782,18 +785,21 @@ function crossfade(from: Drawn | null, to: Drawn | null) {
   // The same layers at another year: one dissolves into the next, at an even
   // rate. The old is set to what, under the new, keeps the map at the same
   // strength all the way through (new a over old b covers a + b(1 - a)), so
-  // it neither dims half way nor pulses. A layer at or near full strength
-  // would hold the old solid to the last frame and pop it out there, so it
-  // is reckoned as 0.9 at most.
+  // it neither dims half way nor pulses. At full strength that is the old
+  // held solid to the end; it is then eased out from under the new
+  // (YEAR_CLEAR), so anything only the old year had doesn't pop.
   const sameLayers = !!from && !!to && from.length === to.length && from.every((g, k) => g.id === to[k].id);
+  const solid = sameLayers && fromOpacity.some((o) => o >= 0.99);
   const start = performance.now();
   const frame = (now: number) => {
     const t = FADE ? Math.min(1, (now - start) / (sameLayers ? YEAR_DISSOLVE : FADE)) : 1;
+    // The new one all in: how far the old, held solid, is cleared.
+    const cleared = solid && t === 1 ? (YEAR_CLEAR ? Math.min(1, (now - start - YEAR_DISSOLVE) / YEAR_CLEAR) : 1) : 0;
     // Another year: even all the way. Another map: eased in and out.
     const e = sameLayers ? t : t * t * (3 - 2 * t);
     from?.forEach((g, k) => {
       const o = fromOpacity[k], lid = g.lid;
-      const keep = sameLayers ? (o * (1 - e)) / (1 - Math.min(o, 0.9) * e) : o * (1 - e);
+      const keep = !sameLayers ? o * (1 - e) : o >= 0.99 ? o * (1 - cleared) : (o * (1 - e)) / (1 - o * e);
       if (map.getLayer(lid)) map.setPaintProperty(lid, opacityOf(lid), keep);
       fillTo(g, g.opacity ? keep / g.opacity : 0);
     });
@@ -807,7 +813,7 @@ function crossfade(from: Drawn | null, to: Drawn | null) {
       map.setLayoutProperty('light', 'visibility', lit > 0 ? 'visible' : 'none');
       map.setPaintProperty('light', 'hillshade-exaggeration', LIGHT_EXAGGERATION * lit);
     }
-    if (t < 1) return void (fading = requestAnimationFrame(frame));
+    if (t < 1 || (solid && cleared < 1)) return void (fading = requestAnimationFrame(frame));
     if (from) drop(from);
     leaving = null;
   };
@@ -1230,7 +1236,9 @@ function showKeyOf(spec: string | null) {
     const note = l.stream?.note || l.stream?.link
       ? `<p class="key-note">${l.stream.note ? esc(l.stream.note) + ' ' : ''}${l.stream.link ? `<a href="${esc(l.stream.link)}" target="_blank" rel="noopener">${esc(l.source || l.stream.link)}</a>` : ''}</p>`
       : '';
-    return `<div class="key-layer"><strong>${esc(l.name)}${shown !== null ? `, ${shown}` : ''}</strong>${key}${note}</div>`;
+    // Playing through its years, the year is the timeline's own blue.
+    const when = shown === null ? '' : shown === yearNow ? `<span class="key-comma">, </span><b class="key-year">${shown}</b>` : `, ${shown}`;
+    return `<div class="key-layer"><strong>${esc(l.name)}${when}</strong>${key}${note}</div>`;
   };
   const open = `layers=${stack.map((x) => x.id).join(',')}` +
     (stack.some((x) => x.opacity !== undefined) ? `&opacity=${stack.filter((x) => x.opacity !== undefined).map((x) => `${x.id}:${x.opacity}`).join(',')}` : '') +
@@ -1905,15 +1913,12 @@ function enter(i: number) {
 // ---- The years ------------------------------------------------------------------
 // A card with a years: line plays its map through its years once the camera
 // is there: each year held a while after its tiles are in, then on to the
-// next, round again from the first after the last. The years (above Previous and Next) can be
-// clicked, and played again.
+// next, round again from the first after the last. A timeline under the caption
+// (story.css) says which year it is, fills while it waits for the next, and
+// can be clicked, and played again.
 const yearsEl = document.getElementById('years')!;
-// On a computer, at the top of the buttons down the right, stood on end:
-// play, then each year, the earliest at the top (story.css).
-if (fine && mm) {
-  yearsEl.classList.add('in-col');
-  tools.prepend(yearsEl);
-}
+// The page's own, not the map's: it stands with the caption and the bar.
+document.body.append(yearsEl);
 const YEAR_HOLD = reduce ? 3500 : 1100, FIRST_HOLD = reduce ? 3500 : 1800;
 let yearNow: number | null = null, yearTimer = 0, yearList: number[] = [], yearStep = -1, yearsPlaying = false;
 const yearsHas = (id: string) => cfg.layers[id]?.years ?? [];
@@ -1934,12 +1939,32 @@ const cardMap = (i: number) => atYear(cfg.steps[i]?.map ?? null, i === yearStep 
 /** Whether the map the years play is the one on screen. */
 const yearsLive = () => yearKey === shownKey && (!!yearKey || yearStep === current);
 function markYears() {
-  yearsEl.querySelectorAll<HTMLButtonElement>('[data-year]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.year) === yearNow)));
+  yearsEl.querySelectorAll<HTMLButtonElement>('[data-year]').forEach((b) => {
+    const year = Number(b.dataset.year);
+    b.setAttribute('aria-pressed', String(year === yearNow));
+    b.classList.toggle('past', year < (yearNow ?? 0));
+    b.classList.remove('run');
+  });
+  yearsEl.classList.toggle('playing', yearsPlaying);
+  const now = yearsEl.querySelector('.y-now');
+  if (now) now.textContent = String(yearNow ?? '');
   const play = yearsEl.querySelector<HTMLButtonElement>('.y-play');
   if (play) {
     play.textContent = yearsPlaying ? '❚❚' : '▶';
     play.setAttribute('aria-label', yearsPlaying ? 'Pause' : 'Play the years');
   }
+}
+/** The year showing filled over as long as it is to be held, then `next`. */
+function holdYear(ms: number, next: () => void) {
+  clearTimeout(yearTimer);
+  const b = yearsEl.querySelector<HTMLElement>('[aria-pressed="true"]');
+  if (b) {
+    b.classList.remove('run');
+    void b.offsetWidth; // so the fill starts again
+    b.style.setProperty('--hold', `${ms}ms`);
+    b.classList.add('run');
+  }
+  yearTimer = window.setTimeout(next, ms);
 }
 /** On to year k of the years, and, playing, the next once it's shown. */
 function toYear(k: number, hold = YEAR_HOLD) {
@@ -1951,7 +1976,7 @@ function toYear(k: number, hold = YEAR_HOLD) {
       if (!yearsPlaying) return;
       if (!mapSeen()) return void (yearsHeld = true);
       // Round again from the first, the last held a little longer.
-      if (yearList.length > 1) yearTimer = window.setTimeout(() => toYear((k + 1) % yearList.length), k + 1 < yearList.length ? hold : hold * 2);
+      if (yearList.length > 1) holdYear(k + 1 < yearList.length ? hold : hold * 2, () => toYear((k + 1) % yearList.length));
     };
     putOn(atYear(yearSpec, yearNow, yearsHas));
     showKeyOf(yearSpec);
@@ -1972,10 +1997,13 @@ function setYears(list: number[], spec: string | null, key: string) {
   if (!yearList.length) return void ((yearNow = null), (yearsPlaying = false));
   yearNow = yearList[0];
   yearsPlaying = true;
-  yearsEl.innerHTML = `<button type="button" class="y-play"></button>` + yearList.map((y) => `<button type="button" data-year="${y}">${y}</button>`).join('');
+  // What it is that's changing: the layers on this map that have years.
+  const names = mapStack(spec).filter((x) => yearsHas(x.id).length > 1).map((x) => cfg.layers[x.id].name);
+  yearsEl.innerHTML = `<div class="y-head"><button type="button" class="y-play"></button><span class="y-label">${names.length ? `${esc(names.join(', '))} over time` : 'Over time'}</span><b class="y-now"></b></div>` +
+    `<div class="y-segs">${yearList.map((y) => `<button type="button" data-year="${y}"><i></i>${y}</button>`).join('')}</div>`;
   markYears();
   // The first year held longer: the camera is still on its way.
-  yearTimer = window.setTimeout(() => yearList.length > 1 && toYear(1), FIRST_HOLD + YEAR_HOLD);
+  holdYear(FIRST_HOLD + YEAR_HOLD, () => yearList.length > 1 && toYear(1));
 }
 /** A map with a layer the story sets at a year (map: true-colour 1995). */
 const atSetYear = (map: string | null) => mapStack(map).some((x) => x.year !== undefined);
@@ -2282,6 +2310,7 @@ const player = welcome?.querySelector<HTMLElement>('.welcome-player');
 if (welcome && player) {
   const inChosen = () => inVoice(player.dataset.audio, player.dataset.second)!;
   const voice = new Audio(inChosen());
+  setSpeed(voice);
   keepAwake(voice);
   const [play, track, fill, time] = ['.wp-play', '.wp-track', '.wp-track i', '.wp-time'].map((q) => player.querySelector<HTMLElement>(q)!);
   const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -2305,6 +2334,15 @@ if (welcome && player) {
     const on = !voice.paused;
     if (player.dataset.second) (voice.src = inChosen()), show(), on && start();
   });
+  const speedB = player.querySelector<HTMLButtonElement>('.wp-speed')!;
+  const showSpeed = () => {
+    speedB.textContent = speedLabel();
+    speedB.setAttribute('aria-label', `Reading speed ${speedLabel()}`);
+    if (voice.playbackRate !== speedChosen()) setSpeed(voice);
+  };
+  showSpeed();
+  speedB.addEventListener('click', nextSpeed);
+  addEventListener('story:speed', showSpeed);
   player.querySelector('.wp-replay')!.addEventListener('click', () => ((voice.currentTime = 0), start()));
   track.addEventListener('click', (e) => {
     const r = track.getBoundingClientRect();
@@ -3537,6 +3575,7 @@ const storyView = (previewing && !inDirector && !asks.has('read')) || asks.has('
     const act = cfg.steps.findLast((s, i) => i <= cards[k] && s.kind === 'act');
     return {
       secs: secondsOf(cards[k]),
+      pause: beatOf(cards[k])?.dataset.pause === undefined ? undefined : Number(beatOf(cards[k])!.dataset.pause),
       after: cards.slice(k + 1).reduce((sum, i) => sum + secondsOf(i), 0),
       part: act && act.node !== 'ROOT' ? cfg.names[cfg.steps.indexOf(act)] : '',
       at: k + 1,
@@ -3933,6 +3972,7 @@ function pinMoved(done: boolean) {
 }
 function pinMode(on: boolean, at: [number, number] | null) {
   pinning = on;
+  document.body.classList.toggle('pinning', on);
   if (on) dirPin = at;
   else if (!directing) dirPin = null;
   map.getCanvas().style.cursor = on ? 'crosshair' : '';
@@ -4353,25 +4393,32 @@ addEventListener('story:clock', (e) => {
   } else if (held && yearResume) {
     yearsPlaying = true;
     markYears();
-    clearTimeout(yearTimer);
-    yearTimer = window.setTimeout(() => yearList.length > 1 && toYear((yearList.indexOf(yearNow!) + 1) % yearList.length), YEAR_HOLD);
+    holdYear(YEAR_HOLD, () => yearList.length > 1 && toYear((yearList.indexOf(yearNow!) + 1) % yearList.length));
   }
 });
 // ---- A card's extra views (view-at:) -----------------------------------------------
 // Camera positions of one card, flown to as its narration reaches their
-// seconds, or picked from the numbered buttons on the card (on a phone, over
-// the map). Nothing else changes: the card, its words and its map stay.
+// seconds, or stepped through with previous and next on the card (on a phone,
+// over the map). A view may put a pin on the map, and a small card pinned to
+// it (on a phone, above the narration). The card, its words and its map stay.
 /** How long a flight between views takes (ms): short, to keep up with speech. */
 const VIEW_FLIGHT = 1800;
 function viewsOfCard(i: number): ViewAt[] {
   return JSON.parse(beatOf(cardOf(i))?.dataset.views ?? '[]');
 }
+/** The control showing, saying which view this is (1 is the card's own). */
 function markViews() {
-  for (const b of document.querySelectorAll<HTMLElement>('.view-row button')) b.setAttribute('aria-pressed', String(Number(b.dataset.view) === viewAtNow));
+  for (const row of document.querySelectorAll<HTMLElement>('.view-row')) {
+    const views = viewsOfCard(current), name = views[viewAtNow]?.name;
+    row.querySelector('.view-say')!.textContent = `${name ? `${name} · ` : 'View '}${viewAtNow + 2} of ${views.length + 1}`;
+    row.querySelector<HTMLButtonElement>('[data-step="-1"]')!.disabled = viewAtNow < 0;
+    row.querySelector<HTMLButtonElement>('[data-step="1"]')!.disabled = viewAtNow >= views.length - 1;
+  }
 }
-/** The buttons of the card showing: in it, or on a phone (where it's kept off screen) over the map. */
+/** The control on the card showing: in it, or on a phone (where it's kept off screen) over the map. */
 function drawViews() {
   document.querySelectorAll('.view-row').forEach((el) => el.remove());
+  drawViewPin();
   const views = cfg.steps[current] ? viewsOfCard(current) : [];
   if (!views.length) return;
   const beat = beatOf(cardOf(current)), phone = matchMedia('(max-width: 900px)').matches;
@@ -4382,17 +4429,48 @@ function drawViews() {
   row.setAttribute('role', 'group');
   row.setAttribute('aria-label', 'Views on the map');
   row.style.setProperty('--c', beat?.style.getPropertyValue('--c') || '#fff');
-  [undefined, ...views].forEach((v, k) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.dataset.view = String(k - 1);
-    b.innerHTML = `<span>${k + 1}</span>`;
-    if (v?.name) b.append(v.name);
-    b.setAttribute('aria-label', `View ${k + 1}${v?.name ? `: ${v.name}` : ''}`);
-    row.append(b);
-  });
+  row.innerHTML = '<button type="button" data-step="-1" aria-label="Previous view">‹</button><span class="view-say" aria-live="polite"></span><button type="button" data-step="1" aria-label="Next view">›</button>';
   box.insertBefore(row, box.querySelector(':scope > :is(.looks, .toc, .actions, .howto, .card-legend)'));
   markViews();
+}
+let viewPin: maplibregl.Marker | null = null;
+/** The pin of the view showing, and its card: pinned beside it, or on a phone above the narration. */
+function drawViewPin() {
+  viewPin?.remove();
+  viewPin = null;
+  document.querySelectorAll('.view-card').forEach((el) => el.remove());
+  const v = cfg.steps[current] ? viewsOfCard(current)[viewAtNow] : undefined;
+  if (!v || (!v.pin && !v.card && !v.photo)) return;
+  const colour = beatOf(cardOf(current))?.style.getPropertyValue('--c') || '#fff';
+  const card = v.card || v.photo ? document.createElement('div') : null;
+  if (card) {
+    card.className = 'view-card';
+    card.style.setProperty('--c', colour);
+    card.innerHTML = (v.photo ? '<figure class="media media-photo"><button type="button" class="media-zoom" aria-label="Show larger"><img alt="" /></button></figure>' : '') +
+      (v.name ? '<strong></strong>' : '') + (v.card ? `<p>${v.card}</p>` : '') + '<button type="button" class="view-card-x" aria-label="Close">×</button>';
+    if (v.photo) card.querySelector('img')!.src = v.photo;
+    if (v.name) card.querySelector('strong')!.textContent = v.name;
+  }
+  const mark = document.createElement('div');
+  mark.className = 'view-mark';
+  mark.style.setProperty('--c', colour);
+  const dot = document.createElement(card ? 'button' : 'span');
+  dot.className = 'view-dot';
+  dot.setAttribute('aria-label', v.name || 'Pin');
+  if (card) (dot as HTMLButtonElement).type = 'button';
+  // The pin pressed: its card put away, or back.
+  dot.addEventListener('click', (e) => (e.stopPropagation(), card && (card.hidden = !card.hidden)));
+  card?.querySelector('.view-card-x')!.addEventListener('click', () => (card.hidden = true));
+  if (card && matchMedia('(max-width: 900px)').matches) {
+    card.classList.add('floating');
+    // Above whatever holds the words along the bottom.
+    const tops = [...document.querySelectorAll<HTMLElement>('.read-cap, .read-bar')].map((el) => el.getBoundingClientRect()).filter((r) => r.height && r.top > innerHeight / 2).map((r) => r.top);
+    if (tops.length) card.style.bottom = `${Math.round(innerHeight - Math.min(...tops) + 10)}px`;
+    document.body.append(card);
+  } else if (card) mark.append(card);
+  mark.append(dot);
+  // With no pin of its own, the card stands at the middle of the view.
+  viewPin = new maplibregl.Marker({ element: mark, anchor: 'bottom', offset: [0, 9] }).setLngLat(v.pin ?? [v.at[0], v.at[1]]).addTo(map);
 }
 /** The camera to view k of the card showing (-1: the card's own). */
 function goView(k: number) {
@@ -4400,6 +4478,7 @@ function goView(k: number) {
   if (!s) return;
   viewAtNow = v ? k : -1;
   markViews();
+  drawViewPin();
   // A view turns only if it says so; the card's own, as the card does.
   const to = v ? { ...s, at: v.at, pitch: v.pitch, bearing: v.bearing, orbitDir: v.orbit === -1 ? v.orbit : undefined } : s;
   const orbits = !directing && !!(v ? v.orbit : s.orbit);
@@ -4409,6 +4488,7 @@ function goView(k: number) {
 function resetViews() {
   (viewAtNow = -1), (viewAtDue = -1), (viewAtLeft = false);
   markViews();
+  drawViewPin();
 }
 addEventListener('story:look', resetViews);
 addEventListener('story:moved', () => (viewAtLeft = true));
@@ -4422,7 +4502,7 @@ document.addEventListener('click', (e) => {
   if (!directing) explore(false);
   // The Read view told: the story needn't wait for the reader any more.
   dispatchEvent(new Event('story:followed'));
-  const k = Number(b.dataset.view);
+  const k = Math.max(-1, Math.min(viewsOfCard(current).length - 1, viewAtNow + Number(b.dataset.step)));
   if (!lookPicked) return goView(k);
   // A closer look open: shut first, and the view once that's done.
   closePop(false);

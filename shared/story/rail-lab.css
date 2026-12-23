@@ -72,7 +72,6 @@ body.rail-alt.rail-1 { --card-foot: calc(12px + 70px + 16px); --tour-foot: calc(
 body.rail-1 .beat { padding-bottom: calc(40px + var(--lab-foot)); }
 body.rail-1 .map .maplibregl-ctrl-bottom-right { bottom: calc(14px + var(--lab-foot)) !important; }
 body.rail-1 .map-tools { bottom: calc(14px + var(--lab-foot)); }
-body.rail-1 .years { bottom: calc(60px + var(--lab-foot)); }
 body.rail-1 .pano-mix { bottom: max(calc(60px + var(--lab-foot)), calc(var(--under-mid, 0px) + 10px)); }
 /* The arc's stops are over the storyboard: not said twice in its card. */
 body.rail-1 .d-track { display: none; }
@@ -147,7 +146,6 @@ body.rail-1 .d-track { display: none; }
 @media (prefers-reduced-motion: reduce) { .lab-view > *, .sb-cell, .sb-cell.now::after { transition: none; } }
 /* The Storyboard's arc sits where the map's buttons were: they move up over it. */
 body.rail-1.detour .map .maplibregl-ctrl-bottom-right { bottom: calc(80px + var(--lab-foot)) !important; }
-body.rail-1.detour .years { bottom: calc(126px + var(--lab-foot)); }
 
 /* References: the card's sources in the same place and panel as All chapters,
    small print with live links. */

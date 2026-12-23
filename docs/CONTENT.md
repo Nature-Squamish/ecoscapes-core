@@ -70,14 +70,13 @@ standing in it is told).
 Write stories in the Story Director, `/director/` (with `npm run dev`, or
 on the deployed site). The story's cards are down the left: pick one to edit
 it, drag one (with its child cards) to move it, **+ Add a card** for a part,
-chapter, section, closer look or pinned card. The story is in the middle, as
+chapter or section. The story is in the middle, as
 readers will see it, kept on the card you're working on, and changes show
 in it as you make them. The card picked is on the right, under five tabs:
 **Words** (on the card, with a word count; **Presenting**, the one line
 Present mode shows; **Spoken**, the narration; references and "Interpret this
 layer"), **Map** (layers, each with its year, opacity and colours, or a post's
-360° photo in its place; and the legend's timing, with how long a card with no
-recording shows), **View** (its view, and what marks its place: a pin
+360° photo in its place), **View** (its view, and what marks its place: a pin
 or an area), **Sound** (its narration) and **More** (a chart, turning, photos, Hide). Frame a card's view on
 the map itself: **Frame it**, move the map, then **Use this view** (`X`). The
 bar above has the story's name, the arrows from card to card, **Desktop**
@@ -401,8 +400,8 @@ bearing: -30
 orbit: yes                       (turns slowly once there, clockwise; orbit: yes a
                                   turns anticlockwise, orbit: no holds still)
 view-at: 8 | -123.15, 49.7, 13 | 55 | -30 | Estuary
-                                 (another view on the same card, one line
-                                  each: see "More views on a card" below.
+view-pin: -123.152, 49.701       (another view on the same card, and what it
+view-card: Where salmon fatten.   shows: see "More views on a card" below.
                                   Parts, chapters and sections)
 doc: Topography                  (force the "Learn more" heading)
 chart: yes                       (a chart on the card's Chart tab (under the
@@ -426,8 +425,9 @@ reference: The data's authors, 2024   (a source the card draws on. One line for
                                   and sections)
 years: yes                       (its map played through its layers' years,
                                   1985 to 2022 for the satellite pictures; or
-                                  name them: years: 1985, 2005, 2022. Not on
-                                  a closer look)
+                                  name them: years: 1985, 2005, 2022. Readers
+                                  get a timeline under the caption saying
+                                  which year is showing. Not on a closer look)
 pano: tantalus-range            (a site's 360° photo in place of the map:
                                   the camera flies to where it was taken and
                                   fades into it; readers drag to look round,
@@ -487,29 +487,45 @@ Two or three short sentences. **bold**, *italic* and [links](https://…) work
 as plain words).
 
 **More views on a card: `view-at:`.** A card can have more places for the
-camera to go while the reader stays on it. Only the camera moves: the words,
-the map's layers and the story line stay as they are. One line for each view:
+camera to go while the reader stays on it, so a narrator can say "here" and
+show the place. The words, the map's layers and the story line stay as they
+are. One line for each view, and under it anything it shows there:
 
 ```markdown
 at: -123.10, 49.72, 11
 view-at: 8 | -123.15, 49.7, 13 | 55 | -30 | Estuary
+view-pin: -123.152, 49.701
+view-card: Where the river meets the sound.
+view-photo: estuary.webp
 view-at: 17 | -123.14, 49.68, 12.5 | 60 | 40 | Stawamus
 view-at: - | -122.95, 50.11, 12 | 50 | 0 | Whistler
 ```
 
-The parts, between `|`, are: the second of the card's narration (or of its
-`hold:` time) when the camera goes there, or `-` for a view only picked by
-hand; the place (longitude, latitude, zoom); the tilt; the turn; then, each of
-which can be left out, `orbit` (turn slowly round the place once there,
-clockwise; `orbit a` anticlockwise) and a name. The card's `orbit:` is for its
-own view only. The card shows a numbered button for each view, its own
-view (`at:`) first; on a phone they stand across the top of the map. A reader
-who moves the map by hand is left where they are: the narration moves the
-camera again once they press a view's button or go to another card. Not on a
-closer look, or a card with a 360° photo. In the Story Director they're on the
-**View** tab, under **More views**: **Add view**, frame it on the map, then
-**Use this view**. With a recording or a `hold:` time, a timeline below sets
-when each comes on: play, pause, **Set to playhead**, or drag its marker.
+The parts of a `view-at:` line, between `|`, are: the second of the card's
+narration (or of its `hold:` time) when the camera goes there, or `-` for a view
+only picked by hand; the place (longitude, latitude, zoom); the tilt; the turn;
+then, each of which can be left out, `orbit` (turn slowly round the place once
+there, clockwise; `orbit a` anticlockwise) and a name. The card's `orbit:` is
+for its own view only.
+
+The other lines each belong to the `view-at:` above them, and each can be left
+out. `view-pin:` (longitude, latitude) is a pin on the map while the view is up.
+`view-card:` is a few words and `view-photo:` a photo from the story's media
+folder (or a web address), on a small card pinned there (with no pin, at the
+middle of the view). On a phone the pin stays on the map and the card sits above
+the narration. A reader can close the card, and press the pin to have it back.
+
+The card has a previous and next control for its views, its own view (`at:`)
+first; on a phone it's across the top of the map. A reader who moves the map by
+hand is left where they are: the narration moves the camera again once they step
+to a view or go to another card. Not on a closer look, or a card with a 360°
+photo.
+
+In the Story Director they're on the **View** tab, under **More views**: **Add
+view**, frame it on the map, then **Use this view**. Press a view in the list to
+name it, add its pin, card and photo, set it turning or frame it again. Drag a
+view by its grip to reorder the list (the times stay with their views). The
+timeline under the preview sets when each comes on.
 
 **Legend tags.** Put a colour from the map's legend between `<` and `>` and
 readers see a small box in that colour, so they know what to look for:
@@ -584,7 +600,10 @@ label-at: -123.05, 49.76         (where the label goes; left out, the
                                   middle of the area)
 ```
 
-A closer look goes under a section, or under a chapter before its first
+Closer looks and their pinned cards still work in stories that have them, and
+the Director still edits them, but it no longer offers new ones: give a card
+more views instead (above). A closer look goes under a section, or under a
+chapter before its first
 section (not the Introduction's chapters). Every heading except a closer look
 needs an ontology number. `{#ROOT}` is for
 cover cards that have no concept (the Introduction). Settings go straight
@@ -704,17 +723,23 @@ also press any entry of a key to pick it out. To find the seconds, press **U** o
 story and tick **Narration seconds**: the card's time shows in the corner as
 it plays.
 
-The Director times these for you: on a card with a map that has a key, the
-**Map** tab has **Time the map**, under Timing, once the card has a recording or a
-time to show it for. Pick a class and it gets a row on a timeline as long as
-that: drag the ends of its bar (or the whole bar) to when it comes on and goes
-off, or press **+** for another time. Arrow keys move an end a second at a
-time. Years are timed the same way, and the `legend:` and `years-at:` lines are
-written for you.
+**The Director's timeline.** Under the preview is one timeline for the card:
+its views, its layers, its key highlights and its years, on one clock as long as
+its recording, or as long as the time you give a card with none (**Show this
+card for … seconds**). **+ Add** puts something on at the playhead. Drag a bar,
+or its ends, to when it comes on and goes off, and drag a view's number to when
+the camera moves. Press a bar to see its times, its opacity (a layer's) and
+**Remove**. Arrow keys move an end a second at a time. **Play** works the
+preview's own player, so the map shows each change as it comes, and a bar
+dragged near the playhead snaps to it. The lines are written for you.
 
-**Timing the legend.** The Map tab's **Play** works the preview's own
-player, so the map shows each highlight as it comes. Pause where you want one
-to start, drag its bar to the playhead (it snaps), and play on.
+**A pause after the narration: `pause:`.** When a card has been read, the story
+waits a second and moves on. `pause: 5` makes it wait that long instead (whole
+seconds, 0 to 60), so readers can take in what was said. It works on a card
+with a recording or a `hold:` time, not a closer look. Readers can press
+**Next** sooner, and nothing moves on by itself if they've turned that off. A
+video export waits the same. In the Director it's on the **Sound** tab, under
+**Pause afterwards**.
 
 **Showing a whole layer in time.** A `layers-at:` line holds back layers of
 the card's map until the narration reaches them:
@@ -729,7 +754,7 @@ Here the cores are hidden until 8 seconds, shown until 20, then half solid
 until 30. A layer is named by its id and must be on the card's `map:` line;
 `@0.5` is how solid it is in that time (left out, as the map has it). Layers
 not named show all along, and when the recording is over every layer is back.
-In the Director, the same panel as the legend's has a button for each layer.
+In the Director, **+ Add** has a button for each layer, under **Show a layer**.
 
 **Making narration in the Director.** A card's Sound tab has **Make
 narration**, or **Record again** where it has a clip. The voice is Kokoro, read a little slower than its own pace (0.9), run
@@ -789,6 +814,11 @@ years-at: 1985 3-8, 2022 12-18
 It brings `years: yes` with it; a `years:` line naming years limits what plays
 and what can be held. A reader can still press any year, or pause. In the
 Director, the same panel as the legend's has a button for each year.
+
+**Reading speed.** The reader can have the narration read at 0.8×, 1×, 1.25×
+or 1.5×, from the player, the ⋯ menu or the welcome's player. It's the one
+recording played faster or slower, so there's nothing to make, and the choice
+is remembered. A card held with no voice (`hold:`) keeps its time.
 
 **A second voice.** Put a second recording of a card beside the first, named
 with `-voice2` (`narration-title.mp3` and `narration-title-voice2.mp3`, each
