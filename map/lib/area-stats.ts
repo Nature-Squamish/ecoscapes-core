@@ -18,7 +18,7 @@
 import decodeWebp from '@jsquash/webp/decode';
 import proj4 from 'proj4';
 import type { PMTiles } from 'pmtiles';
-import { hectares, spans, type Shape } from '../../shared/lib/area-count';
+import { hectares, overlapping, spans, type Shape } from '../../shared/lib/area-count';
 import { latAt, latDegAt, lngAt, mercX, mercY } from '../../shared/lib/mercator';
 
 type LngLat = [number, number];
@@ -31,10 +31,11 @@ export type BoundaryStats = {
   east: Spot;
   south: Spot;
   west: Spot;
-  /** The centroid: the shape's balance point. */
+  /** The centroid: the balance point of the ground the shape covers. */
   centre: Spot & { inside: boolean };
   ha: number;
-  /** In metres, holes' edges included. */
+  /** In metres, holes' edges included: round the ground the shape covers, so
+   *  an edge between two polygons that touch or overlap isn't counted. */
   perimeter: number;
   /** In metres, on the grid. */
   northSouth: number;
@@ -66,6 +67,176 @@ function metres([lng1, lat1]: LngLat, [lng2, lat2]: LngLat) {
   return Math.hypot(((lat2 - lat1) * RAD * A * (1 - E2)) / w ** 1.5, ((lng2 - lng1) * RAD * A * Math.cos(mid)) / Math.sqrt(w));
 }
 
+/** How near two polygons' edges are taken as the same line, in the projection's
+ *  metres: neighbours digitised together often miss by a hair. */
+const TOUCH = 0.01;
+type Flat = {
+  rings: LngLat[][];
+  box: [number, number, number, number];
+  /** Its edges (as x1, y1, x2, y2), by the band of y they reach into. */
+  bands: number[][];
+  tall: number;
+};
+function banded(rings: LngLat[][]): Flat {
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity, edges = 0;
+  for (const r of rings) for (const [x, y] of r) (w = Math.min(w, x)), (e = Math.max(e, x)), (s = Math.min(s, y)), (n = Math.max(n, y)), edges++;
+  const count = Math.max(1, Math.ceil(edges / 4)), tall = (n - s) / count || 1;
+  const bands: number[][] = Array.from({ length: count + 1 }, () => []);
+  for (const r of rings)
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const [x1, y1] = r[j], [x2, y2] = r[i];
+      if (x1 === x2 && y1 === y2) continue;
+      for (let b = Math.floor((Math.min(y1, y2) - s) / tall); b <= Math.floor((Math.max(y1, y2) - s) / tall); b++) bands[Math.min(count, b)].push(x1, y1, x2, y2);
+    }
+  return { rings, box: [w, s, e, n], bands, tall };
+}
+/** Whether a point is inside one polygon: even-odd over its rings. */
+function within(p: Flat, x: number, y: number) {
+  const [w, s, e, n] = p.box;
+  if (x < w || x > e || y < s || y > n) return false;
+  const band = p.bands[Math.floor((y - s) / p.tall)];
+  let hit = false;
+  for (let k = 0; k < band.length; k += 4) {
+    const y1 = band[k + 1], y2 = band[k + 3];
+    if (y1 > y !== y2 > y && x < ((band[k + 2] - band[k]) * (y - y1)) / (y2 - y1) + band[k]) hit = !hit;
+  }
+  return hit;
+}
+
+/** The length of the outline round all of a shape's polygons together, in
+ *  metres (`flat`: the same polygons in the projection).
+ *
+ *  Each edge is looked at a hair to either side. Where the ground outside it is
+ *  in another polygon, it is inside the whole and isn't counted. Where another
+ *  polygon has the same edge with its ground on the same side (two that
+ *  overlap, up to a line they share), it's counted once between them. An edge
+ *  is cut wherever another polygon starts or stops being beside it. */
+function outline(shape: Shape, polys: Flat[]) {
+  // Which polygons have ground in each square of a grid over them all.
+  const size = Math.max(1, polys.reduce((sum, { box }) => sum + Math.max(box[2] - box[0], box[3] - box[1]), 0) / polys.length);
+  const squares = new Map<string, number[]>();
+  const each = (w: number, s: number, e: number, n: number, run: (key: string) => void) => {
+    for (let gx = Math.floor((w - TOUCH) / size); gx <= Math.floor((e + TOUCH) / size); gx++)
+      for (let gy = Math.floor((s - TOUCH) / size); gy <= Math.floor((n + TOUCH) / size); gy++) run(`${gx},${gy}`);
+  };
+  polys.forEach(({ box }, k) => each(...box, (key) => squares.get(key)?.push(k) ?? squares.set(key, [k])));
+
+  let length = 0;
+  polys.forEach((own, k) => {
+    own.rings.forEach((ring, hole) => {
+      let turn = 0;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) turn += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+      // Which side is out: right of an edge going anticlockwise; a hole's is its inside.
+      const out = (turn > 0 ? 1 : -1) * (hole ? -1 : 1);
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [x1, y1] = ring[j], [x2, y2] = ring[i];
+        const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+        if (!len) continue;
+        const whole = metres(shape[k][hole][j], shape[k][hole][i]);
+        const w = Math.min(x1, x2), s = Math.min(y1, y2), e = Math.max(x1, x2), n = Math.max(y1, y2);
+        const near = new Set<number>();
+        each(w, s, e, n, (key) => squares.get(key)?.forEach((o) => {
+          const b = polys[o].box;
+          if (o !== k && b[0] <= e + TOUCH && b[2] >= w - TOUCH && b[1] <= n + TOUCH && b[3] >= s - TOUCH) near.add(o);
+        }));
+        if (!near.size) {
+          length += whole;
+          continue;
+        }
+        const ox = ((out * dy) / len) * TOUCH, oy = ((-out * dx) / len) * TOUCH;
+        // Where a line a hair to either side crosses the others' edges.
+        const cuts = [0, 1], beside: number[] = [];
+        let covered = false;
+        for (const o of near) {
+          let close = false;
+          const { bands, box, tall } = polys[o];
+          const last = Math.min(bands.length - 1, Math.floor((n + TOUCH - box[1]) / tall));
+          for (let b = Math.max(0, Math.floor((s - TOUCH - box[1]) / tall)); b <= last; b++) {
+            const band = bands[b];
+            for (let q = 0; q < band.length; q += 4) {
+              if (Math.min(band[q], band[q + 2]) > e + TOUCH || Math.max(band[q], band[q + 2]) < w - TOUCH) continue;
+              if (Math.min(band[q + 1], band[q + 3]) > n + TOUCH || Math.max(band[q + 1], band[q + 3]) < s - TOUCH) continue;
+              close = true;
+              const ex = band[q + 2] - band[q], ey = band[q + 3] - band[q + 1], d = dx * ey - dy * ex;
+              if (!d) continue;
+              for (const side of [1, -1]) {
+                const px = band[q] - x1 - side * ox, py = band[q + 1] - y1 - side * oy;
+                const t = (px * ey - py * ex) / d, u = (px * dy - py * dx) / d;
+                if (t > 0 && t < 1 && u >= 0 && u <= 1) cuts.push(t);
+              }
+            }
+          }
+          // None of its edges are near: this edge is wholly in it, or wholly out.
+          if (close) beside.push(o);
+          else if ((covered = within(polys[o], (x1 + x2) / 2, (y1 + y2) / 2))) break;
+        }
+        if (covered) continue;
+        cuts.sort((a, b) => a - b);
+        for (let c = 1; c < cuts.length; c++) {
+          const part = cuts[c] - cuts[c - 1];
+          if (!part) continue;
+          const t = (cuts[c] + cuts[c - 1]) / 2, x = x1 + t * dx, y = y1 + t * dy;
+          let sharing = 1, inside = false;
+          for (const o of beside) {
+            if ((inside = within(polys[o], x + ox, y + oy))) break;
+            if (within(polys[o], x - ox, y - oy)) sharing++;
+          }
+          if (!inside) length += (part * whole) / sharing;
+        }
+      }
+    });
+  });
+  return length;
+}
+
+/** The balance point of the ground a shape covers, in the projection. Where
+ *  its polygons overlap, the ground they share weighs once: summed then in
+ *  fine strips across the shape, as hectares() measures it. */
+function balance(shape: Shape, polys: Flat[]): LngLat {
+  let area = 0, mx = 0, my = 0;
+  if (!overlapping(shape))
+    for (const { rings } of polys)
+      rings.forEach((ring, hole) => {
+        let a = 0, x = 0, y = 0;
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+          const cross = ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+          a += cross / 2;
+          x += ((ring[j][0] + ring[i][0]) * cross) / 6;
+          y += ((ring[j][1] + ring[i][1]) * cross) / 6;
+        }
+        // Whichever way round it's drawn: a hole takes away.
+        const sign = (a < 0 ? -1 : 1) * (hole ? -1 : 1);
+        (area += sign * a), (mx += sign * x), (my += sign * y);
+      });
+  else {
+    const foot = Math.min(...polys.map((p) => p.box[1])), top = Math.max(...polys.map((p) => p.box[3]));
+    const STRIPS = 8192, tall = (top - foot) / STRIPS;
+    for (let k = 0; k < STRIPS; k++) {
+      const y = foot + (k + 0.5) * tall;
+      const row: LngLat[] = [];
+      for (const { box, bands, tall: high } of polys) {
+        if (y < box[1] || y > box[3]) continue;
+        const band = bands[Math.floor((y - box[1]) / high)], xs: number[] = [];
+        for (let q = 0; q < band.length; q += 4)
+          if (band[q + 1] > y !== band[q + 3] > y) xs.push(band[q] + ((y - band[q + 1]) * (band[q + 2] - band[q])) / (band[q + 3] - band[q + 1]));
+        xs.sort((a, b) => a - b);
+        for (let i = 0; i + 1 < xs.length; i += 2) row.push([xs[i], xs[i + 1]]);
+      }
+      row.sort((a, b) => a[0] - b[0]);
+      let reach = -Infinity;
+      for (const [from, to] of row) {
+        const left = Math.max(from, reach);
+        if (to <= left) continue;
+        area += to - left;
+        mx += (to ** 2 - left ** 2) / 2;
+        my += (to - left) * y;
+        reach = to;
+      }
+    }
+  }
+  return area ? [mx / area, my / area] : [0, 0];
+}
+
 export function boundaryStats(shape: Shape): BoundaryStats {
   let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
   for (const p of shape) for (const [x, y] of p[0]) (w = Math.min(w, x)), (e = Math.max(e, x)), (s = Math.min(s, y)), (n = Math.max(n, y));
@@ -74,11 +245,10 @@ export function boundaryStats(shape: Shape): BoundaryStats {
 
   const first: LngLat = shape[0][0][0], [fx, fy] = to.forward(first);
   let north: Spot = { x: fx, y: fy, at: first }, east = north, south = north, west = north;
-  let perimeter = 0, area = 0, mx = 0, my = 0;
   const flat = shape.map((poly) =>
     poly.map((ring, hole) => {
       // Measured from the first corner, so the sums below keep their figures.
-      const pts = ring.map((at) => {
+      return ring.map((at) => {
         const [x, y] = to.forward(at) as LngLat;
         if (!hole) {
           if (y > north.y) north = { x, y, at };
@@ -88,37 +258,17 @@ export function boundaryStats(shape: Shape): BoundaryStats {
         }
         return [x - fx, y - fy] as LngLat;
       });
-      let a = 0, cx = 0, cy = 0;
-      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-        const cross = pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1];
-        a += cross;
-        cx += (pts[j][0] + pts[i][0]) * cross;
-        cy += (pts[j][1] + pts[i][1]) * cross;
-        perimeter += metres(ring[j], ring[i]);
-      }
-      // Whichever way round a ring was drawn: an outer one adds, a hole takes away.
-      const sign = (hole ? -1 : 1) * (Math.sign(a) || 1);
-      area += (sign * a) / 2;
-      mx += (sign * cx) / 6;
-      my += (sign * cy) / 6;
-      return pts;
     }),
   );
-  const cx = area ? mx / area : 0, cy = area ? my / area : 0;
-  const inside = flat.some((poly) => {
-    let hit = false;
-    for (const r of poly)
-      for (let i = 0, j = r.length - 1; i < r.length; j = i++)
-        if (r[i][1] > cy !== r[j][1] > cy && cx < ((r[j][0] - r[i][0]) * (cy - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) hit = !hit;
-    return hit;
-  });
+  const polys = flat.map(banded), [cx, cy] = balance(shape, polys);
+  const inside = polys.some((p) => within(p, cx, cy));
   const x = cx + fx, y = cy + fy;
   return {
     crs: { code, name },
     north, east, south, west,
     centre: { x, y, at: to.inverse([x, y]) as LngLat, inside },
     ha: hectares(shape),
-    perimeter,
+    perimeter: outline(shape, polys),
     northSouth: north.y - south.y,
     eastWest: east.x - west.x,
   };
