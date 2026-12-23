@@ -2,6 +2,15 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.16.9 (2026-12-22)
+
+- **Flyover.** A card with two or more timed views can fly through them in one smooth move instead of going to each in turn: the Flyover button beside Views in the Story Director, or `flyover: yes` on the card (docs/CONTENT.md). Off unless you turn it on.
+- **Stories in groups in the Director.** Its Stories menu lists the main stories, the others, sites and pages under their own headings, and its search hides what doesn't match.
+- **Edit the stories page in the Director.** On your own computer (`npm run dev`), Stories page changes the groups in `stories.md`, the stories in each and their order, and Save to portal writes it. Restart `npm run dev` first.
+- **Smaller recordings.** Narration made in the Director is saved as `.m4a`, about a tenth the size of the `.wav` it was. Recordings a portal already has still play.
+- **A lighter map.** The map page is less than half the size it was, with boundaries loaded as they're needed, and it no longer redraws when nothing is changing. Overlapping boundaries are worked out much faster.
+- **Fixes** across the map, stories, Director, reports and Data Sandbox. The Director's History keeps a story's five most recent versions.
+
 ## v2.16.8 (2026-12-22)
 
 - **30x30 report.** One plain question for each target, with a figure or two and a map. Change report in the panel picks another report for the same area, and the × closes it and takes the area off the map.
