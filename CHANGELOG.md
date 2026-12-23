@@ -2,6 +2,12 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.16.12 (2026-12-23)
+
+- **Header menus.** Every menu with photo cards opens to the same height, and so does a menu of link columns. Any link in `menu.md` can wear a photo: put `![](/media/menu/photo.webp)` after its line.
+- **Fix.** On a story's welcome, Explore Map and Access our Data are the same size as Start the story.
+- **Fix.** The line under the last heading in a menu of link columns is straight.
+
 ## v2.16.11 (2026-12-23)
 
 - **Header menus.** A story's menu has a "From the start" link to its welcome, with "Or jump in here" over its parts. In `menu.md`, `- Part name: hide` leaves a part out of the menu, and under `## Stories`, `- /story/<name>/: a line about it` features that story as a card beside a "View all stories" link. Nothing changes under Stories until you add one (docs/CONTENT.md).
