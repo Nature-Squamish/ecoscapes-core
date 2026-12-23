@@ -2,6 +2,13 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.16.10 (2026-12-23)
+
+- **A simpler welcome for every story.** The question is now "Which sounds most like you?", with four short answers and icons. "I'm new here" is already picked, so a newcomer starts with one press. The row of the story's parts is gone from the welcome, and more of the film shows. Nothing for a portal to do.
+- **Narration made again in the Director** gets a new file name when the voice or the pronunciations change, so readers hear the new recording rather than the old one kept by their browser.
+- **Closer looks** play a recording that's still only in the Director's browser.
+- **Releases** rebuild a portal that's busy building when the release goes out.
+
 ## v2.16.9 (2026-12-22)
 
 - **Flyover.** A card with two or more timed views can fly through them in one smooth move instead of going to each in turn: the Flyover button beside Views in the Story Director, or `flyover: yes` on the card (docs/CONTENT.md). Off unless you turn it on.
