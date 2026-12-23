@@ -1685,11 +1685,10 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
 .who[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); background: rgba(38, 36, 16, 0.86); }
 .who[aria-pressed="true"] svg { stroke: var(--gold); }
 .who-ways { display: grid; margin-top: 24px; }
-.who-go { grid-area: 1 / 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 320px); justify-content: center; align-items: start; gap: 8px; }
+.who-go { grid-area: 1 / 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 320px); justify-content: center; align-items: stretch; gap: 8px; }
 /* Unpicked ones keep their room (over the site's [hidden] rule), unseen. */
 .who-ways > .who-go[hidden] { display: grid !important; visibility: hidden; }
-.who-go .button { margin: 0; text-align: center; justify-content: center; }
-.who-go .hero-go { padding: 13px 34px; font-size: 18px; gap: 8px; }
+.who-go .button { margin: 0; padding: 13px 34px; font-size: 18px; gap: 8px; text-align: center; align-items: center; justify-content: center; }
 /* A link that leaves the site: its icon, after the words. */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .ext-icon { flex: none; margin-left: 0.5em; width: 0.95em; height: 0.95em; align-self: center; }

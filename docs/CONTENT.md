@@ -212,6 +212,7 @@ notes, for the writer to add.
   inside `story/`. `- Part name: hide` leaves a story's part out of the menu, on
   phones too; it stays in the story. A story's menu has a **From the start** link
   under its words, to its welcome, and **Or jump in here** over its parts.
+  Other menus with photos keep a blank line there, so they all open to one height.
   Under `## Stories`, `- /story/<name>/: a line about it` features that story as a
   card (up to four look best), with the story's intro and cover where the line or
   its photo is left out; one that isn't made yet is left out until it is.

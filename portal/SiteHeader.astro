@@ -159,8 +159,13 @@ const { html } = Astro.props as { html: string };
     .wp-nav #ast-desktop-header .mega-panel .mega-cards a.menu-link.photo { aspect-ratio: auto; min-height: 170px; }
   }
   .wp-nav #ast-desktop-header .mega-panel .mega-columns .mega-head {
-    padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+    padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.16); border-radius: 0;
     font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #f2c14e;
+  }
+  /* Columns of links open as tall as a row of photo cards: a card (a quarter of
+     the row's width), the line over it and the panel's own padding. */
+  @media (min-width: 1151px) {
+    .wp-nav #ast-desktop-header .mega-panel .mega-inner:has(.mega-columns) { min-height: calc((min(100vw, 1248px) - 48px) * 0.1875 + 72.1px); }
   }
   .wp-nav #ast-desktop-header .mega-panel .mega-list .menu-link { padding: 8px 0; font-size: 15px; }
   .wp-nav #ast-desktop-header .mega-panel .mega-list .mega-name { font-weight: 400; }

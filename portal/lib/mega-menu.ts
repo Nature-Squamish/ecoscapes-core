@@ -104,7 +104,9 @@ function panel(subs: string[], intro: MegaIntro, start?: string, picks: string[]
   const list = `<ul class="${grouped ? 'mega-columns' : 'mega-cards'}" data-n="${items.length}">${items.map(li).join('')}</ul>`;
   // A story's parts, said to be the other way in.
   const over = start ? 'Or jump in here' : picked.length ? 'Featured stories' : '';
-  const side = over ? `<div class="mega-parts"><p class="mega-jump">${over}</p>${list}</div>` : list;
+  // Photo cards with nothing to say over them keep the line, blank: every photo menu opens to one height.
+  const line = over ? `<p class="mega-jump">${over}</p>` : list.includes(' photo"') ? '<p class="mega-jump" aria-hidden="true">&nbsp;</p>' : '';
+  const side = line ? `<div class="mega-parts">${line}${list}</div>` : list;
   return `<ul class="sub-menu mega-panel"><li class="mega-inner">${words ? `<div class="mega-intro">${words}</div>` : ''}${side}</li></ul>`;
 }
 
