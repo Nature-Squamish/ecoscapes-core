@@ -160,8 +160,10 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `ecoprofile/lib/everything.ts` | Writes the "Everything we know" report template -- a section for every layer that can be counted, in the report template's own format -- from the portal's layers and documentation, so it never drifts from them. |
 | `ecoprofile/lib/paired.ts` | Reads a two-measure class's label ("Low Resilience/Med Criticality") into its halves, and a tag into its parts. |
 | `ecoprofile/lib/pdf.ts` | The report as a PDF file, made in the browser: its cover and then its pages, each drawn as a picture of the paper report (modern-screenshot) and put on a US Letter page (jsPDF), with a line at the foot of each. |
+| `ecoprofile/lib/plain.ts` | What the question-and-answer report (a template with `layout: questions`) draws: its large figures, the list of answers at its front, how much of each kind of land is protected, and where the services come from. |
 | `ecoprofile/lib/render.ts` | Fills a report template in for one area, in the browser: counts each layer it names inside the area (and across the study area, to compare), then writes its words, numbers and charts, and leaves a place for each map. |
 | `ecoprofile/lib/snapshot.ts` | The report's maps: each drawn once on a hidden map -- the light base map, the layer in its makers' colours, everything outside the area faded, the area outlined -- and kept as a picture, sharp enough to print. |
+| `ecoprofile/lib/split.ts` | The tiles of one kind of ground in one or two colours (render.ts SplitAsk): drawn into the report's maps (snapshot.ts) and, for the part one figure counts, on the live map (map/page/area.ts). |
 | `ecoprofile/lib/template.ts` | Reads a report template (&lt;portal>/reports/*.md) -- its settings block, then its words with {{tags}} for every number, map and chart -- into plain data, and lists anything wrong with it by line. |
 
 ## Shared by more than one part (`shared/`)
