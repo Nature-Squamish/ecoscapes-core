@@ -96,8 +96,10 @@ Then on GitHub, the tag starts `.github/workflows/release.yml`
    (*Releases*, on the repo's page).
 2. Every repository secret whose name starts `DEPLOY_HOOK_` is called: each
    is one portal's Cloudflare deploy hook, so each portal rebuilds. The
-   Action's log lists each with its answer (`HTTP 200`). One that fails
-   marks the run failed, after trying the rest.
+   Action's log lists each with its answer (`HTTP 200`). `HTTP 304` means that
+   portal has a build under way already, which may have the old core: it's
+   asked again every 20 seconds until it's taken (up to 15 minutes). One that
+   fails marks the run failed, after trying the rest.
 
 Afterwards, check each portal's new deploy in Cloudflare (its log says
 `version 2.4.0`), and the version line at the foot of its pages.
@@ -188,7 +190,9 @@ pinned to it.
 **The Action failed.** *Actions*, *Release*, the run: each step's log says
 why. A deploy hook answering 404 has been deleted in its Pages project: make
 a new one and update the secret. To run it again without a new release: the
-run's *Re-run jobs*.
+run's *Re-run jobs*, or *Run workflow* on `main`, which only rebuilds the
+portals. (For v2.16.9 and before, only *Run workflow*: *Re-run jobs* stops at
+the release already being there.)
 
 **The release stopped half way on your Mac.** If it stopped before asking,
 nothing changed. If a push failed after the commit and tag were made:

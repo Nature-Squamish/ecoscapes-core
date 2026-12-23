@@ -33,6 +33,8 @@ jobs:
         run: |
           awk -v tag="$TAG" '$0 ~ "^## "tag" " {on=1; next} /^## v/ {on=0} on' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "Release $TAG" > notes.md
+          # Made already, if this is the run again.
+          gh release view "$TAG" > /dev/null 2>&1 && exit 0
           gh release create "$TAG" --title "$TAG" --notes-file notes.md --verify-tag
 
       - name: Rebuild every portal on stable
@@ -42,12 +44,23 @@ jobs:
           names=$(echo "$SECRETS" | jq -r 'keys[] | select(startswith("DEPLOY_HOOK_"))')
           if [ -z "$names" ]; then echo "No DEPLOY_HOOK_ secrets: no portal to rebuild."; exit 0; fi
           failed=0
-          for n in $names; do
-            url=$(echo "$SECRETS" | jq -r --arg n "$n" '.[$n]')
-            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$url")
-            echo "$n: HTTP $code"
-            # 304: Pages already has a build of that portal waiting (a push
-            # just before the release), which builds on the new stable too.
-            case "$code" in 2*|304) ;; *) failed=1 ;; esac
+          # 304: Pages has a build of that portal under way (a push just before
+          # the release), which may have fetched the old stable already. Asked
+          # again until it's taken: every 20 seconds, for up to 15 minutes.
+          for try in $(seq 1 45); do
+            waiting=""
+            for n in $names; do
+              url=$(echo "$SECRETS" | jq -r --arg n "$n" '.[$n]')
+              code=$(curl -s -m 30 -o /dev/null -w '%{http_code}' -X POST "$url" || true)
+              case "$code" in
+                2*) echo "$n: HTTP $code, rebuilding" ;;
+                304) echo "$n: HTTP 304, a build is under way: asking again"; waiting="$waiting $n" ;;
+                *) echo "$n: HTTP $code, failed"; failed=1 ;;
+              esac
+            done
+            names=$waiting
+            [ -z "$names" ] && break
+            sleep 20
           done
+          if [ -n "$names" ]; then echo "Not rebuilt, still busy:$names"; failed=1; fi
           exit $failed
