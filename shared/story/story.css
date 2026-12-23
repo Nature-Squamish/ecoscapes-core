@@ -912,16 +912,22 @@ body.overlay-open .map-tools { visibility: hidden; }
 .view-row.floating { position: fixed; left: 50%; translate: -50% 0; top: calc(env(safe-area-inset-top, 0px) + 102px); z-index: 5; margin: 0; padding: 4px; border-radius: 999px; background: rgba(13, 22, 38, 0.82); color: #fff; white-space: nowrap; }
 /* A view's pin, and the card pinned to it. */
 .view-mark { display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 4; }
+/* No room above the pin (story-page.ts, fitViewCard): the card hangs under it. */
+.view-mark.under > .view-card { position: absolute; top: calc(100% + 8px); }
 .view-dot { width: 18px; height: 18px; padding: 0; border: 3px solid #fff; border-radius: 50%; background: var(--c); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.55); }
 button.view-dot { cursor: pointer; }
 .view-card { position: relative; width: 240px; padding: 12px; border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); border-radius: 12px; background: rgba(13, 22, 38, 0.94); color: #fff; font-size: 13px; line-height: 1.45; text-align: left; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
 .view-card[hidden] { display: none; }
 .view-card figure { margin: 0 0 8px; }
 .view-card img { display: block; width: 100%; max-height: 150px; object-fit: cover; border-radius: 8px; }
+/* view-size: large. No bigger than the room there is above a pin in the middle of the map. */
+.view-card.large { width: min(440px, 42vw); }
+.view-card.large img { max-height: min(32vh, 340px); }
 .view-card strong { display: block; margin: 0 24px 2px 0; }
 .view-card p { margin: 0; }
 .view-card-x { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 16px; line-height: 1; cursor: pointer; }
 .view-card.floating { position: fixed; left: 10px; right: 10px; bottom: 180px; z-index: 6; width: auto; max-height: 40vh; overflow: auto; }
+.view-card.floating.large { max-height: 52vh; }
 body:is(:not(.in-story), .directing, .overlay-open, .read-intro) :is(.view-row.floating, .view-mark, .view-card) { display: none; }
 body.presenting .view-row.floating, body.pinning :is(.view-mark, .view-card) { display: none; }
 /* A closer look's pinned cards: shorter rows, set in under it. */
@@ -2159,8 +2165,29 @@ body.narration-off .read-cap { display: none !important; }
 .read-cap .cap-credit { display: block; margin-top: 8px; font-style: normal; font-size: 11px; font-weight: 700; color: var(--ink-dim); }
 .read-cap .cap-credit:empty { display: none; }
 
-/* A card's references (reference:) are kept hidden in its beat: the story bar's References and Read's More menu show them. */
+/* A card's references (reference:): on a computer in small at the card's foot, over
+   the map's key and in the same panel, a line each (the whole of one on hover). The
+   story bar's References and Read's More menu have them in full, and a phone only there. */
 .read-refs { display: none; }
+@media (min-width: 901px) {
+  body:not(.presenting) .stack:has(> .read-refs) { gap: 0; }
+  body:not(.presenting) .stack:has(> .read-refs) > .card { border-radius: 12px 12px 0 0; border-bottom: 0; box-shadow: none; }
+  body:not(.presenting) .stack > .read-refs {
+    display: block; order: 1; flex: none; box-sizing: border-box; margin: 0; padding: 8px 18px 9px;
+    background: var(--panel); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    border: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); border-block: 1px solid rgba(255, 255, 255, 0.12) 0;
+  }
+  body:not(.presenting) .stack > .read-legend { order: 2; }
+  /* In Explore with no key under them, they're the foot of the card. */
+  body:not(.reading):not(.presenting) .stack:not(:has(> .read-legend:not([hidden]))) > .read-refs { border-bottom: 0.5px solid color-mix(in srgb, var(--c, #fff) 75%, transparent); border-radius: 0 0 12px 12px; }
+  .read-refs strong { display: block; margin: 0 0 3px; font: 700 10.5px/1.3 var(--brand-font); color: var(--ink); }
+  .read-refs ul { margin: 0; padding: 0; list-style: none; }
+  .read-refs li { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 10.5px; line-height: 1.5; color: var(--ink-dim); }
+  .read-refs a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  .read-refs a:is(:hover, :focus-visible) { color: var(--accent, #9fd0ff); }
+  /* A part's, under its words. */
+  body:not(.presenting) .act-words > .read-refs { display: block; max-width: 640px; margin: 18px auto 0; }
+}
 
 /* ---- Explore on a computer: the overview top right, the key under the card ----------
    The overview sits in the open map's top right, sized by the screen; a click

@@ -42,7 +42,7 @@ const rampOf = (look: string) => {
   const hex = PALETTES.find((x) => x.id === id)?.stops.map((c) => toHex(c));
   return hex && inverted ? hex.reverse() : hex;
 };
-import { viewDue, type ViewAt } from '../shared/story/view-at';
+import { openerOf, viewDue, type ViewAt } from '../shared/story/view-at';
 import { between, flyover, placeOf, type Aim, type Flyover } from '../shared/story/flyover';
 import { readConfig } from '../shared/story/views';
 import { keptAddress } from '../shared/story/local-media';
@@ -64,7 +64,7 @@ type Shown = Area & { kind: 'act' | 'chapter' | 'section' | 'stop'; id: string; 
 /** Where the map looks for a thing told: its layer, place and tilt. */
 type View = Area & { map: string | null; at?: [number, number, number]; pitch: number; bearing: number; pin?: [number, number]; orbit?: boolean; orbitDir?: -1; centre?: boolean; years?: string | null };
 type Told = View & { name: string; html: string; anchor: string };
-type Look = View & { name: string; html: string; present?: string; audio?: string; narration?: string; cues?: number[]; cues2?: number[]; layersAt?: { id: string; from: number; to: number; opacity?: number }[]; yearsAt?: { year: number; from: number; to: number }[]; legend?: { name: string; from: number; to: number }[]; story?: false; lightbox?: true; tuck?: true; pins?: (Area & { name: string; html: string; present?: string; pin?: [number, number]; map?: string | null; tuck?: true })[] };
+type Look = View & { name: string; html: string; present?: string; audio?: string; narration?: string; cues?: number[]; cues2?: number[]; layersAt?: { id: string; from: number; to: number; opacity?: number }[]; yearsAt?: { year: number; from: number; to: number }[]; legend?: { name: string; from: number; to: number; only?: true }[]; story?: false; lightbox?: true; tuck?: true; pins?: (Area & { name: string; html: string; present?: string; pin?: [number, number]; map?: string | null; tuck?: true })[] };
 type Config = {
   /** Each layer's documentation Metadata table(s) and References, as safe HTML. */
   meta?: Record<string, { name: string; methods?: string[]; tables: [string, string][][]; refs: string[]; license?: [string, string][] }>;
@@ -203,6 +203,8 @@ const layerUrl = (l: Layer, look?: string, year?: number, only?: number[]) =>
 /** The key entries the presenter has picked out on the map, by layer:
  *  the rest of it faded back, through its years, until the story moves on. */
 let keyPick: { id: string; ks: number[] } | null = null;
+/** Where it was picked out: moved on from there, Present mode puts it back. */
+let pickedAt = '';
 const chartLayer = (l: Layer): ChartLayer => ({ ...specOf(l), name: l.name, kind: l.kind, source: l.source });
 /** A layer's key in the colours it's drawn in. */
 const keyOf = (l: Layer, look?: string) =>
@@ -1117,8 +1119,8 @@ const fly = (i: number) => {
     return void (pano.active() && !pano.showing(spot) ? pano.leave(go) : go());
   }
   if (pano.active()) return pano.leave(() => current === i && fly(i));
-  if (resume?.cam && ready && resume.at === i) return resumeAt(cfg.steps[i], cfg.steps[i].kind === 'act', cfg.steps[i].orbit);
-  flyTo(cfg.steps[i], cfg.steps[i].kind === 'act', () => current === i && !shownKey, cfg.steps[i].orbit);
+  if (resume?.cam && ready && resume.at === i) return resumeAt(opens(i), cfg.steps[i].kind === 'act', opens(i).orbit);
+  flyTo(opens(i), cfg.steps[i].kind === 'act', () => current === i && !shownKey, opens(i).orbit);
 };
 /** The camera to a view: its place (or the whole region), its tilt, framed
  *  as a part's title is (`turning`) or a card; once there, turning slowly
@@ -1270,6 +1272,7 @@ function showKeyOf(spec: string | null) {
   keyOpen = mapUrl(open);
   keyHash = open;
   probeAgain();
+  if (keyPick) markKey();
 }
 /** The year a layer is shown at: the one playing, the story's, or its newest. */
 const yearOf = (l: Layer, year?: number) => (!l.years.length ? undefined : yearNow !== null && l.years.includes(yearNow) ? yearNow : year !== undefined && l.years.includes(year) ? year : Math.max(...l.years));
@@ -1882,6 +1885,7 @@ function enter(i: number) {
   for (const el of [side, railEl, document.getElementById('dock')!, document.getElementById('topright')!, probeDot, document.getElementById('lightbox')!]) el.style.setProperty('--c', colour);
   closePop(false);
   cardArea();
+  openTimes();
   // Down to a panorama over the bare land: its own map goes on once the
   // photo covers the map (pano.ts). Up from one, the next map once the
   // camera has climbed: put on low and looking out to the horizon, a map's
@@ -2637,6 +2641,7 @@ const step = (dir: 1 | -1) => {
   // A card's action (action:), in Explore: offered once as the reader goes on.
   if (dir === 1 && !detour && offerAction()) return;
   if (exploring) explore(false);
+  if (dir === 1) askAtNext();
   detour ? walkDetour(dir) : walk(dir);
 };
 
@@ -3109,6 +3114,7 @@ function pickLook(node: string, k: number, from: HTMLElement, j = -1) {
     // No words over the place and no line, but its ring on the map (drawLeader).
     lookAt = pinAt(l, j);
     leader.style.setProperty('--c', tone);
+    openTimes();
     showOnMap({ ...l, map: mapOf(l, j) }, `look#${lookPicked}`);
     popAt(from.closest('.card') ?? from, from, tone, lookCard(node, k, j));
     if (lookAt) map.once('moveend', () => drawLeader());
@@ -3132,6 +3138,7 @@ function pickLook(node: string, k: number, from: HTMLElement, j = -1) {
   flight = { from: performance.now(), lasts: Infinity };
   placeLookPanel();
   if (tuckOf(l, j)) tuckLook(true);
+  openTimes();
   showOnMap({ ...l, map: mapOf(l, j) }, `look#${lookPicked}`);
   lookFlying = map.isMoving();
   if (!reduce) for (const el of [lookPanel, leader]) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
@@ -3348,6 +3355,7 @@ function restoreCard() {
   if (yearKey) startYears(current);
   // A panorama's card: its map goes on once the photo covers it (pano.ts).
   const s = cfg.steps[current];
+  openTimes();
   putOn(s.pano && cfg.panos?.[s.pano.id] ? null : cardMap(current));
   if (yearsPlaying && yearStep === current && yearNow !== null) toYear(yearList.indexOf(yearNow));
   showKey(current);
@@ -3725,10 +3733,23 @@ function askSoon(i: number) {
   if (!storyView || previewing || rendering) return;
   offerTimer = window.setTimeout(() => current === i && ask(i), 2500);
 }
+/** Something else has the reader: no card over it. The words before Part 1
+ *  too, being heard: after them (story:intro-over). */
+const busy = () => !!detour || helpOpen() || guideOpen() || !overlay.hidden || animalOpen() || directing || document.hidden ||
+  ['read-intro', 'presenting', 'panel-open'].some((c) => document.body.classList.contains(c));
+/** The narration has been offered since the page was opened. */
+let offeredSound = false;
+/** Next pressed with the narration never started (scrolled in past the
+ *  welcome): asked there and then, once a page. The story still goes on. */
+function askAtNext() {
+  if (offeredSound || !storyView || previewing || rendering || !document.body.classList.contains('in-story') || busy() || !unheard(false)) return;
+  const acts = [listenAct, ...(helpFits() && !toured() ? [tourAct('Show me around', true)] : [])];
+  offeredSound = helper.offer({ title: 'Enable narration?', words: 'A voice can read the story to you as you go.', acts }, false, true);
+}
+// A phone's Next turns the captions first, which isn't a step: asked at the press.
+document.querySelector('.read-next')?.addEventListener('click', () => askAtNext());
 function ask(i: number) {
-  if (detour || helpOpen() || guideOpen() || !overlay.hidden || animalOpen() || directing || document.hidden) return;
-  // The words before Part 1 are being heard: after them (story:intro-over).
-  if (['read-intro', 'presenting', 'panel-open'].some((c) => document.body.classList.contains(c))) return;
+  if (busy()) return;
   const reminder = partTwo > 0 && i >= partTwo && !helper.may();
   const listen = unheard(reminder), tour = helpFits() && !toured();
   if (reminder ? !listen : !listen && !tour) return;
@@ -3740,7 +3761,7 @@ function ask(i: number) {
       : listen
         ? { title: 'Would you like to listen?', words: 'A voice can read this story to you as you go.', acts }
         : { title: 'New here?', words: 'Take a quick tour of the screen. The story waits for you.', acts };
-  helper.offer(words, reminder);
+  if (helper.offer(words, reminder) && listen) offeredSound = true;
 }
 addEventListener('story:intro-over', () => askSoon(current));
 // Back on the welcome: the offer isn't about that page.
@@ -4328,7 +4349,10 @@ function pickFromKey(t: Element) {
   if (t.closest('.key-all')) return keyPick && pickKey(keyPick.id, []);
   const li = t.closest<HTMLElement>('.key-layer li.pickable');
   if (!li) return;
-  const id = li.dataset.layer!, k = Number(li.dataset.k), was = keyPick?.id === id ? keyPick.ks : [];
+  const id = li.dataset.layer!, k = Number(li.dataset.k);
+  // Its layer hidden just now (timed): shown, with that entry.
+  if (layerHold.get(id) === 0) return layerHold.delete(id), retime(), pickKey(id, [k]);
+  const was = keyPick?.id === id ? keyPick.ks : [];
   pickKey(id, was.includes(k) ? was.filter((x) => x !== k) : [...was, k]);
 }
 // Caught on the way down: redrawn, the button pressed is gone before the
@@ -4341,49 +4365,82 @@ document.addEventListener('keydown', (e) => {
   pickFromKey(e.target as Element);
 }, true);
 addEventListener('story:keyshown', markKey);
-// A card's legend: line: its key entries picked out as its narration reaches
-// their seconds. Only when what's due changes, so a reader's own pick holds
-// until then; the recording over, the whole map is back.
-let scripted = '';
-addEventListener('story:clock', (e) => {
-  const t = (e as CustomEvent<number | null>).detail, at = placeNow();
-  const [node, k] = [lookPicked.split('#')[0], Number(lookPicked.split('#')[1])];
-  const timed: { name: string; from: number; to: number }[] | undefined = lookPicked
-    ? cfg.looks[node]?.[k]?.legend
-    : JSON.parse(beatOf(cardOf(current))?.dataset.legend ?? 'null') ?? undefined;
-  if (!timed) return;
-  const layers = [...keyStack].reverse().flatMap((x): TagLayer[] => {
+// A card's legend: and layers-at: lines, followed as it's narrated. legend:
+// picks entries of its map's key out (`only`: their layer hidden the rest of
+// the time); layers-at: shows a layer only in its times, at the opacity given.
+// Only when what's due changes, so a reader's own pick holds until then; the
+// recording over, the map is back, but for a layer shown only for its entries.
+type KeyTime = { name: string; from: number; to: number; only?: true };
+type LayerTime = { id: string; from: number; to: number; opacity?: number };
+type Pick = { id: string; ks: number[] } | null;
+/** What the place's own lines time (a closer look's, open, else the card's), and the map they're about. */
+function timedHere() {
+  const [node, k] = lookPicked.split('#'), look = lookPicked ? cfg.looks[node]?.[Number(k)] : undefined;
+  const data = lookPicked ? undefined : beatOf(cardOf(current))?.dataset;
+  const legend: KeyTime[] = look?.legend ?? JSON.parse(data?.legend ?? '[]'), layers: LayerTime[] = look?.layersAt ?? JSON.parse(data?.layersAt ?? '[]');
+  const stack = mapStack((look ? mapOf(look, lookPin) : cardMap(current)) ?? null);
+  const keyed = [...stack].reverse().flatMap((x): TagLayer[] => {
     const l = cfg.layers[x.id];
     return l && !l.outline && !l.stream && !l.imagery && l.legend.length ? [{ id: x.id, name: l.name, legend: keyOf(l, x.look) }] : [];
   });
-  const due = t === null ? [] : timed.filter((x) => t >= x.from && t < x.to).flatMap((x) => findEntry(x.name, layers) ?? []);
-  // One map's entries at a time: the first due says which.
-  const id = due[0]?.layer.id, ks = due.filter((x) => x.layer.id === id).map((x) => x.k);
-  const now = `${at}|${id ?? ''}|${ks.join()}`;
-  if (now === scripted) return;
-  const had = scripted.startsWith(`${at}|`) && !scripted.endsWith('||');
-  scripted = now;
-  if (id) pickKey(id, ks);
-  else if (had && keyPick) pickKey(keyPick.id, []);
-});
-// A card's layers-at: line: each layer it names shown only in its times while
-// it's narrated, at the opacity given. The recording over, all as the map has them.
-addEventListener('story:clock', (e) => {
-  const t = (e as CustomEvent<number | null>).detail;
-  const [node, k] = [lookPicked.split('#')[0], Number(lookPicked.split('#')[1])];
-  const times: { id: string; from: number; to: number; opacity?: number }[] = (lookPicked
-    ? cfg.looks[node]?.[k]?.layersAt
-    : JSON.parse(beatOf(cardOf(current))?.dataset.layersAt ?? 'null')) ?? [];
-  const due = new Map<string, number>();
+  const entries = legend.flatMap((x) => {
+    const found = findEntry(x.name, keyed);
+    return found ? [{ ...x, id: found.layer.id, k: found.k }] : [];
+  });
+  return { entries, layers, clocked: !!(look ? look.audio : data?.audio || data?.hold), own: (id: string) => stack.find((l) => l.id === id)?.opacity ?? cfg.layers[id]?.opacity ?? 0.85 };
+}
+/** The strength each timed layer has at second t (null: the recording over), and the entries picked out. */
+function timesAt(t: number | null, { entries, layers, own }: ReturnType<typeof timedHere>): { hold: Map<string, number>; pick: Pick } {
+  const on = (x: { from: number; to: number }) => t !== null && t >= x.from && t < x.to;
+  const hold = new Map<string, number>();
   if (t !== null)
-    for (const x of times) {
-      const on = t >= x.from && t < x.to;
-      const own = mapStack(drawn ?? null).find((l) => l.id === x.id)?.opacity ?? cfg.layers[x.id]?.opacity ?? 0.85;
-      if (on) due.set(x.id, x.opacity ?? own);
-      else if (!due.has(x.id)) due.set(x.id, 0);
+    for (const x of layers) {
+      if (on(x)) hold.set(x.id, x.opacity ?? own(x.id));
+      else if (!hold.has(x.id)) hold.set(x.id, 0);
     }
-  if (due.size === layerHold.size && [...due].every(([id, v]) => layerHold.get(id) === v)) return;
-  layerHold = due;
+  for (const id of new Set(entries.filter((x) => x.only).map((x) => x.id)))
+    if (!hold.get(id)) hold.set(id, entries.some((x) => x.id === id && on(x)) ? own(id) : 0);
+  // One map's entries at a time: the first due says which.
+  const picking = (xs: typeof entries): Pick => (xs.length ? { id: xs[0].id, ks: [...new Set(xs.filter((x) => x.id === xs[0].id).map((x) => x.k))].sort((a, b) => a - b) } : null);
+  const due = entries.filter(on);
+  if (due.length) return { hold, pick: picking(due) };
+  // Nothing due. A hidden layer keeps its pick while it fades out, and has its
+  // next one before it fades in, so it's never seen whole on the way.
+  const s = t ?? Infinity, hidden = entries.filter((x) => hold.get(x.id) === 0);
+  const from = Math.min(...hidden.filter((x) => x.from > s).map((x) => x.from));
+  if (keyPick && hold.get(keyPick.id) === 0) {
+    const over = Math.max(-Infinity, ...hidden.filter((x) => x.id === keyPick!.id && x.to <= s).map((x) => x.to));
+    if (from === Infinity || s < over + 1.5) return { hold, pick: keyPick };
+  }
+  return { hold, pick: picking(hidden.filter((x) => x.from === from)) };
+}
+let scripted = '';
+const scriptOf = (at: string, p: Pick) => `${at}|${p?.id ?? ''}|${p?.ks.join() ?? ''}`;
+/** A place's timed lines as it opens, before its map is put on: from their
+ *  first second where it's about to be read out; else the map whole, but for a
+ *  layer shown only for its entries, which has just those. */
+function openTimes() {
+  const here = timedHere(), at = placeNow();
+  const reading = here.clocked && (asks.has('render') || storyView?.hearing() === 'on');
+  const only = here.entries.filter((x) => x.only), ks = only.filter((x) => x.id === only[0].id).map((x) => x.k);
+  const { hold, pick } = reading ? timesAt(0, here) : { hold: new Map<string, number>(), pick: only.length ? { id: only[0].id, ks } : null };
+  layerHold = hold;
+  scripted = pick ? scriptOf(at, pick) : '';
+  if (pick) (pickedAt = at), pickKey(pick.id, pick.ks);
+  else if (keyPick) pickKey(keyPick.id, []);
+}
+addEventListener('story:clock', (e) => {
+  const here = timedHere(), at = placeNow();
+  const { hold, pick } = timesAt((e as CustomEvent<number | null>).detail, here);
+  const now = scriptOf(at, pick);
+  if (here.entries.length && now !== scripted) {
+    const had = scripted.startsWith(`${at}|`) && !scripted.endsWith('||');
+    scripted = now;
+    if (pick) (pickedAt = at), pickKey(pick.id, pick.ks);
+    else if (had && keyPick) pickKey(keyPick.id, []);
+  }
+  if (hold.size === layerHold.size && [...hold].every(([id, v]) => layerHold.get(id) === v)) return;
+  layerHold = hold;
   retime();
 });
 // A card's years-at: line: its map held at a year as its narration reaches
@@ -4420,13 +4477,28 @@ const VIEW_FLIGHT = 1800;
 function viewsOfCard(i: number): ViewAt[] {
   return JSON.parse(beatOf(cardOf(i))?.dataset.views ?? '[]');
 }
-/** The control showing, saying which view this is (1 is the card's own). */
+/** Card i with a view's camera in place of its own. It turns only if the view says so. */
+function withView(s: Config['steps'][number], v: ViewAt) {
+  return { ...s, at: v.at, pitch: v.pitch, bearing: v.bearing, orbit: !!v.orbit, orbitDir: v.orbit === -1 ? v.orbit : undefined };
+}
+/** Card i as it opens: on its own view, or on one timed at its very start. */
+function opens(i: number) {
+  const views = viewsOfCard(i), v = views[openerOf(views)];
+  return v ? withView(cfg.steps[i], v) : cfg.steps[i];
+}
+/** The card's views in the order they're stepped through, by their places in
+ *  the list: its own (-1) first, or the one it opens on in place of that. */
+function stepsOf(views: ViewAt[]) {
+  const first = openerOf(views);
+  return [first, ...views.keys()].filter((k, n) => !n || k !== first);
+}
+/** The control showing, saying which view this is. */
 function markViews() {
   for (const row of document.querySelectorAll<HTMLElement>('.view-row')) {
-    const views = viewsOfCard(current), name = views[viewAtNow]?.name;
-    row.querySelector('.view-say')!.textContent = `${name ? `${name} · ` : 'View '}${viewAtNow + 2} of ${views.length + 1}`;
-    row.querySelector<HTMLButtonElement>('[data-step="-1"]')!.disabled = viewAtNow < 0;
-    row.querySelector<HTMLButtonElement>('[data-step="1"]')!.disabled = viewAtNow >= views.length - 1;
+    const views = viewsOfCard(current), name = views[viewAtNow]?.name, order = stepsOf(views), n = order.indexOf(viewAtNow);
+    row.querySelector('.view-say')!.textContent = `${name ? `${name} · ` : 'View '}${Math.max(0, n) + 1} of ${order.length}`;
+    row.querySelector<HTMLButtonElement>('[data-step="-1"]')!.disabled = n <= 0;
+    row.querySelector<HTMLButtonElement>('[data-step="1"]')!.disabled = n >= order.length - 1;
   }
 }
 /** The control on the card showing: in it, or on a phone (where it's kept off screen) over the map. */
@@ -4434,7 +4506,7 @@ function drawViews() {
   document.querySelectorAll('.view-row').forEach((el) => el.remove());
   drawViewPin();
   const views = cfg.steps[current] ? viewsOfCard(current) : [];
-  if (!views.length) return;
+  if (stepsOf(views).length < 2) return;
   const beat = beatOf(cardOf(current)), phone = matchMedia('(max-width: 900px)').matches;
   const box = phone ? document.body : beat?.querySelector<HTMLElement>(':scope > .stack > .card, :scope > .act-words');
   if (!box) return;
@@ -4458,7 +4530,7 @@ function drawViewPin() {
   const colour = beatOf(cardOf(current))?.style.getPropertyValue('--c') || '#fff';
   const card = v.card || v.photo ? document.createElement('div') : null;
   if (card) {
-    card.className = 'view-card';
+    card.className = v.photo && v.size === 'large' ? 'view-card large' : 'view-card';
     card.style.setProperty('--c', colour);
     card.innerHTML = (v.photo ? '<figure class="media media-photo"><button type="button" class="media-zoom" aria-label="Show larger"><img alt="" /></button></figure>' : '') +
       (v.name ? '<strong></strong>' : '') + (v.card ? `<p>${v.card}</p>` : '') + '<button type="button" class="view-card-x" aria-label="Close">×</button>';
@@ -4485,7 +4557,18 @@ function drawViewPin() {
   mark.append(dot);
   // With no pin of its own, the card stands at the middle of the view.
   viewPin = new maplibregl.Marker({ element: mark, anchor: 'bottom', offset: [0, 9] }).setLngLat(v.pin ?? [v.at[0], v.at[1]]).addTo(map);
+  fitViewCard();
 }
+/** The pinned card kept clear of the header: under its pin when there's no room for it above. */
+function fitViewCard() {
+  const mark = viewPin?.getElement(), card = mark?.querySelector<HTMLElement>(':scope > .view-card');
+  if (!viewPin || !mark || !card || card.hidden) return;
+  const under = mark.classList.contains('under'), nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h')) || 0;
+  const room = map.project(viewPin.getLngLat()).y + map.getContainer().getBoundingClientRect().top - nav;
+  // Some slack before it goes back over the pin, so a turning view doesn't flick it to and fro.
+  mark.classList.toggle('under', room < card.offsetHeight + (under ? 80 : 30));
+}
+map.on('move', fitViewCard);
 /** The camera to view k of the card showing (-1: the card's own). */
 function goView(k: number) {
   const at = current, s = cfg.steps[at], v = viewsOfCard(at)[k];
@@ -4493,15 +4576,15 @@ function goView(k: number) {
   viewAtNow = v ? k : -1;
   markViews();
   drawViewPin();
-  // A view turns only if it says so; the card's own, as the card does.
-  const to = v ? { ...s, at: v.at, pitch: v.pitch, bearing: v.bearing, orbitDir: v.orbit === -1 ? v.orbit : undefined } : s;
-  const orbits = !directing && !!(v ? v.orbit : s.orbit);
+  const to = v ? withView(s, v) : s;
+  const orbits = !directing && !!to.orbit;
   flyTo(to, s.kind === 'act', () => current === at && !shownKey && viewAtNow === (v ? k : -1), orbits, VIEW_FLIGHT);
 }
-/** Another card, or a closer look opened or shut: back to the card's own view, the buttons as new. */
+/** Another card, or a closer look opened or shut: back to the view the card opens on, the buttons as new. */
 function resetViews() {
   stopOver();
-  (viewAtNow = -1), (viewAtDue = -1), (viewAtLeft = false), (overLeft = false);
+  viewAtNow = viewAtDue = cfg.steps[current] ? openerOf(viewsOfCard(current)) : -1;
+  (viewAtLeft = false), (overLeft = false);
   markViews();
   drawViewPin();
 }
@@ -4518,7 +4601,8 @@ document.addEventListener('click', (e) => {
   if (!directing) explore(false);
   // The Read view told: the story needn't wait for the reader any more.
   dispatchEvent(new Event('story:followed'));
-  const k = Math.max(-1, Math.min(viewsOfCard(current).length - 1, viewAtNow + Number(b.dataset.step)));
+  const order = stepsOf(viewsOfCard(current)), n = Math.max(0, order.indexOf(viewAtNow));
+  const k = order[Math.max(0, Math.min(order.length - 1, n + Number(b.dataset.step)))];
   if (!lookPicked) return goView(k);
   // A closer look open: shut first, and the view once that's done.
   closePop(false);
@@ -4566,7 +4650,7 @@ function flyOver(way: Flyover) {
   stopSpin();
   map.stop();
   const pad = padding(cfg.steps[current].kind === 'act' || !!cfg.steps[current].centre);
-  // The ground's height under the middle, followed gently (below), not held to every ridge.
+  // The height the camera looks at: from the ground at one view to the ground at the next (below), not over every ridge between.
   const ground = map.getTerrain() ? map.getCenterElevation() : null;
   over = { card: current, way, t: heardLast, last: performance.now(), pad, ground, off: { from: aimNow(), began: performance.now() }, drawn: '' };
   if (ground !== null) map.setCenterClampedToGround(false);
@@ -4613,7 +4697,8 @@ function overStep() {
   const center = placeOf(shot);
   let settled = true;
   if (o.ground !== null) {
-    const under = map.queryTerrainElevation(center) ?? o.ground;
+    // Asked again each frame, as the ground at a view further on comes in finer: eased to, so that doesn't show.
+    const under = o.way.height(o.t, o.way.stops.map((s) => map.queryTerrainElevation(s) ?? o.ground!));
     settled = Math.abs(under - o.ground) < 1;
     o.ground = settled ? under : o.ground + (under - o.ground) * (1 - Math.exp(-dt / 0.45));
   }
@@ -4659,7 +4744,7 @@ function steer(how: Steer) {
     if (l) return flyTo(l, false, () => true, l.orbit);
     const s = cfg.steps[current];
     // A panorama's card is flown to by its own way (pano.ts): left as it is.
-    if (s && !(s.pano && cfg.panos?.[s.pano.id])) flyTo(s, s.kind === 'act', () => true, s.orbit);
+    if (s && !(s.pano && cfg.panos?.[s.pano.id])) flyTo(opens(current), s.kind === 'act', () => true, opens(current).orbit);
     return;
   }
   stopSpin();
@@ -4671,7 +4756,6 @@ function steer(how: Steer) {
 }
 /** Where the story is, for Present mode: the card, arc stop and closer look. */
 const placeNow = () => `${current}|${detour ? `${detour.root}#${detour.k}` : ''}|${lookPicked}|${lookPin}`;
-let pickedAt = '';
 function shotNow(): Omit<Shot, 'key' | 'picked' | 'plan' | 'card' | 'line' | 'lineAt'> {
   const at = current < 0 ? 0 : current >= cfg.steps.length ? beats.length : beats.indexOf(cardOf(current)) + 1;
   const base = { at, of: beats.length };
@@ -4775,7 +4859,7 @@ if (new URLSearchParams(location.search).has('render')) {
   let atStep: (() => void) | null = null;
   Object.assign(window, {
     __render: {
-      steps: () => cfg.steps.map((s, i) => ({ i, id: s.id, kind: s.kind, node: s.node, map: s.map, years: s.years, orbit: s.orbit, orbitDir: s.orbitDir ?? 1, pano: s.pano?.id ?? null, at: s.at ?? null, pitch: s.pitch, bearing: s.bearing, centre: s.centre, name: cfg.names[i] ?? s.id })),
+      steps: () => cfg.steps.map((_, i) => opens(i)).map((s, i) => ({ i, id: s.id, kind: s.kind, node: s.node, map: s.map, years: s.years, orbit: s.orbit, orbitDir: s.orbitDir ?? 1, pano: s.pano?.id ?? null, at: s.at ?? null, pitch: s.pitch, bearing: s.bearing, centre: s.centre, name: cfg.names[i] ?? s.id })),
       /** To step i, as the director's preview goes: straight to its card, the flight from where the camera is. */
       go(i: number) {
         arrived = false;

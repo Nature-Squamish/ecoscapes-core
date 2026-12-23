@@ -189,7 +189,7 @@ export type Step = View & Walked & {
   cues2?: number[];
   /** Entries of its map's key picked out while it's narrated (legend:), each
    *  from one second of the recording to another. */
-  legend?: { name: string; from: number; to: number }[];
+  legend?: { name: string; from: number; to: number; only?: true }[];
   /** Years its map is held at while it's narrated (years-at:), each from one
    *  second of the recording to another; between them the years go round. */
   yearsAt?: { year: number; from: number; to: number }[];
@@ -469,7 +469,7 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
       continue;
     }
     const s = steps.at(-1);
-    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years-at|years|layers-at|view-at|view-pin|view-card|view-photo|flyover|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|area-colour|area-color|area-fill|label|label-at|label-style|display|pano|present|audio|action|narration|reference|cues|legend|hold|pause):\s*(.*)$/);
+    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years-at|years|layers-at|view-at|view-pin|view-card|view-photo|view-size|flyover|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|area-colour|area-color|area-fill|label|label-at|label-style|display|pano|present|audio|action|narration|reference|cues|legend|hold|pause):\s*(.*)$/);
     if (set && pinned) {
       const [, key, v] = set;
       const pin = v.split(',').map(Number);
@@ -520,12 +520,13 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
         else (s.references ??= []).push(inline(v.trim().replace(/(^|\s)(https?:\/\/[^\s)]+?)([.,;]?)(?=\s|$)/g, '$1[$2]($2)$3'))); // a bare address is a link too
       } else if (key === 'legend') {
         // "Moderate 3-8, High 8-12": each entry, from and to, in whole seconds
-        // (commas if wanted; a plain hyphen between the seconds).
-        const each = /\s*(.+?)\s+(\d+)\s*-\s*(\d+)(?:\s*,|\s+|$)/gy;
+        // (commas if wanted; a plain hyphen between the seconds), then `only`
+        // to have its layer hidden the rest of the time.
+        const each = /\s*(.+?)\s+(\d+)\s*-\s*(\d+)(\s+only(?=\s|,|$))?(?:\s*,|\s+|$)/gy;
         const found = [...v.trim().matchAll(each)];
         if (!found.length || found.reduce((n, m) => n + m[0].length, 0) !== v.trim().length || found.some((m) => Number(m[3]) <= Number(m[2]))) {
           problem('"legend:" wants a key entry and its seconds, from and to, like: legend: Moderate 3-8, High 8-12');
-        } else (s.legend ??= []).push(...found.map((m) => ({ name: m[1], from: Number(m[2]), to: Number(m[3]) })));
+        } else (s.legend ??= []).push(...found.map((m) => ({ name: m[1], from: Number(m[2]), to: Number(m[3]), ...(m[4] ? { only: true as const } : {}) })));
       } else if (key === 'hold') {
         // Whole seconds a card with no recording is shown for.
         const n = Number(v.trim());
@@ -551,12 +552,12 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
         if (!found.length || found.reduce((n, m) => n + m[0].length, 0) !== v.trim().length || found.some((m) => Number(m[3]) <= Number(m[2]) || Number(m[4] ?? 1) > 1)) {
           problem('"layers-at:" wants a layer of its map and its seconds, from and to, then if wanted @ and an opacity from 0 to 1, like: layers-at: human-footprint 8-20@0.5');
         } else (s.layersAt ??= []).push(...found.map((m) => ({ id: m[1], from: Number(m[2]), to: Number(m[3]), ...(m[4] ? { opacity: Number(m[4]) } : {}) })));
-      } else if (key === 'view-pin' || key === 'view-card' || key === 'view-photo') {
+      } else if (key === 'view-pin' || key === 'view-card' || key === 'view-photo' || key === 'view-size') {
         const view = s.views?.at(-1);
         if (!view) problem(`"${key}:" goes under a "view-at:" line: it's what that view shows`);
         else if (key === 'view-card') view.card = inline(v.trim());
         else if (key === 'view-photo') view.photo = /^(https?:)?\/\//.test(v.trim()) || v.trim().startsWith('/') ? v.trim() : `${opts.media ?? ''}${v.trim()}`;
-        else if (!addExtra(view, key, v.trim())) problem('"view-pin:" wants a longitude and latitude, like: view-pin: -123.15, 49.7');
+        else if (!addExtra(view, key, v.trim())) problem(key === 'view-size' ? '"view-size:" wants large or normal: how big the view\'s photo is' : '"view-pin:" wants a longitude and latitude, like: view-pin: -123.15, 49.7');
       } else if (key === 'view-at') {
         const view = readViewAt(v);
         if (s.kind === 'stop') problem('"view-at:" goes on a part, chapter or section, not a closer look');

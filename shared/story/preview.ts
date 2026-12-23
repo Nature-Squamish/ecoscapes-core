@@ -282,7 +282,7 @@ function patchCard(beat: Element, was: Element, now: Element) {
     if (old.length) old[0].before(...fresh);
     else if (after) [...beat.querySelectorAll(after)].at(-1)?.after(...fresh);
     else if (before) beat.querySelector(before)?.before(...fresh);
-    else (beat.querySelector(':scope > .stack') ?? beat).append(...fresh);
+    else (beat.querySelector(':scope > .stack, :scope > .act-words') ?? beat).append(...fresh);
     old.forEach((x) => x.remove());
   }
 }

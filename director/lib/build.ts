@@ -5,6 +5,7 @@
 // rest of the file (notes in <!-- -->, the lines before the first heading,
 // anything written by hand) stays as it was. The file stays the one copy.
 import { OUTLINE_LOOK } from '../../shared/story/map-stack';
+import { VIEW_EXTRAS } from '../../shared/story/view-at';
 /** A change to the file: lines from..to (0-based, `to` not included) become `insert`. */
 export type Change = { from: number; to: number; insert: string[] };
 
@@ -16,7 +17,7 @@ const levelOf = (k: Kind) => KINDS.indexOf(k) + 1;
 /** The settings, in the order the tab writes them. */
 const ORDER = ['display', 'map', 'pano', 'chart', 'chart-desc', 'interpret', 'years', 'years-at', 'at', 'pitch', 'bearing', 'view-at', 'flyover', 'pin', 'orbit', 'centre', 'area', 'area-colour', 'area-fill', 'label', 'label-at', 'label-style', 'story', 'lightbox', 'tuck', 'colour', 'doc', 'present', 'action', 'narration', 'reference', 'audio', 'cues', 'hold', 'pause', 'legend', 'layers-at'] as const;
 type Key = (typeof ORDER)[number];
-const SETTING = /^(map|chart-desc|chart|interpret|years-at|years|layers-at|view-at|view-pin|view-card|view-photo|flyover|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|area-colour|area-color|area-fill|label|label-at|label-style|display|pano|present|action|narration|reference|audio|cues|hold|pause|legend):\s*(.*)$/;
+const SETTING = /^(map|chart-desc|chart|interpret|years-at|years|layers-at|view-at|view-pin|view-card|view-photo|view-size|flyover|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|area-colour|area-color|area-fill|label|label-at|label-style|display|pano|present|action|narration|reference|audio|cues|hold|pause|legend):\s*(.*)$/;
 
 /** A layer on a card's map; `year`, for a layer with years, the one it shows. */
 export type MapLayer = { id: string; year?: number; opacity?: number; look?: string };
@@ -140,7 +141,7 @@ function writeSettings(lines: string[], c: Card, set: Card['set'], map: Card['ma
       if (map === 'none') out.push(c.coming !== undefined && c.map === 'none' ? `map: coming ${c.coming}`.trimEnd() : 'map: none');
       else for (const l of map ?? []) out.push(['map:', l.id, l.year, l.opacity, l.look].filter((x) => x !== undefined && x !== '').join(' '));
     } else if (key === 'reference' || key === 'view-at') {
-      for (const r of (set[key] ?? '').split('\n')) if (r.trim()) out.push(/^view-(pin|card|photo):/.test(r) ? r.trim() : `${key}: ${r.trim()}`);
+      for (const r of (set[key] ?? '').split('\n')) if (r.trim()) out.push(VIEW_EXTRAS.some((k) => r.startsWith(`${k}:`)) ? r.trim() : `${key}: ${r.trim()}`);
     } else if (set[key] !== undefined && set[key] !== '') out.push(`${key}: ${set[key]}`);
   }
   const m = masked(lines);

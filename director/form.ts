@@ -15,7 +15,7 @@ import { BOUNDARY_NAMES } from '../shared/story/boundary-names';
 import { outlineLook, outlineStyle } from '../shared/story/map-stack';
 import { partColour, PART_COLOUR_NAMES, readOrbit, type Problem } from '../shared/story/parse';
 import type { Pop, Opt } from './pop';
-import { editViews, moveView, viewsIn, type ViewAt } from '../shared/story/view-at';
+import { editViews, moveView, readViewAt, viewsIn, type ViewAt } from '../shared/story/view-at';
 import { esc, REGION, store, viewWords, type Config } from './state';
 import { tip } from './tip';
 import { tagPick } from './tagpick';
@@ -458,9 +458,11 @@ export function createForm(el: HTMLElement, x: FormCtx) {
         `<label class="field"><span>Card</span><textarea data-f="view-card" rows="3" placeholder="A few words to show by the pin (optional)">${esc(v.card ?? '')}</textarea></label>` +
         `<div class="btns"><button type="button" class="pill sm" data-act="view-photo">${v.photo ? 'Change photo' : 'Add photo'}</button>` +
         (v.photo ? '<button type="button" class="pill sm" data-act="view-unphoto">Remove photo</button>' : '') + '</div>' +
+        (v.photo ? `<label class="field"><span>Photo size</span><select data-f="view-size">${opt('', 'Normal', v.size ?? '')}${opt('large', 'Large', v.size ?? '')}</select></label>` : '') +
         `<label class="field"><span>Slow turn</span><select data-f="view-orbit">${opt('', 'None', turn)}${opt('cw', 'Clockwise', turn)}${opt('acw', 'Anticlockwise', turn)}</select></label>` +
         '<div class="btns"><button type="button" class="pill sm" data-act="view-show">Show</button>' +
         `<button type="button" class="pill sm${framing === k ? ' gold' : ''}" data-act="${framing === k ? 'frame-stop' : 'view-frame'}">${framing === k ? 'Stop' : 'Reframe'}</button>` +
+        (ownShot(c) ? '<button type="button" class="pill sm" data-act="view-own" title="Give this view the card’s own place, zoom, tilt and turn">Same as card</button>' : '') +
         `<button type="button" class="icon" data-act="view-remove" title="Remove this view" aria-label="Remove view ${k + 2}">${TRASH}</button></div></div></li>`;
     }).join('');
     return sec('views', 'More views', HELP.views,
@@ -468,6 +470,12 @@ export function createForm(el: HTMLElement, x: FormCtx) {
       (framing === -1
         ? '<div class="view-say framing"><span class="dot"></span><span>Move the map until it looks right, then press <b>Use this view</b>.</span></div><div class="btns one"><button type="button" class="pill sm" data-act="frame-stop">Stop framing</button></div>'
         : '<div class="btns one"><button type="button" class="pill sm" data-act="view-add">Add view</button></div>'), { sum: list.length ? String(list.length) : '' });
+  }
+  /** The card's own view, as one of its extra views has it; null while it isn't set. */
+  function ownShot(c: B.Card): Pick<ViewAt, 'at' | 'pitch' | 'bearing'> | null {
+    const part = c.kind === 'part';
+    const v = c.set.at ? readViewAt(`- | ${c.set.at} | ${c.set.pitch ?? (part ? 42 : 45)} | ${c.set.bearing ?? (part ? -15 : 0)}`) : null;
+    return v && { at: v.at, pitch: v.pitch, bearing: v.bearing };
   }
   /** One view of the card picked, changed. */
   const changeView = (k: number, to: (v: ViewAt) => ViewAt | null, o?: { form?: boolean }) => {
@@ -600,6 +608,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     if (f === 'view-name') return changeView(k, (was) => ({ ...was, name: v.trim() }));
     if (f === 'view-card') return changeView(k, (was) => ({ ...was, card: v.trim() }));
     if (f === 'pause') return x.make(B.setSetting(lines, c, 'pause', v || null), { form: true });
+    if (f === 'view-size') return changeView(k, ({ size: _size, ...was }) => (v === 'large' ? { ...was, size: 'large' } : was));
     if (f === 'view-orbit') {
       changeView(k, (was) => ({ ...was, orbit: v === 'cw' ? 1 : v === 'acw' ? -1 : undefined }), { form: true });
       // The preview left on the view, to see it turn.
@@ -952,7 +961,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
       if (pinningN >= 0) pinning(-1);
       return changeView(k, ({ pin: _pin, ...was }) => was, { form: true });
     }
-    if (act === 'view-unphoto') return changeView(k, ({ photo: _photo, ...was }) => was, { form: true });
+    if (act === 'view-unphoto') return changeView(k, ({ photo: _photo, size: _size, ...was }) => was, { form: true });
     if (act === 'view-photo') {
       return void chooseFiles(false, async (files) => {
         if (!files.length) return;
@@ -962,6 +971,13 @@ export function createForm(el: HTMLElement, x: FormCtx) {
       });
     }
     if (act === 'view-frame') return x.frame(c, k);
+    if (act === 'view-own') {
+      const shot = ownShot(c);
+      if (!shot) return;
+      x.frame(null);
+      changeView(k, (was) => ({ ...was, ...shot }), { form: true });
+      return void (x.show(c), x.send({ type: 'card-view', k }));
+    }
     if (act === 'view-show') return (x.frame(null), x.show(c), x.send({ type: 'card-view', k }));
     if (act === 'view-remove') {
       x.frame(null);

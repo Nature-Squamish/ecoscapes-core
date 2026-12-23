@@ -320,7 +320,7 @@ const narration = createNarration({
   // The key's classes on the card's map, the layer on top first.
   entries: (c) => [...layersShown(cards, c)].reverse().flatMap((l) => {
     const d = cfg.layers.find((x) => x.id === l.id);
-    return d && !d.outline ? (d.legend ?? []).map((e) => ({ name: e.label.replace(/_/g, ' '), colour: e.colour })) : [];
+    return d && !d.outline ? (d.legend ?? []).map((e) => ({ name: e.label.replace(/_/g, ' '), colour: e.colour, layer: l.id })) : [];
   }),
   layers: (c) => layersShown(cards, c).map((l) => ({ id: l.id, name: cfg.layers.find((x) => x.id === l.id)?.name ?? l.id })),
   // The years the card's map can be held at: its years: line's, or all.

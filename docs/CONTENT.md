@@ -166,7 +166,8 @@ notes, for the writer to add.
   words under it to two or three short sentences.
   A reader who scrolls past the welcome without pressing one of its ways in
   (so the browser won't play sound) is offered the narration by the guide's
-  card, and once more at Part 2 if they still aren't listening ("The guide",
+  card, or as soon as they press Next, and once more at Part 2 if they still
+  aren't listening ("The guide",
   under Read and Explore below). Only a story with narration offers it.
   A portal can give the story in `story/home/` a landing screen ahead of
   its welcome, in `home/landing.md`: `title:`, `text:` and up to a few
@@ -187,7 +188,7 @@ notes, for the writer to add.
   are.
   Without the file, `/` opens on the standard welcome. Its `menus:` names up
   to three stories, behind the header's Landscapes, Biodiversity and
-  Connectivity menus: each story's chapters are its menu's items, and the
+  Connectivity menus: each story's parts are its menu's items (its chapters, if it has no parts), and the
   story wears that header too. Every other story wears it as well, its menus
   leading to those stories (the slim header, with the menus folded into a button,
   is left to the Story Director's preview). The header also gets a Stories menu (Stories, the
@@ -203,12 +204,17 @@ notes, for the writer to add.
   `menu.md`, beside it, makes the header menus it names full-width panels on a
   desktop: the menu's intro on the left, its links beside it. A `## Landscapes`
   heading per menu, then `### A title`, a paragraph or two, and
-  `- Link name: a line about it` for any link wanting one (a story chapter's
+  `- Link name: a line about it` for any link wanting one (a story part's
   line comes from after the colon in its name). The name has to match the
   link's exactly, so rename the line when a chapter is renamed. A chapter's
   card shows a photo: its story's cover, or one of its own, named after its
   line as a story names a photo (`![]` then the file in brackets), by its path
-  inside `story/`.
+  inside `story/`. `- Part name: hide` leaves a story's part out of the menu, on
+  phones too; it stays in the story. A story's menu has a **From the start** link
+  under its words, to its welcome, and **Or jump in here** over its parts.
+  Under `## Stories`, `- /story/<name>/: a line about it` features that story as a
+  card (up to four look best), with the story's intro and cover where the line or
+  its photo is left out; one that isn't made yet is left out until it is.
   A `draft: yes` line above the first heading stamps the story "DRAFT STORY -
   THIS IS NOT FINAL CONTENT" along the bottom (the Director's **⋯** → Draft
   stamp writes it).
@@ -437,10 +443,11 @@ interpret: Darker means denser   (a line or two on how to read this card's map,
 reference: The data's authors, 2024   (a source the card draws on. One line for
                                   each, the line repeated for more. Director's
                                   References box writes them a line apiece.
-                                  The story bar's References button opens
-                                  them in a card (Explore); in Read they're
-                                  under More. Links live. Parts, chapters
-                                  and sections)
+                                  On a computer they're in small at the card's
+                                  foot, over the map's key, a line each. In
+                                  full: the story bar's References button
+                                  (Explore), or More (Read, and on a phone).
+                                  Links live. Parts, chapters and sections)
 years: yes                       (its map played through its layers' years,
                                   1985 to 2022 for the satellite pictures; or
                                   name them: years: 1985, 2005, 2022. Readers
@@ -515,6 +522,7 @@ view-at: 8 | -123.15, 49.7, 13 | 55 | -30 | Estuary
 view-pin: -123.152, 49.701
 view-card: Where the river meets the sound.
 view-photo: estuary.webp
+view-size: large
 view-at: 17 | -123.14, 49.68, 12.5 | 60 | 40 | Stawamus
 view-at: - | -122.95, 50.11, 12 | 50 | 0 | Whistler
 ```
@@ -530,10 +538,16 @@ The other lines each belong to the `view-at:` above them, and each can be left
 out. `view-pin:` (longitude, latitude) is a pin on the map while the view is up.
 `view-card:` is a few words and `view-photo:` a photo from the story's media
 folder (or a web address), on a small card pinned there (with no pin, at the
-middle of the view). On a phone the pin stays on the map and the card sits above
+middle of the view). `view-size: large` makes that photo and its card bigger, for a
+photo worth a proper look; left out, it's small. On a computer the card stands
+above its pin, or under it where the header leaves no room. On a phone the pin stays on the map and the card sits above
 the narration. A reader can close the card, and press the pin to have it back.
 
-The card has a previous and next control for its views, its own view (`at:`)
+A view at second `0` or `1` is where the card opens: the map goes straight to it,
+and the card's own view (`at:`) isn't shown. To start on the card's own view, give
+the first `view-at:` a later second.
+
+The card has a previous and next control for its views, the one it opens on
 first; on a phone it's across the top of the map. A reader who moves the map by
 hand is left where they are: the narration moves the camera again once they step
 to a view or go to another card. Not on a closer look, or a card with a 360°
@@ -541,13 +555,15 @@ photo.
 
 In the Story Director they're on the **View** tab, under **More views**: **Add
 view**, frame it on the map, then **Use this view**. Press a view in the list to
-name it, add its pin, card and photo, set it turning or frame it again. Drag a
+name it, add its pin, card and photo (**Photo size** makes it large), set it turning or frame it again
+(**Same as card** gives it the card's own view). Drag a
 view by its grip to reorder the list (the times stay with their views). The
 timeline under the preview sets when each comes on.
 
 **Flying through the views: `flyover:`.** With `flyover: yes` the camera doesn't
 hop from view to view and wait at each: it flies through all of them in one
-smooth move. It sets off from the first timed view, is at each of the others as
+smooth move, gliding over the mountains between them rather than rising and
+falling with the ground. It sets off from the first timed view, is at each of the others as
 its second comes, and stops at the last (turning slowly there, if that view has
 `orbit`). It needs two or more `view-at:` lines with seconds; ones with `-` are
 left out of the flight. It waits when the narration is paused, and a reader who
@@ -759,13 +775,29 @@ also press any entry of a key to pick it out. To find the seconds, press **U** o
 story and tick **Narration seconds**: the card's time shows in the corner as
 it plays.
 
+**Showing only one entry.** Put `only` after an entry's seconds and its layer
+is hidden the rest of the time, so the whole layer never shows:
+
+```markdown
+map: human-footprint
+map: aster-30m-elevation
+legend: < 300 m 10-20 only
+```
+
+Here the low ground comes on at 10 seconds and goes off at 20, over the human
+footprint. `only` on one entry goes for its whole layer; give each entry you
+want its own seconds. With no narration playing, a reader sees just those
+entries. A `layers-at:` time for the same layer (below) still shows it whole
+then. In the Director, press the highlight's bar and set **Before and after**
+to **Hide the layer**.
+
 **The Director's timeline.** Under the preview is one timeline for the card:
 its views, its layers, its key highlights and its years, on one clock as long as
 its recording, or as long as the time you give a card with none (**Show this
 card for … seconds**). **+ Add** puts something on at the playhead. Drag a bar,
 or its ends, to when it comes on and goes off, and drag a view's number to when
-the camera moves. Press a bar to see its times, its opacity (a layer's) and
-**Remove**. Arrow keys move an end a second at a time. **Play** works the
+the camera moves. Press a bar to see its times, its opacity (a layer's), what
+shows before and after (a highlight's) and **Remove**. Arrow keys move an end a second at a time. **Play** works the
 preview's own player, so the map shows each change as it comes, and a bar
 dragged near the playhead snaps to it. The lines are written for you.
 
@@ -930,6 +962,9 @@ page. There's nothing to write for it; its rules are in `shared/lib/guide.ts`:
   card (after the intro, where there is one): **Listen**, if the narration isn't
   playing, and **Show me around**. On the Map, once they've closed the opening
   search and had a few seconds: **Audio tour** or **At my own pace**.
+- **At Next.** Someone who scrolled past the welcome and presses **Next** with
+  the narration never started is asked **Enable narration?** straight away, once
+  a page, if it hasn't been offered there yet. The story goes on as they pressed.
 - **One reminder.** At Part 2 of a story, if they still aren't listening; on the
   Map, after about four minutes of use.
 - **Put away** (the ×, or a tour left early), it shrinks into the help button,

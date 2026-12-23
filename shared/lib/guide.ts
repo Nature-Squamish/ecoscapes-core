@@ -5,7 +5,8 @@
  *  the tour itself is help-tour.ts.
  *
  *  The rules, the same everywhere:
- *  - one offer a visit on each kind of page, and one reminder after it;
+ *  - one offer a visit on each kind of page, and one reminder after it (a
+ *    story also asks at Next, if it hasn't on that page: `pressed`);
  *  - put away (the ×, or a tour left early), nothing more is offered that
  *    visit, on stories or the Map, in any tab;
  *  - after three visits that ended that way, nothing is offered again;
@@ -196,17 +197,18 @@ export function guide({ page, button, found, side, clear, dismissed }: Page) {
   // Still here: the visit goes on.
   document.addEventListener('visibilitychange', () => write(() => {}));
 
-  /** Whether an offer may be made now: the first of a visit, or its reminder. */
-  const may = (reminder = false) => {
+  /** Whether an offer may be made now: the first of a visit, its reminder, or
+   *  (`pressed`) one the reader's own press calls for, however many there have been. */
+  const may = (reminder = false, pressed = false) => {
     const s = read();
-    return !stopped && !card && !s.quiet && s.noes < ENOUGH && s.shown[page] < (reminder ? 2 : 1);
+    return !stopped && !card && !s.quiet && s.noes < ENOUGH && (pressed || s.shown[page] < (reminder ? 2 : 1));
   };
   return {
     may,
     /** Asks, if the rules allow it. True if it did. */
-    offer(ask: Ask, reminder = false) {
-      if (!may(reminder) || !ask.acts.length) return false;
-      write((s) => (s.shown[page] = reminder ? 2 : 1));
+    offer(ask: Ask, reminder = false, pressed = false) {
+      if (!may(reminder, pressed) || !ask.acts.length) return false;
+      write((s) => (s.shown[page] = Math.max(s.shown[page], reminder ? 2 : 1)));
       show(ask, true);
       return true;
     },

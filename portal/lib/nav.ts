@@ -1,5 +1,5 @@
 // In short: Makes the WordPress header's Landscapes, Biodiversity and Connectivity menus the
-// story's three acts, each opening onto its chapters (from an older header without
+// three main stories, each opening onto its parts (from an older header without
 // Landscapes, its Biodiversity and Connectivity swapped for them, Learning folded into
 // Resources), drops Share, hides the search, points the logo at this site and the map portal's
 // link at the Map, adds Stories (the list of them) after the three, and the Map to the phone
@@ -7,16 +7,17 @@
 // `## Search` turns the hidden magnifying glass into a search box.
 
 import { moduleHref, portalHas, portalText } from '../../shared/lib/portal';
-import { megaMenu } from './mega-menu';
+import { megaMenu, parseMenuFile, type MegaIntro } from './mega-menu';
 import { searchBox } from './search-box';
-import { parseStory } from '../../shared/story/parse';
+import { parseStory, storyIntro } from '../../shared/story/parse';
 import { previewOf } from '../../shared/lib/catalogue';
-import type { StoryFile } from '../../shared/story/files';
+import { listStories, type StoryFile } from '../../shared/story/files';
 
-/** One menu: an act and its chapters, each with where it links to. */
-export type Section = { name: string; href: string; topics: { name: string; href: string; about?: string; photo?: string }[] };
+/** One menu: a story and its parts, each with where it links to. */
+export type Section = { name: string; href: string; /** Its welcome, to read it from the top. */ start?: string; topics: { name: string; href: string; about?: string; photo?: string }[] };
 
-/** Each story a menu, its chapters the items. A chapter opens its story's
+/** Each story a menu, its parts the items (its chapters, for a story with no
+ *  parts but its title). An item opens its story's
  *  welcome, which then starts there (?welcome#, story-page.ts), the page's own
  *  story too. `here`: the story the page is, whose title stays on it
  *  (`first`, its first card). */
@@ -24,14 +25,27 @@ export function menuSections(stories: StoryFile[], here?: { slug: string; first:
   return stories.map((s) => {
     const story = moduleHref('stories', `${s.slug}/`);
     const page = s.slug === here?.slug ? '' : story;
-    const chapters = parseStory(s.text, () => true).steps.filter((c) => c.kind === 'chapter');
-    // A stand-in for each chapter's card until menu.md names a photo of its own.
+    const { steps } = parseStory(s.text), parts = steps.filter((c) => c.kind === 'act' && c.node !== 'ROOT' && c.node !== 'END');
+    const items = parts.length ? parts : steps.filter((c) => c.kind === 'chapter');
+    // A stand-in for each one's card until menu.md names a photo of its own.
     const photo = previewOf(s.slug, s.text, `/media/stories/${s.slug}/`).image;
     return {
       name: s.name,
       href: page || `#${here!.first}`,
-      topics: chapters.map((c) => ({ name: c.name.split(':')[0], href: `${story}?welcome#${c.id}`, about: c.name.split(':').slice(1).join(':').trim(), photo })),
+      start: `${story}?welcome`,
+      topics: items.map((c) => ({ name: c.name.split(':')[0], href: `${story}?welcome#${c.id}`, about: c.name.split(':').slice(1).join(':').trim(), photo })),
     };
+  });
+}
+
+/** The stories menu.md features under Stories (`- /story/<name>/: a line`), as
+ *  its cards. One not made yet is left out until it is. */
+function featured(intro?: MegaIntro) {
+  const stories = intro?.stories.length ? listStories() : [];
+  return (intro?.stories ?? []).flatMap((key) => {
+    const s = stories.find((x) => x.slug === key);
+    if (!s) return console.warn(`[menu] menu.md features /story/${key}/, which isn't here yet: left out`), [];
+    return [{ name: s.name, href: moduleHref('stories', `${s.slug}/`), about: intro!.about[key] ?? storyIntro(s.text)[0], photo: intro!.photo[key] ?? previewOf(s.slug, s.text, `/media/stories/${s.slug}/`).image }];
   });
 }
 
@@ -156,15 +170,16 @@ function phoneMap(html: string, map: string) {
 
 /** Stories, a menu of its own after the acts' (after Connectivity's <li>,
  *  made as it is): itself the list of stories, and under it All stories, the
- *  same list, then the photo galleries where the portal has them. Not where
+ *  same list, then the photo galleries where the portal has them; the stories
+ *  menu.md features (`picks`) ahead of both. Not where
  *  WordPress has a Stories item of its own. */
-const addStories = (menu: string, stories: string, galleries?: string) => {
+const addStories = (menu: string, stories: string, galleries?: string, picks: Section['topics'] = []) => {
   if (hasTop(menu, 'Stories')) return menu;
-  const topics = [{ name: 'All stories', href: stories }, ...(galleries ? [{ name: 'Photo Galleries', href: galleries }] : [])];
+  const topics = [...picks, { name: picks.length ? 'View all stories' : 'All stories', href: stories }, ...(galleries ? [{ name: 'Photo Galleries', href: galleries }] : [])];
   return eachTop(menu, SHORT[2], (m) => {
     // Without a chapter to copy a line from, a plain link.
     const made = /<ul class="sub-menu">[\s\S]*class="menu-link"/.test(m)
-      ? remake(m, { name: 'Stories', href: stories, topics }, 'Stories')
+      ? remake(m, { name: 'Stories', href: stories, start: stories, topics }, 'Stories')
       : `<li class="menu-item"><a href="${escHtml(stories)}" class="menu-link">Stories</a></li>`;
     return `${m}\n${made}`;
   });
@@ -181,7 +196,13 @@ const toHome = (html: string, home: string) =>
  *  mobile copy; Stories (`stories`, the list of them) after the acts' menus; and
  *  the Map in the mobile one's menu. */
 export function sectionNav(html: string, sections: Section[], map: string, home: string, stories?: string, galleries?: string) {
-  const make = (menu: string, i: number) => (sections[i] ? remake(menu, sections[i], SHORT[i] ?? sections[i].name) : '');
+  const intros = portalHas('menu.md') ? parseMenuFile(portalText('menu.md')) : {};
+  const picks = featured(intros.Stories);
+  const make = (menu: string, i: number) => {
+    const s = sections[i], name = SHORT[i] ?? s?.name;
+    // The parts menu.md says to hide, left out on phones too.
+    return s ? remake(menu, { ...s, topics: s.topics.filter((t) => !intros[name]?.hide.includes(t.name)) }, name) : '';
+  };
   /** One menu made over. Where WordPress has the acts' menus (linking into
    *  the story here), each made from the story, so its chapters and links are
    *  this site's; an older menu has its Biodiversity and Connectivity swapped
@@ -194,12 +215,13 @@ export function sectionNav(html: string, sections: Section[], map: string, home:
       out = eachTop(out, 'Biodiversity', (m) => `${make(m, 0)}\n${make(m, 1)}`);
       out = eachTop(out, 'Connectivity', (m) => make(m, 2));
     }
-    return stories ? addStories(out, stories, galleries) : out;
+    return stories ? addStories(out, stories, galleries, picks) : out;
   };
   let out = phoneMap(toMap(toHome(html, home), map), map);
   for (const r of menus(out).reverse()) out = out.slice(0, r.start) + oneMenu(out.slice(r.start, r.end)) + out.slice(r.end);
   if (portalHas('menu.md')) {
-    out = megaMenu(out, portalText('menu.md'), topItems(out));
+    const starts = Object.fromEntries(sections.map((s, i) => [SHORT[i] ?? s.name, s.start]));
+    out = megaMenu(out, portalText('menu.md'), topItems(out), starts, picks.map((p) => p.href));
     out = searchBox(out, portalText('menu.md'));
   }
   return out.replace(POPUP, '<li aria-hidden="true" style="visibility:hidden"');

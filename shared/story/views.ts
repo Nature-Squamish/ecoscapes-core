@@ -30,7 +30,7 @@ export type ShownView = { map: string | null; at?: [number, number, number]; pit
 /** A closer look's pinned card: its name, words and spot, and its own map
  *  if it has one (left out: the closer look's; null: bare land). */
 export type LookPin = Area & { name: string; html: string; pin?: [number, number]; map?: string | null; tuck?: true; present?: string };
-export type Look = ShownView & Area & { name: string; html: string; pin?: [number, number]; story?: false; lightbox?: true; tuck?: true; pins?: LookPin[]; years?: string; present?: string; audio?: string; narration?: string; cues?: number[]; cues2?: number[]; layersAt?: Step['layersAt']; yearsAt?: { year: number; from: number; to: number }[]; legend?: { name: string; from: number; to: number }[] };
+export type Look = ShownView & Area & { name: string; html: string; pin?: [number, number]; story?: false; lightbox?: true; tuck?: true; pins?: LookPin[]; years?: string; present?: string; audio?: string; narration?: string; cues?: number[]; cues2?: number[]; layersAt?: Step['layersAt']; yearsAt?: { year: number; from: number; to: number }[]; legend?: Step['legend'] };
 
 
 /** The page's config as written into it: each distinct outline once, in a

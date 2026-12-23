@@ -6,6 +6,7 @@
 //   view-pin: longitude, latitude      a pin on the map while the view is up
 //   view-card: a few words             a small card pinned to it
 //   view-photo: file.jpg               the card's photo
+//   view-size: large                   that photo, and its card, shown bigger
 // The story page, the parser and the Story Director all read it here.
 
 export type ViewAt = {
@@ -22,6 +23,8 @@ export type ViewAt = {
   /** Its card's words and photo, pinned there: as written, and as the parser reads them for the page. */
   card?: string;
   photo?: string;
+  /** The card wider and its photo taller; left out, the usual small card. */
+  size?: 'large';
 };
 
 /** The orbit part of a line; "orbit no" only keeps a view named like one from being read as one. */
@@ -49,9 +52,23 @@ export const writeViewAt = (v: ViewAt) => {
   return [v.from ?? '-', v.at.join(', '), v.pitch, v.bearing, ...orbit, ...(name ? [name] : [])].join(' | ');
 };
 
-/** The view due `t` seconds in: the last one whose time has come, by its place in the list; -1 none (the card's own). */
+/** A view timed this early (seconds) is where its card opens. */
+const OPENS = 1;
+/** The view a card opens on in place of its own (its first timed one, if that comes at
+ *  its very start), by its place in the list; -1 none. The map goes straight there,
+ *  rather than to the card's own view and off again a second later. */
+export function openerOf(views: ViewAt[]) {
+  let first = -1;
+  views.forEach((v, k) => {
+    // Two at the same second: the later one, as viewDue has it.
+    if (v.from !== undefined && v.from <= OPENS && (first < 0 || v.from <= views[first].from!)) first = k;
+  });
+  return first;
+}
+
+/** The view due `t` seconds in: the last one whose time has come, by its place in the list; before any has, the one it opens on (-1 the card's own). */
 export function viewDue(views: ViewAt[], t: number) {
-  let due = -1;
+  let due = openerOf(views);
   views.forEach((v, k) => {
     if (v.from !== undefined && v.from <= t && (due < 0 || v.from >= views[due].from!)) due = k;
   });
@@ -59,8 +76,8 @@ export function viewDue(views: ViewAt[], t: number) {
 }
 
 /** What can go under a view's line. */
-export const VIEW_EXTRAS = ['view-pin', 'view-card', 'view-photo'] as const;
-const EXTRA = /^(view-pin|view-card|view-photo):\s*(.*)$/;
+export const VIEW_EXTRAS = ['view-pin', 'view-card', 'view-photo', 'view-size'] as const;
+const EXTRA = /^(view-pin|view-card|view-photo|view-size):\s*(.*)$/;
 
 export function readPin(v: string): [number, number] | null {
   const p = v.split(',').map((x) => Number(x.trim()));
@@ -72,6 +89,12 @@ export function addExtra(view: ViewAt, key: string, v: string) {
     const pin = readPin(v);
     if (pin) view.pin = pin;
     return !!pin;
+  }
+  if (key === 'view-size') {
+    const size = v.toLowerCase();
+    if (size === 'large') view.size = 'large';
+    else delete view.size;
+    return size === 'large' || size === 'normal';
   }
   if (key === 'view-card') view.card = v;
   else view.photo = v;
@@ -95,7 +118,7 @@ function blocks(text: string) {
       }
   return out;
 }
-const linesOf = (v: ViewAt) => [writeViewAt(v), ...(v.pin ? [`view-pin: ${v.pin.join(', ')}`] : []), ...(v.card?.trim() ? [`view-card: ${v.card.replace(/\s+/g, ' ').trim()}`] : []), ...(v.photo ? [`view-photo: ${v.photo}`] : [])];
+const linesOf = (v: ViewAt) => [writeViewAt(v), ...(v.pin ? [`view-pin: ${v.pin.join(', ')}`] : []), ...(v.card?.trim() ? [`view-card: ${v.card.replace(/\s+/g, ' ').trim()}`] : []), ...(v.photo ? [`view-photo: ${v.photo}`] : []), ...(v.photo && v.size ? [`view-size: ${v.size}`] : [])];
 
 /** The views in those lines that can be read. */
 export const viewsIn = (text = '') => blocks(text).flatMap((b) => b.view ?? []);

@@ -26,6 +26,11 @@ export type Flyover = {
   leaves: number;
   ends: number;
   at(t: number): Aim;
+  /** The views flown through, in order: their places, longitude and latitude. */
+  stops: [number, number][];
+  /** The height of the way `t` seconds in, given the ground's at each of `stops`: from one
+   *  to the next as smoothly as the rest, whatever mountains lie between. */
+  height(t: number, grounds: number[]): number;
 };
 
 /** The way through the views that have a time; null with fewer than two of them. */
@@ -40,24 +45,31 @@ export function flyover(views: ViewAt[]): Flyover | null {
   shots.forEach((s, k) => k && (s.bearing = nearest(shots[k - 1].bearing, s.bearing)));
   // Each part's speed at each view: none at the ends, and between them never so
   // much that it swings past a view and back (Fritsch and Butland's).
-  const speeds = PARTS.map((p) => shots.map((s, k) => {
-    if (!k || k === shots.length - 1) return 0;
+  const speedsOf = (vs: number[]) => vs.map((v, k) => {
+    if (!k || k === vs.length - 1) return 0;
     const before = ts[k] - ts[k - 1], after = ts[k + 1] - ts[k];
-    const a = (s[p] - shots[k - 1][p]) / before, b = (shots[k + 1][p] - s[p]) / after;
+    const a = (v - vs[k - 1]) / before, b = (vs[k + 1] - v) / after;
     if (a * b <= 0) return 0;
     const wa = 2 * after + before, wb = after + 2 * before;
     return (wa + wb) / (wa / a + wb / b);
-  }));
+  });
+  /** One part of the shots, `t` seconds in. */
+  const along = (t: number, vs: number[], speeds: number[]) => {
+    const now = Math.max(ts[0], Math.min(ts.at(-1)!, t));
+    const k = Math.max(0, Math.min(ts.length - 2, ts.findLastIndex((x) => x <= now)));
+    const long = ts[k + 1] - ts[k], u = (now - ts[k]) / long, u2 = u * u, u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * vs[k] + (u3 - 2 * u2 + u) * long * speeds[k] + (3 * u2 - 2 * u3) * vs[k + 1] + (u3 - u2) * long * speeds[k + 1];
+  };
+  const lines = PARTS.map((p) => shots.map((s) => s[p])), speeds = lines.map(speedsOf);
   return {
     first, leaves, ends: ts.at(-1)!,
     at(t) {
-      const now = Math.max(ts[0], Math.min(ts.at(-1)!, t));
-      const k = Math.max(0, Math.min(ts.length - 2, ts.findLastIndex((x) => x <= now)));
-      const long = ts[k + 1] - ts[k], u = (now - ts[k]) / long, u2 = u * u, u3 = u2 * u;
       const out = {} as Aim;
-      PARTS.forEach((p, n) => (out[p] = (2 * u3 - 3 * u2 + 1) * shots[k][p] + (u3 - 2 * u2 + u) * long * speeds[n][k] + (3 * u2 - 2 * u3) * shots[k + 1][p] + (u3 - u2) * long * speeds[n][k + 1]));
+      PARTS.forEach((p, n) => (out[p] = along(t, lines[n], speeds[n])));
       return out;
     },
+    stops: shots.map(placeOf),
+    height: (t, grounds) => along(t, grounds, speedsOf(grounds)),
   };
 }
 

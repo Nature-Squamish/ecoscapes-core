@@ -8,10 +8,10 @@ import type * as B from './lib/build';
 import { editViews, viewsIn } from '../shared/story/view-at';
 import { esc } from './state';
 
-export type Entry = { name: string; colour: string };
+export type Entry = { name: string; colour: string; layer: string };
 /** The card's line a time is written on. */
 export type Line = 'legend' | 'years-at' | 'layers-at';
-type Time = { name: string; from: number; to: number; op?: number };
+type Time = { name: string; from: number; to: number; op?: number; only?: boolean };
 /** What the preview's player is asked to do, and what it says it's doing. */
 export type Drive = 'play' | 'pause' | 'seek' | 'state';
 export type Heard = { t: number; d: number; paused: boolean };
@@ -74,8 +74,8 @@ class Remote extends EventTarget {
 }
 
 // The same reading as shared/story/parse.ts.
-const EACH = /\s*(.+?)\s+(\d+)\s*-\s*(\d+)(?:\s*@\s*(\d*\.?\d+))?(?:\s*,|\s+|$)/gy;
-const read = (v = ''): Time[] => [...v.trim().matchAll(EACH)].map((m) => ({ name: m[1], from: Number(m[2]), to: Number(m[3]), ...(m[4] ? { op: Number(m[4]) } : {}) }));
+const EACH = /\s*(.+?)\s+(\d+)\s*-\s*(\d+)(?:\s*@\s*(\d*\.?\d+))?(\s+only(?=\s|,|$))?(?:\s*,|\s+|$)/gy;
+const read = (v = ''): Time[] => [...v.trim().matchAll(EACH)].map((m) => ({ name: m[1], from: Number(m[2]), to: Number(m[3]), ...(m[4] ? { op: Number(m[4]) } : {}), ...(m[5] ? { only: true } : {}) }));
 const same = (a: string, b: string) => a.replace(/[_\s]+/g, ' ').toLowerCase() === b.replace(/[_\s]+/g, ' ').toLowerCase();
 const isOn = (v?: string) => /^(yes|on|true)$/i.test(v?.trim() ?? '');
 const LINES: Line[] = ['legend', 'years-at', 'layers-at'];
@@ -155,7 +155,7 @@ export function createLegendTimes(o: Ctx) {
   /** A line written, on the card `fresh` gave. */
   const save = (c: B.Card, line: Line, times: Time[]) => {
     times.sort((a, b) => a.from - b.from);
-    o.write(c, line, times.map((t) => `${t.name} ${t.from}-${t.to}${t.op === undefined ? '' : `@${t.op}`}`).join(', ') || null);
+    o.write(c, line, times.map((t) => `${t.name} ${t.from}-${t.to}${t.op === undefined ? '' : `@${t.op}`}${t.only ? ' only' : ''}`).join(', ') || null);
   };
   sound.addEventListener('change', tick);
 
@@ -301,6 +301,9 @@ export function createLegendTimes(o: Ctx) {
     '<div class="lt-bar"><div><button type="button" class="pill sm" data-nar="lt-play">Play</button><b class="lt-now">0 s</b></div>' +
     `<input type="range" data-lt="seek" min="0" max="1" step="0.1" value="0" aria-label="${clipSrc ? 'Where in the recording' : 'Where in the card’s time'}" />${more}</div>`;
 
+  /** The layer a class of the key belongs to. */
+  const layerOf = (c: B.Card, name: string) => o.entries(c).find((e) => same(e.name, name))?.layer;
+
   /** Another bar for `name`: in the first free stretch from where the clock is, else from the start. */
   function add(line: Line, name: string) {
     const c = fresh();
@@ -312,7 +315,8 @@ export function createLegendTimes(o: Ctx) {
     if (from === undefined) return;
     const next = Math.min(end, ...mine.filter((t) => t.from > from).map((t) => t.from));
     // A whole layer comes on and stays; a highlight, a few seconds.
-    const bar = { name, from, to: line === 'layers-at' ? next : Math.min(next, from + 4) };
+    const layer = layerOf(c, name), only = line === 'legend' && times.some((t) => t.only && layerOf(c, t.name) === layer);
+    const bar: Time = { name, from, to: line === 'layers-at' ? next : Math.min(next, from + 4), ...(only ? { only } : {}) };
     // Picked, where it will be once they're written in order.
     picked = { line, i: [...times, bar].sort((a, b) => a.from - b.from).indexOf(bar) };
     save(c, line, [...times, bar]);
@@ -340,7 +344,8 @@ export function createLegendTimes(o: Ctx) {
     if (!t) return '';
     const opacity = line !== 'layers-at' ? '' : `<label>Opacity <select data-lt="op" data-i="${i}"><option value="">As on the map</option>` +
       [...new Set([...SOLID, ...(t.op === undefined ? [] : [t.op])])].sort((a, b) => b - a).map((v) => `<option value="${v}"${v === t.op ? ' selected' : ''}>${Math.round(v * 100)}%</option>`).join('') + '</select></label>';
-    return `<b>${esc(named(c, line, t.name).shown)}</b><span data-said>${t.from}–${t.to} s</span>${opacity}<button type="button" class="pill sm" data-nar="lt-del" data-line="${line}" data-i="${i}">Remove</button>`;
+    const rest = line !== 'legend' ? '' : `<label>Before and after <select data-lt="only" data-i="${i}"><option value="">Show the whole layer</option><option value="only"${t.only ? ' selected' : ''}>Hide the layer</option></select></label>`;
+    return `<b>${esc(named(c, line, t.name).shown)}</b><span data-said>${t.from}–${t.to} s</span>${opacity}${rest}<button type="button" class="pill sm" data-nar="lt-del" data-line="${line}" data-i="${i}">Remove</button>`;
   }
   function pick(p: typeof picked) {
     picked = p;
@@ -446,6 +451,13 @@ export function createLegendTimes(o: Ctx) {
   /** The recording dragged along. */
   function input(t: HTMLInputElement) {
     if (t.dataset.lt === 'seek') sound.currentTime = Number(t.value);
+    if (t.dataset.lt === 'only' && card) {
+      const c = fresh(), times = read(c?.set.legend), at = times[Number(t.dataset.i)];
+      if (!c || !at) return;
+      // The layer's, so the same for every bar of its key.
+      for (const x of times) if (x === at || layerOf(c, x.name) === layerOf(c, at.name)) x.only = t.value === 'only';
+      return save(c, 'legend', times);
+    }
     if (t.dataset.lt !== 'op' || !card) return;
     const c = fresh(), times = read(c?.set['layers-at']), at = times[Number(t.dataset.i)];
     if (!c || !at || String(at.op ?? '') === t.value) return;
