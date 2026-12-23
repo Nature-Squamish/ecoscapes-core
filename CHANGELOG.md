@@ -2,6 +2,17 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.16.7 (2026-12-22)
+
+- **More views on a card.** A card can move the camera to other places while it's read, each with its own name, pin, short card and photo. Readers step through them with previous and next. Nothing for a portal to do.
+- **One timeline in the Story Director.** Views, layers, key highlights and years are timed on one clock under the preview. New `layers-at:` lines show a layer part way through, and `pause:` waits longer before moving on (docs/CONTENT.md).
+- **Closer looks.** Stories that have them still work, but the Director no longer offers new ones: give a card more views instead.
+- **Narration.** Readers can have it read at 0.8x, 1x, 1.25x or 1.5x. In the Director you can record a card that's missing a recording, or record one again.
+- **Story pins** can be set in the Director, under Intro.
+- **Boundaries.** Reorder the ones that are ticked and set each one's edge and fill. A shared link keeps the order and the styles.
+- **Boundary stats.** Under Interpret: furthest points, area, perimeter, extents, elevations and slope for a boundary or a drawn or uploaded area, with a copy as a table.
+- **Menus and the stories map.** Header menus can show photo cards (docs/CONTENT.md), and the stories map has a wider side bar with the story's photo.
+
 ## v2.16.6 (2026-12-21)
 
 - Pronunciation list: a word matches either apostrophe
