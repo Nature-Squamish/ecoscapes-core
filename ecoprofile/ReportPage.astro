@@ -353,6 +353,7 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
   .r-shot { aspect-ratio: 3 / 2; background: #eef1f4 center / cover no-repeat; border: 1px solid #d5dde3; border-radius: 4px; }
   .r-shot:empty::after { content: 'Drawing the map…'; display: grid; place-items: center; height: 100%; color: #889; font-size: 12px; }
   .r-shot img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 4px; }
+  .r-missing { display: grid; place-items: center; height: 100%; margin: 0; color: #667; font-size: 12px; }
   .r-inset { float: right; width: 26%; margin: 0 0 4px 18px; }
   .r-inset .r-shot { aspect-ratio: 1 / 1; }
   /* The locator (Report area): the whole study area as tall as a page's map
@@ -1190,13 +1191,15 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
       busyEl.querySelector('.r-loader-sub')!.textContent = String(e.data.progress);
     }
     if (e.data.pdf instanceof Blob) {
-      file = e.data.pdf;
+      // One with a map missing isn't kept: pressed again, it's made again.
+      file = e.data.partial ? null : e.data.pdf;
+      if (e.data.partial) frameFor = '';
       // The PDF in hand: the frame (a whole second report, its maps and
       // counts) let go. Saved again with nothing changed, the file is kept.
       frame.remove();
       frame = null;
       save.disabled = false;
-      saveSay.textContent = 'The full report, as a PDF';
+      saveSay.textContent = e.data.partial ? 'Some maps couldn’t be drawn. Press to try again' : 'The full report, as a PDF';
       if (wanted) void savePdf(e.data.pdf, pdfTitle());
       wanted = false;
       busy(false);
@@ -1226,6 +1229,12 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
      *  the others as they were drawn. */
     const drawn = new Map<string, { url: string; callout?: Callout }>();
     const sig = (a: MapAsk) => JSON.stringify(a);
+    /** Those that couldn't be drawn, and what's said in their place. */
+    const failed = new Set<string>();
+    const missing = (k: number) => {
+      const at = body.querySelector<HTMLElement>(`[data-map="${k}"] .r-shot`);
+      if (at) at.innerHTML = '<p class="r-missing">This map couldn’t be drawn.</p>';
+    };
     /** A map's picture in its place. The locator's comes with its call-out:
      *  the area close up in the corner farthest from it, a box round the area
      *  on the big map, and lines from the box to the call-out. */
@@ -1458,6 +1467,7 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
       else maps.forEach((a, k) => {
         const d = drawn.get(sig(a));
         if (d) fill(k, d.url, d.callout);
+        else if (failed.has(sig(a))) missing(k);
       });
       el.scrollTop = scroll;
       if (typing) body.querySelector<HTMLInputElement>(`[data-target="${typing}"]`)?.focus();
@@ -1472,12 +1482,31 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
       say('Drawing the maps…');
       // Drawn a few at a time, so not in order: the count is of those done.
       let done = 0;
-      await (await snap()).snapshots(todo.map((t) => t.a), { layers: cfg.report.layers, basemap: cfg.basemap, glyphs: cfg.glyphs, limit: cfg.limit, study: cfg.report.study, area }, (j, url, callout) => {
-        const { a, k } = todo[j];
-        drawn.set(sig(a), { url, callout });
-        fill(k, url, callout);
-        say(`Drawing the maps… ${++done} of ${todo.length}`);
-      });
+      try {
+        await (await snap()).snapshots(todo.map((t) => t.a), { layers: cfg.report.layers, basemap: cfg.basemap, glyphs: cfg.glyphs, limit: cfg.limit, study: cfg.report.study, area }, (j, url, callout) => {
+          const { a, k } = todo[j];
+          drawn.set(sig(a), { url, callout });
+          failed.delete(sig(a));
+          fill(k, url, callout);
+          say(`Drawing the maps… ${++done} of ${todo.length}`);
+        });
+      } catch (e) {
+        // The report stays, its words and figures: each map not drawn says
+        // so, and is tried again the next time.
+        console.error(e);
+        for (const { a, k } of todo) if (!drawn.has(sig(a))) failed.add(sig(a)), missing(k);
+      }
+    }
+    /** Any map that failed tried again, after the report's been written again (the page's own maps only). */
+    function retry() {
+      if (panel || !asks.some((a) => failed.has(sig(a)))) return;
+      turn = turn
+        .then(async () => {
+          const before = state.textContent;
+          await drawMissing(asks);
+          state.textContent = before;
+        })
+        .catch((err) => console.error(err));
     }
     // A map added at the end, or taken out: the report written again, the
     // new map drawn.
@@ -1545,12 +1574,14 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
       else targets[k] = v;
       keepAddress();
       await write();
+      retry();
     });
     body.addEventListener('click', async (e) => {
       if (!(e.target as Element).closest('[data-reset]')) return;
       for (const k of Object.keys(targets)) delete targets[k];
       keepAddress();
       await write();
+      retry();
     });
     try {
       if (!panel) {
@@ -1583,7 +1614,8 @@ const PIXELS = Array.from({ length: 25 }, (_, i) => ['#2f7d4a', '#8aac34', '#4f9
         // Its pictures decoded before the panel prints it.
         await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
         // Made out of sight for the panel: the PDF, handed back to it.
-        if (printing) tell({ pdf: await makePdf() });
+        // (partial: a map is missing from it, so the panel doesn't keep it.)
+        if (printing) tell({ pdf: await makePdf(), partial: failed.size > 0 });
       }
     } catch (e) {
       console.error(e);

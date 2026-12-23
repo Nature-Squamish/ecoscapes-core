@@ -22,8 +22,13 @@ type Ctx = {
   years(c: B.Card): number[];
   /** The layers of the card's map, each by id. */
   layers(c: B.Card): { id: string; name: string }[];
+  /** The card as the file has it now; null if it's gone. */
+  now(c: B.Card): B.Card | null;
+  /** Anything still being typed in the card panel, written first. */
+  settle(): void;
+  note(html: string): void;
   /** One of the card's lines set, or (null) taken out. */
-  write(c: B.Card, key: Line | 'hold' | 'view-at', value: string | null): void;
+  write(c: B.Card, key: Line | 'hold' | 'view-at' | 'flyover', value: string | null): void;
   /** The preview's player told what to do. */
   sound(act: Drive, t?: number): void;
 };
@@ -72,6 +77,7 @@ class Remote extends EventTarget {
 const EACH = /\s*(.+?)\s+(\d+)\s*-\s*(\d+)(?:\s*@\s*(\d*\.?\d+))?(?:\s*,|\s+|$)/gy;
 const read = (v = ''): Time[] => [...v.trim().matchAll(EACH)].map((m) => ({ name: m[1], from: Number(m[2]), to: Number(m[3]), ...(m[4] ? { op: Number(m[4]) } : {}) }));
 const same = (a: string, b: string) => a.replace(/[_\s]+/g, ' ').toLowerCase() === b.replace(/[_\s]+/g, ' ').toLowerCase();
+const isOn = (v?: string) => /^(yes|on|true)$/i.test(v?.trim() ?? '');
 const LINES: Line[] = ['legend', 'years-at', 'layers-at'];
 /** How solid a whole layer can be while its bar is on. */
 const SOLID = [1, 0.75, 0.5, 0.25];
@@ -87,10 +93,33 @@ export function createLegendTimes(o: Ctx) {
   let picked: { line: Line | 'view'; i: number } | null = null;
   /** The bar being dragged: the timeline isn't placed again under it. */
   let dragging = false;
+  /** The card as it was last drawn, to tell when it needs drawing again. */
+  let drawnAs = '';
+  const asDrawn = (c: B.Card) => JSON.stringify([c.name, c.num, c.set, c.map]);
+
+  /** The card worked on, as the file has it now (never as it was when the
+   *  timeline was drawn: its words and settings may have changed since). */
+  function cur() {
+    const c = card && o.now(card);
+    if (c) card = c;
+    return c;
+  }
+  /** The same before a change is written, anything being typed written first.
+   *  `of` is the card a drag began on, should another be drawn meanwhile. */
+  function fresh(of = card) {
+    if (!of) return null;
+    o.settle();
+    const c = o.now(of);
+    if (!c) o.note('That card has changed or gone, so nothing was changed. Pick it again.');
+    return c;
+  }
 
   const length = () => (Number.isFinite(sound.duration) ? Math.ceil(sound.duration) : 0);
   /** The timeline's length: the recording's, or (not yet known) the last time set. */
-  const span = () => length() || Math.max(10, ...LINES.flatMap((l) => read(card?.set[l]).map((t) => t.to)), ...viewsIn(card?.set['view-at']).map((v) => v.from ?? 0));
+  const span = () => {
+    const c = cur();
+    return length() || Math.max(10, ...LINES.flatMap((l) => read(c?.set[l]).map((t) => t.to)), ...viewsIn(c?.set['view-at']).map((v) => v.from ?? 0));
+  };
   const pc = (s: number) => `${Math.min(100, (s / span()) * 100)}%`;
   /** A bar put where its times say, and said under its row. */
   function place(bar: HTMLElement, from: number, to: number) {
@@ -112,18 +141,21 @@ export function createLegendTimes(o: Ctx) {
     seek.value = String(sound.currentTime);
     box.querySelector('.lt-now')!.textContent = `${Math.floor(sound.currentTime)} of ${Math.ceil(d)} s`;
     box.style.setProperty('--head', pc(sound.currentTime));
-    if (dragging || !card) return;
-    const views = viewsIn(card.set['view-at']);
+    const c = cur();
+    if (dragging || !c) return;
+    const views = viewsIn(c.set['view-at']);
     for (const m of box.querySelectorAll<HTMLElement>('.lt-mark')) m.style.left = pc(views[Number(m.dataset.k)]?.from ?? 0);
+    const way = box.querySelector<HTMLElement>('.lt-way'), froms = views.flatMap((v) => v.from ?? []);
+    if (way && froms.length) (way.style.left = pc(Math.min(...froms))), (way.style.width = `calc(${pc(Math.max(...froms))} - ${pc(Math.min(...froms))})`);
     for (const bar of box.querySelectorAll<HTMLElement>('.lt-bar-on')) {
-      const t = read(card.set[bar.dataset.line as Line])[Number(bar.dataset.i)];
+      const t = read(c.set[bar.dataset.line as Line])[Number(bar.dataset.i)];
       if (t) place(bar, t.from, t.to);
     }
   }
-  const save = (line: Line, times: Time[]) => {
-    if (!card) return;
+  /** A line written, on the card `fresh` gave. */
+  const save = (c: B.Card, line: Line, times: Time[]) => {
     times.sort((a, b) => a.from - b.from);
-    o.write(card, line, times.map((t) => `${t.name} ${t.from}-${t.to}${t.op === undefined ? '' : `@${t.op}`}`).join(', ') || null);
+    o.write(c, line, times.map((t) => `${t.name} ${t.from}-${t.to}${t.op === undefined ? '' : `@${t.op}`}`).join(', ') || null);
   };
   sound.addEventListener('change', tick);
 
@@ -147,9 +179,10 @@ export function createLegendTimes(o: Ctx) {
   /** A bar, or one of its ends, dragged; written when it's let go. */
   if (typeof document !== 'undefined') document.addEventListener('pointerdown', (e) => {
     const t = e.target as Element, bar = t.closest?.<HTMLElement>('.lt-bar-on');
-    if (!bar || !card || e.button) return;
+    const c = bar && cur();
+    if (!bar || !c || e.button) return;
     e.preventDefault();
-    const line = bar.dataset.line as Line, i = Number(bar.dataset.i), times = read(card.set[line]);
+    const line = bar.dataset.line as Line, i = Number(bar.dataset.i), times = read(c.set[line]);
     const edge = t.closest<HTMLElement>('[data-edge]')?.dataset.edge;
     const each = bar.parentElement!.getBoundingClientRect().width / span();
     let now = times[i] && { from: times[i].from, to: times[i].to };
@@ -170,9 +203,15 @@ export function createLegendTimes(o: Ctx) {
       removeEventListener('pointerup', up);
       removeEventListener('pointercancel', up);
       dragging = false;
-      if (now.from === times[i].from && now.to === times[i].to) return;
-      Object.assign(times[i], now);
-      save(line, times);
+      const was = times[i];
+      if (now.from === was.from && now.to === was.to) return;
+      // The same bar, found in the lines as they are now.
+      const on = fresh(c);
+      if (!on) return;
+      const latest = read(on.set[line]), at = latest.find((t) => t.name === was.name && t.from === was.from && t.to === was.to);
+      if (!at) return o.note('That bar changed while it was being dragged, so it was left as it is.');
+      Object.assign(at, now);
+      save(on, line, latest);
     };
     addEventListener('pointermove', move);
     addEventListener('pointerup', up);
@@ -185,16 +224,19 @@ export function createLegendTimes(o: Ctx) {
     if (!h || !by || !card) return;
     e.preventDefault();
     e.stopPropagation();
-    const bar = h.closest<HTMLElement>('.lt-bar-on')!, line = bar.dataset.line as Line, i = Number(bar.dataset.i), times = read(card.set[line]);
+    const bar = h.closest<HTMLElement>('.lt-bar-on')!, line = bar.dataset.line as Line, i = Number(bar.dataset.i);
+    const c = fresh(), times = read(c?.set[line]);
+    if (!c || !times[i]) return;
     Object.assign(times[i], moved(times, i, h.dataset.edge, by));
-    save(line, times);
+    save(c, line, times);
     document.querySelector<HTMLElement>(`.lt-bar-on[data-line="${line}"][data-i="${i}"] [data-edge="${h.dataset.edge}"]`)?.focus();
   });
 
   /** View k timed to a second (or, with none, left to be picked by hand). */
-  function timeView(k: number, from: number | undefined) {
-    if (!card) return;
-    o.write(card, 'view-at', editViews(card.set['view-at'], k, (v) => {
+  function timeView(k: number, from: number | undefined, of = card) {
+    const c = fresh(of);
+    if (!c) return;
+    o.write(c, 'view-at', editViews(c.set['view-at'], k, (v) => {
       if (!v) return null;
       const { from: _was, ...rest } = v;
       return from === undefined ? rest : { from: Math.max(0, Math.min(Math.max(0, span() - 1), Math.round(from))), ...rest };
@@ -203,9 +245,10 @@ export function createLegendTimes(o: Ctx) {
   /** A view's marker dragged to its second, caught by the playhead as a bar's end is. */
   if (typeof document !== 'undefined') document.addEventListener('pointerdown', (e) => {
     const m = (e.target as Element).closest?.<HTMLElement>('.lt-mark');
-    if (!m || !card || e.button) return;
+    const c = m && cur();
+    if (!m || !c || e.button) return;
     e.preventDefault();
-    const k = Number(m.dataset.k), was = viewsIn(card.set['view-at'])[k]?.from;
+    const k = Number(m.dataset.k), was = viewsIn(c.set['view-at'])[k]?.from;
     if (was === undefined) return;
     pick({ line: 'view', i: k });
     const each = m.parentElement!.getBoundingClientRect().width / span();
@@ -224,7 +267,11 @@ export function createLegendTimes(o: Ctx) {
       removeEventListener('pointerup', up);
       removeEventListener('pointercancel', up);
       dragging = false;
-      if (now !== was) timeView(k, now);
+      if (now === was) return;
+      // Only if that view is still where it was picked up from.
+      const on = o.now(c);
+      if (on && viewsIn(on.set['view-at'])[k]?.from !== was) return o.note('That view changed while it was being dragged, so it was left as it is.');
+      timeView(k, now, c);
     };
     addEventListener('pointermove', move);
     addEventListener('pointerup', up);
@@ -236,7 +283,7 @@ export function createLegendTimes(o: Ctx) {
     if (!m || !by || !card) return;
     e.preventDefault();
     e.stopPropagation();
-    const k = Number(m.dataset.k), from = viewsIn(card.set['view-at'])[k]?.from;
+    const k = Number(m.dataset.k), from = viewsIn(cur()?.set['view-at'])[k]?.from;
     if (from === undefined) return;
     timeView(k, from + by);
     document.querySelector<HTMLElement>(`.lt-mark[data-k="${k}"]`)?.focus();
@@ -256,8 +303,9 @@ export function createLegendTimes(o: Ctx) {
 
   /** Another bar for `name`: in the first free stretch from where the clock is, else from the start. */
   function add(line: Line, name: string) {
-    if (!card) return;
-    const times = read(card.set[line]), mine = times.filter((t) => same(t.name, name)), end = span();
+    const c = fresh();
+    if (!c) return;
+    const times = read(c.set[line]), mine = times.filter((t) => same(t.name, name)), end = span();
     const free = (a: number) => !mine.some((t) => a >= t.from && a < t.to) && a < end;
     const secs = Array.from({ length: end }, (_, k) => k);
     const from = [...secs.slice(Math.floor(sound.currentTime)), ...secs].find(free);
@@ -267,7 +315,7 @@ export function createLegendTimes(o: Ctx) {
     const bar = { name, from, to: line === 'layers-at' ? next : Math.min(next, from + 4) };
     // Picked, where it will be once they're written in order.
     picked = { line, i: [...times, bar].sort((a, b) => a.from - b.from).indexOf(bar) };
-    save(line, [...times, bar]);
+    save(c, line, [...times, bar]);
   }
 
   /** A layer's, class's or year's name as the timeline says it, and its colour. */
@@ -280,7 +328,7 @@ export function createLegendTimes(o: Ctx) {
   const viewName = (c: B.Card, k: number) => viewsIn(c.set['view-at'])[k]?.name || `View ${k + 2}`;
   /** What can be done with the bar or marker picked. */
   function foot() {
-    const c = card;
+    const c = cur();
     if (!c || !picked) return '';
     const { line, i } = picked;
     if (line === 'view') {
@@ -326,10 +374,15 @@ export function createLegendTimes(o: Ctx) {
     if ((!entries.length && !years.length && !layers.length && !list.length) || (!clipSrc && !(held > 0))) return '';
     if (card && (card.name !== c.name || card.num !== c.num)) picked = null;
     take(c, clipSrc, held);
-    const row = (label: string, track: string, extra = '') => `<li class="lt-row"${extra}><div class="lt-name">${label}</div><div class="lt-track">${track}</div></li>`;
+    drawnAs = asDrawn(c);
+    const row = (label: string, track: string, extra = '', end = '') => `<li class="lt-row"${extra}><div class="lt-name">${label}</div><div class="lt-track">${track}</div>${end}</li>`;
     const on = (line: Line | 'view', i: number) => (picked?.line === line && picked.i === i ? ' on' : '');
     const marks = list.map((v, k) => v.from === undefined ? '' :
       `<span class="lt-mark${on('view', k)}" data-k="${k}" role="slider" tabindex="0" title="${esc(viewName(c, k))}" aria-label="${esc(viewName(c, k))} comes on, seconds" aria-valuemin="0" aria-valuenow="${v.from}" style="left:${pc(v.from)}">${k + 2}</span>`).join('');
+    // Flown over in one go (flyover:), offered once there are two to fly between.
+    const flown = isOn(c.set.flyover), froms = list.flatMap((v) => v.from ?? []);
+    const fly = froms.length > 1 || flown ? `<button type="button" class="lt-fly" data-nar="lt-fly" aria-pressed="${flown}" title="${flown ? 'Flying smoothly through the views, first to last. Press to go to each in turn instead.' : 'Fly smoothly through the views, first to last, instead of going to each in turn.'}">Flyover</button>` : '';
+    const way = flown && froms.length > 1 ? `<span class="lt-way" style="left:${pc(Math.min(...froms))};width:calc(${pc(Math.max(...froms))} - ${pc(Math.min(...froms))})"></span>` : '';
     const rows = (line: Line) => {
       const times = read(c.set[line]);
       return [...new Set(times.map((t) => t.name))].map((name) => {
@@ -343,7 +396,7 @@ export function createLegendTimes(o: Ctx) {
     };
     const chip = (act: string, attrs: string, label: string, dot = '') => `<button type="button" data-nar="${act}" ${attrs}>${dot && `<i style="background:${esc(dot)}"></i>`}${esc(label)}</button>`;
     const group = (title: string, chips: string) => (chips ? `<h4>${title}</h4><div class="lt-chips">${chips}</div>` : '');
-    const listed = (list.length ? row('<span>Views</span>', marks) : '') + rows('layers-at') + rows('legend') + rows('years-at');
+    const listed = (list.length ? row('<span>Views</span>', way + marks, '', fly) : '') + rows('layers-at') + rows('legend') + rows('years-at');
     const choices =
       group('Move to a view', list.map((v, k) => (v.from === undefined ? chip('lt-view-set', `data-k="${k}"`, viewName(c, k)) : '')).join('')) +
       group('Show a layer', layers.map((l) => chip('lt-add', `data-line="layers-at" data-name="${esc(l.id)}"`, l.name)).join('')) +
@@ -370,11 +423,23 @@ export function createLegendTimes(o: Ctx) {
     shut();
     const k = Number(b.dataset.k), i = Number(b.dataset.i);
     if (act === 'lt-view-set') ((picked = { line: 'view', i: k }), timeView(k, Math.floor(sound.currentTime)));
-    else if (act === 'lt-view-off') ((picked = null), timeView(k, undefined));
+    else if (act === 'lt-fly') {
+      const c = fresh();
+      if (c) o.write(c, 'flyover', isOn(c.set.flyover) ? null : 'yes');
+    } else if (act === 'lt-view-off') ((picked = null), timeView(k, undefined));
     else if (act === 'lt-add') add(line, b.dataset.name!);
-    else if (act === 'lt-drop') ((picked = null), save(line, read(card.set[line]).filter((t) => t.name !== b.dataset.name)));
-    else if (act === 'lt-del') ((picked = null), save(line, read(card.set[line]).filter((_, n) => n !== i)));
-    else if (act === 'lt-clear') { picked = null; for (const l of LINES) if (card.set[l]) save(l, []); }
+    else if (act === 'lt-drop' || act === 'lt-del') {
+      picked = null;
+      const c = fresh();
+      if (c) save(c, line, read(c.set[line]).filter((t, n) => (act === 'lt-drop' ? t.name !== b.dataset.name : n !== i)));
+    } else if (act === 'lt-clear') {
+      picked = null;
+      // The card again for each line: the one before has just been taken out.
+      for (const l of LINES) {
+        const c = fresh();
+        if (c?.set[l]) save(c, l, []);
+      }
+    }
     return true;
   }
 
@@ -382,11 +447,11 @@ export function createLegendTimes(o: Ctx) {
   function input(t: HTMLInputElement) {
     if (t.dataset.lt === 'seek') sound.currentTime = Number(t.value);
     if (t.dataset.lt !== 'op' || !card) return;
-    const times = read(card.set['layers-at']), at = times[Number(t.dataset.i)];
-    if (!at || String(at.op ?? '') === t.value) return;
+    const c = fresh(), times = read(c?.set['layers-at']), at = times[Number(t.dataset.i)];
+    if (!c || !at || String(at.op ?? '') === t.value) return;
     at.op = t.value === '' ? undefined : Number(t.value);
-    save('layers-at', times);
+    save(c, 'layers-at', times);
   }
 
-  return { html, click, input, heard: (m: Heard) => sound.heard(m), stop: () => sound.pause() };
+  return { html, click, input, heard: (m: Heard) => sound.heard(m), stop: () => sound.pause(), dragging: () => dragging, shows: (c: B.Card) => drawnAs === asDrawn(c) };
 }

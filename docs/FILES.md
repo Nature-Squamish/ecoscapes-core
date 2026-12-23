@@ -25,6 +25,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `src/pages/ecoprofile/[report].astro` | /ecoprofile/everything/: the "Everything we know" report, and the map's other layer reports. |
 | `src/pages/index.astro` | /: Home where the portal has home/home.md, else its tour called home (story/home/home.md), else the Map. |
 | `src/pages/manifest.webmanifest.ts` | The install-as-app manifest, made at build from the portal: its names (portal.md's app:) and the colour behind the splash screen and in the phone's bar (the brand's bg). |
+| `src/pages/map-boundaries/[...id].json.ts` | Each boundary's outline for the Map (/map-boundaries/&lt;id>.json), read when it's first ticked, reported on or measured. |
 | `src/pages/map-docs.json.ts` | The documentation's words for the Map's layers (/map-docs.json), read by the legend's (i) when it is first opened. |
 | `src/pages/map.astro` | /map/: the Map (map/MapPage.astro). |
 | `src/pages/presenter.astro` | /presenter/: a story's presenter notes, for Present mode (portal/PresenterPage.astro). |
@@ -46,6 +47,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `map/lib/lens.ts` | The old lens: a circle dragged over the map that shows another layer through it. |
 | `map/lib/map-themes.ts` | Reads a portal's MAP_THEMES.md: the preset map views shown as cards on the map's search page. |
 | `map/lib/measure.ts` | Measuring a distance on the map: click points along a route, and the length of the line through them is shown at its end. |
+| `map/lib/outlines.ts` | The outlines of the portal's boundaries, each fetched the first time it's needed; and a dark veil kept under one. |
 | `map/lib/reports-dialog.ts` | The Area report button's dialog: preset reports and a custom one on the left, the indicators of the one picked on the right, and one button to go on to choosing the area. |
 | `map/lib/web-graph.ts` | The web as an explorable graph: every map a dot, pulled together by its links, to pan, zoom, pick and follow. |
 | `map/lib/web-network.ts` | The web as a network of themes: each ontology theme one big node, the strongest links between themes as ribbons, and a click opens a theme into its maps. |
@@ -116,10 +118,11 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `director/legend-times.ts` | The Story Director's timeline, under the preview: one clock for everything a card does as it's read. |
 | `director/lib/build.ts` | The story file as the Build tab sees it -- its cards in order, each with its settings and words -- and the changes the tab makes to it: rename, set a setting, set the map's layers, set the words, add, move and delete a card. |
 | `director/lib/editor.ts` | The story file's editor in the director (CodeMirror): markdown with the headings, settings and notes picked out, the card the preview shows lit, and the few calls the page needs -- the text, changes to it, the line the cursor's on, going to a line. |
+| `director/lib/stories-file.ts` | Reads a portal's stories.md (the stories page's groups, and the stories in each) for the Story Director's Stories page box, and writes it back with its notes (&lt;!-- -->) where they were. |
 | `director/lib/story-file.ts` | The story file, the one copy, as the director keeps it: plain text until Edit as Markdown is first opened, then the editor (./editor, CodeMirror), loaded only then. |
 | `director/media.ts` | A story's photos and videos in the Story Director: added from a file picker or dropped on a card's words, a photo made about 1600 px wide on the way in (docs/CONTENT.md), kept in this browser (shared/story/local-media.ts) and named in the story as they will be in its media folder. |
 | `director/narration.ts` | A card's narration recording in the Story Director: play it, and say when the card's narration words have changed since it was made. |
-| `director/pages.ts` | The two portal pages that aren't stories, edited in the Story Director: the front page (home/landing.md), its words and cards, and the few words heard before Part 1 in Story view (home/intro-story-view.md), with their clip. |
+| `director/pages.ts` | The portal pages that aren't stories, edited in the Story Director: the front page (home/landing.md), its words and cards; the few words heard before Part 1 in Story view (home/intro-story-view.md), with their clip; and, under npm run dev, the stories page's groups (stories.md). |
 | `director/pop.ts` | The director's one pop-up, opened by a button: a list to pick from (a layer, its colours, a card to add, a problem to go to), with a search box where the list is long. |
 | `director/site.ts` | A story's site add-on in the Story Director: the 360° photo that opens the story at a post, where sharing a photo ends it (story/&lt;name>/site.md). |
 | `director/stage.ts` | The story as readers will see it, in the middle of the director: the story page in preview (/director/preview/), drawing the story kept in this browser. |
@@ -244,6 +247,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/story/captions.ts` | Captions from a subtitle file beside a recording, read at build time. |
 | `shared/story/chart.ts` | A story card's chart: how much of the area each of a map's classes covers, as bars in the map key's own colours, worked out from the counts in shared/lib/area-count.ts. |
 | `shared/story/files.ts` | The story files, read at build time. |
+| `shared/story/flyover.ts` | The camera's way through a card's timed views (view-at:) when it flies over them (flyover: yes) rather than going to each in turn: one smooth path, at each view as its second comes, setting off from the first and stopping at the last. |
 | `shared/story/geojson-ring.ts` | Reads a GeoJSON file into the outlines a story card's area: line holds: every polygon's outer ring and its holes, as longitude, latitude pairs, the biggest first, rounded to about 1 m and thinned to a few hundred corners in all. |
 | `shared/story/local-media.ts` | Photos and videos added to a story in the Story Director (or in a zip opened in the Story Viewer), kept in this browser until the story is downloaded. |
 | `shared/story/map-stack.ts` | Reads a story step's map -- one layer, or several laid over each other -- from the one string it travels as. |

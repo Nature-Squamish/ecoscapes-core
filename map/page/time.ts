@@ -191,19 +191,22 @@ export function timeSeries(
     onChange();
   };
 
+  /** Which press of Play this is: one stopped while a year loads doesn't go on beside the next. */
+  let run = 0;
   const stopPlaying = () => {
     playing = false;
+    run++;
     clearTimeout(playTimer);
     play.setAttribute('aria-pressed', 'false');
     play.setAttribute('aria-label', 'Play the years');
   };
   const tick = () => {
     if (!playing || !active) return;
-    const started = performance.now();
+    const started = performance.now(), mine = run;
     index = index + 1 >= active.years.length ? 0 : index + 1;
     aim();
     load(() => {
-      playTimer = window.setTimeout(tick, Math.max(0, YEAR_STEP - (performance.now() - started)));
+      if (mine === run) playTimer = window.setTimeout(tick, Math.max(0, YEAR_STEP - (performance.now() - started)));
     });
   };
 

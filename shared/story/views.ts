@@ -33,6 +33,34 @@ export type LookPin = Area & { name: string; html: string; pin?: [number, number
 export type Look = ShownView & Area & { name: string; html: string; pin?: [number, number]; story?: false; lightbox?: true; tuck?: true; pins?: LookPin[]; years?: string; present?: string; audio?: string; narration?: string; cues?: number[]; cues2?: number[]; layersAt?: Step['layersAt']; yearsAt?: { year: number; from: number; to: number }[]; legend?: { name: string; from: number; to: number }[] };
 
 
+/** The page's config as written into it: each distinct outline once, in a
+ *  list, with its number where it was (one area: is often many cards'). */
+export function writeConfig(config: object): string {
+  const seen = new Map<string, number>();
+  const body = JSON.stringify(config, (k, v) => {
+    if ((k !== 'area' && k !== 'also' && k !== 'rings') || !Array.isArray(v)) return v;
+    const text = JSON.stringify(v);
+    if (!seen.has(text)) seen.set(text, seen.size);
+    return { $outline: seen.get(text) };
+  });
+  return `{"sharedOutlines":[${[...seen.keys()].join(',')}],"config":${body}}`;
+}
+/** The config read back, the outlines in their places again. One written
+ *  plain (the director's preview writes its draft's) is read as it is. */
+export function readConfig(text: string): any {
+  const read = JSON.parse(text);
+  if (!read.sharedOutlines) return read;
+  const back = (at: any) => {
+    for (const [k, v] of Object.entries<any>(at)) {
+      if (!v || typeof v !== 'object') continue;
+      if (typeof v.$outline === 'number') at[k] = read.sharedOutlines[v.$outline];
+      else back(v);
+    }
+    return at;
+  };
+  return back(read.config);
+}
+
 /** A step's or pinned card's own area, label and all, if it has one: not
  *  passed down to the cards under it. */
 export function areaOf(s: Area): Area {
@@ -112,6 +140,7 @@ export function mapProblems(steps: Step[], shown: Shown[], layers: Set<string>, 
       }
     }
     if (s.views && s.pano) out.push({ line: s.line, message: `"${s.name}": view-at: doesn't go on a card with a 360° photo` });
+    if (s.flyover && (s.views ?? []).filter((v) => v.from !== undefined).length < 2) out.push({ line: s.line, message: `"${s.name}": flyover: flies between its timed views, and needs two or more view-at: lines with seconds` });
     if (s.yearsAt) {
       const all = mapStack(shown[i].map).flatMap((x) => yearsOf[x.id] ?? []);
       const have = new Set(s.years && s.years !== 'yes' ? s.years.split(',').map(Number) : all);

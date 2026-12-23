@@ -2188,6 +2188,7 @@ const config = {
   // A counting worker that dies (its script not loaded after a release, or
   // out of memory) answers nothing again.
   stats.onerror = stats.onmessageerror = () => countFailed('The figures stopped working. Reload the page to count them again.');
+  addEventListener('online', () => stats.postMessage({ online: true }));
   stats.onmessage = (e: MessageEvent<StatsResponse>) => {
     const d = e.data;
     if (d.kind === 'compare') return cmpCounted(d);
@@ -2573,9 +2574,12 @@ const config = {
   });
 
   // "This view" follows the map; the whole area does not need recounting.
-  map.on('moveend', () => {
-    if (scope === 'view') (recountView(), recountCmp());
-  });
+  // Not while this map is only following A's drag (follow, below), which ends
+  // a move of its own each frame: A's own end counts then.
+  const viewMoved = () => {
+    if (scope === 'view' && !following) (recountView(), recountCmp());
+  };
+  map.on('moveend', viewMoved);
 
   keyEl.addEventListener('click', (e) => {
     if ((e.target as HTMLElement).id !== 'solo-off') return;
@@ -3011,14 +3015,20 @@ const config = {
     renderEdits();
     sketched();
   });
+  // The number follows the thumb; the effects, slow to make for a long road,
+  // wait until it's let go (an arrow key lets go at once).
   document.getElementById('wi-list')!.addEventListener('input', (e) => {
+    const el = e.target as HTMLInputElement;
+    const reach = REACHES[Number(el.value)];
+    // Not drawn afresh: the slider is being held.
+    el.previousElementSibling!.textContent = metres(reach);
+    el.setAttribute('aria-valuetext', metres(reach));
+  });
+  document.getElementById('wi-list')!.addEventListener('change', (e) => {
     const el = e.target as HTMLInputElement;
     const i = Number(el.dataset.reach);
     const reach = REACHES[Number(el.value)];
     edits = edits.map((x, k) => (k === i ? { ...x, reach } : x));
-    // Not drawn afresh: the slider is being held.
-    el.previousElementSibling!.textContent = metres(reach);
-    el.setAttribute('aria-valuetext', metres(reach));
     sketched();
   });
   document.getElementById('wi-clear')!.addEventListener('click', () => {
@@ -3034,6 +3044,31 @@ const config = {
     startCompare(before, 'Before');
   });
 
+  /** Layers' bytes already read for the sketches' grid, by file, so a change
+   *  of weight or threshold reads nothing again. One grid at a time, and no
+   *  more than PATCHES_KEPT of them (about a megabyte each at most).
+   *  var, not let: a count can be asked for before this line runs. */
+  var patches: { grid: string; read: Map<string, Promise<Uint8Array | null>> } | undefined;
+  const PATCHES_KEPT = 32;
+  function readPatch(src: string, g: ReturnType<typeof patchGrid>) {
+    const grid = `${g.z}/${g.x0}/${g.y0}/${g.step}/${g.w}x${g.h}`;
+    if (patches?.grid !== grid) patches = { grid, read: new Map() };
+    const { read } = patches;
+    let p = read.get(src);
+    // Most recently used goes to the back.
+    if (p) read.delete(src);
+    else {
+      p = score.patch(src, g);
+      // A read that failed is not kept: asked again next time.
+      p.then((bytes) => {
+        if (!bytes && read.get(src) === p) read.delete(src);
+      });
+    }
+    read.set(src, p);
+    if (read.size > PATCHES_KEPT) read.delete(read.keys().next().value!);
+    return p;
+  }
+
   /** Before and after over just the ground the sketches reach, from the tiles
    *  at full detail: a small site has only a few of the area samples in it. */
   function recountChange() {
@@ -3041,6 +3076,7 @@ const config = {
     const me = ++changeSeq;
     if (!effect) {
       change = null;
+      patches = undefined;
       return;
     }
     document.getElementById('wi-out')!.classList.add('loading');
@@ -3050,7 +3086,7 @@ const config = {
       const [list, now] = [edits, criteria()];
       const g = patchGrid(fx);
       const routes = config.layers.filter((l) => l.corridor);
-      const read = (l: Layer) => score.patch(abs(l.src), g);
+      const read = (l: Layer) => readPatch(abs(l.src), g);
       const [patch, met] = await Promise.all([Promise.all(now.map((c) => read(byId.get(c.layer.id)!))), Promise.all(routes.map(read))]);
       if (me !== changeSeq) return;
       const failed = [...patch, ...met].some((p) => !p);
@@ -3245,6 +3281,7 @@ const config = {
       pushA();
     });
     a.on('move', () => follow(a, map));
+    a.on('moveend', viewMoved);
     a.on('dragstart', () => stopTour());
     a.on('click', (e) => !drawing && explainBoth(e.lngLat));
     cmpEl.hidden = false;
@@ -3281,7 +3318,8 @@ const config = {
   }
   /** One map moved with the other. A jump tells of its own move at once, so
    *  the flag stops it coming straight back. */
-  let following = false;
+  // var, not let: the map's moveend reads it, and can before this line runs.
+  var following: boolean | undefined;
   function follow(from: maplibregl.Map, to: maplibregl.Map) {
     if (following) return;
     following = true;

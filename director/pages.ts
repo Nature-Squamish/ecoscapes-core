@@ -1,15 +1,18 @@
-// In short: The two portal pages that aren't stories, edited in the Story
-// Director: the front page (home/landing.md), its words and cards, and the few
-// words heard before Part 1 in Story view (home/intro-story-view.md), with their clip.
+// In short: The portal pages that aren't stories, edited in the Story
+// Director: the front page (home/landing.md), its words and cards; the few
+// words heard before Part 1 in Story view (home/intro-story-view.md), with their
+// clip; and, under npm run dev, the stories page's groups (stories.md).
 // Each is kept in this browser until the portal has it, saved straight in
 // under npm run dev, or downloaded.
 import { isMap, parseDocument } from 'yaml';
 import { INTRO_KEY } from '../shared/story/preview';
+import { storyCategory } from '../shared/story/parse';
+import { readStoriesFile, writeStoriesFile } from './lib/stories-file';
 import { askNarration, playClip, type ClipStatus } from './narration';
 import { zipStory } from './media';
 import { esc, store, type Config } from './state';
 
-const LANDING_KEY = 'ecoscapes-director-landing';
+const LANDING_KEY = 'ecoscapes-director-landing', STORIES_KEY = 'ecoscapes-director-stories-page';
 type Kept = { text: string; base: string };
 
 type Ctx = {
@@ -35,8 +38,7 @@ export function createPages(o: Ctx) {
     `<button type="button" class="pill gold" data-save>${cfg.devSave ? 'Save to portal' : 'Download'}</button></div>`;
 
   /** Into the portal (npm run dev), or down as a zip laid out as the portal is. */
-  async function save(file: string, text: string, portal: string) {
-    const path = `home/${file}`;
+  async function save(file: string, text: string, portal: string, path = `home/${file}`) {
     if (!cfg.devSave) {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(await zipStory(path, text, 'home', []));
@@ -57,6 +59,7 @@ export function createPages(o: Ctx) {
       o.saved(said);
       o.note(said);
       dlg.close();
+      return got.wrote.length > 0;
     } catch {
       o.note('Couldn’t reach the dev server. Is <code>npm run dev</code> still running?');
     }
@@ -208,5 +211,113 @@ export function createPages(o: Ctx) {
     dlg.scrollTop = 0;
   }
 
-  return { front, intro };
+  // ---- The stories page: stories.md, its groups and the stories in each ----
+  function list() {
+    const portal = cfg.storiesPage ?? '';
+    const f = readStoriesFile(open(STORIES_KEY, portal));
+    /** The portal's stories, Home's aside (it has no card there), by file name. */
+    const all = new Map(cfg.stories.filter((s) => s.kind === 'Tour').map((s) => [s.file.replace(/^.*\//, '').replace(/\.md$/, ''), s]));
+    let changed = false;
+    const btn = (act: string, label: string, sign: string, off = false) => `<button type="button" class="sp-b" data-sp="${act}" aria-label="${esc(label)}" title="${esc(label)}"${off ? ' disabled' : ''}>${sign}</button>`;
+
+    function draw() {
+      const loose = [...all].filter(([slug]) => !f.groups.some((g) => g.stories.includes(slug)));
+      dlg.innerHTML =
+        '<div class="d-in"><h2>Stories page</h2><p>The groups on the stories page, and the stories in each. The first group is also <b>Main stories</b> in the Director’s Stories menu.</p>' +
+        `<label class="field"><span>Heading</span><input type="text" data-f="title" value="${esc(f.title)}" /></label>` +
+        `<label class="field"><span>Words under it</span><textarea rows="2" data-f="lede" spellcheck="true">${esc(f.lede)}</textarea></label>` +
+        f.groups.map((g, i) => {
+          const name = g.title || `Group ${i + 1}`, spare = [...all].filter(([slug]) => !g.stories.includes(slug));
+          return `<fieldset data-g="${i}"><legend>${i ? `Group ${i + 1}` : 'First group'}</legend>` +
+            `<div class="sp-row"><input type="text" data-f="name" value="${esc(g.title)}" placeholder="Group name" aria-label="Group name" />` +
+            btn('g-up', `Move ${name} up`, '↑', !i) + btn('g-down', `Move ${name} down`, '↓', i === f.groups.length - 1) + btn('g-out', `Remove the group ${name}`, '×') + '</div>' +
+            `<label class="field"><span>A line about it</span><textarea rows="2" data-f="words" spellcheck="true">${esc(g.words)}</textarea></label>` +
+            `<ul class="sp-list">${g.stories.map((slug, n) => {
+              const s = all.get(slug), said = s?.name ?? slug;
+              return `<li data-n="${n}"${s ? '' : ' class="gone"'}><span>${esc(said)}${s ? '' : ' (no such story, take it out)'}</span>` +
+                btn('up', `Move ${said} up`, '↑', !n) + btn('down', `Move ${said} down`, '↓', n === g.stories.length - 1) + btn('out', `Take ${said} out of ${name}`, '×') + '</li>';
+            }).join('') || '<li class="none">No stories yet. A group with none isn’t shown.</li>'}</ul>` +
+            (spare.length ? `<select data-f="add" aria-label="Add a story to ${esc(name)}"><option value="">+ Add a story</option>${spare.map(([slug, s]) => `<option value="${esc(slug)}">${esc(s.name)}</option>`).join('')}</select>` : '') +
+            '</fieldset>';
+        }).join('') +
+        '<p class="sp-add"><button type="button" class="pill" data-sp="g-add">+ Add a group</button></p>' +
+        // As shared/lib/catalogue.ts places them.
+        (loose.length ? `<p class="d-note">Not in a group here: ${loose.map(([, s]) => {
+          const row = storyCategory(s.text);
+          return `<b>${esc(s.name)}</b> (${row ? `shown under “${esc(row)}”, its own category` : 'not on the page'})`;
+        }).join(', ')}.</p>` : '') +
+        `<div class="d-btns">${changed || store.get(STORIES_KEY, null) ? '<button type="button" class="pill" data-sp="undo">Undo changes</button>' : ''}<button type="button" class="pill" data-close>Close</button><button type="button" class="pill gold" data-save>Save to portal</button></div></div>`;
+    }
+    const touched = () => ((changed = true), keep(STORIES_KEY, writeStoriesFile(f), portal));
+    /** Drawn again where it was scrolled to, on the button (or box) used. */
+    const again = (focus?: string) => {
+      const top = dlg.scrollTop;
+      draw();
+      dlg.scrollTop = top;
+      if (focus) dlg.querySelector<HTMLElement>(`${focus}:not(:disabled)`)?.focus({ preventScroll: true });
+    };
+    const swap = <T,>(a: T[], i: number, by: number) => {
+      const j = i + by;
+      if (a[j] !== undefined) [a[i], a[j]] = [a[j], a[i]];
+      return j;
+    };
+    draw();
+    dlg.oninput = (e) => {
+      const t = e.target as HTMLInputElement, g = f.groups[Number(t.closest<HTMLElement>('[data-g]')?.dataset.g ?? -1)];
+      // A heading or list typed in a box would be read as the page's own.
+      const plain = t.value.replace(/^\s*(#+|[-*])\s+/gm, '');
+      if (t.dataset.f === 'title') f.title = plain;
+      else if (t.dataset.f === 'lede') f.lede = plain;
+      else if (t.dataset.f === 'name' && g) g.title = plain;
+      else if (t.dataset.f === 'words' && g) g.words = plain;
+      else if (t.dataset.f === 'add' && g && t.value) {
+        g.stories.push(t.value);
+        touched();
+        return again(`[data-g="${f.groups.indexOf(g)}"] [data-f="add"]`);
+      } else return;
+      touched();
+    };
+    dlg.onclick = (e) => {
+      const b = (e.target as Element).closest<HTMLElement>('button');
+      if (!b) return;
+      if (b.dataset.close !== undefined) return dlg.close();
+      if (b.dataset.save !== undefined) return void saveList();
+      const act = b.dataset.sp, i = Number(b.closest<HTMLElement>('[data-g]')?.dataset.g ?? -1), n = Number(b.closest<HTMLElement>('[data-n]')?.dataset.n ?? -1), g = f.groups[i];
+      if (act === 'undo') {
+        store.set(STORIES_KEY, null);
+        Object.assign(f, readStoriesFile(portal));
+        changed = false;
+        return again();
+      }
+      let focus = '';
+      if (act === 'g-add') focus = `[data-g="${f.groups.push({ title: '', words: '', stories: [], notes: [] }) - 1}"] [data-f="name"]`;
+      else if (act === 'g-up' || act === 'g-down') focus = `[data-g="${swap(f.groups, i, act === 'g-up' ? -1 : 1)}"] [data-sp="${act}"]`;
+      else if (act === 'g-out') {
+        if (g.stories.length && !confirm(`Remove the group “${g.title || `Group ${i + 1}`}”? Its stories stay in the portal.`)) return;
+        f.groups.splice(i, 1);
+      } else if (act === 'up' || act === 'down') focus = `[data-g="${i}"] [data-n="${swap(g.stories, n, act === 'up' ? -1 : 1)}"] [data-sp="${act}"]`;
+      else if (act === 'out') g.stories.splice(n, 1);
+      else return;
+      touched();
+      again(focus);
+    };
+    async function saveList() {
+      // Either would leave the page broken: a story that isn't there stops the build.
+      if (f.groups.some((g) => !g.title.trim())) return o.note('Every group needs a name.');
+      if (f.groups.some((g) => g.stories.some((s) => !all.has(s)))) return o.note('A group names a story the portal doesn’t have. Take it out first.');
+      // Untouched, the file is left as it was written.
+      if (!store.get(STORIES_KEY, null)) return (o.note('Nothing to save: the portal already has this.'), dlg.close());
+      if (await save('stories.md', writeStoriesFile(f), portal, 'stories.md')) {
+        store.set(STORIES_KEY, null);
+        // The Stories menu's groups come with the page.
+        location.reload();
+      }
+    }
+    // The box is shared: its next use starts with none of these.
+    dlg.addEventListener('close', () => (dlg.oninput = dlg.onclick = null), { once: true });
+    dlg.showModal();
+    dlg.scrollTop = 0;
+  }
+
+  return { front, intro, list };
 }

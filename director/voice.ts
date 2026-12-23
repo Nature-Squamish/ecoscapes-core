@@ -33,30 +33,55 @@ const hash = (t: string) => [...t].reduce((h, ch) => (Math.imul(h, 31) + ch.code
 const wordsHash = (c: B.Card) => hash(JSON.stringify(parts(c)));
 
 const loud = (samples: Float32Array) => samples.some((v) => Math.abs(v) > 0.01);
-/** Whether a clip, read back, has any sound in it. */
+/** A clip read back as it will be heard; null if it can't be, or is silent. */
 async function heard(data: ArrayBuffer) {
   try {
-    return loud((await new OfflineAudioContext(1, 1, RATE).decodeAudioData(data.slice(0))).getChannelData(0));
+    const got = (await new OfflineAudioContext(1, 1, RATE).decodeAudioData(data.slice(0))).getChannelData(0);
+    return loud(got) ? got : null;
   } catch {
-    return false;
+    return null;
   }
 }
+/** The rate AAC is made at: browsers' encoders don't take the voice's 24 kHz. */
+const AAC_RATE = 48000, AAC = { numberOfChannels: 1, sampleRate: AAC_RATE, bitrate: 96_000 };
+async function resampled(audio: Float32Array) {
+  const ctx = new OfflineAudioContext(1, audio.length * (AAC_RATE / RATE), AAC_RATE), from = ctx.createBufferSource();
+  from.buffer = new AudioBuffer({ numberOfChannels: 1, length: audio.length, sampleRate: RATE });
+  from.buffer.copyToChannel(audio as Float32Array<ArrayBuffer>, 0);
+  from.connect(ctx.destination);
+  from.start();
+  return (await ctx.startRendering()).getChannelData(0);
+}
+async function m4a(mb: typeof import('mediabunny'), audio: Float32Array) {
+  const target = new mb.BufferTarget();
+  const out = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target });
+  const source = new mb.AudioBufferSource({ codec: 'aac', bitrate: AAC.bitrate });
+  out.addAudioTrack(source);
+  await out.start();
+  const buffer = new AudioBuffer({ numberOfChannels: 1, length: audio.length, sampleRate: AAC_RATE });
+  buffer.copyToChannel(audio as Float32Array<ArrayBuffer>, 0);
+  await source.add(buffer);
+  await out.finalize();
+  return target.buffer!;
+}
+/** Where the sound starts, in samples. */
+const onset = (a: Float32Array) => a.findIndex((v) => Math.abs(v) > 0.01);
 
 async function encode(audio: Float32Array): Promise<{ blob: Blob; ext: string }> {
   if (!loud(audio)) throw new Error('it came out silent');
   const mb = await import('mediabunny').catch(() => null);
-  if (mb && typeof AudioEncoder !== 'undefined' && (await mb.canEncodeAudio('aac', { numberOfChannels: 1, sampleRate: RATE, bitrate: 96_000 }))) {
-    const target = new mb.BufferTarget();
-    const out = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target });
-    const source = new mb.AudioBufferSource({ codec: 'aac', bitrate: 96_000 });
-    out.addAudioTrack(source);
-    await out.start();
-    const buffer = new AudioBuffer({ numberOfChannels: 1, length: audio.length, sampleRate: RATE });
-    buffer.copyToChannel(audio as Float32Array<ArrayBuffer>, 0);
-    await source.add(buffer);
-    await out.finalize();
+  if (mb && typeof AudioEncoder !== 'undefined' && (await mb.canEncodeAudio('aac', AAC))) {
+    const up = await resampled(audio);
+    let data = await m4a(mb, up), back = await heard(data);
+    // Some encoders put a little silence in front, which would leave the sound
+    // behind its captions: that much taken off the silence the clip opens with.
+    const late = back ? onset(back) - onset(audio) : 0, cut = late * (AAC_RATE / RATE);
+    if (late > 0.01 * RATE && cut < onset(up)) {
+      data = await m4a(mb, up.subarray(cut));
+      back = await heard(data);
+    }
     // Some browsers' encoders write a silent file: kept only if it's heard.
-    if (await heard(target.buffer!)) return { blob: new Blob([target.buffer!], { type: 'audio/mp4' }), ext: 'm4a' };
+    if (back) return { blob: new Blob([data], { type: 'audio/mp4' }), ext: 'm4a' };
   }
   // No AAC encoder here (or a silent one): a plain WAV, bigger but it plays everywhere.
   const w = new DataView(new ArrayBuffer(44 + audio.length * 2)), t = (at: number, x: string) => [...x].forEach((ch, i) => w.setUint8(at + i, ch.charCodeAt(0)));
@@ -67,7 +92,7 @@ async function encode(audio: Float32Array): Promise<{ blob: Blob; ext: string }>
 }
 
 export function createVoice(portalWords: string, ready: () => void) {
-  let worker: Worker | null = null, asked = 0;
+  let worker: Worker | null = null, asked = 0, idle = 0;
   const waiting = new Map<number, (a: Answer) => void>();
   /** The clips kept in this browser, by name: an address to play each. */
   const urls = new Map<string, string>();
@@ -81,15 +106,27 @@ export function createVoice(portalWords: string, ready: () => void) {
     if (urls.size) ready();
   });
 
+  /** The worker ended, and the voice's model with it: the next ask starts another. */
+  function end() {
+    clearTimeout(idle);
+    worker?.terminate();
+    worker = null;
+  }
   function ask(a: Omit<Ask, 'id'>, say: (t: string) => void) {
+    clearTimeout(idle);
     worker ??= new Worker(new URL('./voice-worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = (e: MessageEvent<Answer>) => waiting.get(e.data.id)?.(e.data);
-    worker.onerror = () => waiting.forEach((f, id) => f({ id, error: 'the voice stopped' }));
+    worker.onerror = () => {
+      waiting.forEach((f, id) => f({ id, error: 'the voice stopped' }));
+      end();
+    };
     const id = ++asked;
     return new Promise<Extract<Answer, { audio: Float32Array }>>((ok, fail) => {
       waiting.set(id, (m) => {
         if ('say' in m) return say(m.say);
         waiting.delete(id);
+        // Five minutes with nothing to read: let go.
+        if (!waiting.size) idle = window.setTimeout(end, 5 * 60_000);
         'error' in m ? fail(new Error(m.error)) : ok(m);
       });
       worker!.postMessage({ id, ...a } satisfies Ask);

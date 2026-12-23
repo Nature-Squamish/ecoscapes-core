@@ -16,6 +16,7 @@ import { readOntology, STORY_FILE } from '../portal/lib/story';
 import { HAS_HOME, portalHas, portalText } from '../shared/lib/portal';
 import { parse as parseYaml } from 'yaml';
 import { listStories } from '../shared/story/files';
+import { readCatalogue } from '../shared/lib/catalogue';
 import { LANDMARKS, TOWNS } from '../shared/lib/towns';
 import type { Layer, Place } from './state';
 import { getCollection } from 'astro:content';
@@ -56,10 +57,35 @@ const layers = LAYERS.filter((e) => e.map && drawable.has(e.id)).map((e) => {
   OUTLINES.map((o) => ({ id: o.id, name: o.name, chapter: 'Outlines', years: [], outline: true as const, colour: o.colour })),
 );
 /** The stories the portal has, to open: Home's, then the tours. */
+const tours = listStories();
 const stories = [
   ...(HAS_HOME ? [{ name: 'Home', file: STORY_FILE, text: homeStory, kind: 'Home' }] : []),
-  ...listStories().map((s) => ({ name: s.name, file: s.file, text: s.text, kind: 'Tour' })),
+  ...tours.map((s) => ({ name: s.name, file: s.file, text: s.text, kind: 'Tour' })),
 ];
+/** The same in groups, for the Stories menu: the main ones (Home's, and the
+ *  first theme in <portal>/stories.md, in its order), those that are a site,
+ *  and the rest. Each by its place in `stories`. */
+const storyGroups = (() => {
+  const at = (slug: string) => tours.findIndex((s) => s.slug === slug) + (HAS_HOME ? 1 : 0);
+  const items = tours.map((s) => ({ key: s.slug, href: '', name: s.name, blurb: '', over: '', colour: '', listed: s.listed, category: s.category }));
+  // A stories.md naming a story that's gone still opens here, where it's put right.
+  const read = (): ReturnType<typeof readCatalogue> | undefined => {
+    try {
+      return readCatalogue('stories.md', items, { title: '', lede: '', row: '' }, items.filter((x) => x.listed), new Set(), []);
+    } catch (e) {
+      if (!import.meta.env.DEV) throw e;
+    }
+  };
+  const first = portalHas('stories.md') ? read()?.rows[0] : undefined;
+  const main = [...(HAS_HOME ? [0] : []), ...(first?.items ?? []).map((x) => at(x.key))];
+  const site = sites.map((s) => at(s.name)).filter((k) => stories[k] && !main.includes(k));
+  const rest = stories.map((_, k) => k).filter((k) => !main.includes(k) && !site.includes(k));
+  return [
+    { title: 'Main stories', of: main },
+    { title: main.length ? 'Other stories' : 'Stories', of: rest },
+    { title: 'Sites', of: site },
+  ].filter((g) => g.of.length);
+})();
 /** The colour schemes, each with what it looks like. */
 const schemes = [
   ...PALETTES.map((p) => ({ id: p.id, name: p.name, set: false, look: `linear-gradient(to right, ${p.stops.map(rgb).join(', ')})` })),
@@ -85,7 +111,7 @@ const pronunciations = portalHas('pronunciations.txt') ? portalText('pronunciati
 const landing = portalHas('home/landing.md') ? portalText('home/landing.md') : undefined;
 const introFile = portalHas('home/intro-story-view.md') || !portalHas('home/intro.md') ? 'intro-story-view.md' : 'intro.md';
 const intro = portalHas(`home/${introFile}`) ? portalText(`home/${introFile}`) : undefined;
-const config = { hasHome: HAS_HOME, stories, ...(pronunciations ? { pronunciations } : {}), ...(landing ? { landing } : {}), introFile, ...(intro ? { intro } : {}), ...(arcs ? { arcs } : {}), preview: asset('/director/preview/'), viewer: asset('/director/viewer/'), template: asset('/downloads/ecoscapes-story-template.docx'), templateDoc: TEMPLATE_DOC, ...(import.meta.env.DEV ? { devSave: asset('/__director/save'), devNarrate: asset('/__director/narration') } : {}), layers, places, panos, sites, base: asset('/'), schemes, portalDir: __PORTAL_DIR__ };
+const config = { hasHome: HAS_HOME, stories, ...(pronunciations ? { pronunciations } : {}), ...(landing ? { landing } : {}), introFile, ...(intro ? { intro } : {}), ...(arcs ? { arcs } : {}), preview: asset('/director/preview/'), viewer: asset('/director/viewer/'), template: asset('/downloads/ecoscapes-story-template.docx'), templateDoc: TEMPLATE_DOC, ...(import.meta.env.DEV ? { devSave: asset('/__director/save'), devNarrate: asset('/__director/narration'), storiesPage: portalHas('stories.md') ? portalText('stories.md') : '' } : {}), layers, places, panos, sites, base: asset('/'), schemes, portalDir: __PORTAL_DIR__ };
 
 const ICON = (d: string) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const I = {
@@ -203,9 +229,18 @@ const I = {
                 <section>
                   <h4>Portal stories <button type="button" class="q" aria-label="What Portal stories are" data-tip={'These are the stories that are live on the site right now.\nDon’t worry about losing your work if you open one. Whatever you had open is saved in History.'}>?</button></h4>
                   <div class="st-list">
-                    {stories.map((st, k) => <button type="button" data-site={k}><span class="nm">{st.name}</span><span class="tag">{st.kind}</span></button>)}
-                    {landing && <button type="button" data-page="front"><span class="nm">Front page</span><span class="tag">Page</span></button>}
-                    <button type="button" data-page="intro"><span class="nm">Before the story starts</span><span class="tag">Story view</span></button>
+                    {storyGroups.map((g) => (
+                      <div class="st-group" role="group" aria-label={g.title}>
+                        <h5>{g.title}</h5>
+                        {g.of.map((k) => <button type="button" data-site={k}><span class="nm">{stories[k].name}</span></button>)}
+                      </div>
+                    ))}
+                    <div class="st-group" role="group" aria-label="Pages">
+                      <h5>Pages</h5>
+                      {landing && <button type="button" data-page="front"><span class="nm">Front page</span></button>}
+                      {import.meta.env.DEV && <button type="button" data-page="list"><span class="nm">Stories page</span><span class="tag">Groups</span></button>}
+                      <button type="button" data-page="intro"><span class="nm">Before the story starts</span><span class="tag">Story view</span></button>
+                    </div>
                   </div>
                 </section>
                 <section>
@@ -431,7 +466,12 @@ const I = {
   .st-cols section + section { border-left: 1px solid var(--sd-line); }
   .st-cols h4 { display: flex; align-items: center; margin: 0; padding: 12px 16px 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sd-dim); }
   .st-list { max-height: min(56vh, 480px); overflow: auto; padding: 2px 6px 10px; }
+  .st-group + .st-group { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--sd-line); }
+  /* None of its stories match the search. */
+  .st-group:not(:has(button:not([hidden]))) { display: none; }
+  .st-list h5 { margin: 0; padding: 6px 10px 2px; font-size: 11.5px; font-weight: 600; color: var(--sd-gold); }
   .menu .st-list button { display: flex; align-items: baseline; gap: 8px; padding: 8px 10px; }
+  .menu .st-list button[hidden] { display: none; }
   .st-list .nm { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; line-height: 1.35; }
   .st-list .tag { flex: none; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sd-dim); }
   .st-list .when { flex: none; font-size: 11.5px; color: var(--sd-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -492,6 +532,10 @@ const I = {
   .lt-h[data-edge='to'] { right: -4px; }
   .lt-mark { position: absolute; top: 1px; display: grid; place-items: center; min-width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: #fff; color: #10192b; font-size: 11px; font-weight: 700; cursor: ew-resize; touch-action: none; }
   .lt-mark.on { box-shadow: 0 0 0 2px var(--sd-gold); }
+  .lt-way { position: absolute; top: 9px; height: 2px; background: var(--sd-gold); }
+  .lt-fly { justify-self: end; height: 20px; padding: 0 9px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 999px; background: none; color: inherit; font-size: 11px; cursor: pointer; }
+  .lt-fly:hover { background: rgba(255, 255, 255, 0.1); }
+  .lt-fly[aria-pressed='true'] { border-color: var(--sd-gold); background: var(--sd-gold); color: #10192b; }
   .lt-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
   .lt-foot:empty { display: none; }
   .lt-foot span { color: var(--sd-dim); font-variant-numeric: tabular-nums; }
@@ -626,13 +670,13 @@ const I = {
   .f-note.warn { background: rgba(240, 162, 74, 0.12); color: #f6c48c; }
   .f-note.warn ul { margin: 0; padding-left: 18px; }
   /* A card's story arc: its threats and protections, as the page colours them. */
-  :global(.arc-h) { margin: 10px 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--sd-ink-dim, #9aa); }
-  :global(.arc-h.press b) { color: #F2A33A; }
-  :global(.arc-h.help b) { color: #8AC3C7; }
-  :global(.arc-list) { margin: 0; padding-left: 16px; display: grid; gap: 3px; font-size: 13px; }
-  :global(.arc-list.press li::marker) { color: #F2A33A; }
-  :global(.arc-list.help li::marker) { color: #8AC3C7; }
-  :global(.arc-list li.dim) { opacity: 0.55; }
+  .arc-h { margin: 10px 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--sd-ink-dim, #9aa); }
+  .arc-h.press b { color: #F2A33A; }
+  .arc-h.help b { color: #8AC3C7; }
+  .arc-list { margin: 0; padding-left: 16px; display: grid; gap: 3px; font-size: 13px; }
+  .arc-list.press li::marker { color: #F2A33A; }
+  .arc-list.help li::marker { color: #8AC3C7; }
+  .arc-list li.dim { opacity: 0.55; }
   .stage-bar .grow { flex: 1; }
   .stage-bar .name-box { flex: 0 1 calc(var(--sd-cards-w) - 24px); min-width: 120px; }
   .view-as { flex: none; display: flex; gap: 6px; }
@@ -772,6 +816,18 @@ const I = {
   .dlg input[type='text'] { width: 100%; box-sizing: border-box; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--sd-line); background: rgba(0, 0, 0, 0.25); font-size: 15px; }
   .dlg input[type='text']:focus { border-color: var(--sd-gold); outline: none; }
   .dlg .d-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+  /* The stories page's groups (./pages.ts). */
+  .sp-row, .sp-list li { display: flex; align-items: center; gap: 4px; }
+  .sp-row { margin-top: 6px; }
+  .dlg .sp-list { list-style: none; margin: 10px 0 8px; padding: 0; }
+  .dlg .sp-list li { padding: 4px 4px 4px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); margin-top: 4px; color: var(--sd-ink); }
+  .sp-list li span { flex: 1; min-width: 0; }
+  .dlg .sp-list li.none { background: none; padding-left: 0; color: var(--sd-dim); }
+  .dlg .sp-list li.gone { color: var(--sd-warn); }
+  .sp-b { flex: none; width: 28px; height: 28px; border: 0; border-radius: 7px; background: none; color: var(--sd-dim); font-size: 15px; cursor: pointer; }
+  .sp-b:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); color: var(--sd-ink); }
+  .sp-b:disabled { opacity: 0.3; cursor: default; }
+  .dlg fieldset select { height: 34px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--sd-line); background: rgba(0, 0, 0, 0.25); color: var(--sd-ink); font: inherit; font-size: 13px; }
   .dlg .d-choices { display: grid; gap: 8px; margin-top: 14px; }
   .dlg .d-choices button { display: grid; text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--sd-line); background: rgba(255, 255, 255, 0.03); cursor: pointer; }
   .dlg .d-choices button:hover { border-color: var(--sd-gold); }

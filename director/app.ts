@@ -22,7 +22,7 @@ import { createNarration, stale, type Which } from './narration';
 import { editViews, viewsIn } from '../shared/story/view-at';
 import { createPages } from './pages';
 import { createSite, siteFiles, siteFrom, siteMissing, type Site } from './site';
-import { aiPrompt, day, esc, fitVersions, starter, store, time, VERSIONS, type Config } from './state';
+import { aiPrompt, day, esc, keepCopy, markSaved, savedStories, starter, store, time, VERSIONS, type Config } from './state';
 
 const app = document.getElementById('app')!;
 const cfg: Config = JSON.parse(app.dataset.config!);
@@ -52,8 +52,10 @@ let saveFailed = false;
 const savedSay = (t: number) => (nameEl.title = `Your story’s name. Last saved at ${time(t)}, in this browser only. Download it to share it.`);
 const firstVisit = !readDraft();
 let draft: Draft = readDraft() ?? (home ? { name: home.name, text: home.text, saved: 0 } : { name: 'A new story', text: starter(cfg.layers), saved: 0 });
-// Photos kept in this browser that neither this story nor its History names any more, let go.
-void tidyKept([draft.text, ...store.get<Draft[]>(VERSIONS, []).map((v) => v.text)]);
+// Photos kept in this browser that neither this story nor its History names
+// any more, let go.
+const stories = savedStories();
+if (stories) void tidyKept(stories.map((v) => v.text), stories.map((v) => v.site));
 let lastVersion = 0, versionTried = 0;
 function save() {
   // Whatever was waiting to save, saved now: not saved again after.
@@ -63,27 +65,21 @@ function save() {
   draft = { name: nameEl.value.trim() || 'Untitled story', text: editor.text(), saved: Date.now(), ...(site ? { site } : {}) };
   showDraft();
   narration.refresh();
-  if (store.set(DRAFT_KEY, draft)) ((saveFailed = false), savedSay(draft.saved));
+  const ok = store.set(DRAFT_KEY, draft);
+  markSaved(ok);
+  if (ok) ((saveFailed = false), savedSay(draft.saved));
   else if (!saveFailed) ((saveFailed = true), note('Your browser couldn’t save your work, so please <b>Download</b> it now to be safe.'));
   // A copy every five minutes; one that couldn't be kept tried again in a
   // minute, not on every pause in typing.
   if (Date.now() - lastVersion > 5 * 60_000 && Date.now() - versionTried > 60_000) keepVersion();
 }
-/** A copy of the story kept in History: the newest first, as many as fit in
- *  their share of this browser's room (fitVersions). Should the browser be
- *  full even so, the oldest go, one at a time, until it fits, so History
- *  keeps going and leaves room for the story itself to be saved. */
+/** A copy of the story kept in History (keepCopy); false if it couldn't be. */
 function keepVersion() {
   versionTried = Date.now();
-  const all = store.get<Draft[]>(VERSIONS, []);
-  if (all[0]?.text === draft.text) return;
-  let list = fitVersions([{ ...draft, saved: Date.now() }, ...all]);
-  while (!store.set(VERSIONS, list)) {
-    if (list.length <= 1) return;
-    list = list.slice(0, -1);
-  }
+  if (!keepCopy({ ...draft, saved: Date.now() })) return false;
   lastVersion = Date.now();
   listVersions();
+  return true;
 }
 /** When a copy was kept: today and yesterday by name, earlier by date; and the time. */
 function when(t: number) {
@@ -251,6 +247,8 @@ function refresh() {
   tree.draw();
   // Not while it's hidden (Edit as Markdown): it's drawn when it shows.
   if (!own && !form.typing() && !$('form').hidden) form.draw();
+  // The timeline kept true even where the form isn't drawn (typing, Markdown).
+  else if (picked() && !$('timeline').hidden && !narration.shows(picked()!)) drawTimeline();
 }
 /** A change from the form or the cards, made in the file. */
 function apply(c: Change) {
@@ -309,7 +307,8 @@ const narration = createNarration({
   words: cfg.pronunciations ?? '',
   sound: (act, t) => stage.send({ type: 'sound', do: act, t }),
   made: (was, audio, cues, narration) => {
-    const c = cards.find((k) => k.name === was.name && k.num === was.num);
+    form.flush();
+    const c = B.cardNow(cards, was);
     if (!c) return false;
     make(B.setSettings(editor.lines(), c, { audio, cues, ...(narration ? { narration } : {}) }), { form: true });
     return true;
@@ -330,18 +329,33 @@ const narration = createNarration({
     const named = /^\d{4}/.test(c.set.years ?? '') ? c.set.years!.split(',').map(Number) : all;
     return all.length > 1 ? all.filter((y) => named.includes(y)) : [];
   },
-  write: (c, key, value) => make(B.setSetting(editor.lines(), c, key, value), { form: true }),
+  // Written to the card as it is now, after anything still being typed.
+  write: (c, key, value) => {
+    form.flush();
+    const now = B.cardNow(cards, c);
+    if (!now) return note('That card has changed or gone, so nothing was changed. Pick it again.');
+    make(B.setSetting(editor.lines(), now, key, value), { form: true });
+  },
+  now: (c) => B.cardNow(cards, c),
+  settle: () => form.flush(),
+  story: () => storyNo,
   drawn() {
     tellRecordings();
     tree.draw();
     // Only its own lines: the box above may be being typed in.
     const at = $('form').querySelector('.nar'), c = picked();
     if (at && c) at.outerHTML = narration.html(c);
-    const timeline = c && !/#END\b/.test(c.num) && c.kind !== 'pinned' ? narration.timing(c) : '';
-    $('timeline').innerHTML = timeline;
-    $('timeline').hidden = !timeline;
+    drawTimeline();
   },
 });
+/** The timeline under the preview, for the card picked; not under a drag. */
+function drawTimeline() {
+  if (narration.dragging()) return;
+  const c = picked();
+  const timeline = c && !/#END\b/.test(c.num) && c.kind !== 'pinned' ? narration.timing(c) : '';
+  $('timeline').innerHTML = timeline;
+  $('timeline').hidden = !timeline;
+}
 for (const id of ['form', 'timeline']) {
   $(id).addEventListener('click', (e) => narration.click(e, picked()));
   for (const kind of ['input', 'change']) $(id).addEventListener(kind, (e) => narration.input(e.target as HTMLInputElement, kind === 'change', picked()));
@@ -669,10 +683,23 @@ frameBar.addEventListener('click', (e) => {
 });
 
 // ---- Opening and starting stories ----
-/** The story replaced (a new one, a file, a site story, a version), the one there was kept as a version first. */
+/** Which story is open, counted up as another takes its place. */
+let storyNo = 0;
+/** Before another story takes this one's place: asked first if a clip is being
+ *  made for this one (it would be dropped), or if History can't keep a copy. */
+function mayReplace() {
+  form.flush();
+  saveNow();
+  if (narration.busy() && !confirm('A narration clip is still being made. If you open another story now, it won’t be added. Open it anyway?')) return false;
+  return keepVersion() || confirm('Your browser is full, so a copy of the story you have here couldn’t be kept in History. Replace it anyway? You can’t get it back, so Download it first if you want it.');
+}
+/** The story replaced (a new one, a file, a site story, a version), the one
+ *  there was kept as a version first (mayReplace asked before); false if it
+ *  couldn't be. */
 function replace(name: string, text: string, site?: Site) {
   frame(null);
-  keepVersion();
+  const kept = keepVersion();
+  storyNo++;
   introducing(false);
   siting(false);
   siteUi.set(site ? structuredClone(site) : undefined);
@@ -686,6 +713,7 @@ function replace(name: string, text: string, site?: Site) {
   tree.draw();
   form.draw();
   stage.redraw(true);
+  return kept;
 }
 const menu = $('story-menu'), menuBtn = $('story-btn');
 const findEl = $<HTMLInputElement>('story-find');
@@ -720,20 +748,21 @@ menu.addEventListener('click', (e) => {
   openMenu(false);
   if (b.dataset.page === 'front') return pages.front();
   if (b.dataset.page === 'intro') return pages.intro();
+  if (b.dataset.page === 'list') return pages.list();
   if (b.dataset.m === 'new') return askNew();
   if (b.dataset.m === 'open') return $<HTMLInputElement>('open').click();
   if (b.dataset.m === 'ai') return writeWithAi();
   if (b.dataset.site !== undefined) return openSite(Number(b.dataset.site));
   if (b.dataset.version !== undefined) {
     const v = store.get<Draft[]>(VERSIONS, [])[Number(b.dataset.version)];
-    if (!v) return;
-    replace(v.name, v.text, v.site);
-    note(`You’re back to <b>${esc(v.name)}</b> from ${time(v.saved)}. What you had before is saved in History too.`);
+    if (!v || !mayReplace()) return;
+    const kept = replace(v.name, v.text, v.site);
+    note(`You’re back to <b>${esc(v.name)}</b> from ${time(v.saved)}.${kept ? ' What you had before is saved in History too.' : ''}`);
   }
 });
 function openSite(k: number) {
   const st = cfg.stories[k];
-  if (!st) return;
+  if (!st || !mayReplace()) return;
   const own = cfg.sites.find((x) => st.kind === 'Tour' && `${x.name}.md` === st.file.replace(/^.*\//, ''));
   replace(st.name, st.text, own ? siteFrom(own, cfg.base) : undefined);
   note(`Opened <b>${esc(st.name)}</b>. When you’re happy with your changes, download it to send them in.`);
@@ -743,6 +772,7 @@ $<HTMLInputElement>('open').addEventListener('change', async (e) => {
   inp.value = '';
   if (!f) return;
   const text = await f.text();
+  if (!mayReplace()) return;
   replace(storyTitle(text) ?? f.name.replace(/\.(md|markdown|txt)$/i, '').replace(/[-_]+/g, ' '), text);
   note(`Opened <b>${esc(f.name)}</b>.`);
 });
@@ -753,7 +783,9 @@ function askNew() {
     '<input type="text" name="name" placeholder="story title..." aria-label="The story’s name" required />' +
     '<div class="d-btns"><button type="button" class="pill" value="cancel" data-close>Cancel</button><button class="pill gold" value="go">Start writing</button></div></form>';
   dlg.querySelector('[data-close]')!.addEventListener('click', () => dlg.close());
-  dlg.querySelector('form')!.addEventListener('submit', () => {
+  dlg.querySelector('form')!.addEventListener('submit', (e) => {
+    // Said no: the box left open.
+    if (!mayReplace()) return e.preventDefault();
     const name = dlg.querySelector<HTMLInputElement>('input')!.value.trim() || 'Create a new story';
     replace(name, starter(cfg.layers));
     note(`<b>${esc(name)}</b> is ready. Pick a card on the left to start writing.`);
@@ -1070,6 +1102,8 @@ function writeWithAi() {
   paste.addEventListener('input', () => (openBtn.disabled = !/^#\s|\n#\s/.test(pasted())));
   openBtn.addEventListener('click', () => {
     const text = pasted();
+    // Said no: the box left open, with what was pasted.
+    if (!mayReplace()) return;
     dlg.close();
     replace(storyTitle(text) ?? 'A new story', text);
     note(`Opened <b>${esc(storyTitle(text) ?? 'your story')}</b>. Now pick each card and ${lists ? 'check' : 'add'} its map and view.`);

@@ -105,17 +105,18 @@ export async function coverShot(o: ShotOpts & { terrain: string }): Promise<stri
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;left:-10000px;top:0;width:850px;height:780px';
   document.body.append(box);
-  const map = new maplibregl.Map({
-    container: box,
-    style: studyStyle({ basemap: o.basemap, glyphs: o.glyphs, limit: o.limit }),
-    interactive: false,
-    attributionControl: false,
-    pixelRatio: 2,
-    fadeDuration: 0,
-    maxPitch: 80,
-    canvasContextAttributes: { preserveDrawingBuffer: true },
-  });
+  let made: maplibregl.Map | undefined;
   try {
+    const map = (made = new maplibregl.Map({
+      container: box,
+      style: studyStyle({ basemap: o.basemap, glyphs: o.glyphs, limit: o.limit }),
+      interactive: false,
+      attributionControl: false,
+      pixelRatio: 2,
+      fadeDuration: 0,
+      maxPitch: 80,
+      canvasContextAttributes: { preserveDrawingBuffer: true },
+    }));
     await loaded(map);
     const dem = { type: 'raster-dem', url: `pmtiles://${o.terrain}`, encoding: 'terrarium', tileSize: 512 } as const;
     map.addSource('terrain', dem);
@@ -144,7 +145,7 @@ export async function coverShot(o: ShotOpts & { terrain: string }): Promise<stri
     });
     return map.getCanvas().toDataURL('image/jpeg', 0.9);
   } finally {
-    map.remove();
+    made?.remove();
     box.remove();
   }
 }
@@ -170,7 +171,10 @@ export async function snapshots(asks: MapAsk[], o: ShotOpts, put: (k: number, ur
   if (!asks.length) return;
   setUp();
   const queue = asks.entries();
-  await Promise.all(Array.from({ length: Math.min(WORKERS, asks.length) }, () => shoot(queue, o, put)));
+  // All of them seen out before any failure is told, so no map arrives after it.
+  const ran = await Promise.allSettled(Array.from({ length: Math.min(WORKERS, asks.length) }, () => shoot(queue, o, put)));
+  const bad = ran.find((r) => r.status === 'rejected');
+  if (bad) throw bad.reason;
 }
 async function shoot(queue: IterableIterator<[number, MapAsk]>, o: ShotOpts, put: (k: number, url: string, callout?: Callout) => void) {
   const valueUrl = (l: ReportLayer) => {
@@ -182,18 +186,19 @@ async function shoot(queue: IterableIterator<[number, MapAsk]>, o: ShotOpts, put
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;left:-10000px;top:0;width:960px;height:640px';
   document.body.append(box);
-  const map = new maplibregl.Map({
-    container: box,
-    style: studyStyle({ basemap: o.basemap, glyphs: o.glyphs, limit: o.limit, base: 'ecoscapes-light' }),
-    interactive: false,
-    attributionControl: false,
-    pixelRatio: 2,
-    fadeDuration: 0,
-    canvasContextAttributes: { preserveDrawingBuffer: true },
-  });
+  let made: maplibregl.Map | undefined;
   // Taken down however it ends: a failure part-way would otherwise leave a
   // WebGL map (and its canvas) behind for each try.
   try {
+    const map = (made = new maplibregl.Map({
+      container: box,
+      style: studyStyle({ basemap: o.basemap, glyphs: o.glyphs, limit: o.limit, base: 'ecoscapes-light' }),
+      interactive: false,
+      attributionControl: false,
+      pixelRatio: 2,
+      fadeDuration: 0,
+      canvasContextAttributes: { preserveDrawingBuffer: true },
+    }));
     await loaded(map);
     const settle = () => new Promise<void>((r) => {
       const done = () => (clearTimeout(late), r());
@@ -301,7 +306,7 @@ async function shoot(queue: IterableIterator<[number, MapAsk]>, o: ShotOpts, put
       }
     }
   } finally {
-    map.remove();
+    made?.remove();
     box.remove();
   }
 }

@@ -35,6 +35,8 @@ export type Site = {
   markers: Marker[];
   /** The photo: 'kept' when added here (this browser), else where the portal has it. */
   photo?: string;
+  /** Which kept photo is this site's (keptNames); none for one kept before each had its own. */
+  keptAs?: string;
   /** The rest of a site.md opened here, kept as it was (the photo prompt). */
   extra?: Record<string, unknown>;
 };
@@ -43,6 +45,9 @@ export type PortalSite = { name: string; data: Record<string, any> };
 
 const MEDIA = (name: string) => `/media/stories/${name}/`;
 const PHOTO = 'pano.jpg', CARD = 'pano-card.jpg';
+/** The names a site's kept photo and its card are under in this browser. In
+ *  the story's folder they're always PHOTO and CARD. */
+export const keptNames = (s: Pick<Site, 'keptAs'>): [string, string] => (s.keptAs ? [`pano-${s.keptAs}.jpg`, `pano-card-${s.keptAs}.jpg`] : [PHOTO, CARD]);
 const deg = (r: number) => (r * 180) / Math.PI, rad = (d: number) => (d * Math.PI) / 180;
 const turn = (d: number) => Math.round((((d % 360) + 360) % 360) * 10) / 10;
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -127,20 +132,30 @@ export async function siteFiles(s: Site, name: string): Promise<{ name: string; 
   const enc = new TextEncoder();
   const files = [{ name: 'site.md', data: enc.encode(siteMd(s, name)) }];
   const kept = await allFiles('site');
-  for (const f of [PHOTO, CARD]) {
-    const here = s.photo === 'kept' ? kept.find((k) => k.name === f)?.blob : await fetch(s.photo!.replace(/[^/]+$/, f)).then((r) => (r.ok ? r.blob() : undefined), () => undefined);
+  for (const [i, f] of [PHOTO, CARD].entries()) {
+    const here = s.photo === 'kept' ? kept.find((k) => k.name === keptNames(s)[i])?.blob : await fetch(s.photo!.replace(/[^/]+$/, f)).then((r) => (r.ok ? r.blob() : undefined), () => undefined);
     if (!here) throw new Error(`The site’s ${f === PHOTO ? '360° photo' : 'photo card'} couldn’t be found. Add the photo again.`);
     files.push({ name: f, data: new Uint8Array(await here.arrayBuffer()) });
   }
   return files;
 }
 
-/** The photo's URL to show it from: kept in this browser, or the portal's. */
+/** The address last made for a kept photo, and which file it was of. */
+let shownKept = { of: '', url: '' };
+/** The photo's URL to show it from: kept in this browser, or the portal's.
+ *  The same address while the file is the same, so it isn't loaded again. */
 async function photoUrl(s: Site): Promise<string | null> {
   if (!s.photo) return null;
   if (s.photo !== 'kept') return s.photo;
-  const f = (await allFiles('site')).find((k) => k.name === PHOTO);
-  return f ? URL.createObjectURL(f.blob) : null;
+  const name = keptNames(s)[0];
+  const f = (await allFiles('site')).find((k) => k.name === name);
+  if (!f) return null;
+  const of = `${name}|${f.added}`;
+  if (shownKept.of !== of) {
+    if (shownKept.url) URL.revokeObjectURL(shownKept.url);
+    shownKept = { of, url: URL.createObjectURL(f.blob) };
+  }
+  return shownKept.url;
 }
 
 // ---- The photo, made ready here ----
@@ -193,14 +208,17 @@ async function jpegOf(src: ImageBitmap, w: number, h: number, q: number): Promis
 
 /** The stitched 360° photo made ready for phones: 4096 x 2048, and a
  *  1200 x 600 card for the list of sites. Its GPS read first. */
-async function preparePano(f: File): Promise<{ gps: ReturnType<typeof gpsOf>; warn?: string }> {
+async function preparePano(f: File): Promise<{ keptAs: string; gps: ReturnType<typeof gpsOf>; warn?: string }> {
   const gps = gpsOf(await f.slice(0, 256 * 1024).arrayBuffer());
   const bmp = await createImageBitmap(f);
   try {
     const ratio = bmp.width / bmp.height;
-    await putFile('site', PHOTO, await jpegOf(bmp, 4096, 2048, 0.86));
-    await putFile('site', CARD, await jpegOf(bmp, 1200, 600, 0.82));
-    return { gps, ...(Math.abs(ratio - 2) > 0.05 ? { warn: `This photo is ${bmp.width} x ${bmp.height}. A 360° photo is twice as wide as it is tall, so it will look stretched.` } : {}) };
+    // A name of its own, so it never takes the place of another site's.
+    const keptAs = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const [photo, card] = keptNames({ keptAs });
+    await putFile('site', photo, await jpegOf(bmp, 4096, 2048, 0.86));
+    await putFile('site', card, await jpegOf(bmp, 1200, 600, 0.82));
+    return { keptAs, gps, ...(Math.abs(ratio - 2) > 0.05 ? { warn: `This photo is ${bmp.width} x ${bmp.height}. A 360° photo is twice as wide as it is tall, so it will look stretched.` } : {}) };
   } finally {
     bmp.close();
   }
@@ -314,7 +332,6 @@ export function createSite(o: Opts) {
         viewer.addEventListener('size-updated', placeDots);
         viewer.addEventListener('ready', placeDots, { once: true });
       }
-      if (shownPhoto?.startsWith('blob:')) URL.revokeObjectURL(shownPhoto);
       shownPhoto = url;
     })();
     await makingViewer;
@@ -420,9 +437,13 @@ export function createSite(o: Opts) {
   async function addPhoto(f?: File) {
     if (!f || !s) return;
     o.note('Getting the photo ready…');
+    const at = s;
     try {
       const got = await preparePano(f);
+      // Another story (and so another site) opened meanwhile: not put on that one.
+      if (s !== at) return o.note('You opened another story, so that photo wasn’t added.');
       s.photo = 'kept';
+      s.keptAs = got.keptAs;
       if (got.gps) {
         s.drone = got.gps;
         if (s.lat === undefined || s.lng === undefined) ((s.lat = got.gps.lat), (s.lng = got.gps.lng));

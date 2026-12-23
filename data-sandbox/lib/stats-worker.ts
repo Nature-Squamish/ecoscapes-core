@@ -108,8 +108,19 @@ const BINS = 20;
 const BLOCK = 16;
 const SPREAD = 4;
 const BEST = 5;
-/** How long (ms) before a count whose samples would not load is tried again. */
+/** How long (ms) before a count whose samples would not load is tried again:
+ *  doubled each time round, up to RETRY_MAX. */
 const RETRY = 5000;
+const RETRY_MAX = 5 * 60 * 1000;
+/** Each sample that would not load: how many times over, and when its wait is
+ *  up. A fetch that fails before then (the model changed) doesn't count. */
+const fails = new Map<string, { n: number; at: number }>();
+/** The retry waiting, one for each kind of count. */
+const retries = new Map<Kind, { timer: ReturnType<typeof setTimeout>; go: () => void }>();
+function dropRetry(kind: Kind) {
+  clearTimeout(retries.get(kind)?.timer);
+  retries.delete(kind);
+}
 const samples = new Map<string, Promise<Uint8Array>>();
 /** What each sample's bytes should add up to (area-count.ts sampleCheck), as
  *  the page says when it warms them. */
@@ -139,7 +150,16 @@ function load(src: string) {
     })();
     // A failed fetch is forgotten, so the next count asks again rather than
     // failing on the same dropped connection for the rest of the visit.
-    p.catch(() => samples.delete(src));
+    p.then(
+      () => fails.delete(src),
+      () => {
+        samples.delete(src);
+        const was = fails.get(src), now = performance.now();
+        if (was && now < was.at) return;
+        const n = (was?.n ?? 0) + 1;
+        fails.set(src, { n, at: now + Math.min(RETRY_MAX, RETRY * 2 ** (n - 1)) });
+      },
+    );
     samples.set(src, p);
   }
   return p;
@@ -168,7 +188,13 @@ let busy = false;
 /** The scope on screen, as the page last said. */
 let viewing: Kind = 'region';
 
-self.onmessage = (e: MessageEvent<StatsRequest | { warm: string[]; checks?: (number | undefined)[] }>) => {
+self.onmessage = (e: MessageEvent<StatsRequest | { warm: string[]; checks?: (number | undefined)[] } | { online: true }>) => {
+  // Back online: what's waiting is tried now, and the waits start over.
+  if ('online' in e.data) {
+    fails.clear();
+    for (const [kind, r] of [...retries]) (dropRetry(kind), r.go());
+    return;
+  }
   // Load these samples ahead of their first count.
   if ('warm' in e.data) {
     const { warm, checks: sums } = e.data;
@@ -179,6 +205,8 @@ self.onmessage = (e: MessageEvent<StatsRequest | { warm: string[]; checks?: (num
   // Every layer's check known before its sample is read, however it was added
   // (not only the examples warmed on a hover).
   for (const l of sidesLayers(e.data)) if (l.check !== undefined) checks.set(l.src, l.check);
+  // A newer request: the older one's retry is not wanted.
+  dropRetry(e.data.kind);
   latest[e.data.kind] = e.data;
   if (e.data.scope) viewing = e.data.scope;
   if (!busy) run();
@@ -220,11 +248,17 @@ async function run() {
       // here would leave `busy` set and no count would ever run again. Tried
       // again in a while, unless a newer request has come in meanwhile, so the
       // numbers are not left dimmed as loading until something else changes.
-      setTimeout(() => {
+      if (latest[req.kind]) continue;
+      const now = performance.now();
+      const due = Math.max(0, ...layers.map((l) => fails.get(l.src)?.at ?? 0));
+      const go = () => {
+        retries.delete(req.kind);
         if (latest[req.kind]) return;
         latest[req.kind] = req;
         if (!busy) run();
-      }, RETRY);
+      };
+      dropRetry(req.kind);
+      retries.set(req.kind, { timer: setTimeout(go, (due > now ? due - now : RETRY) + 50), go });
       continue;
     }
     // A newer request of this kind came in while loading: count that instead.

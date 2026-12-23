@@ -2,6 +2,8 @@
 // built with (the site's stories, layers and colour schemes), keeping things
 // in this browser, a new story to start from, and a few small helpers.
 
+import { DRAFT_KEY, type Draft } from '../shared/story/preview';
+
 export type Layer = { id: string; name: string; chapter: string; years: number[]; outline?: true; colour?: string; about?: string;
   /** Its key, lowest class first: what a <legend tag> in a card's words can name. */
   legend?: { colour: string; label: string }[] };
@@ -34,6 +36,8 @@ export type Config = {
   /** The file they're kept in (home/intro-story-view.md, or intro.md). */
   introFile?: string;
   devSave?: string;
+  /** Under npm run dev only: the portal's stories.md, '' if it has none. */
+  storiesPage?: string;
   /** Under npm run dev only: narration clips' status and making (the same file). */
   devNarrate?: string;
   /** The portal's pronunciations.txt: how the narration voice says its words. */
@@ -247,9 +251,33 @@ function siteLists(site: { layers: Layer[]; places: Place[] }) {
  *  for the story's own draft. Twenty copies of a long story (Home) would
  *  fill it, and then History stops and the draft can't be saved either. */
 export const VERSIONS_CHARS = 1_500_000;
-/** The copies History keeps: the newest first, up to 20 and no more than
+/** How many copies History keeps. */
+export const VERSIONS_MAX = 5;
+/** Set while the last save of the story worked. Taken off when one fails:
+ *  taking off needs no room, so it works even with the browser full. */
+const SAVED_OK = 'ecoscapes-director-saved-ok';
+export function markSaved(ok: boolean) {
+  if (ok) return void store.set(SAVED_OK, true);
+  try {
+    localStorage.removeItem(SAVED_OK);
+  } catch {}
+}
+/** The draft and History, for letting go of the files none of them names.
+ *  Null (let nothing go) if the last save failed or either can't be read: the
+ *  files just added may be named only by what was lost. */
+export function savedStories(): Draft[] | null {
+  try {
+    const last = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null'), before = JSON.parse(localStorage.getItem(VERSIONS) ?? '[]');
+    if (!localStorage.getItem(SAVED_OK) || !Array.isArray(before)) return null;
+    const all: Draft[] = [last, ...before];
+    return all.every((v) => typeof v?.text === 'string') ? all : null;
+  } catch {
+    return null;
+  }
+}
+/** The copies History keeps: the newest first, up to `max` and no more than
  *  `chars` characters of them, always the newest one. */
-export function fitVersions<T>(all: T[], max = 20, chars = VERSIONS_CHARS): T[] {
+export function fitVersions<T>(all: T[], max = VERSIONS_MAX, chars = VERSIONS_CHARS): T[] {
   const out: T[] = [];
   let n = 2; // the list's [ and ]
   for (const v of all.slice(0, max)) {
@@ -259,4 +287,18 @@ export function fitVersions<T>(all: T[], max = 20, chars = VERSIONS_CHARS): T[] 
     n += size;
   }
   return out;
+}
+/** A copy of a story put at the top of History, the oldest dropped to make
+ *  room, one at a time if the browser is full. False if it couldn't be kept
+ *  (History is then as it was). Not kept twice over: its words and its site
+ *  both the same as the newest. */
+export function keepCopy(v: Draft): boolean {
+  const had = store.get<Draft[]>(VERSIONS, []), all = Array.isArray(had) ? had : [];
+  if (all[0]?.text === v.text && JSON.stringify(all[0].site) === JSON.stringify(v.site)) return true;
+  let list = fitVersions([v, ...all]);
+  while (!store.set(VERSIONS, list)) {
+    if (list.length <= 1) return false;
+    list = list.slice(0, -1);
+  }
+  return true;
 }

@@ -199,6 +199,8 @@ export type Step = View & Walked & {
   /** Extra camera views (view-at:, a line for each), flown to as the narration
    *  reaches their seconds, or picked by hand. Not on a closer look. */
   views?: ViewAt[];
+  /** Flown over in one smooth way, not one at a time (flyover: yes). */
+  flyover?: true;
   /** Something to try on the map (action:), offered in Explore on Next. */
   action?: string;
   /** The documentation heading it tells, when the story names one (doc:). */
@@ -467,7 +469,7 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
       continue;
     }
     const s = steps.at(-1);
-    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years-at|years|layers-at|view-at|view-pin|view-card|view-photo|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|area-colour|area-color|area-fill|label|label-at|label-style|display|pano|present|audio|action|narration|reference|cues|legend|hold|pause):\s*(.*)$/);
+    const set = !inBody && s && line.match(/^(map|chart-desc|chart|interpret|years-at|years|layers-at|view-at|view-pin|view-card|view-photo|flyover|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|area-colour|area-color|area-fill|label|label-at|label-style|display|pano|present|audio|action|narration|reference|cues|legend|hold|pause):\s*(.*)$/);
     if (set && pinned) {
       const [, key, v] = set;
       const pin = v.split(',').map(Number);
@@ -560,6 +562,11 @@ export function parseStory(text: string, known?: (id: string) => boolean, opts: 
         if (s.kind === 'stop') problem('"view-at:" goes on a part, chapter or section, not a closer look');
         else if (!view) problem(VIEW_AT_WANTS);
         else (s.views ??= []).push(view);
+      } else if (key === 'flyover') {
+        const o = v.trim().toLowerCase();
+        if (!['true', 'false', 'yes', 'no', 'on', 'off'].includes(o)) problem('"flyover:" wants yes or no');
+        else if (s.kind === 'stop') problem('"flyover:" goes on a part, chapter or section, not a closer look');
+        else if (['yes', 'on', 'true'].includes(o)) s.flyover = true;
       } else if (key === 'action') {
         // Asked of the reader in Explore as they press Next (story-page.ts).
         if (s.kind === 'stop') problem('"action:" goes on a part, chapter or section, not a closer look');

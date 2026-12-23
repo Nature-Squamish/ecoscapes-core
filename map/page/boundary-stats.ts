@@ -18,6 +18,7 @@ import { areaHeard, mapArea } from './area';
 import { readAreaFile } from '../lib/area-file';
 import { boundaryStats, groundStats, type BoundaryStats, type GroundStats, type Spot } from '../lib/area-stats';
 import { distance } from '../lib/measure';
+import { outlineOf } from '../lib/outlines';
 import type { Shape } from '../../shared/lib/area-count';
 import { forgetReader, readerFor } from '../../shared/lib/pmtiles';
 import { abs, esc } from '../../shared/lib/save';
@@ -25,7 +26,8 @@ import { abs, esc } from '../../shared/lib/save';
 const button = document.getElementById('stats-btn')!;
 const panel = document.getElementById('stats-menu')!;
 
-type Subject = { name: string; shape: Shape; stats: BoundaryStats };
+/** Its shape not there yet for a boundary whose outline is still to come: its figures show first. */
+type Subject = { name: string; shape?: Shape; stats: BoundaryStats };
 /** What's picked: '' for nothing yet, `b:<id>`, 'drawn' or 'file'. */
 let picked = '';
 let uploaded: Subject | null = null;
@@ -169,7 +171,7 @@ function mark() {
   });
 }
 function frame() {
-  if (!now) return;
+  if (!now?.shape) return;
   const pts = now.shape.flatMap((p) => p[0]);
   const b = new maplibregl.LngLatBounds(pts[0], pts[0]);
   for (const p of pts) b.extend(p);
@@ -187,12 +189,23 @@ async function measure(framed: boolean) {
   render();
   mark();
   if (!now) return;
-  if (framed) frame();
   const ask = (reading = new AbortController());
+  const b = config.boundaries.find((x) => `b:${x.id}` === picked);
+  let shape = now.shape;
+  if (!shape && b) {
+    shape = await outlineOf(b).catch(() => undefined);
+    if (ask.signal.aborted) return;
+    if (shape) mark();
+  }
+  if (!shape) {
+    heights = 'failed';
+    return render();
+  }
+  if (framed) frame();
   const file = readerFor(protocol, abs(config.terrain));
   let got: Heights;
   try {
-    got = (await groundStats(now.shape, file, ask.signal)) ?? 'none';
+    got = (await groundStats(shape, file, ask.signal)) ?? 'none';
   } catch (err) {
     if (ask.signal.aborted) return;
     console.warn('Elevations not read:', err);

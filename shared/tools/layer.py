@@ -57,11 +57,13 @@ import argparse, hashlib, io, json, math, os, re, sqlite3, subprocess, sys, temp
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
+from urllib.parse import unquote
 
 import numpy as np
 from PIL import Image
 
-from portal import PORTAL, data_folder, tiles as portal_tiles
+from narrate import slug as clip_slug
+from portal import PORTAL, data_folder, settings, tiles as portal_tiles
 
 # The source folder is read only: without this, GDAL saves what it works out
 # (statistics, histograms) in an .aux.xml beside each GeoTIFF.
@@ -142,9 +144,11 @@ def host_key(f):
 
 def study_limit():
     """The study area's [[w, s], [e, n]] from <portal>/portal.md."""
-    text = (PORTAL / "portal.md").read_text()
-    m = re.search(r"^limit:\s*\[\[([-\d.]+),\s*([-\d.]+)\],\s*\[([-\d.]+),\s*([-\d.]+)\]\]", text, re.M)
-    return tuple(float(x) for x in m.groups())
+    try:
+        (w, s), (e, n) = settings(PORTAL)["limit"]
+        return float(w), float(s), float(e), float(n)
+    except (KeyError, TypeError, ValueError):
+        sys.exit(f"{PORTAL / 'portal.md'} needs limit: [[w, s], [e, n]] (the study area)")
 
 
 LIMIT = study_limit()
@@ -1211,7 +1215,7 @@ def cmd_upload(files, yes=False):
     the terrain, the outlines. Each is recorded in the portal's
     layers.index.json, so the site asks for a replaced file afresh. Needs
     wrangler (a token in ~/.config/ecoscapes/<id>.env, or npx wrangler login)."""
-    from layer_sync import send
+    from layer_sync import send, warn_replacing
     if not BUCKET:
         sys.exit("No bucket to upload to: name it in portal.md (tiles: bucket:), or give $BUCKET.")
     missing = [f for f in files if not (TILES / f).exists()]
@@ -1229,6 +1233,7 @@ def cmd_upload(files, yes=False):
     go = [f for f in files if hosted.get(host_key(f)) != sums[f]]
     if not go:
         return say("  Nothing to send.")
+    warn_replacing(sys.modules[__name__], go, hosted)
     if not ask(f"  Upload {sum((TILES / f).stat().st_size for f in go) / 1e6:.0f} MB to {BUCKET}?", yes):
         return say("  Not uploaded.")
 
@@ -1277,6 +1282,61 @@ def story_concepts():
 def _slug(s):
     """A heading as a name, as shared/story/parse.ts slug() makes it."""
     return re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", s.lower())))
+
+
+CLIPS = (".mp3", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".wav")
+
+
+def unused_recordings():
+    """The sound files in Home's folder and the stories' that nothing plays,
+    [(path in the portal, bytes)]. Played: one a .md file names (audio: or any
+    other way), one found by a card's name, with its .vtt, where the card has no
+    audio: line (shared/story/captions.ts), and the second voice of either."""
+    stories = sorted(d for d in (PORTAL / "story").glob("*") if not d.name.startswith("_") and (d / f"{d.name}.md").is_file())
+    folders = [(d, f"media/stories/{d.name}/") for d in stories] + [(PORTAL / "home", "media/home/")]
+    texts = {f: re.sub(r"<!--.*?-->", "", f.read_text(encoding="utf-8"), flags=re.S)
+             for d in [PORTAL, *(d for d, _ in folders)] for f in d.glob("*.md")}
+    everything = unquote("\n".join(texts.values()))  # for a clip named by its whole address
+    unused = []
+    for folder, at in folders:
+        clips = {f.relative_to(folder).as_posix(): f for f in folder.rglob("*")
+                 if f.suffix.lower() in CLIPS and f.is_file() and not f.name.startswith(".")}
+        if not clips:
+            continue
+        here = unquote("\n".join(t for f, t in texts.items() if f.parent == folder))
+        played = {c for c in clips if c in here or at + c in everything}
+        for f, text in texts.items():
+            if f.parent == folder:
+                played |= {n for n in named_by_card(text, folder) if n in clips}
+        for c in list(played):
+            second = re.sub(r"(\.\w+)$", r"-voice2\1", c)
+            if (folder / second).with_suffix(".vtt").is_file():
+                played.add(second)
+        unused += [(f.relative_to(PORTAL).as_posix(), f.stat().st_size) for c, f in sorted(clips.items()) if c not in played]
+    return unused
+
+
+def named_by_card(text, folder):
+    """The clips found by name for the cards with no audio: line, as
+    portal/HomePage.astro finds them: the first with a .vtt beside it."""
+    cards = []  # [title, {#id}, has an audio: line]
+    for line in text.splitlines():
+        m = re.match(r"^#{1,4}\s+(.+?)(?:\s*\{#([^}]+)\})?\s*$", line)
+        if m:
+            cards.append([m.group(1), m.group(2), False])
+        elif cards and line.startswith("audio:"):
+            cards[-1][2] = True
+    out, above = [], None
+    for title, node, has_audio in cards:
+        above = node or above
+        if has_audio:
+            continue
+        # With no {#id} of its own, the page gives a card one from its title or
+        # from the card above: every one it could be is tried.
+        ids = [node] if node else [above, clip_slug(title), "look-" + clip_slug(title)]
+        names = [f"narration-{b}{e}" for b in [*(clip_slug(f"{title} {i}") for i in ids if i), clip_slug(title)] for e in CLIPS]
+        out += [n for n in names if (folder / n).is_file() and (folder / n).with_suffix(".vtt").is_file()][:1]
+    return out
 
 
 def cmd_check(layers, accept=False):
@@ -1343,6 +1403,12 @@ def cmd_check(layers, accept=False):
             errors.append(f"story/{name}/: it has a site.md but no {name}.md for the site to tell")
         if not (site.parent / "pano.jpg").exists():
             warnings.append(f"story/{name}/: it has a site.md but no pano.jpg, its 360° photo")
+
+    spare = unused_recordings()
+    if spare:
+        first = ", ".join(n for n, _ in spare[:5]) + (f" and {len(spare) - 5} more" if len(spare) > 5 else "")
+        warnings.append(f"{len(spare)} recording{'s' if len(spare) != 1 else ''} no story plays, published all the same "
+                        f"({sum(b for _, b in spare) / 1e6:.1f} MB): {first}")
 
     for w in dict.fromkeys(warnings):
         say(f"  {yellow('warn')}  {w}")

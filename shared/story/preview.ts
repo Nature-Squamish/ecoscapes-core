@@ -3,7 +3,7 @@
 // own before its script starts, and the messages between the page and the
 // director around it -- where the reader is, what's wrong with the story,
 // and the director asking it to go somewhere.
-import { areaOf, mapProblems, shownOf, storyConfig, viewOf, type ShownView } from './views';
+import { areaOf, mapProblems, readConfig, shownOf, storyConfig, viewOf, type ShownView } from './views';
 import { esc, interpretBox, paras, parseStory, slug, type Problem, type Step, storyDraft } from './parse';
 import { AUDIO_DATA, audioData, renderBeats, renderRail, storyModel } from './render';
 import { showKept, swapKept } from './local-media';
@@ -291,7 +291,7 @@ export function applyDraft(story: HTMLElement, schemes: string[]) {
   const draft = readDraft(true);
   if (!draft) return;
   markDraft(draft.text);
-  const cfg = JSON.parse(story.dataset.config!);
+  const cfg = readConfig(story.dataset.config!);
   const { steps, problems } = parseStory(draft.text, undefined, { media: mediaOf(cfg, draft.name) });
   withRecordings(steps, mediaOf(cfg, draft.name));
   const m = storyModel(steps);

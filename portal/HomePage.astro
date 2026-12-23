@@ -34,7 +34,7 @@ import { DRAFT_MARK, paras as storyParas, parseStory, plainText, readClosing, st
 import { listStories, type StoryFile } from '../shared/story/files';
 import { captionsBeside, clipNames, wordsOf } from '../shared/story/captions';
 import { secondClip } from '../shared/story/voice';
-import { mapProblems, shownOf, storyConfig, viewOf } from '../shared/story/views';
+import { mapProblems, shownOf, storyConfig, viewOf, writeConfig } from '../shared/story/views';
 import '../shared/story/story.css';
 // rail lab: the story bar's styles (shared/story/rail-lab.ts).
 import '../shared/story/rail-lab.css';
@@ -62,7 +62,7 @@ const { preview = false, story: given, first = false } = Astro.props as { previe
 /** In a portal without a Home, the director's preview starts from a story of
  *  one card, as a new story does: the draft it is sent replaces it. */
 const own: StoryFile | undefined = given ?? (preview && !HAS_HOME
-  ? { slug: 'new-story', name: 'A new story', file: 'new-story.md', text: '# A new story\n\nWrite the story on the left.\n', listed: false }
+  ? { slug: 'new-story', name: 'A new story', file: 'new-story.md', text: '# A new story\n\nWrite the story on the left.\n', written: '# A new story\n\nWrite the story on the left.\n', listed: false }
   : undefined);
 const ont = readOntology();
 const file = own?.file ?? STORY_FILE;
@@ -318,7 +318,8 @@ const site = found && (import.meta.env.DEV || found.data.published) ? found : un
 const photosCfg = site && portalPhotos();
 const photos = photosCfg ? { url: asset('/photos/'), review: photosCfg.review, radius: photosCfg.radius, privacy: data.photos?.privacy } : undefined;
 const config = {
-  ...storyConfig(model, file, own?.text ?? (HAS_HOME ? readFileSync(resolve(STORY_FILE), 'utf8') : '')),
+  // The words as the file has them (the d list): its areas are in the cards already.
+  ...storyConfig(model, file, own?.written ?? (HAS_HOME ? readFileSync(resolve(STORY_FILE), 'utf8') : '')),
   media,
   panos,
   // In preview: each story's media folder by its name, as the draft names
@@ -725,7 +726,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
   <div class="present-brand" aria-hidden="true"><Fragment set:html={logoSvg} /></div>
 
   <!-- The story: the map stays put behind, the words scroll over it. -->
-  <section class="story" id="story" data-voices={twoVoices ? '2' : undefined} data-config={JSON.stringify(config)} data-preview={preview ? '' : undefined} data-standalone={own ? '' : undefined}>
+  <section class="story" id="story" data-voices={twoVoices ? '2' : undefined} data-config={writeConfig(config)} data-preview={preview ? '' : undefined} data-standalone={own ? '' : undefined}>
     <div class="stage">
       <div class="map" id="map"></div>
       <!-- A card that's a panorama (pano:): the photo the map fades into. -->

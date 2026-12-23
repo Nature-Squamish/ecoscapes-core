@@ -325,6 +325,7 @@ export function readView({ help, place, step, changed, audio, look, key, refs, c
   again.addEventListener('click', () => {
     clearTimeout(nextTimer);
     (listening = true), (hushed = false);
+    seekTo = null;
     sound.currentTime = 0;
     void sound.play().catch(() => {});
   });
@@ -349,6 +350,14 @@ export function readView({ help, place, step, changed, audio, look, key, refs, c
   document.addEventListener('pointerdown', (e) => !box.contains(e.target as Node) && openPop(false));
   /** The card's narration, put in the player as the card comes up. */
   let src: string | null = null;
+  /** How far through (0 to 1) to go once the other voice's recording is in:
+   *  one at a time, and dropped when the narration moves to another card. */
+  let seekTo: number | null = null;
+  sound.addEventListener('loadedmetadata', () => {
+    if (seekTo === null || sound.currentSrc === SILENT) return;
+    if (sound.duration) sound.currentTime = seekTo * sound.duration;
+    seekTo = null;
+  });
   function narrate() {
     // Nothing to hear on the welcome, above the story.
     const want = place() && document.body.classList.contains('in-story') ? (intro ? inVoice(introEl!.dataset.audio, introEl!.dataset.cues2) : (audio?.() ?? null)) : null;
@@ -359,6 +368,7 @@ export function readView({ help, place, step, changed, audio, look, key, refs, c
     clearTimeout(nextTimer);
     sound.pause();
     src = want;
+    seekTo = null;
     if (driven) (listening = false), (driven = false);
     openPop(false);
     if (!want) return void sound.removeAttribute('src');
@@ -393,11 +403,13 @@ export function readView({ help, place, step, changed, audio, look, key, refs, c
   addEventListener('story:voice', () => {
     showVoice();
     captionCard();
-    const through = sound.duration ? sound.currentTime / sound.duration : 0, on = !sound.paused, was = src;
+    // Switched again before the last one loaded: the place it was going to.
+    const through = seekTo ?? (sound.duration ? sound.currentTime / sound.duration : 0), on = !sound.paused;
     src = null;
     narrate();
-    if (src === was || !src) return;
-    sound.addEventListener('loadedmetadata', () => (sound.currentTime = through * sound.duration), { once: true });
+    // A card with only the one voice is loaded again too, so keeps its place.
+    if (!src) return;
+    seekTo = through;
     if (on) void sound.play().catch(() => {});
   });
   /** From the reader's press to start the story: wakes the sound so Read's
@@ -843,5 +855,10 @@ export function readView({ help, place, step, changed, audio, look, key, refs, c
   /** How the reader stands with the narration, for the guide (story-page.ts):
    *  hearing it, never started it, paused it, or switched it off for good. */
   const hearing = (): 'on' | 'unheard' | 'paused' | 'off' => (silenced() ? 'off' : hushed ? 'paused' : listening ? 'on' : 'unheard');
-  return { drive, set, listen, listenNow, hearing, intro: startIntro, reading: () => reading };
+  /** Where the card's narration has got to, in the seconds its timed lines use, asked each frame by a flyover. */
+  const heardAt = () => {
+    const first = src?.includes('-voice2.') && sound.duration ? place()?.secs : undefined, scale = first ? Number(first) / sound.duration : 1;
+    return { t: sound.currentTime * scale, rate: sound.paused ? 0 : sound.playbackRate * scale };
+  };
+  return { clock: heardAt, drive, set, listen, listenNow, hearing, intro: startIntro, reading: () => reading };
 }

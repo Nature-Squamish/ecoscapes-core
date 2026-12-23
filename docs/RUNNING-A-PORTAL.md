@@ -50,6 +50,11 @@ source ~/.config/ecoscapes/<id>.env
 npx wrangler r2 bucket list           # their buckets: you're on the right account
 ```
 
+A replaced file is live as soon as it's sent, while the site still has the old
+index: commit and push `layers.index.json` straight away, or its colours and
+numbers may be wrong. `npm run check:data` also warns of recordings no story
+plays, which are published all the same.
+
 ## Keeping an eye on it
 
 | What | Where | When |
@@ -85,6 +90,15 @@ with the map files: one a page view for GeoJSON, one a tile for a tiled
 stream with a key. Cloudflare's dashboard (*Workers & Pages*, the project,
 *Metrics*) shows the count; past about 70,000 a day, give the keyed tiled
 streams a `cache` where allowed, or move to Workers Paid.
+
+A rate limit stops one visitor, or a script, using up the day's requests or
+the service's. It needs a custom domain: *Security*, *WAF*, *Rate limiting
+rules*, *Create rule*:
+
+- **Streamed layers**: URI path starts with `/streams/`, by IP; action
+  *Block*. A tiled stream asks for dozens of tiles at each move of the map,
+  and a classroom can share one address, so leave room (say 600 a minute,
+  blocked for a minute).
 
 ## Photos people add at the posts
 
@@ -158,17 +172,29 @@ is one small file in the bucket, `comments/<id>.json`:
 ```
 
 Nothing about who sent it is kept. To read them, open the bucket in
-Cloudflare (*R2*, the comments bucket, the `comments/` folder), or fetch them all at
-once, oldest first, with the review key:
+Cloudflare (*R2*, the comments bucket, the `comments/` folder), or fetch them,
+oldest first, with the review key. They come 40 to a page:
 
 ```sh
-curl -H "x-photos-key: $COMMENTS_KEY" https://<site>/comments/all.json
+curl -i -H "x-photos-key: $COMMENTS_KEY" https://<site>/comments/all.json
+curl -i -H "x-photos-key: $COMMENTS_KEY" "https://<site>/comments/all.json?after=<id>"
 ```
 
-Comments are never shown on the site. A hidden field catches most scripts;
-for a flood, add a rate limit as for photos: URI path is `/comments/add`,
-method `POST`, by IP, action *Block* (say 5 in a minute), and one for
-`/comments/all.json` as for the review key.
+While there are more, the answer has an `x-next-after` header (shown by `-i`):
+put its value in `after=` for the next page. No header means that was the last.
+
+Comments are never shown on the site. A hidden field catches most scripts,
+but a rate limit is what stops a flood. Set it as for the photos' (*Security*,
+*WAF*, *Rate limiting rules*, *Create rule*):
+
+- **Comments sent**: URI path is `/comments/add`, method `POST`, by IP;
+  action *Block* (say 5 in a minute, blocked for 10 minutes).
+- **The review key**: add `/comments/all.json` to the photos' rule for it.
+
+If there's no rule to spare, add `/comments/add` to the photos' *Photos sent*
+rule with *Or*. Where the plan offers no method or no minute-long period (the
+free plan: one rule, by path alone, counted and blocked over 10 seconds),
+leave the method out and take the shortest it gives.
 
 ## Renewing tokens
 

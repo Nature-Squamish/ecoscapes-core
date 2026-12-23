@@ -20,7 +20,9 @@ LIGHT = "#f4efe2"   # an outline too dark to see on the map
 def source_info(path):
     """A GeoPackage's first layer: (name, "polygon" | "line" | "point", columns, geometry column)."""
     info = json.loads(subprocess.check_output(["ogrinfo", "-json", "-so", "-al", "-ro", path]))
-    lay = info["layers"][0]
+    lay = (info.get("layers") or [{}])[0]
+    if not lay.get("geometryFields"):
+        raise ValueError("it has no shapes in it (no layer with a geometry)")
     g = lay["geometryFields"][0]
     kind = g["type"].lower()
     kind = "point" if "point" in kind else "line" if "line" in kind else "polygon"

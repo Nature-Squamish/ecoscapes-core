@@ -78,6 +78,7 @@ async function film(url: string, o: { narrate: boolean; hold: number; host: HTML
   let output: InstanceType<typeof mb.Output> | null = null;
   let writable: FileSystemWritableFileStream | null = null;
   let started = false;
+  let ac: AudioContext | null = null;
   const times: { at: number; name: string }[] = [];
   try {
     o.progress({ card: 0, of: 0, name: 'Opening the story', at: 0 });
@@ -143,7 +144,7 @@ async function film(url: string, o: { narrate: boolean; hold: number; host: HTML
     if (voice) output.addAudioTrack(voice);
     await output.start();
     started = true;
-    const ac = sound ? new AudioContext({ sampleRate: RATE }) : null;
+    ac = sound ? new AudioContext({ sampleRate: RATE }) : null;
 
     const mapCanvas = r.canvas();
     /** The map as it's just been drawn (by tick, in this same task), cut to fill the video. */
@@ -256,7 +257,6 @@ async function film(url: string, o: { narrate: boolean; hold: number; host: HTML
     }
     o.progress({ card: steps.length, of: steps.length, name: 'Saving the video', at: frames / FPS, saving: true });
     await output.finalize();
-    ac?.close().catch(() => {});
     await writable?.close();
     writable = null;
     const text = times.map((t) => `${clock(t.at)}  ${t.name}`).join('\n') + '\n';
@@ -266,6 +266,8 @@ async function film(url: string, o: { narrate: boolean; hold: number; host: HTML
     await writable?.abort().catch(() => {});
     throw e;
   } finally {
+    // Closed however it ends: done, failed or stopped.
+    ac?.close().catch(() => {});
     frame.src = 'about:blank';
     frame.remove();
   }
@@ -280,7 +282,13 @@ export async function exportVideo(opts: { url: string; title: string; file: stri
   d.setAttribute('aria-label', 'Export to video');
   document.body.append(d);
   let cancelled = false, running = false;
+  /** The finished files' addresses, which hold them in memory until let go. */
+  let urls: string[] = [];
   const close = () => {
+    // Let go a minute on, so a save just started still has its file.
+    const old = urls;
+    urls = [];
+    if (old.length) setTimeout(() => old.forEach((u) => URL.revokeObjectURL(u)), 60_000);
     cancelled = true;
     d.close();
     d.remove();
@@ -346,6 +354,7 @@ export async function exportVideo(opts: { url: string; title: string; file: stri
       running = false;
       const chapters = URL.createObjectURL(new Blob([res.times], { type: 'text/plain' }));
       const videoUrl = res.video ? URL.createObjectURL(res.video) : null;
+      urls = [chapters, ...(videoUrl ? [videoUrl] : [])];
       body.innerHTML =
         '<h2>The video is ready</h2>' +
         `<p class="sv-lead">${clock(res.seconds)} long${res.sound ? ', with its narration' : ', without sound'}. ${videoUrl ? 'Save it to your computer.' : 'It was saved where you chose.'}</p>` +

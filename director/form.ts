@@ -677,7 +677,15 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     }
     x.make(B.setMap(lines, c, ls));
   }
-  let typeSoon = 0;
+  /** What's typed and not yet written (it waits for a pause), and its timer. */
+  let typeSoon = 0, unwritten: (() => void) | null = null;
+  /** It written now: before anything else writes to the card. */
+  function flush() {
+    clearTimeout(typeSoon);
+    const write = unwritten;
+    unwritten = null;
+    write?.();
+  }
   const kOf = (t: Element) => Number(t.closest<HTMLElement>('[data-k]')?.dataset.k ?? -1);
   el.addEventListener('input', (e) => {
     const t = e.target as HTMLInputElement;
@@ -687,7 +695,8 @@ export function createForm(el: HTMLElement, x: FormCtx) {
     if (t.dataset.f === 'layer-op') return void (t.parentElement!.querySelector('.op')!.textContent = `${Math.round(Number(t.value) * 100)}%`);
     if (t.type !== 'text' && t.tagName !== 'TEXTAREA' && !t.matches('.words')) return;
     clearTimeout(typeSoon);
-    typeSoon = window.setTimeout(() => commit(t.dataset.f!, t.value, kOf(t)), 300);
+    unwritten = () => commit(t.dataset.f!, t.value, kOf(t));
+    typeSoon = window.setTimeout(flush, 300);
   });
   // Enter in the presentation text: it's one line, so that's it done.
   el.addEventListener('keydown', (e) => {
@@ -707,7 +716,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
   el.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement;
     if (!t.dataset.f) return;
-    if (t.type === 'text' || t.tagName === 'TEXTAREA' || t.matches('.words')) clearTimeout(typeSoon);
+    if (t.type === 'text' || t.tagName === 'TEXTAREA' || t.matches('.words')) (clearTimeout(typeSoon), (unwritten = null));
     commit(t.dataset.f, t.value, kOf(t), t.checked);
   });
 
@@ -1010,6 +1019,7 @@ export function createForm(el: HTMLElement, x: FormCtx) {
   return {
     draw,
     typing,
+    flush,
     /** Another card picked: any pin or area being placed is done. */
     picked(n: number) {
       if (pinningN >= 0 && pinningN !== n) pinning(-1);

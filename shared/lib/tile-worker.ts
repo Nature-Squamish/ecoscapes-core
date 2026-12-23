@@ -71,7 +71,13 @@ function load(src: string, z: number, x: number, y: number, id?: number) {
     // Most recently used goes to the back.
     decoded.delete(key);
     decoded.set(key, p);
-    if (id !== undefined && fetching.has(key)) (fetching.get(key)!.ids.add(id), keyOf.set(id, key));
+    // Joining a fetch still on its way. Read for a point, it can't then be
+    // stopped by the map moving.
+    const on = fetching.get(key);
+    if (on) {
+      on.ids.add(id ?? -1);
+      if (id !== undefined) keyOf.set(id, key);
+    }
     return p;
   }
   const ac = new AbortController();

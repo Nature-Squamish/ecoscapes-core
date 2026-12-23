@@ -187,6 +187,10 @@ const data = JSON.stringify(stories).replace(/</g, '\\u003c');
       stops.splice(0).forEach((m) => m.remove());
       (map.getSource(SRC) as maplibregl.GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: [] });
     };
+    /** The picked story's line through its stops, once the map is ready for it. */
+    const drawLine = () => {
+      if (picked) (map.getSource(SRC) as maplibregl.GeoJSONSource | undefined)?.setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: picked.hops.map((h) => h.at) } });
+    };
     // The side bar: the list, or, once a story is picked, a preview of it and a way to start it.
     const rail = document.getElementById('rail')!;
     const detail = document.getElementById('detail')!;
@@ -225,7 +229,7 @@ const data = JSON.stringify(stories).replace(/</g, '\\u003c');
       back = { center: map.getCenter(), zoom: map.getZoom() };
       document.body.classList.add('picked');
       els.get(s.slug)!.classList.add('sel');
-      (map.getSource(SRC) as maplibregl.GeoJSONSource).setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: s.hops.map((h) => h.at) } });
+      drawLine();
       s.hops.forEach((h, i) => {
         const el = document.createElement('div');
         el.className = 'hop';
@@ -251,6 +255,8 @@ const data = JSON.stringify(stories).replace(/</g, '\\u003c');
     map.on('load', () => {
       map.addSource(SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       map.addLayer({ id: 'hops-line', type: 'line', source: SRC, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 2.5, 'line-dasharray': [1.5, 2], 'line-opacity': 0.9 } });
+      // A story picked while the map was still loading.
+      drawLine();
     });
     map.on('click', () => { if (picked) deselect(); });
     window.addEventListener('keydown', (e) => e.key === 'Escape' && deselect());

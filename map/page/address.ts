@@ -62,7 +62,7 @@ export const shared = (() => {
     // look=a:gold,b:distinct -- a layer in a theme, not its own colours.
     looks: list('look')
       .map((p) => p.split(':') as [string, string])
-      .filter(([id, theme]) => ids.has(id) && [...PALETTES.map((x) => x.id), 'distinct', 'bold', 'soft'].includes(splitLook(theme).id)),
+      .filter(([id, theme]) => ids.has(id) && theme && [...PALETTES.map((x) => x.id), 'distinct', 'bold', 'soft'].includes(splitLook(theme).id)),
     // boundaries=biosphere-region,study-area -- outlines added from the Map view panel, the top one last (checked against the portal's own in boundaries.ts).
     boundaries: list('boundaries'),
     // focus=biosphere/biosphere-boundary -- everything outside that boundary dimmed (checked against the portal's own in boundaries.ts).

@@ -80,7 +80,7 @@ type Config = {
   study: Shape;
   grid: Grid | null;
   report: string;
-  boundaries: { id: string; name: string; folder?: string; style?: { color: string | null; width: number | null; fill: string | null; fillOpacity: number }; shape: Shape; stats: BoundaryStats }[];
+  boundaries: { id: string; name: string; folder?: string; style?: { color: string | null; width: number | null; fill: string | null; fillOpacity: number }; /** Where its outline is; and the outline, once fetched (lib/outlines.ts). */ url: string; shape?: Shape; stats: BoundaryStats }[];
 };
 
 export const el = document.getElementById('map')!;

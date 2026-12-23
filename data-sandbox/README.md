@@ -42,6 +42,8 @@ docs/CONTENT.md).
 
 The before and after are counted from the map tiles at full detail, over just
 the ground reached: the area samples are 200 m apart, too few for a small site.
+Each layer's bytes are kept while that ground stays the same, so a change of
+weight reads nothing again, and the reach slider redraws when it's let go.
 Sketches are part of the model (`w` in a link), so links, setups and
 comparisons carry them. It compares ideas. It doesn't forecast, and it doesn't
 rerun the corridor model.

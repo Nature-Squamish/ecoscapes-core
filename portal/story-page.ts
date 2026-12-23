@@ -43,6 +43,8 @@ const rampOf = (look: string) => {
   return hex && inverted ? hex.reverse() : hex;
 };
 import { viewDue, type ViewAt } from '../shared/story/view-at';
+import { between, flyover, placeOf, type Aim, type Flyover } from '../shared/story/flyover';
+import { readConfig } from '../shared/story/views';
 import { applyDraft, introDraft, readResume, tellDirector, wordsInPlace } from '../shared/story/preview';
 import { countAll, type Shape, type Source } from '../shared/lib/area-count';
 import { barsOf, chartHtml, classTable, type ChartLayer } from '../shared/story/chart';
@@ -116,7 +118,7 @@ if (inDirector && new URLSearchParams(location.search).has('tidy')) document.bod
 // Presenter view, in the director: the cards as Present mode lays them out
 // for a projector (story.css, body.presenting), without the notes window.
 if (inDirector && new URLSearchParams(location.search).has('presenting')) document.body.classList.add('presenting');
-const cfg: Config = JSON.parse(story.dataset.config!);
+const cfg: Config = readConfig(story.dataset.config!);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** The arc strip along the foot, and its height: the map and the cards
  *  leave room for it. */
@@ -1042,7 +1044,10 @@ let orbit = 0;
  *  turning: the next card with the same view (and turning too) carries on
  *  the turn rather than swinging back to its starting bearing. */
 let spinning = '';
-const stopSpin = () => { clearTimeout(orbit); spinning = ''; spinDir = 0; };
+/** The card's views being flown over (flyover: yes), and whether that was
+ *  broken off, when it waits for the next view's time to pick up again. */
+let over: { card: number; way: Flyover; t: number; last: number; pad: maplibregl.PaddingOptions; ground: number | null; off: { from: Aim; began: number } | null; drawn: string } | null = null, overLeft = false;
+const stopSpin = () => { clearTimeout(orbit); spinning = ''; spinDir = 0; stopOver(); };
 /** Which way the camera is turning round, 0 for not: kept while the map is
  *  out of sight, to turn on from there when it's back. */
 let spinDir: 0 | 1 | -1 = 0;
@@ -1384,7 +1389,9 @@ function askProbe() {
 document.getElementById('probe-back')!.addEventListener('click', askOver);
 for (const ev of ['pointerdown', 'wheel', 'scroll'] as const) probeEl.addEventListener(ev, () => topRight.classList.contains('asking') && askProbe(), { passive: true });
 /** The map changed under the marker: what's there now. */
-const probeAgain = () => probeAt && probe(probeAt);
+// Only while its box is up (never on a phone, which has none): opened again,
+// by a click on the map, it's read afresh.
+const probeAgain = () => probeAt && !narrow() && topRight.classList.contains('asking') && probe(probeAt);
 
 // ---- A card's tabs: Story, Legend, and Chart where it has one ---------------------
 // Legend: the key to the map showing, in full, in place of the card's
@@ -1412,9 +1419,11 @@ function fillLegends() {
     if (keyEl.hidden) cardTab(c, 'story');
     else c.querySelector<HTMLElement>('.card-legend')!.innerHTML = fullKey;
   }
-  // Read on a computer has the key under the card, not behind a tab (the
-  // style sheet shows it there, and nowhere else).
-  for (const stack of document.querySelectorAll<HTMLElement>('.beat:is(.chapter, .section) > .stack')) {
+  // A computer has the key under the card, not behind a tab (the style sheet
+  // shows it there, and nowhere else). Only the card showing is seen, so only
+  // its key is written; each card's is written as it's come to.
+  const stack = document.querySelector<HTMLElement>('.beat.now:is(.chapter, .section) > .stack');
+  if (stack) {
     let under = stack.querySelector<HTMLElement>(':scope > .read-legend');
     if (!under) {
       under = document.createElement('div');
@@ -1755,7 +1764,8 @@ function pick(fig: HTMLElement, k: string | null) {
   const only = k === null ? undefined : k.split(',').map(Number);
   for (const g of currentLayer ?? []) {
     if (g.id !== id) continue;
-    blendTo(g, valueUrl(l, g.look, only));
+    // At the card's year, as a key entry picked is (pickKey).
+    blendTo(g, layerUrl(l, g.look, g.year, only));
   }
 }
 document.addEventListener('click', (e) => {
@@ -4094,7 +4104,9 @@ function goStep(i: number) {
   } else closePop(false);
 }
 if (previewing) {
-  const where = () => {
+  const where = (e?: unknown) => {
+    // Told where a flyover stops, not each step of it.
+    if ((e as { flyover?: true } | undefined)?.flyover) return;
     const c = map.getCenter(), at = shownStep();
     const cam = [c.lng.toFixed(5), c.lat.toFixed(5), map.getZoom().toFixed(2), map.getPitch().toFixed(1), map.getBearing().toFixed(1)].join(',');
     tellDirector({ type: 'where', at, line: cfg.story.lines[at] ?? 0, cam });
@@ -4106,7 +4118,7 @@ if (previewing) {
     if (e.origin !== location.origin || e.source !== parent) return;
     if (e.data?.type === 'go') goStep(e.data.at);
     if (e.data?.type === 'sound') storyView?.drive(e.data.do, e.data.t);
-    if (e.data?.type === 'card-view') ((viewAtLeft = false), goView(e.data.k));
+    if (e.data?.type === 'card-view') ((viewAtLeft = false), (overLeft = true), goView(e.data.k));
     if (e.data?.type === 'capture') void captureCover();
     if (e.data?.type === 'direct') direct(e.data.on);
     if (e.data?.type === 'tidy') document.body.classList.toggle('tidy', !!e.data.on);
@@ -4486,7 +4498,8 @@ function goView(k: number) {
 }
 /** Another card, or a closer look opened or shut: back to the card's own view, the buttons as new. */
 function resetViews() {
-  (viewAtNow = -1), (viewAtDue = -1), (viewAtLeft = false);
+  stopOver();
+  (viewAtNow = -1), (viewAtDue = -1), (viewAtLeft = false), (overLeft = false);
   markViews();
   drawViewPin();
 }
@@ -4499,6 +4512,7 @@ document.addEventListener('click', (e) => {
   if (!b) return;
   e.stopPropagation();
   viewAtLeft = false;
+  overLeft = true;
   if (!directing) explore(false);
   // The Read view told: the story needn't wait for the reader any more.
   dispatchEvent(new Event('story:followed'));
@@ -4511,12 +4525,108 @@ document.addEventListener('click', (e) => {
 addEventListener('story:clock', (e) => {
   const t = (e as CustomEvent<number | null>).detail;
   if (t === null || lookPicked || detour || directing || !cfg.steps[current]) return;
-  const due = viewDue(viewsOfCard(current), t);
-  // Only as it changes: a view picked by hand holds until the next one's time.
-  if (due === viewAtDue) return;
+  const views = viewsOfCard(current), due = viewDue(views, t), fresh = due !== viewAtDue;
   viewAtDue = due;
-  if (!viewAtLeft) goView(due);
+  if (fresh) overLeft = false;
+  if (viewAtLeft) return;
+  const way = overOf(current, views);
+  heardLast = t;
+  if (way && !overLeft && t >= way.leaves && (over || t < way.ends)) {
+    // On its way through them: only the pin and the count change as each comes.
+    if (viewAtNow !== due) {
+      viewAtNow = due;
+      markViews();
+      drawViewPin();
+    }
+    return flyOver(way);
+  }
+  // Only as it changes: a view picked by hand holds until the next one's time.
+  if (fresh) goView(due);
 });
+// ---- Flown over, not hopped between (flyover: yes) ------------------------------------
+// The camera on one smooth way through the timed views (shared/story/flyover.ts),
+// put where the narration's clock says each frame: so it waits when that's
+// paused, and is in the right place when it's moved along.
+/** Seconds the narration was last heard at: the clock when the story's filmed. */
+let heardLast = 0;
+/** The way through card i's views, if it's to be flown (not with motion turned down). */
+function overOf(i: number, views: ViewAt[]) {
+  return reduce || !beatOf(cardOf(i))?.dataset.flyover ? null : flyover(views);
+}
+const aimNow = (): Aim => {
+  const c = maplibregl.MercatorCoordinate.fromLngLat(map.getCenter());
+  return { x: c.x, y: c.y, zoom: map.getZoom() - backOff(), pitch: map.getPitch(), bearing: map.getBearing() };
+};
+function flyOver(way: Flyover) {
+  // The way may have changed (in the Director) while it's flown.
+  if (over) return void (over.way = way);
+  if (!ready || pano.active() || arriving) return;
+  stopSpin();
+  map.stop();
+  const pad = padding(cfg.steps[current].kind === 'act' || !!cfg.steps[current].centre);
+  // The ground's height under the middle, followed gently (below), not held to every ridge.
+  const ground = map.getTerrain() ? map.getCenterElevation() : null;
+  over = { card: current, way, t: heardLast, last: performance.now(), pad, ground, off: { from: aimNow(), began: performance.now() }, drawn: '' };
+  if (ground !== null) map.setCenterClampedToGround(false);
+  requestAnimationFrame(overStep);
+}
+/** Broken off, or done: the view held to the ground again. */
+function stopOver() {
+  if (!over) return;
+  over = null;
+  overLeft = true;
+  map.setCenterClampedToGround(true);
+}
+// The map pressed or scrolled: held off while it is, or each frame would undo
+// the reader's drag before it began. Let go unmoved, it's joined again.
+let overHeld = 0;
+map.getCanvasContainer().addEventListener('pointerdown', () => (overHeld = Infinity), true);
+for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => overHeld === Infinity && (overHeld = performance.now() + 100), true);
+map.getCanvasContainer().addEventListener('wheel', () => overHeld === Infinity || (overHeld = performance.now() + 300), { capture: true, passive: true });
+/** How long it takes to join the way from somewhere else, as after a skip (ms). */
+const TO_JOIN = 900;
+function overStep() {
+  const o = over;
+  if (!o) return;
+  if (o.card !== current || viewAtLeft || lookPicked || detour || directing) return stopOver();
+  const now = performance.now(), dt = Math.min(0.1, (now - o.last) / 1000);
+  o.last = now;
+  if (now < overHeld) {
+    o.off = { from: aimNow(), began: now };
+    return void requestAnimationFrame(overStep);
+  }
+  // Its own even clock, drawn towards the narration's, which steps.
+  const c = rendering ? { t: heardLast, rate: 0 } : (storyView?.clock() ?? { t: heardLast, rate: 0 });
+  o.t += dt * c.rate;
+  const out = c.t - o.t;
+  if (rendering) o.t = c.t;
+  else if (Math.abs(out) > 0.6) {
+    o.t = c.t;
+    o.off = { from: aimNow(), began: now };
+  } else o.t += out * Math.min(1, dt * 4);
+  let shot = o.way.at(o.t);
+  const joined = o.off ? (now - o.off.began) / TO_JOIN : 1;
+  if (o.off && joined < 1) shot = between(o.off.from, shot, joined);
+  else o.off = null;
+  const center = placeOf(shot);
+  let settled = true;
+  if (o.ground !== null) {
+    const under = map.queryTerrainElevation(center) ?? o.ground;
+    settled = Math.abs(under - o.ground) < 1;
+    o.ground = settled ? under : o.ground + (under - o.ground) * (1 - Math.exp(-dt / 0.45));
+  }
+  const cam = { center, zoom: shot.zoom + backOff(), pitch: flat ? 0 : shot.pitch, bearing: northLocked ? 0 : shot.bearing, padding: o.pad, ...(o.ground !== null ? { elevation: o.ground } : {}) };
+  const done = o.t >= o.way.ends - 0.01 && !o.off && settled;
+  // Paused, nothing's drawn again.
+  const drawn = JSON.stringify(cam);
+  if (done || drawn !== o.drawn) map.jumpTo(cam, done ? undefined : { flyover: true });
+  o.drawn = drawn;
+  if (!done) return void requestAnimationFrame(overStep);
+  stopOver();
+  // Turning now, if the last view does.
+  const last = viewsOfCard(current)[viewAtNow];
+  if (last?.orbit) spin(last.orbit);
+}
 // <Freshwater> in a card's words: a box in that legend entry's colour, read against the map the card has (a
 // closer look's or an arc's words, against the map showing), clicked to pick that colour out on the map.
 const tags = wireTags({

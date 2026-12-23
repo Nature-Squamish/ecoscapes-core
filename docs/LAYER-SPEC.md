@@ -200,7 +200,9 @@ instead, built as any GeoTIFF is (charts and reports can then count it). It
 suits areas; scattered points mostly vanish as a raster zooms out.
 
 A vector layer has no years, isn't counted by charts or reports, and can't be
-in the Data Sandbox. Crowded point layers drop points when zoomed out.
+in the Data Sandbox. Crowded point layers drop points when zoomed out. One
+that can't be read or built is listed and skipped; if it's already on the map,
+it stays as it was.
 
 ## Checking
 

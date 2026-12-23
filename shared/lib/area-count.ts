@@ -260,20 +260,46 @@ export function overlapping(shape: Shape) {
     return [x0, y0, x1, y1];
   });
   const side = (a: number[], b: number[], c: number[]) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
-  const cross = (p: [number, number][], q: [number, number][]) => {
-    for (let i = 0; i + 1 < p.length; i++)
-      for (let j = 0; j + 1 < q.length; j++)
-        if (side(p[i], p[i + 1], q[j]) * side(p[i], p[i + 1], q[j + 1]) < 0 && side(q[j], q[j + 1], p[i]) * side(q[j], q[j + 1], p[i + 1]) < 0) return true;
+  // Only edges that could meet are tried: those in the ground both boxes
+  // cover, sorted into bands of latitude, each against the ones in its own
+  // bands. Trying every pair took minutes for two detailed neighbours.
+  const cross = (p: [number, number][], q: [number, number][], [ax0, ay0, ax1, ay1]: number[], [bx0, by0, bx1, by1]: number[]) => {
+    const x0 = Math.max(ax0, bx0), y0 = Math.max(ay0, by0), x1 = Math.min(ax1, bx1), y1 = Math.min(ay1, by1);
+    const near = (r: [number, number][]) => {
+      const out: number[] = [];
+      for (let i = 0; i + 1 < r.length; i++) {
+        const [a, b] = [r[i], r[i + 1]];
+        if (Math.max(a[0], b[0]) >= x0 && Math.min(a[0], b[0]) <= x1 && Math.max(a[1], b[1]) >= y0 && Math.min(a[1], b[1]) <= y1) out.push(i);
+      }
+      return out;
+    };
+    const js = near(q), n = Math.max(1, Math.min(4096, js.length >> 2));
+    const bandAt = (y: number) => (y1 > y0 ? Math.max(0, Math.min(n - 1, Math.floor(((y - y0) / (y1 - y0)) * n))) : 0);
+    const bands: number[][] = Array.from({ length: n }, () => []);
+    for (const j of js) for (let k = bandAt(Math.min(q[j][1], q[j + 1][1])); k <= bandAt(Math.max(q[j][1], q[j + 1][1])); k++) bands[k].push(j);
+    for (const i of near(p)) {
+      const [a, b] = [p[i], p[i + 1]], lo = Math.min(a[0], b[0]), hi = Math.max(a[0], b[0]);
+      for (let k = bandAt(Math.min(a[1], b[1])); k <= bandAt(Math.max(a[1], b[1])); k++)
+        for (const j of bands[k]) {
+          const [c, d] = [q[j], q[j + 1]];
+          if ((c[0] < lo && d[0] < lo) || (c[0] > hi && d[0] > hi)) continue;
+          if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return true;
+        }
+    }
     return false;
   };
-  const same = (p: [number, number][], q: [number, number][]) => p.length === q.length && p.every((c) => q.some((d) => d[0] === c[0] && d[1] === c[1]));
+  const same = (p: [number, number][], q: [number, number][]) => {
+    if (p.length !== q.length) return false;
+    const has = new Set(q.map((d) => d.join()));
+    return p.every((c) => has.has(c.join()));
+  };
   let hit = false;
   for (let a = 0; a < shape.length && !hit; a++)
     for (let b = a + 1; b < shape.length && !hit; b++) {
       const [A, B] = [boxes[a], boxes[b]];
       if (A[0] > B[2] || B[0] > A[2] || A[1] > B[3] || B[1] > A[3]) continue;
       const [p, q] = [shape[a][0], shape[b][0]];
-      hit = cross(p, q) || same(p, q) || p.every((c) => insidePoly(c, shape[b])) || q.every((c) => insidePoly(c, shape[a]));
+      hit = cross(p, q, A, B) || same(p, q) || p.every((c) => insidePoly(c, shape[b])) || q.every((c) => insidePoly(c, shape[a]));
     }
   overlapCache.set(shape, hit);
   return hit;

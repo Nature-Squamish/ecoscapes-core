@@ -1,7 +1,8 @@
 // In short: `npm run dev` only: the Story Director's Save to portal. The story
 // and the photos and videos it uses, sent from the Director in this browser,
 // are written straight into the story's folder (story/<name>/, its words
-// in <name>.md; or Home's, home/home.md), and its site add-on if it has one
+// in <name>.md; or Home's, home/home.md; or the stories page's groups,
+// stories.md, words only), and its site add-on if it has one
 // (site.md and the 360° photo, in the same folder), where git sees them, with no zip
 // to unzip. Never on the built site: the route exists only while the dev
 // server runs, and takes only paths of those shapes, from the Director's own page.
@@ -19,6 +20,8 @@ export const NARRATION_PATH = '/__director/narration';
 // Home's story, the few words before it in each view (intro-story-view.md,
 // intro-explore-view.md, or intro.md) and the front page (landing.md).
 const STORY = /^(home\/(?:home|intro(?:-story-view|-explore-view)?|landing)\.md|story\/([a-z0-9]+(?:-[a-z0-9]+)*)\/\2\.md)$/;
+// The stories page's groups: words only, at the portal's root.
+const STORIES_PAGE = 'stories.md';
 const FILE = /^[a-z0-9]+(-[a-z0-9]+)*\.(?:[a-z0-9]{2,5}|geojson)$/;
 const SITE_FILE = /^(site\.md|pano\.jpg|pano-card\.jpg)$/;
 
@@ -26,11 +29,12 @@ const SITE_FILE = /^(site\.md|pano\.jpg|pano-card\.jpg)$/;
  *  and files. A message for the writer if anything's wrong. */
 export function checkSave(form) {
   const story = String(form.get('path') ?? ''), text = form.get('story');
-  if (!STORY.test(story)) return { error: `“${story}” isn’t a place for a story (home/home.md, an intro or landing.md, or story/<name>/<name>.md).` };
+  if (!STORY.test(story) && story !== STORIES_PAGE) return { error: `“${story}” isn’t a place for a story (home/home.md, an intro or landing.md, story/<name>/<name>.md, or stories.md).` };
   if (typeof text !== 'string' || !text.trim()) return { error: 'There’s no story to save.' };
   // Its photos and videos go beside it, in its own folder.
   const dir = path.posix.dirname(story);
   const files = form.getAll('file');
+  if (story === STORIES_PAGE && files.length) return { error: 'The stories page has no files of its own.' };
   for (const f of files) if (typeof f === 'string' || !FILE.test(f.name)) return { error: `“${typeof f === 'string' ? f : f.name}” isn’t a file name the Director makes.` };
   // Its site add-on, if sent: only a tour's, and only its own files.
   const siteFiles = form.getAll('site-file');

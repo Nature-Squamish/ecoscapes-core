@@ -16,7 +16,11 @@ clip stands. --folder says where the clips are, when the story given is a copy.
 Each part, chapter and section is read: its title, then its paragraphs. The
 welcome card ({#ROOT}), the closing ({#END}) and closer looks (####) aren't.
 Clips go in the story's folder as narration-<card>.<ext>, and each card gets
-an "audio:" line pointing to its clip.
+an "audio:" line pointing to its clip. A card whose audio: line names a
+recording this tool didn't make (the Director's, or your own) is left as it
+is, and so are its cues: (--force makes a clip instead, unless it has a .vtt;
+--cues times it).
+A title used twice gets a clip each.
 
 narration.json, beside the story, keeps a fingerprint of the words each clip
 was made from, so editing a card's words marks its clip out of date. --check
@@ -258,6 +262,25 @@ def status(card: dict, lines: list[str], folder: Path, record: dict) -> dict:
     return {**out, 'state': 'ok' if had.get('words') == fingerprint(script(card)) else 'changed'}
 
 
+def clip_keys(found: list[dict]) -> dict[int, str]:
+    """The name each card's clip goes by, by its place in the story: its
+    title's. A title used again adds its {#id}, or a number, so that two cards
+    never share a clip; the first keeps the plain name."""
+    titles = {slug(c['title']) for c in found}
+    keys: dict[int, str] = {}
+    for i, c in enumerate(found):
+        if c['id'] in ('ROOT', 'END'):
+            continue
+        key = slug(c['title'])
+        if key in keys.values():
+            base = slug(f'{c["title"]} {c["id"]}') if c['id'] else key
+            key, n = base, 2
+            while key in keys.values() or key in titles:
+                key, n = f'{base}-{n}', n + 1
+        keys[i] = key
+    return keys
+
+
 def make(text: str, out: Path, args) -> None:
     with tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False) as f:
         f.write(text)
@@ -305,10 +328,11 @@ def main() -> int:
         print(json.dumps([status(c, lines, folder, record) for c in cards(lines) if c['id'] != 'END'], ensure_ascii=False))
         return 0
     todo, stale = [], []
+    keys = clip_keys(cards(lines))
     # A recording with a subtitle file beside it (the same name, .vtt) has its
     # words and timings from there. From the bottom up, so line numbers hold.
-    subtitled = set()
-    for c in reversed(cards(lines)):
+    subtitled = set()  # by place in the story: adding lines doesn't move that
+    for i, c in reversed(list(enumerate(cards(lines)))):
         found = vtt_beside(c, lines, folder)
         if not found or c['id'] in ('ROOT', 'END'):
             continue
@@ -323,8 +347,8 @@ def main() -> int:
             c['audio'] = c['line'] + 1
         set_key(lines, c, 'cues', ' '.join(f'{t:g}' for t in starts))
         set_key(lines, c, 'narration', ' '.join(said))
-        key = slug(c['title'])
-        subtitled.add(key)
+        key = keys[i]
+        subtitled.add(i)
         record['cards'][key] = {'file': clip,
                                 'words': hashlib.sha1(spoken(' '.join(said)).encode()).hexdigest()[:12], 'voice': 'made by hand'}
         if lines != before:
@@ -332,11 +356,15 @@ def main() -> int:
                 stale.append((c['title'], f'{path.name} not taken in yet'))
             else:
                 print(f'  {c["title"]}: captions from {path.name}')
-    for c in cards(lines):
-        if c['id'] in ('ROOT', 'END') or slug(c['title']) in subtitled:
+    left = 0  # recordings from elsewhere, not ours to replace
+    for i, c in enumerate(cards(lines)):
+        if c['id'] in ('ROOT', 'END'):
+            continue
+        if i in subtitled or (not args.force and status(c, lines, folder, record)['state'] in ('own', 'elsewhere', 'recording')):
+            left += 1
             continue
         text = script(c)
-        key = slug(c['title'])
+        key = keys[i]
         fp = fingerprint(text)
         had = record['cards'].get(key, {})
         clip = had.get('file') or f'narration-{key}.{ext}'
@@ -346,10 +374,13 @@ def main() -> int:
             stale.append((c['title'], 'no clip yet' if missing else 'words changed' if changed else 'remade'))
             todo.append((c, key, text, fp))
 
+    alone = f'{left} card(s) with a recording from elsewhere left alone.'
     if args.check:
         for title, why in stale:
             print(f'  {title}: {why}')
-        print(f'{len(stale)} clip(s) to make' if stale else 'Every card has an up-to-date clip.')
+        if left and not args.cues:
+            print(alone)
+        print(f'{len(stale)} clip(s) to make' if stale else 'Every other card has an up-to-date clip.' if left else 'Every card has an up-to-date clip.')
         return 1 if stale else 0
 
     # Make the clips, newest last so line numbers stay right when lines are added.
@@ -364,12 +395,15 @@ def main() -> int:
             lines[c['audio']] = audio
         else:
             lines.insert(c['line'] + 1, audio)
-    # Every clip timed, the ones put there by hand too: the file is read
-    # again, its lines having moved.
-    for c in sorted(cards(lines), key=lambda c: -c['line']):
-        if c['audio'] is None or slug(c['title']) in subtitled:
+    # Clips timed: ours, and any other with no cues: yet (--cues times them
+    # all again). The file is read again, its lines having moved.
+    for i, c in sorted(enumerate(cards(lines)), key=lambda x: -x[1]['line']):
+        if c['audio'] is None or i in subtitled:
             continue
-        clip = folder / lines[c['audio']].split(':', 1)[1].strip()
+        name = clip_line(c, lines)
+        if c['cues'] is not None and not args.cues and not made_here(record, name):
+            continue
+        clip = folder / name
         times = cue_times(clip, *parts(c)) if clip.exists() else None
         if not times:
             continue
@@ -383,7 +417,9 @@ def main() -> int:
     if args.cues:
         print('Captions timed to the clips.' if shutil.which('ffmpeg') else 'Timing needs ffmpeg (brew install ffmpeg).')
     else:
-        print(f'{len(todo)} clip(s) made.' if todo else 'Nothing to do: every clip is up to date.')
+        if left:
+            print(alone + ' (--force makes clips for them instead, except any with a .vtt.)')
+        print(f'{len(todo)} clip(s) made.' if todo else 'Nothing to make.' if left else 'Nothing to do: every clip is up to date.')
     return 0
 
 

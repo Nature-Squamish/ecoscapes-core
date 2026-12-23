@@ -9,6 +9,7 @@ import { shrinkPhoto } from '../site/lib/photo-prep';
 import { allFiles, cleanName, dropFiles, freeName, namedFiles, putFile } from '../shared/story/local-media';
 import { VIDEO } from '../shared/story/parse';
 import { areaFileNames, renameAreaFiles, tidyAreaFiles } from '../shared/story/area-files';
+import { keptNames, type Site } from './site';
 
 /** A story's photos on their long side, as docs/CONTENT.md asks. */
 const EDGE = 1600;
@@ -92,8 +93,12 @@ export async function mergeAreaFiles(text: string): Promise<string | null> {
 }
 
 /** Kept files no story in this browser names any more (the one being
- *  written, or its History) let go, so they don't pile up. */
-export async function tidyKept(texts: string[]) {
+ *  written, or its History) let go, so they don't pile up: its photos and
+ *  videos, and the 360° photos of their sites. */
+export async function tidyKept(texts: string[], sites: (Site | undefined)[]) {
+  const photos = new Set(sites.flatMap((s) => (s?.photo === 'kept' ? keptNames(s) : [])));
+  const old = (await allFiles('site')).filter((f) => !photos.has(f.name)).map((f) => f.name);
+  if (old.length) await dropFiles('site', old).catch(() => {});
   tidyAreaFiles(texts);
   const named = new Set(texts.flatMap(namedFiles));
   const gone = (await allFiles('draft')).filter((f) => !named.has(f.name)).map((f) => f.name);

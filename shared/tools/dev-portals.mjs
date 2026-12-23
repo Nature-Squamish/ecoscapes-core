@@ -81,6 +81,7 @@ async function start(id, homeUrl) {
       env: { ...process.env, PORTAL_DIR: `portals/${id}`, ECOSCAPES_PORTALS_HOME: homeUrl },
     });
     started.set(id, { port, child });
+    stopOnExit();
     return port;
   }
   throw new Error('no free port between 4331 and 4370');
@@ -89,8 +90,15 @@ async function start(id, homeUrl) {
 function stopAll() {
   for (const { child } of started.values()) if (child.exitCode === null) child.kill('SIGTERM');
 }
-process.on('exit', stopAll);
-for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(sig, () => { stopAll(); process.exit(0); });
+// Only once a server has been started, which only the dev page does: at import,
+// a Ctrl-C in astro build would be caught too.
+let watching = false;
+function stopOnExit() {
+  if (watching) return;
+  watching = true;
+  process.on('exit', stopAll);
+  for (const [sig, n] of [['SIGHUP', 1], ['SIGINT', 2], ['SIGTERM', 15]]) process.once(sig, () => { stopAll(); process.exit(128 + n); });
+}
 
 const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 

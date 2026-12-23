@@ -27,6 +27,7 @@ import type { Feature } from 'geojson';
 import { hectares, overlapping, pointsIn, type Grid, type Shape } from '../../shared/lib/area-count';
 import { readAreaFile } from './area-file';
 import { pixel } from '../../shared/lib/mercator';
+import { outlineOf, type Outlined } from './outlines';
 
 type LngLat = [number, number];
 export type AreaOpts = {
@@ -47,7 +48,7 @@ export type AreaOpts = {
   ready: () => void;
   /** Boundaries to pick from, ready drawn: the biosphere region, the Squamish
    *  Estuary, the District of Squamish. */
-  boundaries: { id: string; name: string; folder?: string; shape: Shape }[];
+  boundaries: (Outlined & { name: string; folder?: string })[];
   /** The button pressed: opens the Reports dialog. */
   empty: () => void;
 };
@@ -184,7 +185,10 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
   /** The area there before a redraw, back if the redraw is given up. */
   let before: LngLat[] | null = null;
   let fixedBefore: { shape: Shape; name: string } | null = null;
+  /** Counts what's been started, so a boundary still being fetched gives way to it. */
+  let turn = 0;
   function start() {
+    turn++;
     o.opening();
     before = done ? pts.slice() : before;
     if (fixed) (fixedBefore = fixed), (fixed = null);
@@ -235,6 +239,7 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
     map.getCanvas().style.cursor = '';
   }
   function clear() {
+    turn++;
     stop();
     before = null;
     fixedBefore = null;
@@ -337,6 +342,7 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
   });
   /** An area uploaded or picked, in place of any drawn: on the map, framed. */
   function put(s: Shape, name: string, frame = true) {
+    turn++;
     stop();
     pts = [];
     done = false;
@@ -396,11 +402,17 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
     /** What to call an area drawn or uploaded (a report's heading); '' for no name. */
     setName: (n: string) => ((given = n), o.changed()),
     load,
-    /** A boundary picked by its id, as if from the menu: false if there's none. */
-    pick: (id: string) => {
+    /** A boundary picked by its id, as if from the menu, once its outline has
+     *  come: false if there's none, or something else was started meanwhile. */
+    pick: async (id: string) => {
       const b = o.boundaries.find((x) => x.id === id);
-      if (b) put(b.shape, b.name);
-      return !!b;
+      if (!b) return false;
+      const mine = ++turn;
+      const s = await outlineOf(b).catch(() => null);
+      if (mine !== turn) return false;
+      if (s) put(s, b.name);
+      else o.say(`Couldn't load ${b.name}. Check your connection and try again.`);
+      return !!s;
     },
     /** The area taken off the map. */
     clear,

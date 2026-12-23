@@ -88,8 +88,8 @@ stories page, a 360° site opening, copying or deleting the card, the Story
 Viewer and Help. The chip by the name says whether the story is up to date,
 refreshing, or has errors (a map layer the site doesn't have is one); a click
 refreshes it. Work is kept in
-the browser as it's written, with earlier versions under **Stories** (up
-to 20, fewer for a long story, so they leave room in the browser);
+the browser as it's written, with earlier versions under **Stories** (the
+last 5, fewer for a very long story, so they leave room in the browser);
 **Download** gives the file, or, when the story has photos or videos added
 here, a zip of the story and its files (see "Photos and videos in a story").
 The **?** at the end of the toolbar (or the `?`
@@ -106,6 +106,10 @@ offline?** (under Add a card) offers a planning template, to copy in
 Google Docs or download for Word
 (`public/downloads/ecoscapes-story-template.docx`). It's for planning only:
 the story is copied into the Director, card by card, when it's ready.
+
+**Stories** lists the portal's stories in groups: **Main stories** (Home's, and
+the first theme in `stories.md`, in its order), **Other stories**, **Sites**
+(those with a `site.md`) and **Pages**. A group with nothing in it isn't shown.
 
 To draft with an AI assistant (ChatGPT, Claude, Gemini…), **Stories**, **Write
 with AI** copies a prompt that explains the cards and the file format, and
@@ -541,6 +545,23 @@ name it, add its pin, card and photo, set it turning or frame it again. Drag a
 view by its grip to reorder the list (the times stay with their views). The
 timeline under the preview sets when each comes on.
 
+**Flying through the views: `flyover:`.** With `flyover: yes` the camera doesn't
+hop from view to view and wait at each: it flies through all of them in one
+smooth move. It sets off from the first timed view, is at each of the others as
+its second comes, and stops at the last (turning slowly there, if that view has
+`orbit`). It needs two or more `view-at:` lines with seconds; ones with `-` are
+left out of the flight. It waits when the narration is paused, and a reader who
+moves the map takes over, as above. A reader whose device asks for less motion
+gets the views one at a time. In the Story Director it's the **Flyover** button
+beside **Views** on the timeline.
+
+```markdown
+view-at: 5 | -123.14, 49.73, 11 | 50 | -34 | Squamish
+view-at: 12 | -123.17, 49.88, 12 | 36 | 20 | The bridge
+view-at: 20 | -123.3, 49.61, 10 | 60 | 16 | Howe Sound
+flyover: yes
+```
+
 **Legend tags.** Put a colour from the map's legend between `<` and `>` and
 readers see a small box in that colour, so they know what to look for:
 
@@ -645,7 +666,8 @@ place for one is a closer look pinned to the spot it shows.
   **Download** then gives a zip of the story's folder (`story/<name>/`, or
   Home's `home/`), with its words and the files the story names: copied into
   the portal folder, it's all in place. Kept files no story in the browser (or its
-  History) names are let go when the Director opens.
+  History) names, a site's 360° photo included, are let go when the Director
+  opens, unless the last save failed.
 - Under `npm run dev`, the Director also has **Save to portal**: the story
   and the photos and videos it names are written straight into the portal
   folder, in the same places the zip has them (the story's own folder), for git to see, with no zip to
@@ -774,7 +796,9 @@ In the Director, **+ Add** has a button for each layer, under **Show a layer**.
 narration**, or **Record again** where it has a clip. The voice is Kokoro, read a little slower than its own pace (0.9), run
 in the browser: about 330 MB is fetched the first time, and a card takes a
 little while to read. The clip is kept with the story's photos, goes in the
-download, and the card gets its `audio:` and `cues:` lines. A recording made
+download, and the card gets its `audio:` and `cues:` lines. It's AAC (`.m4a`),
+or a WAV, six times the size or more, where the browser can't make AAC. Opening another
+story while it's being made drops it (the Director asks first). A recording made
 elsewhere keeps its file: the new clip has a name of its own, and taking the
 `audio:` line out brings the recording back.
 **Upload a recording**, under it, is for one you made yourself: pick the audio
@@ -849,8 +873,11 @@ macOS's own voice (or any command, `--cmd`, with `{text}`, `{text_file}` and
 `{out}`; `--ext wav` for its kind), adds each card's `audio:` line, and times
 the captions from the clip's pauses (ffmpeg) as a `cues:` line.
 `narration.json` beside the story keeps a fingerprint of the words each clip
-was made from, so only changed cards are made again; `--check` lists them.
-`--cues` times clips recorded by hand and makes none.
+was made from, so only changed cards are made again; `--check` lists them. A
+card whose `audio:` names a recording it didn't make (the Director's, or your
+own) is left alone, unless you add `--force`; one with no `cues:` is timed.
+Two cards with the same title get a clip each. `--cues` times every clip again
+and makes none.
 
 `npm run narrate -- --tour map` does the same for the Map's audio tour, from
 its stops (`shared/lib/help-stops.mjs`, each stop's `say:` or its words),
@@ -1040,6 +1067,10 @@ file, the stories' own `category:` lines make the rows (or, with none, every
 listed story is in one row). Rows written in this file keep their stories and
 their order; a story with a `category:` this file doesn't name is added to the
 row of that name, or to a new row after the others.
+
+Under `npm run dev`, the Story Director edits it: **Stories**, **Stories page**.
+Add, name, order and remove groups and the stories in them, then **Save to
+portal**. Notes (`<!-- -->`) in the file are kept. It isn't on the live site.
 
 ```markdown
 # Stories

@@ -138,7 +138,8 @@ export function tilting(map: MlMap, url: string, button: HTMLElement, tilt: HTML
     if (map.getPitch() !== 0 || map.getBearing() !== 0) map.easeTo({ pitch: 0, bearing: 0, duration: 400 });
     else lower();
   };
-  map.on('moveend', settle);
+  // (Not between the steps of a story's flyover: it isn't there yet.)
+  map.on('moveend', (e) => (e as { flyover?: true }).flyover || settle());
 
   // The wheel held down and dragged turns and tilts as a right-drag does
   // (MapLibre's own rates: 0.8 degrees a pixel across, 0.5 up and down).

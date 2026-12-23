@@ -10,11 +10,11 @@ import { DRAFT_KEY, VIEWER_KEY, readDraft, type Draft } from '../../shared/story
 import { openSlides, slidesUrl } from '../../shared/story/present';
 import { allFiles, dropFiles, putFile } from '../../shared/story/local-media';
 import { inlineAreaFiles, keepAreaFile, keptAreaFiles } from '../../shared/story/area-files';
+import { keepCopy } from '../state';
 
 type Config = { layers: Record<string, { sample: boolean; stream?: boolean; years: number[] }>; schemes: string[]; preview: string; director: string; presenter: string };
 const cfg: Config = JSON.parse(document.getElementById('app')!.dataset.config!);
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-const VERSIONS = 'ecoscapes-director-versions';
 
 /** Everything wrong with the story, by line, as the site would find it. */
 function check(text: string): { problems: Problem[]; cards: number } {
@@ -119,12 +119,8 @@ result.addEventListener('click', (e) => {
   if (go === 'fix') {
     // The story open in the director kept as an earlier version, then this one put in its place.
     const was = readDraft();
-    if (was && was.text !== story.text) {
-      try {
-        const all = JSON.parse(localStorage.getItem(VERSIONS) ?? '[]') as Draft[];
-        localStorage.setItem(VERSIONS, JSON.stringify([{ ...was, saved: Date.now() }, ...all].slice(0, 20)));
-      } catch {}
-    }
+    if (was && was.text !== story.text && !keepCopy({ ...was, saved: Date.now() }) &&
+      !confirm('Your browser is full, so a copy of the story now in the Story Director couldn’t be kept in History. Replace it anyway? You can’t get it back.')) return;
     if (!keep(DRAFT_KEY, story)) return alert('Your browser couldn’t hold onto the story. It may be out of space, or saving may be turned off.');
     // Its photos go with it, for the Director to show and download.
     const kept = allFiles('viewer').then((fs) => Promise.all(fs.map((k) => putFile('draft', k.name, k.blob)))).catch(() => {});

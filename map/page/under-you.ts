@@ -196,10 +196,11 @@ export async function updateHere() {
       // The legend's order, top of the map first, whatever is compared.
       .sort((a, b) => Number(b.id === lensId) - Number(a.id === lensId));
     if (on.length) {
-      const reads = await Promise.all(on.map((l) => pixel(l, at).catch(() => undefined)));
       // A streamed layer's shapes can overlap (territories do): every part here is named, top first.
       let partRows = 0;
-      const parts = await Promise.all(on.map((l) => (l.stream ? partsHere(map, [l.id], { src: l.src, stream: l.stream }, at).catch(() => null) : null)));
+      const parts = await Promise.all(on.map((l) => (l.stream ? partsHere(map, [l.id], { src: l.src, stream: l.stream }, at).catch(() => undefined) : null)));
+      // A streamed layer with no part here reads as nothing painted; one not read, as a failed read.
+      const reads = await Promise.all(on.map((l, i) => (l.stream ? (parts[i] === undefined ? undefined : null) : pixel(l, at).catch(() => undefined))));
       on.forEach((l, i) => {
         const here = (parts[i] ?? []).filter((p) => !only.get(l.id) || only.get(l.id)!.has(p.label));
         if (l.stream && here.length) {

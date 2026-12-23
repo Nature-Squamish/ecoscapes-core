@@ -85,6 +85,9 @@ function keep(map: MlMap | void) {
  *  browser lets the clips that follow the set-up play too (Safari asks this). */
 const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 
+/** A skipped tour's set-up still under way: the next tour's waits for it. */
+let winding: Promise<void> | null = null;
+
 /** The tour for `kind`, over the page as `setup` leaves it. `done` is told
  *  if it was left early; `aloud`, whether it starts with the sound on. */
 export function startHelp(kind: Kind, setup: Setup, done?: (early: boolean) => void, aloud = false) {
@@ -165,11 +168,67 @@ async function run(kind: Kind, setup: Setup, done?: (early: boolean) => void, al
   // Not the releases: a button held on (an arrow of the pan pad) must hear it's been let go.
   const GUARDED = ['pointerdown', 'mousedown', 'click', 'dblclick', 'contextmenu', 'touchstart', 'wheel', 'touchmove'];
   for (const ev of GUARDED) addEventListener(ev, guard, { capture: true, passive: false });
+  /** The cover, its guard and its sound taken off. */
+  const lift = () => {
+    sound.pause();
+    for (const ev of GUARDED) removeEventListener(ev, guard, { capture: true });
+    el.classList.add('going');
+    setTimeout(() => el.remove(), 200);
+  };
+  /** What the set-up put on the page for the tour, taken off again, the page
+   *  told it's over, and the focus back where it was. */
+  const handBack = () => {
+    dispatchEvent(new CustomEvent('story:tour', { detail: false }));
+    from?.focus?.({ preventScroll: true });
+  };
+  const tidy = (early: boolean) => {
+    try {
+      done?.(early);
+    } catch {}
+  };
+  // Skip and Escape work while it's setting up too, so Skip shows (alone).
+  const actions = box.querySelector<HTMLElement>('.help-actions')!;
+  const steppers = [...actions.querySelectorAll<HTMLElement>('[data-help]')];
+  actions.style.display = 'flex';
+  for (const b of steppers) b.style.display = 'none';
+  let left = false;
+  // A set-up that throws still leaves the tour to go on.
+  const setUp = (async () => {
+    if (winding) await winding;
+    return left ? undefined : await setup();
+  })().catch(() => {});
   // Set up, or given ten seconds: a set-up that stalls mustn't leave the
   // cover up with no way out.
-  try {
-    map = await Promise.race([setup(), new Promise<void>((r) => setTimeout(r, 10000))]);
-  } catch {}
+  const ready = Promise.race([setUp, new Promise<void>((r) => setTimeout(r, 10000))]);
+  /** Left before it's set up: gone at once. The set-up can't be stopped, so
+   *  what it puts on the page is taken off once it's finished. */
+  const quit = () => {
+    if (left) return;
+    left = true;
+    removeEventListener('keydown', escape, true);
+    lift();
+    handBack();
+    const after: Promise<void> = ready.then(() => {
+      tidy(true);
+      if (winding === after) winding = null;
+    });
+    winding = after;
+  };
+  const escape = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    quit();
+  };
+  const skip = (e: Event) => (e.target as Element).closest('.help-skip') && quit();
+  addEventListener('keydown', escape, true);
+  el.addEventListener('click', skip);
+  map = await ready;
+  if (left) return;
+  removeEventListener('keydown', escape, true);
+  el.removeEventListener('click', skip);
+  actions.style.display = '';
+  for (const b of steppers) b.style.display = '';
   el.classList.remove('setting');
   // The stops whose parts show now; the words-only ones as well.
   stops = (HELP[kind] as HelpStop[]).filter((s) => !s.at || boxOf(s));
@@ -242,24 +301,17 @@ async function run(kind: Kind, setup: Setup, done?: (early: boolean) => void, al
   const end = (cut = false) => {
     const early = cut && at < stops.length - 1;
     voiceOn = false;
-    sound.pause();
     clearTimeout(onTimer);
     putBack();
-    for (const ev of GUARDED) removeEventListener(ev, guard, { capture: true });
+    lift();
     panel();
-    el.classList.add('going');
-    setTimeout(() => el.remove(), 200);
     removeEventListener('resize', place);
     removeEventListener('keydown', keys, true);
     if (!early) try {
       localStorage.setItem(SEEN(kind), '1');
     } catch {}
-    // What the set-up put on the page for the tour, taken off again.
-    try {
-      done?.(early);
-    } catch {}
-    dispatchEvent(new CustomEvent('story:tour', { detail: false }));
-    from?.focus?.({ preventScroll: true });
+    tidy(early);
+    handBack();
   };
   const keys = (e: KeyboardEvent) => {
     if (e.key === 'Escape') end(true);

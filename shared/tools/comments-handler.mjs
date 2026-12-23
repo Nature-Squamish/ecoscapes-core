@@ -13,7 +13,9 @@
 //
 // The addresses, all under /comments/:
 //   POST add        { text, lng, lat, url, mode, camera, layers, viewport, website }  -> { ok: true }
-//   GET  all.json   everything left, oldest first                    (the key)
+//   GET  all.json   what's left, oldest first, a page at a time      (the key)
+//                   ?after=<id> starts after that comment; while there's
+//                   more, x-next-after and link say where the next page is
 // "The key" is the x-photos-key header, matched to the secret PHOTOS_KEY on
 // the Pages project's secret COMMENTS_KEY (PHOTOS_KEY, the photos' review
 // key, when there's no COMMENTS_KEY: one key can do for both).
@@ -31,6 +33,11 @@ const MAX_COMMENT_BODY = 8 * 1024;
 const MAX_COMMENT_URL = 600;
 const MAX_COMMENT_LAYERS = 30;
 const MAX_COMMENT_LAYER = 80;
+/** Comments in one page of all.json. Each is a read of the bucket, and
+ *  Cloudflare's free plan allows a request 50 of those, the listing included. */
+const COMMENT_PAGE = 40;
+/** How many are read at once. */
+const COMMENT_READS = 6;
 
 const cJson = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
@@ -96,6 +103,9 @@ export async function handleComments(request, env, cfg) {
 
   try {
     if (path === 'add' && request.method === 'POST') {
+      // What the comment box sends. Another site's page can't send it without
+      // asking first, which is never allowed here.
+      if (!/^application\/json\b/i.test(request.headers.get('content-type') || '')) return cNo(415, 'A comment, please.');
       if (Number(request.headers.get('content-length')) > MAX_COMMENT_BODY) return cNo(413, 'That comment is too long.');
       const raw = await commentBody(request, MAX_COMMENT_BODY);
       if (raw === null) return cNo(413, 'That comment is too long.');
@@ -131,21 +141,30 @@ export async function handleComments(request, env, cfg) {
 
     if (path === 'all.json' && request.method === 'GET') {
       if (!(await commentKeyOk(request.headers.get('x-photos-key'), env.COMMENTS_KEY || env.PHOTOS_KEY))) return cNo(403, 'The review key, please.');
-      const keys = [];
-      let cursor;
-      do {
-        const page = await bucket.list({ prefix: 'comments/', cursor });
-        keys.push(...page.objects.map((o) => o.key));
-        cursor = page.truncated ? page.cursor : undefined;
-      } while (cursor);
-      keys.sort();
+      const after = url.searchParams.get('after');
+      // A comment's id, so no other letters: it goes into a key and a header.
+      if (after !== null && !/^[0-9a-z-]{1,40}$/.test(after)) return cNo(400, 'after= takes the id of a comment.');
+      const from = after ? `comments/${after}.json` : '';
+      const page = await bucket.list({ prefix: 'comments/', limit: COMMENT_PAGE, ...(from ? { startAfter: from } : {}) });
+      // Sorted, cut and filtered here too: the dev server's bucket gives all.
+      const found = page.objects.map((o) => o.key).filter((k) => k > from).sort();
+      const keys = found.slice(0, COMMENT_PAGE);
       const all = [];
-      for (const k of keys) {
-        const obj = await bucket.get(k);
-        if (!obj) continue;
-        try { all.push(JSON.parse(new TextDecoder().decode(await obj.arrayBuffer()))); } catch { /* a file that isn't ours */ }
+      for (let i = 0; i < keys.length; i += COMMENT_READS) {
+        const some = await Promise.all(keys.slice(i, i + COMMENT_READS).map(async (k) => {
+          const obj = await bucket.get(k);
+          if (!obj) return null;
+          try { return JSON.parse(new TextDecoder().decode(await obj.arrayBuffer())); } catch { return null; /* a file that isn't ours */ }
+        }));
+        all.push(...some.filter((c) => c !== null));
       }
-      return cJson(all);
+      const res = cJson(all);
+      if (keys.length && (page.truncated || found.length > keys.length)) {
+        const next = keys[keys.length - 1].slice('comments/'.length).replace(/\.json$/, '');
+        res.headers.set('x-next-after', next);
+        res.headers.set('link', `<${url.pathname}?after=${encodeURIComponent(next)}>; rel="next"`);
+      }
+      return res;
     }
     return cNo(404, 'Not found');
   } catch (e) {

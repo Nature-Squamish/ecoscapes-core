@@ -7,10 +7,6 @@
 // Runs after this one: keep it the first import (see ./index.ts).
 import './follow';
 import { web } from '../lib/web';
-import { webGraph } from '../lib/web-graph';
-import { webNetwork } from '../lib/web-network';
-import { webSpace } from '../lib/web-space';
-import { webSpaceFloating } from '../lib/web-space-floating';
 import { config } from './setup';
 import { state } from './layers';
 import { setLayer } from './lens';
@@ -67,40 +63,44 @@ const pickFromWeb = (id: string) => {
   search.close();
   if (!state.get(id)!.on) setLayer(id, true);
 };
-const cardGraph = webGraph({ layers: config.layers, net: config.network, onPick: pickFromWeb });
-cardGraph.hidden = true;
-const cardNet = webNetwork({ layers: config.layers, themes: config.themes, net: config.network, onPick: pickFromWeb });
-cardNet.hidden = true;
-const cardSpace = webSpace({ layers: config.layers, themes: config.themes, net: config.network, onPick: pickFromWeb });
-cardSpace.hidden = true;
-webCard.append(cardWeb, cardNet, cardSpace, cardGraph);
-/** The floating 3D try-out, made on first use. */
-let cardFloat: ReturnType<typeof webSpaceFloating> | null = null;
+webCard.append(cardWeb);
+/** The try-outs, each fetched and made the first time it's shown: laying one
+ *  out takes a moment, and only W brings them up. */
+type TryOut = HTMLElement & { fit: () => void; pick: (id: string | null) => void };
+const tryOuts = new Map<string, TryOut>();
+const makeTryOut = async (how: string): Promise<TryOut> => {
+  const o = { layers: config.layers, themes: config.themes, net: config.network, onPick: pickFromWeb };
+  if (how === 'network') return (await import('../lib/web-network')).webNetwork(o);
+  if (how === 'space') return (await import('../lib/web-space')).webSpace(o);
+  if (how === 'floating') return (await import('../lib/web-space-floating')).webSpaceFloating(o);
+  return (await import('../lib/web-graph')).webGraph(o);
+};
 /** Which one is showing: the ring, the network, the 3D view, the floating 3D view or the graph. */
 let webHow: 'ring' | 'network' | 'space' | 'floating' | 'graph' = 'ring';
-const showHow = (how: typeof webHow) => {
-  if (how === 'floating' && !cardFloat) {
-    cardFloat = webSpaceFloating({ layers: config.layers, themes: config.themes, net: config.network, onPick: pickFromWeb });
-    cardSpace.after(cardFloat);
-  }
+const showHow = async (how: typeof webHow) => {
   webHow = how;
+  if (how !== 'ring' && !tryOuts.has(how)) {
+    const made = await makeTryOut(how).catch((err) => void console.warn('That view of the web did not load:', err));
+    if (made && !tryOuts.has(how)) {
+      made.hidden = true;
+      webCard.append(made);
+      tryOuts.set(how, made);
+    }
+    // Another picked while it was coming; or it didn't come, and the last one stays.
+    if (webHow !== how) return;
+    if (!made) return showHow('ring');
+  }
   cardWeb.hidden = how !== 'ring';
-  cardNet.hidden = how !== 'network';
-  cardSpace.hidden = how !== 'space';
-  if (cardFloat) cardFloat.hidden = how !== 'floating';
-  cardGraph.hidden = how !== 'graph';
+  tryOuts.forEach((el, k) => (el.hidden = k !== how));
   webCard.classList.toggle('web-graph', how !== 'ring');
   webCard.querySelectorAll<HTMLElement>('.web-switch [data-how]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.how === how)));
   // On screen now, where each has a size to fit to.
   if (how === 'ring') cardWeb.fit();
-  else if (how === 'network') cardNet.fit();
-  else if (how === 'space') cardSpace.fit();
-  else if (how === 'floating') cardFloat!.fit();
-  else cardGraph.fit();
+  else tryOuts.get(how)!.fit();
 };
 webCard.querySelector('.web-switch')!.addEventListener('click', (e) => {
   const how = (e.target as Element).closest<HTMLElement>('[data-how]')?.dataset.how as typeof webHow | undefined;
-  if (how && how !== webHow) showHow(how);
+  if (how && how !== webHow) void showHow(how);
 });
 // Only the ring shows to everyone. W, on the web, shows or hides the switch to the try-outs (hiding it goes back to the ring).
 addEventListener('keydown', (e) => {
@@ -108,7 +108,7 @@ addEventListener('keydown', (e) => {
   if ((e.target as Element).closest('input, textarea, select, [contenteditable]')) return;
   const sw = webCard.querySelector<HTMLElement>('.web-switch')!;
   sw.hidden = !sw.hidden;
-  if (sw.hidden && webHow !== 'ring') showHow('ring');
+  if (sw.hidden && webHow !== 'ring') void showHow('ring');
 });
 /** Where the web was opened from: the landing, which it closes back to, or
  *  the side's Web button over the map, which it closes to. */
@@ -131,11 +131,8 @@ export const openWeb = (from: typeof webFrom = 'landing') => {
   search.close();
   webView.hidden = false;
   cardWeb.pick(null);
-  cardGraph.pick(null);
-  cardNet.pick(null);
-  cardSpace.pick(null);
-  cardFloat?.pick(null);
-  showHow(webHow);
+  tryOuts.forEach((el) => el.pick(null));
+  void showHow(webHow);
 };
 /** Shut; `back` to the landing, if that is where it was opened from. */
 export const closeWeb = (back = false) => {

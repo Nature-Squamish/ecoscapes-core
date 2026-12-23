@@ -14,9 +14,9 @@ export const KIND_NAME: Record<Kind, string> = { part: 'Part', chapter: 'Chapter
 const levelOf = (k: Kind) => KINDS.indexOf(k) + 1;
 
 /** The settings, in the order the tab writes them. */
-const ORDER = ['display', 'map', 'pano', 'chart', 'chart-desc', 'interpret', 'years', 'years-at', 'at', 'pitch', 'bearing', 'view-at', 'pin', 'orbit', 'centre', 'area', 'area-colour', 'area-fill', 'label', 'label-at', 'label-style', 'story', 'lightbox', 'tuck', 'colour', 'doc', 'present', 'action', 'narration', 'reference', 'audio', 'cues', 'hold', 'pause', 'legend', 'layers-at'] as const;
+const ORDER = ['display', 'map', 'pano', 'chart', 'chart-desc', 'interpret', 'years', 'years-at', 'at', 'pitch', 'bearing', 'view-at', 'flyover', 'pin', 'orbit', 'centre', 'area', 'area-colour', 'area-fill', 'label', 'label-at', 'label-style', 'story', 'lightbox', 'tuck', 'colour', 'doc', 'present', 'action', 'narration', 'reference', 'audio', 'cues', 'hold', 'pause', 'legend', 'layers-at'] as const;
 type Key = (typeof ORDER)[number];
-const SETTING = /^(map|chart-desc|chart|interpret|years-at|years|layers-at|view-at|view-pin|view-card|view-photo|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|area-colour|area-color|area-fill|label|label-at|label-style|display|pano|present|action|narration|reference|audio|cues|hold|pause|legend):\s*(.*)$/;
+const SETTING = /^(map|chart-desc|chart|interpret|years-at|years|layers-at|view-at|view-pin|view-card|view-photo|flyover|at|pitch|bearing|doc|pin|orbit|centre|center|colour|color|story|lightbox|tuck|area|area-colour|area-color|area-fill|label|label-at|label-style|display|pano|present|action|narration|reference|audio|cues|hold|pause|legend):\s*(.*)$/;
 
 /** A layer on a card's map; `year`, for a layer with years, the one it shows. */
 export type MapLayer = { id: string; year?: number; opacity?: number; look?: string };
@@ -335,4 +335,14 @@ export function moveCard(lines: string[], cards: Card[], c: Card, dir: -1 | 1): 
   const between = lines.slice(a.treeEnd, b.head);
   const change = { from: a.head, to: b.treeEnd, insert: [...block(b), ...between, ...block(a)] };
   return { change, head: dir < 0 ? a.head : a.head + block(b).length + between.length };
+}
+
+/** A card held from earlier, as the file has it now: the one at the same
+ *  place with the same title and number, else the only one with both. Null if
+ *  it's gone (or can't be told apart), so nothing is written to the wrong one. */
+export function cardNow(cards: Card[], was: Card): Card | null {
+  const same = (c: Card) => c.name === was.name && c.num === was.num;
+  if (cards[was.n] && same(cards[was.n])) return cards[was.n];
+  const all = cards.filter(same);
+  return all.length === 1 ? all[0] : null;
 }

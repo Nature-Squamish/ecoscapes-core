@@ -65,9 +65,15 @@ const WORLD = 40075016.686;
 const CELL = 10;
 const SIDE = 1536;
 
+/** The last one made: reading a link or a setup asks for the same sketches
+ *  several times over. Shared by whoever asks, so never written to. */
+let lastMade: { key: string; fx: Effect } | null = null;
+
 export function makeEffect(edits: Edit[]): Effect | null {
   const use = edits.filter((e) => e.pts.length >= (e.kind === 'site' ? 3 : 2));
   if (!use.length) return null;
+  const key = JSON.stringify(use);
+  if (lastMade?.key === key) return lastMade.fx;
   const shapes = use.map((e) => {
     const lat = (Math.min(...e.pts.map((p) => p[1])) + Math.max(...e.pts.map((p) => p[1]))) / 2;
     return { ...e, m: 1 / (WORLD * Math.cos((lat * Math.PI) / 180)), xy: e.pts.map(([lng, la]) => [mercX(lng, 1), mercY(la, 1)] as const) };
@@ -120,7 +126,9 @@ export function makeEffect(edits: Edit[]): Effect | null {
         for (let c = Math.max(0, Math.ceil(xs[k] - 0.5)); c < Math.min(w, xs[k + 1] - 0.5 + 1e-9); c++) put(c, r, 255);
     }
   }
-  return { x: x0, y: y0, w, h, cell, data };
+  const fx = { x: x0, y: y0, w, h, cell, data };
+  lastMade = { key, fx };
+  return fx;
 }
 
 /** Where a place falls in the picture: the index of its two bytes, or -1. */

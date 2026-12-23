@@ -31,7 +31,11 @@ type Ctx = {
   /** For timing the key's highlights (./legend-times). */
   entries(c: B.Card): Entry[];
   years(c: B.Card): number[];
-  write(c: B.Card, key: Line | 'hold', value: string | null): void;
+  write(c: B.Card, key: Line | 'hold' | 'view-at' | 'flyover', value: string | null): void;
+  now(c: B.Card): B.Card | null;
+  settle(): void;
+  /** Which story is open: it changes when another takes its place. */
+  story(): number;
   /** The layers of the card's map, for the same. */
   layers(c: B.Card): { id: string; name: string }[];
   /** The preview's player, for the legend's timeline. */
@@ -174,13 +178,17 @@ export function createNarration(o: Ctx) {
   const fail = (e: unknown) => o.note(`The voice didn’t work: ${esc((e as Error).message)}. Please check your connection, then try again.`);
   const warn = (lost: string[]) => lost.length && o.note(`The voice can’t say ${esc(lost.join(' '))} in your pronunciation list, so those are left silent.`);
 
+  /** Said when a clip is ready for a story no longer open. */
+  const moved = (c: B.Card) => o.note(`You opened another story, so the clip for “${esc(c.name)}” wasn’t added.`);
   async function makeClip(c: B.Card) {
+    const story = o.story();
     making = { card: keyOf(c), say: 'Starting…' };
     o.drawn();
     try {
       const got = await voice.make(c, (t) => (making && (making.say = t), said(t)));
       making = null;
-      if (!o.made(c, got.audio, got.cues)) o.note(`“${esc(c.name)}” has changed its name or gone, so its clip wasn’t added.`);
+      if (o.story() !== story) moved(c);
+      else if (!o.made(c, got.audio, got.cues)) o.note(`“${esc(c.name)}” has changed its name or gone, so its clip wasn’t added.`);
       warn(got.lost);
     } catch (e) {
       making = null;
@@ -191,6 +199,7 @@ export function createNarration(o: Ctx) {
 
   /** A recording and its captions picked together, put on the card. */
   function upload(c: B.Card) {
+    const story = o.story();
     const input = document.createElement('input');
     input.type = 'file';
     input.multiple = true;
@@ -202,7 +211,8 @@ export function createNarration(o: Ctx) {
       if (!clip) return o.note('Pick a recording (mp3, m4a, ogg, opus or wav), with its .vtt at the same time.');
       try {
         const got = await voice.add(c, clip, vtt);
-        if (!o.made(c, got.audio, got.cues, got.narration)) o.note(`“${esc(c.name)}” has changed its name or gone, so the recording wasn’t added.`);
+        if (o.story() !== story) moved(c);
+        else if (!o.made(c, got.audio, got.cues, got.narration)) o.note(`“${esc(c.name)}” has changed its name or gone, so the recording wasn’t added.`);
         else if (!vtt) o.note('Added without captions. Upload again with its .vtt to have them.');
       } catch (e) {
         o.note(`That recording couldn’t be added: ${esc((e as Error).message.replace(/\.$/, ''))}.`);
@@ -232,9 +242,16 @@ export function createNarration(o: Ctx) {
   async function record(which: Which, cards: () => B.Card[], say: (t: string) => void, stopped: () => boolean) {
     // Found again by name each time: the lines move as each card's are written.
     const all = toRecord(cards(), which).map((c) => ({ name: c.name, num: c.num }));
-    const lost = new Set<string>();
+    const lost = new Set<string>(), story = o.story();
     let done = 0;
+    /** Another story opened: the run ends, the clip in hand dropped. */
+    const left = () => {
+      o.note(`You opened another story, so narration stopped. ${done} of ${all.length} cards were recorded in the one before.`);
+      o.drawn();
+      return { done, of: all.length, failed: true };
+    };
     for (const [n, was] of all.entries()) {
+      if (o.story() !== story) return left();
       if (stopped()) break;
       const c = cards().find((k) => k.name === was.name && k.num === was.num);
       if (!c) continue;
@@ -245,6 +262,7 @@ export function createNarration(o: Ctx) {
       try {
         const got = await voice.make(c, (t) => (making && (making.say = t), said(t), say(`${head} · ${t}`)));
         making = null;
+        if (o.story() !== story) return left();
         if (o.made(c, got.audio, got.cues)) done++;
         got.lost.forEach((x) => lost.add(x));
       } catch (e) {
@@ -335,6 +353,6 @@ export function createNarration(o: Ctx) {
     if (d.matches?.('[data-words]')) wordsOpen = d.open;
   }, true);
 
-  return { record, toRecord, own, busy: () => !!making, heard: (m: Heard) => times.heard(m), refresh, status, html, timing, click, input, stop: times.stop };
+  return { record, toRecord, own, busy: () => !!making, dragging: times.dragging, shows: times.shows, heard: (m: Heard) => times.heard(m), refresh, status, html, timing, click, input, stop: times.stop };
 }
 export type Narration = ReturnType<typeof createNarration>;

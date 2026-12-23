@@ -26,7 +26,7 @@ import { portalComments } from '../shared/comments.mjs';
 import { viewPanelHtml } from '../shared/lib/map-view';
 import { GOTO_ICON, gotoPanelHtml } from '../shared/lib/goto';
 import { sampleGrid, studyArea } from '../shared/lib/study-area';
-import { simplify, type Shape as AreaShape } from '../shared/lib/area-count';
+import { type Shape as AreaShape } from '../shared/lib/area-count';
 import { boundaryStats } from './lib/area-stats';
 import boundariesJson from '@portal/boundaries.geojson?raw&all';
 import allThemes from '@portal/themes.json';
@@ -226,11 +226,12 @@ const config = {
   // None when EcoProfiles is off, and the area tool with it (page/area.ts).
   report: on('ecoprofile') ? moduleHref('ecoprofile') : '',
   // Boundaries an area can be picked from, for its report, and added to the
-  // map from the Map view panel: every one in <portal>/boundaries.geojson,
-  // to about 10 m; the study area to about 100 m, as it's large and its
-  // report counts from the samples anyway. Its stats (page/boundary-stats.ts)
-  // are measured here, before the thinning.
-  boundaries: (JSON.parse(boundariesJson).features as AreaFeature[]).map((f) => ({ id: f.properties.id, name: f.properties.name, folder: f.properties.folder || undefined, style: f.properties.style, shape: simplify(f.geometry.coordinates, f.properties.id === 'study-area' ? 0.001 : f.properties.folder ? 0.0003 : 0.0001), stats: boundaryStats(f.geometry.coordinates) })),
+  // map from the Map view panel: every one in <portal>/boundaries.geojson.
+  // Not its outline, which is fetched when it's needed (url:,
+  // src/pages/map-boundaries, lib/outlines.ts): together they were most of
+  // the page. Its stats (page/boundary-stats.ts) are measured here, from its
+  // full detail.
+  boundaries: (JSON.parse(boundariesJson).features as AreaFeature[]).map((f) => ({ id: f.properties.id, name: f.properties.name, folder: f.properties.folder || undefined, style: f.properties.style, url: asset(`/map-boundaries/${f.properties.id}.json`), stats: boundaryStats(f.geometry.coordinates) })),
   bear: {
     title: data.bear.title,
     body: data.bear.body,

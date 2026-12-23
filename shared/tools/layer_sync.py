@@ -18,6 +18,8 @@ What sync does with each layer:
   gone from the folder         left out of the index (its files stay in the bucket)
   vector (<id>.gpkg)           built into vector tiles, or a GeoTIFF where its style says
                                `raster: yes`; a new style builds it again
+  a vector layer that can't    said, and left as it was on the map (a new one is left out)
+  be read or built
   streamed (<id>.stream.json)  read into the index; nothing built or uploaded
   not to the spec              listed, and left out until it is
 """
@@ -39,6 +41,9 @@ FOLDER = re.compile(r"^(\d+(?:\.\d+)*)\.?\s+(.+)$")
 SERIES = re.compile(r"^(.+)_(\d{4})$")
 GOOD_ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 STREAM = ".stream.json"
+# The one version of Cloudflare's tool that's run, since it's handed the token
+# (the newest that still runs on Node 22.12, as package.json allows).
+WRANGLER = "wrangler@4.172.1"
 
 
 def slug(num, name):
@@ -306,8 +311,13 @@ def vector_entry(L, style, prev, data, ontology=False):
     path = os.path.join(data, L["vector"])
     was = (prev or {}).get("vector") or (prev or {}).get("build", {}).get("rasterised")
     same = prev is not None and was and (prev.get("build") or {}).get("style") == style["hash"]
-    geometry = was["geometry"] if same else V.source_info(path)[1]
+    if same:
+        geometry = was["geometry"]
+    else:
+        _, geometry, columns, _ = V.source_info(path)
     kinds, outline = V.parts(style, geometry, name)
+    if not same:
+        V.part_sql(style, columns)  # raises if the field it's coloured by isn't there
     e = {"id": L["id"], "name": name, "kind": "categories", "credit": style["credit"]}
     if style["keywords"].get("concept"):
         e["concept"] = style["keywords"]["concept"]
@@ -386,6 +396,8 @@ def look(e, style):
 
 # ---- Sync ---------------------------------------------------------------------
 
+# What a bad GeoPackage or style raises while a vector layer is read or built.
+VECTOR_ERRORS = (subprocess.CalledProcessError, ValueError, TypeError, KeyError, IndexError)
 TO_BUILD = ("new", "GeoTIFF changed", "to build again")
 
 
@@ -404,6 +416,15 @@ def ready(L, e, hosted):
                for f, h in built_files(L, e).items())
 
 
+def warn_replacing(L, go, hosted):
+    """Said before an upload that writes over a file already on the bucket: the
+    live site reads it straight away, by the old index."""
+    n = sum(L.host_key(f) in hosted for f in go)
+    if n:
+        L.say(f"\n  {n} of these replace{'s' if n == 1 else ''} a file already on the bucket. The live site changes as soon as it's sent,\n"
+              "  and its colours and numbers may be wrong until the new index is committed and deployed.")
+
+
 def send(L, go, hosted, save, sums=None):
     """Files to the bucket, a few at once, each tried three times and put in
     `hosted` as it lands, the index saved with it (so a run cut short records
@@ -414,7 +435,7 @@ def send(L, go, hosted, save, sums=None):
 
     def one(f):
         for attempt in range(3):
-            r = subprocess.run(["npx", "-y", "wrangler", "r2", "object", "put", f"{L.BUCKET}/{L.host_key(f)}", "--remote",
+            r = subprocess.run(["npx", "-y", WRANGLER, "r2", "object", "put", f"{L.BUCKET}/{L.host_key(f)}", "--remote",
                                 "--file", str(L.TILES / f), "--content-type", "image/webp" if f.endswith(".webp") else "application/octet-stream",
                                 "--cache-control", "public, max-age=86400"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=L.ROOT)
             if r.returncode == 0:
@@ -483,6 +504,18 @@ def run(L, a):
     L.heading("Reading the data folder", f"   {data}")
     found, problems = scan(data)
     rows, out, warnings = [], [], []
+    kept = set()
+
+    def keep(lid):
+        """A vector layer that can't be built as it is now stays on the map as
+        it last was, its files and all (under its folder's heading, if moved)."""
+        prev = before.get(lid)
+        if prev and not prev.get("stream"):
+            (_, _), (tn, tname), (sn, sname) = found[lid]["folders"]
+            e = {**prev, "map": {**prev["map"], "theme": slug(tn, tname), "subtheme": slug(sn, sname)}}
+            kept.add(lid)
+            out.append((e, None, prev, "kept"))
+
     for lid in sorted(found, key=lambda i: ([int(x) for x in found[i]["folders"][2][0].split(".")], i)):
         F = found[lid]
         if F.get("stream"):
@@ -498,17 +531,27 @@ def run(L, a):
                 style = Q.read(raw)
             except Exception as err:
                 problems.append((F["style"], f"can't be read: {err}"))
+                if F.get("vector"):
+                    keep(lid)
                 continue
             style["hash"] = L.hashlib.sha256(raw.encode()).hexdigest()[:16]
         if F.get("vector"):
             if not (style and style.get("vector")):
                 problems.append((F["dir"] + "/" + lid, "no vector style (" + lid + ".qlr beside it, saved from the vector layer)"))
+                keep(lid)
+                continue
+            # A style the map can't draw: nothing could be built from it.
+            fatal = [p for p in style["problems"] if "can't draw" in p or "no categories" in p]
+            if fatal:
+                problems += [(F["style"], p) for p in fatal]
+                keep(lid)
                 continue
             prev = before.get(lid)
             try:
                 e = vector_entry(F, style, prev, data, ontology)
-            except (subprocess.CalledProcessError, ValueError) as err:
+            except VECTOR_ERRORS as err:
                 problems.append((F["vector"], f"can't be read: {err}"))
+                keep(lid)
                 continue
             src = {e["build"]["source"]: L.fingerprint(Path(data) / F["vector"])}
             kind = lambda x: "vector" if "vector" in x else "raster"
@@ -564,6 +607,8 @@ def run(L, a):
         L.say(L.bold(f"\n  Not to the spec ({len(problems)}): left off the map until they are"))
         for where, what in problems:
             L.say(f"  !     {where}: {what}")
+        if kept:
+            L.say(f"  Still on the map as they were: {', '.join(sorted(kept))}")
     if warnings:
         L.say(L.bold(f"\n  To look at ({len(warnings)}): on the map, but not quite to the spec"))
         for where, what in warnings:
@@ -596,13 +641,16 @@ def run(L, a):
                     pass
 
     # No counting grid yet: the one most of the GeoTIFFs share.
-    hosted_kinds = [e for e, *_ in out if e["kind"] != "imagery" and not e.get("stream") and not e.get("vector") and "rasterised" not in e.get("build", {})]
+    hosted_kinds = [e for e, *_ in out if e["id"] not in kept and e["kind"] != "imagery" and not e.get("stream") and not e.get("vector") and "rasterised" not in e.get("build", {})]
     if L.COUNT_GRID is None and hosted_kinds:
         with L.working("Choosing the counting grid"):
             L.COUNT_GRID = L.choose_count_grid([str(Path(data) / e["build"]["source"]) for e in hosted_kinds])
 
     done = []
     for e, style, prev, state in out:
+        if state == "kept":
+            done.append(e)
+            continue
         if e.get("stream"):
             done.append(e)  # nothing to build: drawn from the service
             continue
@@ -610,7 +658,15 @@ def run(L, a):
             if state in TO_BUILD:
                 with L.working(f"Fetching {e['id']}'s GeoPackage"):
                     fetched(e)
-                build_vector(L, e, data, style)
+                try:
+                    build_vector(L, e, data, style)
+                except VECTOR_ERRORS as err:
+                    L.say(f"  !     {e['build']['source']}: can't be built, so left as it was: {err}" if prev else
+                          f"  !     {e['build']['source']}: can't be built, so left off the map: {err}")
+                    if prev:
+                        kept.add(e["id"])
+                        done.append({**prev, "map": {**prev["map"], "theme": e["map"]["theme"], "subtheme": e["map"]["subtheme"]}})
+                    continue
                 e["built"]["sources"] = {r: L.fingerprint(Path(data) / r) for _, r in L.layer_sources(e)}
                 done.append(e)
                 write(done + [p for p in before.values() if p["id"] not in {x["id"] for x in done} and p["id"] in found])
@@ -648,20 +704,25 @@ def run(L, a):
             e["colours"] = prev.get("colours")
         done.append(e)
 
-    files = [f for e, *_ in out if not e.get("stream") for f in L.layer_files(e)]
-    made = {f: h for e, *_ in out if not e.get("stream") for f, h in built_files(L, e).items()}
+    files = [f for e in done if not e.get("stream") for f in L.layer_files(e)]
+    made = {f: h for e in done if not e.get("stream") for f, h in built_files(L, e).items()}
+    # A layer left as it was sends only what's still here just as it was built.
+    held = {f for e in done if e["id"] in kept for f in L.layer_files(e)
+            if not (made[f] and (L.TILES / f).exists() and L.digest(L.TILES / f) == made[f])}
+    files = [f for f in files if f not in held]
     go = [f for f in files if hosted.get(L.host_key(f)) != made[f]] if not a.no_upload else []
     if go:
         L.heading(f"Uploading {len(go)} file{'s' if len(go) != 1 else ''}", f"   to the bucket {L.BUCKET}, {L.TILES_AT['folder']}")
+        warn_replacing(L, go, hosted)
         if L.ask(f"  Upload {sum((L.TILES / f).stat().st_size for f in go) / 1e6:.0f} MB to {L.BUCKET}?", a.yes):
             # Each file's hash is known (made): ready() checked it against the
             # file here, or it was built this run.
-            failed = send(L, go, hosted, lambda: write([e for e, *_ in out]), made)
+            failed = send(L, go, hosted, lambda: write(done), made)
             if failed:
                 L.say(f"\n  {len(failed)} of {len(go)} not sent: run sync again to send them.")
         else:
             L.say("  Not uploaded: the index records only what's in the bucket, so run sync again to send them.")
 
-    index = write([e for e, *_ in out])
-    L.say(f"\n  wrote {L.rel(index_file)}: {len(out)} layers, {len(index['themes'])} themes")
+    index = write(done)
+    L.say(f"\n  wrote {L.rel(index_file)}: {len(done)} layers, {len(index['themes'])} themes")
     L.say("  Commit it to put the layers on the map: the portal's next deploy reads it.")

@@ -5,12 +5,22 @@
 import { talkTimer } from './presenter-time';
 import { channelOf, openSlides, slidesUrl, type Shot, type Steer, type ToNotes, type ToStory } from '../shared/story/present';
 
+/** An address as this site's own (its path, search and hash), read as the
+ *  browser would read it; anything that would go elsewhere is '/'. */
+export function hereOnly(asked: string) {
+  try {
+    const u = new URL(asked, location.origin);
+    // A path starting // would be read as another site's when followed.
+    if (u.origin === location.origin && u.pathname.startsWith('/') && !u.pathname.startsWith('//')) return u.pathname + u.search + u.hash;
+  } catch {}
+  return '/';
+}
+
 export function presenterNotes() {
   const $ = (id: string) => document.getElementById(id)!;
   // The story's address: a page on this site only. From the address bar, so
   // anyone's to write: a javascript: or another site's address isn't followed.
-  const asked = new URLSearchParams(location.search).get('story') ?? '/';
-  const story = asked.startsWith('/') && !asked.startsWith('//') && !asked.startsWith('/\\') ? asked : '/';
+  const story = hereOnly(new URLSearchParams(location.search).get('story') ?? '/');
   const linkEl = $('pn-link'), linkWords = $('pn-link-words');
   // Back to the story as it was; and the slides opened again, if they were
   // closed or the browser stopped them (a click here is allowed a pop-up).

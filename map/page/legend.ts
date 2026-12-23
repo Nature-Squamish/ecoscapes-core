@@ -450,7 +450,11 @@ info.addEventListener('close', () => (infoFor = null));
 type DocPart = { name: string; context: string[]; relevance: string[]; connections: { label: string; items: string[] }[] };
 type LayerDoc = { name: string; context: string[]; methods: string[]; tables: [string, string][][]; refs: string[]; license?: [string, string][]; parent?: DocPart };
 let docsFile: Promise<{ docs: LayerDoc[]; of: Record<string, number> }> | null = null;
-const loadDocs = () => (docsFile ??= fetch(abs(config.docs.url)).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))));
+const loadDocs = () => (docsFile ??= fetch(abs(config.docs.url)).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).catch((err) => {
+  // Not kept: the next (i) asks again.
+  docsFile = null;
+  throw err;
+}));
 const paras = (a: string[]) => a.map((t) => `<p>${esc(t)}</p>`).join('');
 /** How the layer reaches the map, from how the site holds it: streamed live from
  *  its makers' service (its `stream`), or hosted by the site, built into tiles. */

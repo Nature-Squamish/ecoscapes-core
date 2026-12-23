@@ -26,6 +26,7 @@ import { openAreaDialog } from '../lib/area-dialog';
 import { countAll, type Shape, type Source } from '../../shared/lib/area-count';
 import { forgetReader, readerFor } from '../../shared/lib/pmtiles';
 import { abs } from '../../shared/lib/save';
+import { keepUnder, outlineOf } from '../lib/outlines';
 import { only, relook, shownKey, specOf, toggleOnly } from './colours';
 import { protocol, type Layer } from './setup';
 import { splitProtocol, splits } from '../../ecoprofile/lib/split';
@@ -85,9 +86,7 @@ function veil(area: string) {
 }
 // A layer switched on later goes above it; put it back under the area's own outline.
 map.on('styledata', () => {
-  if (!map.getLayer(VEIL)) return;
-  const order = map.getLayersOrder();
-  if (order.slice(order.indexOf(VEIL) + 1).some((l) => !l.startsWith('area-') && !l.startsWith('boundary-'))) map.moveLayer(VEIL, map.getLayer('area-fill') ? 'area-fill' : undefined);
+  if (map.getLayer(VEIL)) keepUnder(map, VEIL, map.getLayer('area-fill') ? 'area-fill' : undefined);
 });
 /** The map's frame round the area, in the room the panel leaves. */
 function fitArea(area: string) {
@@ -190,10 +189,10 @@ const areaOptions = (): DashArea[] => [
   ...(areaParam() ? [{ value: 'drawn', label: areaName() || 'Area I drew' }] : []),
   { value: 'draw', label: 'Draw an area…' },
 ];
-const dashShape = (): Shape => {
+const dashShape = async (): Promise<Shape> => {
   if (dashAt === 'drawn' && areaParam()) return decodeShape(areaParam());
   const b = config.boundaries.find((x) => `b:${x.id}` === dashAt);
-  return b ? b.shape : onScreen();
+  return b ? outlineOf(b) : onScreen();
 };
 /** The area outlined on the map while it isn't the view. */
 const OUTLINE = 'dash-area';
@@ -210,8 +209,9 @@ async function drawDash() {
   const ask = ++dashAsk;
   const ls = dashLayers();
   dashWas = dashSig();
-  const shape = dashShape();
   try {
+    const shape = await dashShape();
+    if (ask !== dashAsk) return;
     const within = [config.study, shape];
     const done: DashLayer[] = [];
     let area = 0;
@@ -251,7 +251,7 @@ const setDash = (on: boolean) => {
   }
 };
 /** The area chosen: the map framed on a boundary, outlined; Draw opens the area tool. */
-function chooseArea(v: string) {
+async function chooseArea(v: string) {
   if (v === 'draw') {
     // A phone: back to the map to draw on it.
     if (phone.matches) setDash(false);
@@ -259,7 +259,11 @@ function chooseArea(v: string) {
     return void drawDash();
   }
   dashAt = v;
-  const shape = v === 'view' ? null : dashShape();
+  void drawDash();
+  // None if its outline doesn't come: the dashboard says so.
+  const shape = v === 'view' ? null : await dashShape().catch(() => null);
+  // Another area chosen, or the dashboard closed, while it was coming.
+  if (dashAt !== v || !dashOpen) return;
   outline(shape);
   if (shape) {
     const pts = shape.flatMap((p) => p[0]);
@@ -267,7 +271,6 @@ function chooseArea(v: string) {
     for (const p of pts) b.extend(p);
     map.fitBounds(b, { padding: { top: 80, bottom: 80, left: 90, right: 380 }, duration: 700 });
   }
-  drawDash();
 }
 function openChooser() {
   dashChoosing = true;
@@ -577,8 +580,8 @@ if (config.grid && config.report) {
           area.setName(at.name ?? '');
           return at.at === 'draw' ? area.draw() : area.upload();
         }
-        if (at.at === 'boundary') area.pick(at.id);
-        else area.setName(at.name ?? '');
+        if (at.at === 'boundary') return void area.pick(at.id).then((ok) => ok && area.reportNow());
+        area.setName(at.name ?? '');
         area.reportNow();
       },
     });
@@ -621,9 +624,9 @@ if (config.grid && config.report) {
   // A link to a boundary's report (#pick=squamish-estuary&report), as a
   // story's last card gives: the boundary picked and its report opened.
   const picked = h.get('pick');
-  if (picked && area.pick(picked) && h.has('report')) {
-    const go = () => openReport(areaParam(), areaName());
-    if (map.loaded()) go();
-    else map.once('load', go);
+  if (picked) {
+    // Heard now: 'load' comes once, and may have by the time the outline has.
+    const loaded = new Promise<void>((r) => (map.loaded() ? r() : map.once('load', () => r())));
+    void Promise.all([area.pick(picked), loaded]).then(([ok]) => ok && h.has('report') && openReport(areaParam(), areaName()));
   }
 } else document.getElementById('area-wrap')!.hidden = true;

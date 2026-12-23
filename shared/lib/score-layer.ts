@@ -43,8 +43,11 @@ const MAXZ = 12;
 const INFLIGHT = 24;
 /** Textures kept (64 KB each on the GPU); the least recently drawn go first. */
 const KEEP = 700;
-/** How long (ms) a tile whose fetch failed is left before it is asked for again. */
+/** How long (ms) a tile whose fetch failed is left before it is asked for
+ *  again: doubled each time it fails again, up to RETRY_MAX, so a file that's
+ *  missing isn't asked for every few seconds for as long as the tab is open. */
 const RETRY = 4000;
+const RETRY_MAX = 5 * 60 * 1000;
 /** Textures uploaded per frame, at most about this long (ms): a burst of
  *  tiles arriving is spread over a few frames rather than landing in one. */
 const UPLOAD_MS = 4;
@@ -365,9 +368,11 @@ export class ScoreLayer implements CustomLayerInterface, TileUser {
   /** Requests in flight, by key, with the id the worker knows them by. */
   private inflight = new Map<string, number>();
   private queue: Want[] = [];
-  /** Tiles whose fetch failed, and when: left a few seconds before trying
-   *  again, rather than asked for on every frame while there is no signal. */
+  /** Tiles whose fetch failed, and when each may be tried again: left a while,
+   *  rather than asked for on every frame while there is no signal. */
   private failed = new Map<string, number>();
+  /** How many times in a row each has failed. */
+  private tries = new Map<string, number>();
   private byId = new Map<number, { key: string; resolve?: (b: number) => void; patch?: (d: Uint8Array | null) => void }>();
   private frame = 0;
 
@@ -396,6 +401,16 @@ export class ScoreLayer implements CustomLayerInterface, TileUser {
   /** Bumped whenever a texture is added or taken away. */
   private texVer = 0;
   private retryTimer = 0;
+  /** When that timer goes off. */
+  private retryAt = 0;
+  /** Back online: every failed tile is asked for again straight away. */
+  private online = () => {
+    this.failed.clear();
+    this.tries.clear();
+    clearTimeout(this.retryTimer);
+    this.retryTimer = 0;
+    this.map?.triggerRepaint();
+  };
   /** The last frame's list of wanted tiles, drawing plan and uniforms. */
   private listCache: { sig: string; crit: Criterion[]; order: number[]; list: Want[]; seen: Set<string>; visible: Set<string>; keys: Set<string> | null } | null = null;
   private drawCache: { key: string; crit: Criterion[]; draws: Draw[] } | null = null;
@@ -513,11 +528,14 @@ export class ScoreLayer implements CustomLayerInterface, TileUser {
     this.inflight.delete(r.key);
     if (m.failed) {
       // Not drawn as empty: asked for again once the pause is up.
-      this.failed.set(r.key, performance.now());
+      const n = (this.tries.get(r.key) ?? 0) + 1;
+      this.tries.set(r.key, n);
+      this.failed.set(r.key, performance.now() + Math.min(RETRY_MAX, RETRY * 2 ** (n - 1)));
       this.pump();
       this.nudge();
       return;
     }
+    this.tries.delete(r.key);
     if (!this.gl) return;
     // Uploaded at the next frame (render), a few at a time.
     this.arrived.push({ key: r.key, data: m.data });
@@ -527,15 +545,19 @@ export class ScoreLayer implements CustomLayerInterface, TileUser {
   }
 
   /** A still map draws nothing new of its own accord, so once the pause on the
-   *  earliest failed tile is up it is nudged to. One timer for all of them. */
+   *  soonest failed tile is up it is nudged to. One timer for all of them,
+   *  brought forward if a newer failure is due sooner than it. */
   private nudge() {
-    if (this.retryTimer || !this.failed.size) return;
+    if (!this.failed.size) return;
     let at = Infinity;
     for (const t of this.failed.values()) if (t < at) at = t;
+    if (this.retryTimer && this.retryAt <= at) return;
+    clearTimeout(this.retryTimer);
+    this.retryAt = at;
     this.retryTimer = window.setTimeout(() => {
       this.retryTimer = 0;
       this.map?.triggerRepaint();
-    }, Math.max(0, at + RETRY + 50 - performance.now()));
+    }, Math.max(0, at - performance.now()) + 50);
   }
 
   /** Upload what has arrived, until the frame's share of time is spent; the
@@ -614,7 +636,7 @@ export class ScoreLayer implements CustomLayerInterface, TileUser {
       }
     if (drop.length) this.post({ type: 'cancel', ids: drop });
     const now = performance.now();
-    for (const [key, at] of this.failed) if (now - at > RETRY) this.failed.delete(key);
+    for (const [key, at] of this.failed) if (now >= at) this.failed.delete(key);
     this.queue = list.filter(
       (q) => !this.textures.has(q.key) && !this.arrivedKeys.has(q.key) && !this.inflight.has(q.key) && !this.failed.has(q.key),
     );
@@ -700,6 +722,7 @@ export class ScoreLayer implements CustomLayerInterface, TileUser {
 
   // ---- GL ------------------------------------------------------------------
   onAdd(map: MlMap, context: WebGLRenderingContext | WebGL2RenderingContext) {
+    addEventListener('online', this.online);
     this.map = map;
     // A layer put back after being removed has let go of the worker.
     this.loader.attach(this);
@@ -752,6 +775,7 @@ export class ScoreLayer implements CustomLayerInterface, TileUser {
   }
 
   onRemove() {
+    removeEventListener('online', this.online);
     const gl = this.gl;
     for (const t of this.textures.values()) if (t.tex !== this.empty) gl.deleteTexture(t.tex);
     this.textures.clear();

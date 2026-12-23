@@ -15,6 +15,8 @@ import { STORY_ICONS } from './story-icons';
 export const STORIES_DIR = portalRel('story');
 
 export type StoryFile = { slug: string; name: string; file: string; text: string;
+  /** The file as written: its area: lines still name their files. */
+  written: string;
   /** Shown on the list of stories (/story/). A story with `listed: no` above
    *  its first heading still has its page, for those given its address. */
   listed: boolean;
@@ -110,11 +112,12 @@ function readStories(folder: string, dir: string): StoryFile[] {
   }
   return slugs.sort().map((slug) => {
     // An area: file.geojson line is written out as the file's outlines.
-    const text = inlineAreaFiles(readFileSync(join(dir, slug, `${slug}.md`), 'utf8'), (n) => (existsSync(join(dir, slug, basename(n))) ? readFileSync(join(dir, slug, basename(n)), 'utf8') : undefined));
+    const written = readFileSync(join(dir, slug, `${slug}.md`), 'utf8');
+    const text = inlineAreaFiles(written, (n) => (existsSync(join(dir, slug, basename(n))) ? readFileSync(join(dir, slug, basename(n)), 'utf8') : undefined));
     const fallback = slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
     const name = storyTitle(text) ?? fallback;
     const file = tourFile(folder, slug);
-    return { slug, name, file, text, listed: storyListed(text), category: storyCategory(text), pin: storyPin(text, name, file), narrators: storyNarrators(text), icon: storyIcon(text, file), writer: storyWriter(text) };
+    return { slug, name, file, text, written, listed: storyListed(text), category: storyCategory(text), pin: storyPin(text, name, file), narrators: storyNarrators(text), icon: storyIcon(text, file), writer: storyWriter(text) };
   });
 }
 

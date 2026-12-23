@@ -16,6 +16,8 @@ import { config } from './setup';
 import { boundaryColour, boundaryFill, boundaryFocus, boundaryKeys, boundaryLine, boundaryOn as on, writeAddress } from './colours';
 import { shared } from './address';
 import { renderLegend } from './legend';
+import { say } from './here';
+import { keepUnder, outlineOf } from '../lib/outlines';
 import { openLayerPicker } from '../../shared/lib/layer-picker';
 import { esc } from '../../shared/lib/save';
 
@@ -51,9 +53,21 @@ if (button && list.length) {
   };
   const layerId = (id: string) => `boundary-${id}`;
 
+  /** Their outlines fetched, those not here yet: the ones that came, and any that didn't taken off again. */
+  const bring = async (ids: string[]) => {
+    const got = await Promise.allSettled(ids.map((id) => outlineOf(list.find((b) => b.id === id)!)));
+    const lost = ids.filter((id, i) => got[i].status === 'rejected' && on.has(id));
+    if (lost.length) {
+      lost.forEach((id) => on.delete(id));
+      changed();
+      say(`Couldn't load ${lost.length > 1 ? `${lost.length} boundaries` : list.find((b) => b.id === lost[0])!.name}. Check your connection and add ${lost.length > 1 ? 'them' : 'it'} again.`);
+    }
+    return ids.filter((id, i) => got[i].status === 'fulfilled' && on.has(id));
+  };
   const draw = (id: string) => {
     if (map.getLayer(layerId(id))) return;
     const b = list.find((x) => x.id === id)!;
+    if (!b.shape) return;
     map.addSource(layerId(id), { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: b.shape } } as GeoJSON.Feature });
     // Its fill under the edge, there even at nothing so it can be turned up.
     const f = fill(id), l = line(id);
@@ -73,8 +87,10 @@ if (button && list.length) {
     const above = order[Math.max(...mine.map((l) => order.indexOf(l))) + 1];
     for (const l of mine) map.moveLayer(l, above);
   };
-  const frame = (id: string) => {
-    const pts = list.find((b) => b.id === id)!.shape.flatMap((p) => p[0]);
+  const frame = async (id: string) => {
+    const shape = await outlineOf(list.find((b) => b.id === id)!).catch(() => null);
+    if (!shape) return;
+    const pts = shape.flatMap((p) => p[0]);
     const bounds = new maplibregl.LngLatBounds(pts[0], pts[0]);
     for (const p of pts) bounds.extend(p);
     map.fitBounds(bounds, { padding: { top: 80, bottom: 80, left: 90, right: 90 }, duration: 700 });
@@ -90,19 +106,27 @@ if (button && list.length) {
     if (map.getSource(FOCUS)) map.removeSource(FOCUS);
   };
   const firstOutline = () => map.getLayersOrder().find((l) => l.startsWith('boundary-') && l !== FOCUS);
-  const dim = (id: string) => {
+  const dim = async (id: string) => {
     undim();
     const b = list.find((x) => x.id === id);
     if (!b) return;
+    const shape = await outlineOf(b).catch(() => null);
+    // Another focused, or none, while its outline was coming.
+    if (boundaryFocus.id !== id) return;
+    if (!shape) {
+      boundaryFocus.id = '';
+      changed();
+      return say(`Couldn't load ${b.name} to focus on. Check your connection and try again.`);
+    }
+    undim();
     // The boundary's outer edges are the holes; an island in it is a veil again.
-    const coordinates = [[WORLD, ...b.shape.map((p) => p[0])], ...b.shape.flatMap((p) => p.slice(1)).map((h) => [h])];
+    const coordinates = [[WORLD, ...shape.map((p) => p[0])], ...shape.flatMap((p) => p.slice(1)).map((h) => [h])];
     map.addSource(FOCUS, { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates } } as GeoJSON.Feature });
     map.addLayer({ id: FOCUS, type: 'fill', source: FOCUS, paint: { 'fill-color': '#02070b', 'fill-opacity': 0.8 } }, firstOutline());
   };
   map.on('styledata', () => {
     if (!boundaryFocus.id || !map.getLayer(FOCUS)) return;
-    const order = map.getLayersOrder();
-    if (order.slice(order.indexOf(FOCUS) + 1).some((l) => !l.startsWith('boundary-'))) map.moveLayer(FOCUS, firstOutline());
+    keepUnder(map, FOCUS, firstOutline());
   });
   if (shared.focus && list.some((b) => b.id === shared.focus)) boundaryFocus.id = shared.focus;
 
@@ -308,9 +332,9 @@ if (button && list.length) {
         onChange: (yes) => {
           const id = yes ? [...on].pop() ?? '' : '';
           boundaryFocus.id = id;
-          dim(id);
+          void dim(id);
           changed();
-          if (id) frame(id);
+          if (id) void frame(id);
         },
       },
       onRemove: (ids) => {
@@ -322,18 +346,21 @@ if (button && list.length) {
         changed();
       },
       onAdd: (ids) => {
-        ids.forEach((id) => {
-          on.add(id);
-          draw(id);
-        });
-        if (ids.length) side.place();
+        if (!ids.length) return changed();
+        ids.forEach((id) => on.add(id));
+        side.place();
         // Focus already on: a boundary applied is the one focused.
-        if (ids.length && boundaryFocus.id) {
+        if (boundaryFocus.id) {
           boundaryFocus.id = ids[ids.length - 1];
-          dim(boundaryFocus.id);
+          void dim(boundaryFocus.id);
         }
         changed();
-        if (ids.length) frame(ids[ids.length - 1]);
+        // Drawn once their outlines are here, in the order they're listed.
+        void bring(ids).then((here) => {
+          here.forEach(draw);
+          restack();
+          if (here.length) void frame(here[here.length - 1]);
+        });
       },
     });
   });
@@ -350,8 +377,11 @@ if (button && list.length) {
     changed();
   });
   const drawAll = () => {
-    on.forEach(draw);
-    if (boundaryFocus.id) dim(boundaryFocus.id);
+    void bring([...on]).then((here) => {
+      here.forEach(draw);
+      restack();
+    });
+    if (boundaryFocus.id) void dim(boundaryFocus.id);
     renderLegend();
   };
   map.loaded() || map.isStyleLoaded() ? drawAll() : map.once('load', drawAll);
