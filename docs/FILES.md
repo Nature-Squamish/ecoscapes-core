@@ -182,6 +182,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/components/PhoneGate.astro` | What a phone sees instead of a desktop-only page: what it is, and a way to email yourself the link. |
 | `shared/components/SiteFooter.astro` | The foot of the pages that scroll (Stories, the posts list, Bugs): whose portal it is, how to reach them, the licence line, and EcoScapes's own line, which is the same in every portal. |
 | `shared/components/SiteMenu.astro` | The menu button that joins the parts of EcoScapes up: Home, the Map, Stories and the Sandbox, each only where the portal has it. |
+| `shared/components/SitePill.astro` | The pill at the top centre of a portal with no header of its own: Home, Stories and Map, each only where the portal has it. |
 | `shared/layer-roles.mjs` | Each layer's role on the map's web (Fellow Life, Pressured By, Protected By), worked out when the site builds rather than kept in a list: the layer's own `role` in layers.json if it has one, else its concept's in the ontology (&lt;portal>/ontology/ontology.json), or the nearest concept over it, its sub-theme's or its theme's. |
 | `shared/layers-file.mjs` | A portal's layers as every page and check reads them. |
 | `shared/layouts/Shell.astro` | The frame every page sits in: the head of the page, fonts, install-as-app tags and the shared styles. |

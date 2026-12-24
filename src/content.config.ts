@@ -171,6 +171,10 @@ const portal = defineCollection({
     /** The basemap PMTiles file, under public/ -- the whole EcoScapes study
      *  area, cut by tools/extract-basemap.py. */
     basemap: z.string(),
+    /** The terrain PMTiles file, under public/ (shared/tools/extract-terrain.py).
+     *  A portal that shares its bucket with another names its own, so an
+     *  upload doesn't replace the other's. */
+    terrain: z.string().default('/tiles/terrain.pmtiles'),
     /** Degrees east of true north that a magnetic compass reads here. Only
      *  used where the phone reports a magnetic heading (Android) rather than a
      *  true one (iOS) -- for the cone showing which way you face. */

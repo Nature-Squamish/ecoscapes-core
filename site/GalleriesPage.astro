@@ -8,6 +8,7 @@ import Shell from '../shared/layouts/Shell.astro';
 import Banner from '../shared/components/Banner.astro';
 import SiteFooter from '../shared/components/SiteFooter.astro';
 import SiteHeader from '../portal/SiteHeader.astro';
+import SitePill from '../shared/components/SitePill.astro';
 import { orgHeader } from '../portal/lib/org-header';
 import { livePosts } from '../shared/lib/posts';
 import { asset } from '../shared/lib/paths';
@@ -17,7 +18,7 @@ const sites = (await livePosts()).sort((a, b) => a.data.title.localeCompare(b.da
 const header = orgHeader();
 ---
 <Shell title="Photo Galleries · EcoScapes" description="Photos people have shared at each site." noindex={!SEARCHABLE} bodyClass={header.bodyClass}>
-  {header.html && <SiteHeader html={header.html} />}
+  {header.html ? <SiteHeader html={header.html} /> : <SitePill />}
   <Banner page="galleries" title="Photo Galleries" lede="Photos people have shared from each site, the newest first. Add your own by scanning the code on a post." />
   <main class="galleries">
     {sites.map((s) => (

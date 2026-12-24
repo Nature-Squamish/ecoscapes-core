@@ -11,6 +11,7 @@ import Catalogue from '../shared/components/Catalogue.astro';
 import { previewOf, readCatalogue, type CatalogueItem } from '../shared/lib/catalogue';
 import { orgHeader } from './lib/org-header';
 import SiteHeader from './SiteHeader.astro';
+import SitePill from '../shared/components/SitePill.astro';
 
 /** Every story, a card each, in the themes <portal>/stories.md gives them
  *  (shared/lib/catalogue.ts); without it, every listed story in one row. A
@@ -52,7 +53,7 @@ const cat = readCatalogue('stories.md', items, {
 const header = orgHeader();
 ---
 <Shell title="Stories · EcoScapes" description="The stories told over the EcoScapes map: pick one and scroll." noindex bodyClass={header.bodyClass}>
-  {header.html && <SiteHeader html={header.html} />}
+  {header.html ? <SiteHeader html={header.html} /> : <SitePill here="stories" />}
   <main class="stories">
     <Catalogue cat={cat} page="stories" go="Read the story" />
 

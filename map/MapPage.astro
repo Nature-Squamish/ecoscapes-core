@@ -10,6 +10,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import Shell from '../shared/layouts/Shell.astro';
 import SiteMenu from '../shared/components/SiteMenu.astro';
 import SiteHeader from '../portal/SiteHeader.astro';
+import SitePill from '../shared/components/SitePill.astro';
 import { orgHeader } from '../portal/lib/org-header';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -200,7 +201,7 @@ const config = {
   limit: data.limit,
   declination: data.declination,
   basemap: tile(data.basemap),
-  terrain: tile('/tiles/terrain.pmtiles'),
+  terrain: tile(data.terrain),
   logo: LOGO,
   // The help tour's demo (portal.md's tour:, shared/lib/help-tour.ts).
   tourAt: TOUR_DEMO.map,
@@ -243,7 +244,7 @@ const header = orgHeader();
 ---
 <Shell title="EcoScapes Map" description={data.intro} noindex={!SEARCHABLE} bodyClass={`map-site${HAS_WEB ? '' : ' no-web'}${header.bodyClass ? ` ${header.bodyClass}` : ''}`}>
   <!-- Poppins, for the cards over the posts' and stories' pins: as a story's cards are set. -->
-  {header.html && <SiteHeader html={header.html} />}
+  {header.html ? <SiteHeader html={header.html} /> : <SitePill here="map" />}
   <!-- Framed in another site (?embed): the styles at the foot leave just the map, and this goes to
        the same view on the whole site. -->
   <a class="embed-open" id="embed-open" target="_blank" rel="noopener">Open full map</a>
@@ -423,8 +424,9 @@ const header = orgHeader();
     <AnimalButton animal="bear" />
     <!-- The emblem, top right; pointed at (or tapped), the whole logo. -->
     <div class="brand" id="brand" role="img" aria-label="EcoScapes"><Fragment set:html={logoSvg} /></div>
-    <!-- The way to the other parts of EcoScapes, in the other top corner. -->
-    <SiteMenu here="map" class="map-menu" />
+    <!-- The way to the other parts of EcoScapes, in the other top corner: only for the
+         Sandbox, which the pill (SitePill.astro) leaves out. -->
+    {on('sandbox') && <SiteMenu here="map" class="map-menu" />}
 
     <!-- Shown while no map is on (page/legend.ts): a way in, opening the search. -->
     <button class="start-btn" id="start-btn" type="button" hidden>Add a layer to get started</button>

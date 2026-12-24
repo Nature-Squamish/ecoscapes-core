@@ -1,0 +1,68 @@
+---
+// In short: The pill at the top centre of a portal with no header of its own:
+// Home, Stories and Map, each only where the portal has it.
+// A portal with a header (<portal>/header/) has its own menus, so its pages
+// don't show this.
+import { asset } from '../lib/paths';
+import { firstPage, moduleHref, on } from '../lib/portal';
+
+type Here = 'home' | 'stories' | 'map';
+interface Props {
+  /** Which part this page is: lit in the pill. */
+  here?: Here;
+}
+const { here } = Astro.props;
+
+// Where the portal's first page is the Map, there is no Home beside it.
+const mapFirst = firstPage() === 'map';
+const items: { id: Here; name: string; href: string }[] = [
+  ...(mapFirst ? [] : [{ id: 'home' as const, name: 'Home', href: asset('/') }]),
+  ...(on('stories') ? [{ id: 'stories' as const, name: 'Stories', href: moduleHref('stories') }] : []),
+  { id: 'map', name: 'Map', href: asset(mapFirst ? '/' : '/map/') },
+];
+---
+{/* A pill of one is no menu. */}
+{items.length > 1 && (
+  <nav class="site-pill" id="site-pill" aria-label="EcoScapes" data-no-tap>
+    {items.map((it) => <a href={it.href} aria-current={it.id === here ? 'page' : undefined}>{it.name}</a>)}
+  </nav>
+)}
+
+<style>
+  .site-pill {
+    position: fixed;
+    z-index: 40;
+    top: calc(env(safe-area-inset-top, 0px) + 12px);
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(var(--glass, 7, 15, 22), 0.88);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  }
+  .site-pill a {
+    padding: 8px 18px;
+    border-radius: 999px;
+    color: #fff;
+    font: 600 14px/1.2 var(--brand-font, inherit);
+    text-decoration: none;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .site-pill a:hover { background: rgba(255, 255, 255, 0.12); }
+  .site-pill a:focus-visible { outline: 2px solid var(--brand-accent, #fdd205); outline-offset: 1px; }
+  .site-pill a[aria-current='page'] { background: var(--brand-accent, #fdd205); color: var(--brand-on-accent, #0b1620); }
+  @media (max-width: 900px) {
+    .site-pill { top: calc(env(safe-area-inset-top, 0px) + 6px); }
+    .site-pill a { padding: 8px 16px; font-size: 13px; }
+  }
+  /* A page leaves room for it as for a header, but the Map, which it floats over. */
+  :global(html:has(.site-pill)) { --nav-h: 52px; }
+  :global(html:has(.site-pill) body.map-site) { --nav-h: initial; }
+  /* Out of the way of a talk, a film being made, a map framed in another site, and print. */
+  :global(body:is(.presenting, .embed, .rendering)) .site-pill { display: none; }
+  @media print { .site-pill { display: none; } }
+</style>

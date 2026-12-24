@@ -12,6 +12,7 @@ import { getCollection, getEntry, type CollectionEntry } from 'astro:content';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import Shell from '../shared/layouts/Shell.astro';
 import SiteMenu from '../shared/components/SiteMenu.astro';
+import SitePill from '../shared/components/SitePill.astro';
 import { asset, tile } from '../shared/lib/paths';
 import { LAYERS, mapLayers, OUTLINES, outlineLayers } from '../shared/lib/layers';
 import { COLOUR_SETS, PALETTES } from '../shared/lib/palettes';
@@ -330,7 +331,7 @@ const config = {
   comments: portalComments() ? { url: asset('/comments/'), contact: portalComments()!.contact } : undefined,
   limit: data.limit,
   basemap: tile(data.basemap),
-  terrain: tile('/tiles/terrain.pmtiles'),
+  terrain: tile(data.terrain),
   glyphs: asset('/tiles/fonts/{fontstack}/{range}.pbf'),
   hasNames: portalHas('map-names.json'),
   explore: asset('/map/'),
@@ -525,6 +526,8 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
       {!preview && <SiteMenu here="story" align="end" class="story-menu" links={topLinks(orgHeader().html)} />}
     </header>
   ) : <SiteHeader html={nav} />}
+  {/* A portal with no header of its own: Home, Stories and Map in a pill. */}
+  {siteNav && !orgHeader().html && <SitePill here={first ? 'home' : 'stories'} />}
   {siteNav && welcome && (
     <a class="story-welcome on-nav" href="#welcome">
         {/* Lucide "house" (ISC licence: README.md, Licence) */}

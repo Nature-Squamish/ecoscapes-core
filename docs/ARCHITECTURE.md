@@ -98,6 +98,10 @@ for and its default; `npm run portal -- check` checks a folder against it.
 A module is on when the portal has what it needs, unless `portal.md`'s
 `modules:` switches it off.
 
+A portal with a `header/` of its own shows that at the top of its pages. Without
+one, they have a small pill at the top centre instead: Home, Stories and Map,
+each only where the portal has it (`shared/components/SitePill.astro`).
+
 ### `core.json`
 
 ```json

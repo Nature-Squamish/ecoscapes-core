@@ -225,6 +225,7 @@ build with the setting's name rather than breaking a page.
 | `title` | The area's name, on the map |
 | `bounds`, `limit` | From step 4 |
 | `basemap` | `/tiles/basemap-<id>.pmtiles` (step 7) |
+| `terrain` | Optional: the terrain file, where it isn't `/tiles/terrain.pmtiles`. A portal sharing its bucket with another names its own, `/tiles/terrain-<id>.pmtiles`, so its upload doesn't replace the other's (step 7) |
 | `declination` | Degrees east of true north a compass reads there (for the phone's facing cone) |
 | `intro` | One or two sentences on the map's landing |
 | `bear` | The animal card on the landing: `title`, `body`, `image` (a path such as `/media/animals/bear.jpg`) |
@@ -326,6 +327,12 @@ npm run layer -- upload basemap-<id>.pmtiles terrain.pmtiles
 
 The upload is recorded in `$PORTAL_DIR/layers.index.json`: commit it in the portal
 repo. The site's file addresses are made from it.
+
+> **Sharing a bucket?** The base map and terrain sit at the top of the bucket,
+> not in the portal's folder, so two portals' `terrain.pmtiles` are the same
+> file there, and the second upload replaces the first. Cut yours with
+> `--out-file terrain-<id>.pmtiles`, name it in `portal.md` (`terrain:`) and
+> upload that.
 
 > `public/tiles/` is shared by every portal on your Mac, and the terrain
 > file's name is fixed: cutting terrain for one portal replaces another's in

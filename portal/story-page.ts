@@ -4242,7 +4242,7 @@ uiMenu({
   storeKey: `ecoscapes:ui-hidden:${location.pathname}`,
   changed: () => redrawSeen(),
   parts: [
-    { key: 'top', label: standalone ? 'Logo and story name' : 'Site menu', sel: '.story-top, .wp-nav' },
+    { key: 'top', label: standalone ? 'Logo and story name' : 'Site menu', sel: '.story-top, .wp-nav, .site-pill' },
     { key: 'cards', label: 'Story cards', sel: '.steps, div.detour, .story-back, .read-bar, .view-toggle' },
     { key: 'looks', label: 'Closer looks (words, line and dot)', sel: '.look-panel, .leader, .look-dot, .arc-pop' },
     { key: 'line', label: 'Story line', sel: '.progress, .rail-lab' },

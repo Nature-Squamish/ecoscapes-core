@@ -4,6 +4,7 @@
 const body = document.body;
 const head = document.getElementById('masthead');
 const burger = head?.querySelector('.menu-toggle');
+const pill = document.getElementById('site-pill');
 const wide = matchMedia('(min-width: 922px)');
 /** The phone's menu shut: its button and the page told, the bar's height fitted. */
 const closeMenu = () => {
@@ -15,10 +16,11 @@ const fit = () => {
   body.classList.toggle('ast-desktop', wide.matches);
   body.classList.toggle('ast-header-break-point', !wide.matches);
   if (wide.matches) closeMenu();
-  // A story's own page has its slim header with the logo in place of the nav.
+  // A story's own page has its slim header with the logo in place of the nav,
+  // or, in a portal with no header, the pill (shared/components/SitePill.astro).
   const h = head
     ? (head.querySelector<HTMLElement>(wide.matches ? '#ast-desktop-header' : '#ast-mobile-header .ast-main-header-wrap')?.offsetHeight ?? 0)
-    : (document.getElementById('story-top')?.offsetHeight ?? 0);
+    : (document.getElementById('story-top')?.offsetHeight ?? (pill ? pill.offsetTop + pill.offsetHeight : 0));
   document.documentElement.style.setProperty('--nav-h', `${Math.ceil(h)}px`);
 };
 fit();

@@ -16,6 +16,8 @@ import { storyIconSvg } from '../shared/story/story-icons';
 import { previewOf } from '../shared/lib/catalogue';
 import { orgHeader } from './lib/org-header';
 import SiteHeader from './SiteHeader.astro';
+import SitePill from '../shared/components/SitePill.astro';
+import { portalSettings } from '../shared/tools/portal-files.mjs';
 
 const EDGES = ['#FDD205', '#8FAD3D', '#8AC3C7'];
 const raw = listStories().filter((s) => s.listed).map((s, i) => {
@@ -70,7 +72,7 @@ const header = orgHeader();
 const data = JSON.stringify(stories).replace(/</g, '\\u003c');
 ---
 <Shell title="Stories · EcoScapes" description="The stories told over the EcoScapes map: pick one and scroll." noindex={!SEARCHABLE} bodyClass={header.bodyClass}>
-  {header.html && <SiteHeader html={header.html} />}
+  {header.html ? <SiteHeader html={header.html} /> : <SitePill here="stories" />}
   <!-- Phones and tablets get the list of cards for now (portal/StoriesPage.astro, at /story-list/). -->
   <script is:inline define:vars={{ list: asset('/story-list/') }}>
     if (matchMedia('(max-width: 1024px), (hover: none) and (pointer: coarse)').matches) location.replace(list + location.hash);
@@ -78,7 +80,7 @@ const data = JSON.stringify(stories).replace(/</g, '\\u003c');
   <div id="map" aria-label="Map of the stories"></div>
   <aside id="rail">
     <h1>Stories</h1>
-    <p>Each story walks you through part of the Sea-to-Sky over a living map. Pick one on the map to see where it goes.</p>
+    <p>Each story walks you through part of the {portalSettings().title} over a living map. Pick one on the map to see where it goes.</p>
     <div id="chips" role="group" aria-label="Themes">
       <button class="chip on" data-theme="">All</button>
       {themes.map((t) => <button class="chip" data-theme={t}>{t}</button>)}
