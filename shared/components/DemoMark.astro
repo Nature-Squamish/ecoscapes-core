@@ -1,0 +1,50 @@
+---
+// In short: The label on every page of a demonstration portal (portal.md's
+// demo:), saying it's a demo and not an official site. Under the pill, or
+// under the organisation's header where there is one.
+// It stays on a map framed in another site and on a printed report, which
+// travel without the rest of the portal to explain them.
+interface Props {
+  text: string;
+}
+const { text } = Astro.props;
+---
+<p class="demo-mark" role="note">{text}</p>
+
+<style>
+  .demo-mark {
+    position: fixed;
+    z-index: 39;
+    top: var(--demo-top, calc(env(safe-area-inset-top, 0px) + 8px));
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    padding: 4px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--brand-accent, #fdd205);
+    background: rgba(var(--glass, 7, 15, 22), 0.88);
+    color: #fff;
+    font: 600 12px/1.3 var(--brand-font, inherit);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  /* With the pill: just below it, and a page leaves room for both, but the
+     Map, which they float over. A page that measures its header sets both
+     itself (portal/lib/wp-header.ts). */
+  :global(html:has(.site-pill):has(.demo-mark)) { --nav-h: 84px; --demo-top: calc(env(safe-area-inset-top, 0px) + 57px); }
+  :global(html:has(.site-pill):has(.demo-mark) body.map-site) { --nav-h: initial; }
+  :global(body.embed) .demo-mark { top: 8px; }
+  @media (max-width: 900px) {
+    :global(html:has(.site-pill):has(.demo-mark)) { --nav-h: 76px; --demo-top: calc(env(safe-area-inset-top, 0px) + 48px); }
+    /* The Map's own tabs and messages sit at the top there: below the label. */
+    :global(html:has(.site-pill):has(.demo-mark) body.map-site) { --nav-h: 70px; --map-h: 100dvh; }
+    .demo-mark { font-size: 11px; padding: 3px 10px; }
+    /* Framed and narrow: to the left, clear of "Open full map". */
+    :global(body.embed) .demo-mark { left: 8px; transform: none; }
+  }
+  /* Out of the way of a talk and of a film being made. */
+  :global(body:is(.presenting, .rendering)) .demo-mark { display: none; }
+  @media print {
+    .demo-mark { position: static; transform: none; width: max-content; margin: 0 0 8px; color: #000; background: none; border-color: #000; }
+  }
+</style>

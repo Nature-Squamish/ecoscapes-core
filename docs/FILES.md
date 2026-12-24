@@ -179,6 +179,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/components/AnimalPills.astro` | The animal pill in a page's near corner, or flat in the middle of its foot: the animal the page is seen through (eagle or raven). |
 | `shared/components/Banner.astro` | The photo across the top of a list page, with its title and a few words. |
 | `shared/components/Catalogue.astro` | A catalogue of stories or posts: its title, then each theme as a row of cards that scrolls sideways. |
+| `shared/components/DemoMark.astro` | The label on every page of a demonstration portal (portal.md's demo:), saying it's a demo and not an official site. |
 | `shared/components/PhoneGate.astro` | What a phone sees instead of a desktop-only page: what it is, and a way to email yourself the link. |
 | `shared/components/SiteFooter.astro` | The foot of the pages that scroll (Stories, the posts list, Bugs): whose portal it is, how to reach them, the licence line, and EcoScapes's own line, which is the same in every portal. |
 | `shared/components/SiteMenu.astro` | The menu button that joins the parts of EcoScapes up: Home, the Map, Stories and the Sandbox, each only where the portal has it. |

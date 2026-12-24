@@ -102,6 +102,9 @@ A portal with a `header/` of its own shows that at the top of its pages. Without
 one, they have a small pill at the top centre instead: Home, Stories and Map,
 each only where the portal has it (`shared/components/SitePill.astro`).
 
+A demonstration portal (`demo:` in `portal.md`) has a small label below that,
+on every page (`shared/components/DemoMark.astro`).
+
 ### `core.json`
 
 ```json

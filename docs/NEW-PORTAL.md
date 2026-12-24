@@ -232,6 +232,7 @@ build with the setting's name rather than breaking a page.
 | `tiles` | `bucket`, `folder`, and optionally `host` (step 6) |
 | `site` | The portal's address: `https://ecoscapes-portal-<id>.pages.dev` until step 14 |
 | `search-engines` | `true` once you want Google and others to list the portal: its first page, the Map, its tours and Data Sandbox. Left out or `false`, they're asked not to. Field sites can be listed either way; the Director, the report and tours with `listed: no` never are |
+| `demo` | `true` for a demonstration: a small label at the top of every page reads "Technology demo · Not an official site". Or put your own words, up to 60 characters. It stays on maps framed in other sites and on printed reports, and steps aside for presenting and story films. Left out, there's no label |
 | `analytics` | Counts how the site is used, in your own Umami (below). `site:` the website's id; optionally `script:` and `pageviews:`. Left out, nothing is counted |
 | `data` | `source:`, a name for the folder its GeoTIFFs and styles are in (step 8) |
 | `protected` | The id of its layer of protected areas, which reports measure against (default `protected-areas`) |

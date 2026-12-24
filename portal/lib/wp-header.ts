@@ -5,6 +5,8 @@ const body = document.body;
 const head = document.getElementById('masthead');
 const burger = head?.querySelector('.menu-toggle');
 const pill = document.getElementById('site-pill');
+/** A demonstration's label (shared/components/DemoMark.astro), just below them. */
+const demo = document.querySelector<HTMLElement>('.demo-mark');
 const wide = matchMedia('(min-width: 922px)');
 /** The phone's menu shut: its button and the page told, the bar's height fitted. */
 const closeMenu = () => {
@@ -21,7 +23,9 @@ const fit = () => {
   const h = head
     ? (head.querySelector<HTMLElement>(wide.matches ? '#ast-desktop-header' : '#ast-mobile-header .ast-main-header-wrap')?.offsetHeight ?? 0)
     : (document.getElementById('story-top')?.offsetHeight ?? (pill ? pill.offsetTop + pill.offsetHeight : 0));
-  document.documentElement.style.setProperty('--nav-h', `${Math.ceil(h)}px`);
+  const root = document.documentElement.style;
+  if (demo) root.setProperty('--demo-top', `${Math.ceil(h) + 4}px`);
+  root.setProperty('--nav-h', `${Math.ceil(h) + (demo?.offsetHeight ? demo.offsetHeight + 8 : 0)}px`);
 };
 fit();
 wide.addEventListener('change', fit);

@@ -2,6 +2,7 @@
 // In short: The frame every page sits in: the head of the page, fonts, install-as-app
 // tags and the shared styles.
 import { asset } from '../lib/paths';
+import DemoMark from '../components/DemoMark.astro';
 import { brandVars, brandProblems, fontHref, portalApp, portalBrand } from '../brand/brand.mjs';
 // The version line at the foot of every page: the portal's build and the day it
 // last changed (worked out in astro.config.mjs), then the core's version, build
@@ -42,6 +43,10 @@ interface Props {
 const { title, description = portalApp().line, noindex = false, bodyClass, analytics = true } = Astro.props;
 /** portal.md's analytics: (a built site only; `npm run dev` counts no one). */
 const counting = (analytics && !import.meta.env.DEV ? (portalSettings().analytics ?? null) : null) as { site: string; script?: string; pageviews?: boolean } | null;
+/** portal.md's demo: the label saying so, on every page but those where the
+ *  site is written. `true` is the usual words; text is the portal's own. */
+const demo = analytics ? portalSettings().demo : undefined;
+const demoText: string = demo === true ? 'Technology demo · Not an official site' : demo || '';
 /** The portal's look (<portal>/portal.md's brand:), on every page. */
 const brand = portalBrand();
 const app = portalApp();
@@ -134,6 +139,7 @@ if (!g.__brandWarned) {
         if (window.self !== window.top) { line.remove(); document.documentElement.style.setProperty('--ver-h', '0px'); }
       })();
     </script>
+    {demoText && <DemoMark text={demoText} />}
     <slot />
     <script>
       // The events that need no code of their own (shared/lib/track.ts).

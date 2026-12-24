@@ -243,6 +243,9 @@ const portal = defineCollection({
     /** Whether search engines may list the portal's pages (SEARCHABLE in
      *  shared/lib/portal.ts). Off until a portal is ready to be found. */
     'search-engines': z.boolean().default(false),
+    /** A demonstration, not an official site: a label on every page says so
+     *  (shared/components/DemoMark.astro). `true`, or the label's own words. */
+    demo: z.union([z.boolean(), z.string().min(1).max(60)]).optional(),
     /** How the site is used, counted by the portal's own Umami
      *  (shared/lib/track.ts, Shell.astro). Left out, nothing is counted and no
      *  script loads. */
