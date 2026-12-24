@@ -29,7 +29,7 @@ Map. The rest are modules you can switch on or leave out.
 | **Home** | A scrolling story of your landscape, told over its maps |
 | **Stories** | Guided stories that fly from place to place, with a built-in editor. One can be the portal's first page. Any can be a field site, for a QR code on a post: it opens on a 360° photo and asks for a repeat photo at its end |
 | **EcoProfiles** | A report on any area someone draws on the map, measured against conservation targets |
-| **Data Sandbox** | Weigh layers against each other and see where fits best |
+| **Data Sandbox** | Weigh layers against each other and see where fits best - Currently in BETA |
 
 ![Data Sandbox, weighing layers to find the strongest places for nature](docs/images/data-sandbox.jpg)
 
