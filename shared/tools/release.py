@@ -8,7 +8,7 @@
 
 From main, clean and up to date with GitHub, it:
   1. checks the example portal (portal check, layer check) and builds it,
-  2. raises shared/content/version.json's version, and its build by one,
+  2. raises shared/content/version.json's version, its build by one, and its date,
   3. writes the release's notes at the top of CHANGELOG.md: every commit since
      the last release, by its first line,
   4. asks, then commits, tags vX.Y.Z, and pushes main, the tag, and the
@@ -100,7 +100,7 @@ def main():
         sys.exit("  Stopped: nothing changed.")
 
     # 4. Version, changelog, commit, tag, push.
-    current.update(version=new, build=current["build"] + 1)
+    current.update(version=new, build=current["build"] + 1, date=today)
     VERSION_FILE.write_text(json.dumps(current, indent=2) + "\n")
     head = "# Changelog\n\nEvery release of the EcoScapes core, newest first (shared/tools/release.py).\n\n"
     old = CHANGELOG.read_text() if CHANGELOG.exists() else head

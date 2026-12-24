@@ -102,7 +102,7 @@ Then on GitHub, the tag starts `.github/workflows/release.yml`
    fails marks the run failed, after trying the rest.
 
 Afterwards, check each portal's new deploy in Cloudflare (its log says
-`version 2.4.0`), and the version line at the foot of its pages.
+`version 2.4.0`), and the core version at the foot of its pages.
 
 ### Breaking changes
 

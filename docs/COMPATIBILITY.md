@@ -109,7 +109,7 @@ When it can't be avoided:
 The release Action's log lists each portal's deploy hook with `HTTP 200`;
 that only means the build was started. Then check each portal's new deploy
 in Cloudflare (its Pages project, *Deployments*): it should succeed, and its
-log should say the new version. The version line at the foot of its pages says
+log should say the new version. The core version at the foot of its pages says
 the same once it's live.
 
 A deploy that failed: its log says why ([RUNNING-A-PORTAL.md](RUNNING-A-PORTAL.md#when-something-goes-wrong)).

@@ -5,6 +5,7 @@
 import { defineConfig } from 'astro/config';
 import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 import heroes from './site/tools/hero-integration.mjs';
 import swVersion from './shared/tools/sw-version.mjs';
@@ -56,6 +57,25 @@ const tilesVersion = createHash('sha256').update(JSON.stringify(hostedFiles())).
 /** @param {string} cmd */
 const git = (cmd) => { try { return execSync(cmd, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return ''; } };
 const liveCommit = (process.env.CF_PAGES_COMMIT_SHA || git('git rev-parse origin/main') || git('git rev-parse HEAD') || 'unknown').slice(0, 7);
+
+// The portal's own build and the day it last changed, for the same line. The
+// build is the number of commits to its folder (merges aside), plus core.json's
+// "builds_before" (what it had counted before it was kept this way), so there's
+// nothing to raise by hand and a core release leaves both alone. Cloudflare
+// fetches only the latest commit, so the rest are asked for first; if they
+// can't be had, the build number is left off rather than shown wrong.
+const portalGit = (/** @type {string} */ cmd) => git(`git -C ${JSON.stringify(PORTAL_DIR)} ${cmd}`);
+const shallow = () => portalGit('rev-parse --is-shallow-repository') === 'true';
+if (process.env.CF_PAGES && shallow()) portalGit('-c credential.interactive=false fetch --quiet --unshallow');
+const buildsBefore = () => { try { return Number(JSON.parse(readFileSync(path.join(PORTAL_DIR, 'core.json'), 'utf8')).builds_before) || 0; } catch { return 0; } };
+const portalCommits = shallow() ? 0 : Number(portalGit('rev-list --count HEAD -- .'));
+const portalVersion = {
+  build: portalCommits ? portalCommits + buildsBefore() : null,
+  date: portalGit('log -1 --format=%cs -- .') || new Date().toISOString().slice(0, 10),
+  // Its GitHub repo (owner/name, and never the rest of the address, which can
+  // hold a token), if the folder is a repo of its own.
+  repo: portalGit('rev-parse --show-prefix') ? '' : /github\.com[/:]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(portalGit('remote get-url origin'))?.[1] ?? '',
+};
 
 // Old addresses, sent on: Home moved from /home/ to /, and the modules to
 // their own names (shared/modules.mjs), each only where it's on.
@@ -113,8 +133,7 @@ export default defineConfig({
     worker: { rollupOptions: { output: { assetFileNames: '_astro/[name].[hash][extname]' } } },
     define: { 'import.meta.env.PUBLIC_TILES_VERSION': JSON.stringify(tilesVersion),
       'import.meta.env.PUBLIC_LIVE_COMMIT': JSON.stringify(liveCommit),
-      // The day this site was built, for the version line's "Updated".
-      'import.meta.env.PUBLIC_BUILT_ON': JSON.stringify(new Date().toISOString()),
+      'import.meta.env.PUBLIC_PORTAL_VERSION': JSON.stringify(portalVersion),
       // Not import.meta.env: Astro fills that from the real env in server code.
       __PORTAL_DIR__: JSON.stringify(PORTAL_DIR),
       // The folder on the tile host this version's layers sit in (v2/).

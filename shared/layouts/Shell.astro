@@ -3,15 +3,15 @@
 // tags and the shared styles.
 import { asset } from '../lib/paths';
 import { brandVars, brandProblems, fontHref, portalApp, portalBrand } from '../brand/brand.mjs';
-// The version line at the foot of every page: the core's version and build
-// (shared/content/version.json, raised by npm run release) and the day this
-// site was built, so a reader can tell how fresh it is. The commit it was built
-// from rides along unseen (data-commit), for tracing a problem.
+// The version line at the foot of every page: the portal's build and the day it
+// last changed (worked out in astro.config.mjs), then the core's version, build
+// and release day (shared/content/version.json, raised by npm run release). The commit it was
+// built from rides along unseen (data-commit), for tracing a problem.
 import release from '../content/version.json';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { portalHas, portalSettings } from '../tools/portal-files.mjs';
-// The line links to its release's notes on GitHub: the core's repo as the
+// The core's version links to its release's notes on GitHub: the core's repo as the
 // portal's core.json names it, and the tag every release gets (vX.Y.Z, its
 // GitHub Release made by .github/workflows/release.yml). No core.json, no link.
 const coreRepo = (() => {
@@ -22,8 +22,11 @@ const coreRepo = (() => {
   }
 })();
 const releaseUrl = /^[\w.-]+\/[\w.-]+$/.test(coreRepo) ? `https://github.com/${coreRepo}/releases/tag/v${release.version}` : '';
-const builtOn = new Date(import.meta.env.PUBLIC_BUILT_ON).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-const versionLine = [`Version ${release.version}`, `Build ${release.build}`, `Updated ${builtOn}`].join(' · ');
+const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const portal = import.meta.env.PUBLIC_PORTAL_VERSION as unknown as { build: number | null; date: string; repo: string };
+// The portal's part links to its list of changes, where its folder is a GitHub repo of its own.
+const changesUrl = portal.repo ? `https://github.com/${portal.repo}/commits/main` : '';
+const portalLabel = portal.build ? String(portal.build) : day(portal.date);
 
 interface Props {
   title: string;
@@ -115,9 +118,11 @@ if (!g.__brandWarned) {
     {/* On a phone, a skinny strip across the very foot (the controls above
         it moved up by --ver-h to make room). */}
     <div class="version-line" data-commit={import.meta.env.PUBLIC_LIVE_COMMIT}>
-      {releaseUrl
-        ? <a class="version-text" href={releaseUrl} target="_blank" rel="noopener" title={`What's new in version ${release.version}, on GitHub`}>{versionLine}</a>
-        : <span class="version-text" aria-hidden="true">{versionLine}</span>}
+      <span class="version-text">Portal: {portal.build && <span class="version-word">Build </span>}{changesUrl
+        ? <a href={changesUrl} target="_blank" rel="noopener" title="What's changed in this portal, on GitHub">{portalLabel}</a>
+        : portalLabel}{portal.build && ` · ${day(portal.date)}`} | EcoScapes: {releaseUrl
+        ? <a href={releaseUrl} target="_blank" rel="noopener" title={`What's new in EcoScapes ${release.version}, on GitHub`}>v{release.version}</a>
+        : `v${release.version}`} · <span class="version-word">Build </span>{release.build} · {day(release.date)}</span>
       {/* A page's own small link after the line (the Map's Credits, on a phone). */}
       <slot name="version-extra" />
     </div>
@@ -189,11 +194,11 @@ if (!g.__brandWarned) {
       }
     </script>
     <style is:global>
-      /* Small in the bottom right-hand corner, over whatever the page draws:
+      /* Small in the middle of the foot, over whatever the page draws:
          it takes no room and no taps, so no page's own layout has to make way
          for it. Left off a printed report. */
       .version-line {
-        position: fixed; z-index: 2147483647; right: 0; bottom: 0;
+        position: fixed; z-index: 2147483647; left: 50%; bottom: 0; transform: translateX(-50%);
         padding: 2px 8px calc(env(safe-area-inset-bottom, 0px) + 2px);
         pointer-events: none;
         font: 500 9px/1.2 system-ui, sans-serif; letter-spacing: 0.03em;
@@ -209,13 +214,14 @@ if (!g.__brandWarned) {
       @media (max-width: 900px) {
         :root { --ver-h: 14px; }
         .version-line {
-          left: 0; height: 14px; box-sizing: content-box;
+          left: 0; right: 0; transform: none; height: 14px; box-sizing: content-box;
           padding: 0 8px env(safe-area-inset-bottom, 0px);
           display: flex; align-items: center; justify-content: center;
           background: rgba(0, 0, 0, 0.55); font-size: 8.5px; text-shadow: none;
           overflow: hidden;
         }
         .version-text { overflow: hidden; text-overflow: ellipsis; }
+        .version-word { display: none; }
       }
       @media print { .version-line { display: none; } }
       :root {

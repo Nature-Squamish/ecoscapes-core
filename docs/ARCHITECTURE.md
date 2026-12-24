@@ -113,6 +113,7 @@ A module is on when the portal has what it needs, unless `portal.md`'s
 | `repo` | The core's GitHub repo |
 | `core` | The core the **live site** is built with: `stable` (the latest release: the usual), a tag such as `v2.3.0` (to hold back on a version), or `main` (everything merged, released or not) |
 | `preview` | Optional. The core for **preview builds** (every branch but `main`), such as `main`, to try what's coming before it's released |
+| `builds_before` | Optional. Added to the portal's number of commits to make the build number at the foot of its pages, for a portal that was counting before |
 
 ### `build.sh`
 
@@ -363,10 +364,16 @@ worker could keep it in place of a missing file.
 ## Versions and releases
 
 The core's version is in `shared/content/version.json` (`version` and
-`build`), shown in the line at the foot of every page, which links to that
-version's GitHub Release (the repo the portal's `core.json` names); on a phone
-it's a skinny strip across the very foot, and the controls at the foot sit
-`--ver-h` higher to clear it. `npm run release` makes
+`build`, and the `date` it was released). The line at the foot of every page
+shows it after the portal's own: `Portal: Build 230 · 23 Dec 2026 | EcoScapes:
+v2.16.12 · Build 229 · 23 Dec 2026`. The portal's build is the number of commits
+to its folder plus `core.json`'s `builds_before`, and its date is the last
+commit's, both worked out as the site is built (`astro.config.mjs`), so there's
+nothing to raise. The portal's build links to its repo's list of commits, and the
+core's version to its GitHub Release (the repo `core.json` names); while a repo
+is private, only people with access to it can open them. On a phone it's a skinny strip across the very foot,
+without the word Build, and the controls at the foot sit `--ver-h` higher to
+clear it. `npm run release` makes
 a release: it checks and builds, raises the version, writes `CHANGELOG.md`,
 tags `vX.Y.Z` and moves the `stable` branch to it. The tag's GitHub Action
 makes a GitHub Release and calls every portal's Cloudflare deploy hook, so
