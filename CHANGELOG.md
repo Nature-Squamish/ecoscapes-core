@@ -2,6 +2,11 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.16.13 (2026-12-23)
+
+- **The foot of every page.** The line is centred, and gives the portal's own build and the day it last changed, then the EcoScapes version, build and release day. The portal's build links to its list of changes on GitHub, and the version to its release notes.
+- **The portal's build counts itself**, one for every commit to the portal. Nothing for a portal to do. To start from a higher number, add `builds_before` to `core.json` (docs/ARCHITECTURE.md).
+
 ## v2.16.12 (2026-12-23)
 
 - **Header menus.** Every menu with photo cards opens to the same height, and so does a menu of link columns. Any link in `menu.md` can wear a photo: put `![](/media/menu/photo.webp)` after its line.
