@@ -2,6 +2,12 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.16.14 (2026-12-24)
+
+- **A label for demonstration portals.** `demo: true` in `portal.md` shows "Technology demo · Not an official site" on every page. Or give it your own words.
+- **A terrain file of its own.** `terrain:` in `portal.md` names a portal's terrain file, so portals can share a bucket. Nothing to do if yours has its own bucket.
+- **A menu where there's no header.** A portal without a `header/` now has a small Home, Stories and Map menu at the top of its pages.
+
 ## v2.16.13 (2026-12-23)
 
 - **The foot of every page.** The line is centred, and gives the portal's own build and the day it last changed, then the EcoScapes version, build and release day. The portal's build links to its list of changes on GitHub, and the version to its release notes.
