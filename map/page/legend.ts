@@ -125,6 +125,13 @@ legendBody.addEventListener('click', (e) => {
   }
   const one = (e.target as HTMLElement).closest<HTMLElement>('[data-only]');
   if (one) return toggleOnly(one.dataset.only!, one.dataset.label!);
+  // A layer's years: the bar along the foot of the map, or back to the one map.
+  const ts = (e.target as HTMLElement).closest<HTMLElement>('[data-series]');
+  if (ts) {
+    years.toggle(ts.dataset.series!);
+    // Drawn again, its button is new: focus back on it, for the keyboard.
+    legendBody.querySelector<HTMLElement>(`[data-series="${CSS.escape(ts.dataset.series!)}"]`)?.focus({ preventScroll: true });
+  }
 });
 // A long list of categories (a layer of tree species has dozens) is cut to
 // its first few, and a button shows the rest; any picked to show alone stay
@@ -151,7 +158,10 @@ export function legendLayers() {
   const lensId = lensUi?.showing();
   return byStack(
     config.layers
-      .filter((l) => (state.get(l.id)?.on || l.id === lensId) && l.legend.length)
+      // A layer with years keeps its card even where it has no key of its own
+      // (a satellite picture): its card carries the switch to its years. Only
+      // on the map, that -- the lens alone shows what it shows, no years.
+      .filter((l) => ((state.get(l.id)?.on || l.id === lensId) && l.legend.length) || (state.get(l.id)?.on && !!years.of(l.id)))
       .map((l) => (now?.series.layer === l.id ? { ...l, name: `${l.name}, ${now.year}`, about: now.series.about.replace('{year}', String(now.year)), legend: now.series.legend } : l))
       .map((l) => ({ ...l, legend: shownKey(l.id, l.legend) })),
   )
@@ -234,8 +244,17 @@ export function renderLegend() {
         ? `<button class="lg-about" type="button" data-doc="${esc(l.id)}" data-name="${esc(l.name)}" aria-label="About ${esc(l.name)}" title="About this layer">` +
           `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg></button>`
         : '';
+      // A layer with years: the switch to them, beside its name -- the bar
+      // along the foot of the map. Not in the lens only: those are for the map.
+      const through =
+        !lensOnly && years.of(l.id)
+          ? `<button class="lg-time" type="button" data-series="${esc(l.id)}" aria-pressed="${years.active()?.series.layer === l.id}" aria-label="See ${esc(l.name)} through time" title="Through time">` +
+            `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>` +
+            `<span>Through time</span></button>`
+          : '';
       const name =
         `<div class="lg-name"><b>${esc(l.name)}</b>` +
+        through +
         about +
         off +
         `</div>`;
@@ -259,7 +278,7 @@ export function renderLegend() {
       const few = groupsOf(l.id)
         ? `<button class="lg-fewer" type="button" data-fewer="${esc(l.id)}" aria-pressed="${fewer.has(l.id)}">${fewer.has(l.id) ? 'Show every class' : 'Fewer colours'}</button>`
         : '';
-      return `<div class="lg-card">${lensOnly ? '<span class="lg-where">In the lens</span>' : ''}${name}` + (l.about ? `<p>${esc(l.about)}</p>` : '') + body + few + look + fade + streamNote(l) + `</div>`;
+      return `<div class="lg-card${through ? ' lg-ts' : ''}">${lensOnly ? '<span class="lg-where">In the lens</span>' : ''}${name}` + (l.about ? `<p>${esc(l.about)}</p>` : '') + body + few + look + fade + streamNote(l) + `</div>`;
     })
     .join('');
   legendBody.scrollTop = scrolled;

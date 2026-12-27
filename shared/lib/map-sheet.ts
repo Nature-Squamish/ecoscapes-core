@@ -126,7 +126,8 @@ export function sheetWords(ctx: CanvasRenderingContext2D, width: number, info: S
     const cats = l.kind === 'categories' || l.legend.length === 1;
     const perRow = Math.max(1, Math.floor(colW / catW));
     const cellW = colW / perRow;
-    const keyH = cats ? Math.ceil(l.legend.length / perRow) * 17 * u : 12 * u + 18 * u;
+    // A satellite picture has no key: its name and words alone.
+    const keyH = !l.legend.length ? 0 : cats ? Math.ceil(l.legend.length / perRow) * 17 * u : 12 * u + 18 * u;
     return { l, about, cats, perRow, cellW, h: 20 * u + about.length * lh + 8 * u + keyH + 22 * u };
   });
   const colH = Array(cols).fill(0) as number[];
