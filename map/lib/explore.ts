@@ -27,10 +27,10 @@ export type ExploreLayer = {
 
 /** The hints the empty box turns through. */
 // Lined up with the question (ASKS, the same beat): a place comes round with
-// "Where", a map with years with "When".
-const TRIES = ['grizzly bear', 'Squamish', 'wildfire', 'land cover', 'frogs', 'Pemberton', 'protected areas', 'forest loss'];
+// "Where" (Squamish and Pemberton sit a beat that says so).
+const TRIES = ['grizzly bear', 'Squamish', 'wildfire', 'land cover', 'Pemberton', 'frogs', 'protected areas', 'forest loss'];
 /** The question's first word, turning: there is more than one way to ask. */
-const ASKS = ['What', 'Where', 'How', 'When'];
+const ASKS = ['What', 'Where', 'How'];
 /** How long each word of the question stays, in ms. */
 const ASK_TURN = 3400;
 /** At most this many results under the box. */
