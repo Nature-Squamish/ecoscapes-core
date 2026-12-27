@@ -2,6 +2,12 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.16.15 (2026-12-26)
+
+- **The map plays a layer's years like the stories do.** A layer with years has "Through time" on its legend card: a gold-edged player along the foot of the map, to play the years or jump to one, each stretch filling as it goes. Nothing for a portal to do.
+- **The satellite pictures have their legend card back.** True and False Colour (Satellite) show a card on the map even without a key, so their years open like every other layer's. A saved picture's sheet no longer leaves a gap where a key would be.
+- The map's opening question no longer asks "When": the years come from a layer's legend card.
+
 ## v2.16.14 (2026-12-24)
 
 - **A label for demonstration portals.** `demo: true` in `portal.md` shows "Technology demo · Not an official site" on every page. Or give it your own words.
