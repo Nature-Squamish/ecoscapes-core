@@ -11,7 +11,7 @@ import { snapOpacity, whenDrawn, fadeOpacity, FADE } from '../lib/lens';
 import { tileUrl } from './colours';
 
 // ---- Through time --------------------------------------------------------
-// Plain version: Layers that have a map for each year, and the slider that
+// Plain version: Layers that have a map for each year, and the player that
 // steps through those years.
 /** A layer's years: the same map made once a year, one file each
  *  (the layer build). `src` has `{year}` where the year goes. */
@@ -29,9 +29,8 @@ export type Series = {
   about: string;
 };
 
-/** How long the year slider must rest before the map follows it to a year
- *  whose tiles are not in yet: dragged fast, the years between are not
- *  fetched one by one. A year already loaded is shown at once. */
+/** How long the player must rest before the map follows a jump to a year
+ *  whose tiles are not in yet: a year already loaded is shown at once. */
 const YEAR_REST = 160;
 /** How long one year takes to fade into the next, in ms: long enough to
  *  read as a change rather than a flicker, well inside a year's turn when
@@ -44,15 +43,15 @@ const YEAR_STEP = 1100;
 const PLAY_FADE = 1000;
 
 /** A layer seen through time: switched on from its legend entry, its one map
- *  swapped for a year of its series, and a bar along the foot of the map to
- *  move through the years, or play them.
+ *  swapped for a year of its series, and the story's player along the foot of
+ *  the map -- a stretch for each year, to jump to one or play them all.
  *
  *  Like the lens it holds three years at most: the one showing and the one
  *  either side, those two drawn clear so their tiles are already in when the
- *  slider moves on to them. A new year comes in over the old once its tiles
+ *  player moves on to them. A new year comes in over the old once its tiles
  *  are drawn -- at once for those, a quick fade -- and the old goes under
  *  it: never a blank. The year's name, legend and where-you-are change with
- *  the picture, not before it; the slider's thumb follows the finger, the
+ *  the picture, not before it; the stretches fill as the years go by, the
  *  year dimmed until the map has caught up.
  *
  *  The years sit in the stack where the layer's own map does, under it, and
@@ -72,15 +71,17 @@ export function timeSeries(
   },
 ) {
   const { root, series, abs, opacityOf, onChange } = opts;
-  const slider = root.querySelector<HTMLInputElement>('.ts-slider')!;
   const yearEl = root.querySelector<HTMLElement>('.ts-year')!;
   const nameEl = root.querySelector<HTMLElement>('.ts-name')!;
   const play = root.querySelector<HTMLButtonElement>('.ts-play')!;
   const close = root.querySelector<HTMLButtonElement>('.ts-close')!;
+  const segs = root.querySelector<HTMLElement>('.ts-segs')!;
 
   let active: Series | null = null;
   let index = 0;
   let shown: number | undefined;
+  /** The years' buttons, one a stretch, built as a series starts. */
+  let buttons: HTMLButtonElement[] = [];
   /** Years fading out under the one that replaced them, kept until gone. */
   const leaving = new Set<number>();
   let playing = false;
@@ -103,12 +104,12 @@ export function timeSeries(
     const turn = ++fadeTurn;
     for (const id of [inId, outId]) if (id && map.getLayer(id)) (map.setPaintProperty(id, 'raster-opacity-transition', { duration: 0, delay: 0 }), fadeRun.set(id, turn));
     const t0 = performance.now();
-    // Playing, each year flows into the next; a hand on the slider is answered quickly.
+    // Playing, each year flows into the next; a year asked for is answered quickly.
     const long = playing ? PLAY_FADE : YEAR_FADE;
     const step = (now: number) => {
       if (fadeRun.get(inId) !== turn) return;
       const t = Math.min(1, (now - t0) / long);
-      // Read each frame: a slider moved mid-fade is followed, not undone.
+      // Read each frame: a year asked for mid-fade is followed, not undone.
       const o = target();
       const a = o * t;
       const b = (o * (1 - t)) / (1 - Math.min(o, 0.9) * t);
@@ -178,31 +179,52 @@ export function timeSeries(
     else whenDrawn(map, land);
   };
 
-  /** The thumb where the year is going, the year dimmed till it is there. */
+  /** The stretches: the years gone by filled, the one going to lit -- and,
+   *  playing, the one showing filling over the time it holds. */
   const aim = () => {
-    slider.value = String(index);
-    slider.setAttribute('aria-valuetext', String(year()));
-    root.classList.toggle('ts-pending', year() !== shown);
+    const at = year();
+    buttons.forEach((b, i) => {
+      b.setAttribute('aria-pressed', String(i === index));
+      b.classList.toggle('past', active!.years[i] < at);
+      b.classList.remove('run');
+    });
+    root.classList.toggle('playing', playing);
+    root.classList.toggle('ts-pending', at !== shown);
   };
   /** ...and the year's words, once the map shows it. */
   const landed = () => {
     yearEl.textContent = String(shown);
     root.classList.toggle('ts-pending', year() !== shown);
+    // Playing, the year's stretch fills over what it has left to hold.
+    if (playing) {
+      const b = buttons[index];
+      if (b) {
+        b.classList.remove('run');
+        void b.offsetWidth; // so the fill starts over
+        b.style.setProperty('--hold', `${Math.max(120, YEAR_STEP - (performance.now() - tickStart))}ms`);
+        b.classList.add('run');
+      }
+    }
     onChange();
   };
 
   /** Which press of Play this is: one stopped while a year loads doesn't go on beside the next. */
   let run = 0;
+  /** When this turn's year was asked for: its fill runs over what it has left. */
+  let tickStart = 0;
   const stopPlaying = () => {
     playing = false;
     run++;
     clearTimeout(playTimer);
     play.setAttribute('aria-pressed', 'false');
     play.setAttribute('aria-label', 'Play the years');
+    root.classList.remove('playing');
+    segs.querySelector('.run')?.classList.remove('run');
   };
   const tick = () => {
     if (!playing || !active) return;
     const started = performance.now(), mine = run;
+    tickStart = started;
     index = index + 1 >= active.years.length ? 0 : index + 1;
     aim();
     load(() => {
@@ -215,11 +237,12 @@ export function timeSeries(
     active = s;
     index = 0;
     shown = undefined;
-    slider.min = '0';
-    slider.max = String(s.years.length - 1);
     root.hidden = false;
-    nameEl.textContent = s.name;
+    nameEl.textContent = / over time$/i.test(s.name) ? s.name : `${s.name} over time`;
     yearEl.textContent = String(year());
+    segs.innerHTML = s.years.map((y) => `<button type="button" data-year="${y}"><i></i>${y}</button>`).join('');
+    buttons = [...segs.querySelectorAll<HTMLButtonElement>('[data-year]')];
+    segs.classList.toggle('many', s.years.length > 12);
     aim();
     onChange();
     load();
@@ -249,10 +272,14 @@ export function timeSeries(
     onChange(why);
   }
 
-  slider.addEventListener('input', () => {
+  segs.addEventListener('click', (e) => {
     if (!active) return;
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-year]');
+    if (!b) return;
     stopPlaying();
-    index = Number(slider.value);
+    const i = active.years.indexOf(Number(b.dataset.year));
+    if (i < 0) return;
+    index = i;
     aim();
     clearTimeout(restTimer);
     // A year already in (the one either side, usually) straight away.
