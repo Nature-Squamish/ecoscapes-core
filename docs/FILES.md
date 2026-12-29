@@ -21,6 +21,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `src/pages/[galleries]/index.astro` | /galleries/: the photos people have shared at each site (site/GalleriesPage.astro). |
 | `src/pages/[galleries]/review.astro` | /galleries/review/: the photos people have added at the posts, waiting for a yes (site/ReviewPage.astro). |
 | `src/pages/[story]/[slug].astro` | /story/&lt;name>/: a tour on its own page (portal/HomePage.astro). |
+| `src/pages/[story]/[slug]/[level].astro` | /story/&lt;name>/&lt;level>/: a story as written for one level of reader (raven-&lt;name>.md, and so on). |
 | `src/pages/[story]/index.astro` | /story/: the stories on a map (portal/StoriesMapPage.astro). |
 | `src/pages/ecoprofile/[report].astro` | /ecoprofile/everything/: the "Everything we know" report, and the map's other layer reports. |
 | `src/pages/index.astro` | /: Home where the portal has home/home.md, else its tour called home (story/home/eagle-home.md), else the Map. |
@@ -129,6 +130,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `director/tagpick.ts` | Typing &lt; in a card's words (or its Interpret this layer line) lists the legend entries of the layers on the card's map to pick from, and writes the one picked as a tag, like &lt;Freshwater>. |
 | `director/tip.ts` | The little "?" beside a heading in the director: clicked, a short note on what goes there and what it's for, until a click anywhere else (or Escape). |
 | `director/tree.ts` | The story's cards down the left of the director, in order and nested as the story has them: click one to pick it (and go to it), fold a part or chapter away, drag one (with the cards under it) to a new place, ↑ ↓ to move through them. |
+| `director/versions.ts` | A story's versions in the Story Director: the main one and the story itself for Eagle, and those written for Raven and Bear (raven-&lt;name>.md, bear-&lt;name>.md), which there are, and a new one started from the main story. |
 | `director/viewer/ViewerPage.astro` | The Story Viewer: a story file dropped in (or chosen) is checked against the site -- its headings, settings, layers and colours -- and then viewed as readers will see it, or presented, or (with errors) sent to the Story Director to fix. |
 | `director/viewer/viewer.ts` | The Story Viewer's workings: a story file dropped or chosen, read in this browser, checked as the site would check it (the story's own problems, and its maps: layers, colours, years and charts the site has); then the story shown as readers see it, or in Present mode (the story page in preview, drawing the file kept here under its own name, apart from the Story Director's), or put into the Story Director to fix. |
 | `director/voice-worker.ts` | The Director's narration voice, in a worker so the page stays usable: Kokoro (kokoro-js, the model kept by the browser once fetched) reads a card a sentence at a time, saying the words in the pronunciation list as written there, and hands back the sound and when each sentence starts. |
@@ -213,6 +215,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/lib/map-view.ts` | The Map view panel's parts, shared by the Map and the stories: the satellite picture, its shading, the names' ticks and the panel's buttons. |
 | `shared/lib/mercator.ts` | Where a longitude and latitude fall on the web map's grid, and back again. |
 | `shared/lib/model.ts` | The Sandbox's scoring rules, in one place. |
+| `shared/lib/nudge.ts` | The nudge: once someone has got going in one mode, ask if they'd like the next one. |
 | `shared/lib/paint-worker.ts` | Colours the map's data tiles in the background. |
 | `shared/lib/palettes.ts` | The colour ramps the Sandbox can paint a score in. |
 | `shared/lib/paths.ts` | Builds every file address in one place, so the site works at the top of a domain or under a folder, and big map files come from the tile host. |
@@ -221,6 +224,8 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/lib/portal.ts` | The portal this site is built for, as the pages see it. |
 | `shared/lib/posts.ts` | Decides which posts show: all of them while developing, only published ones in the real site. |
 | `shared/lib/quick-ref.ts` | H labels everything on screen at once, for a story or /map: a box round each part, what it does, and an arrow. |
+| `shared/lib/reader-picker.ts` | The header's mode button (Eagle, Raven, Bear) and the box that drops from the bar to change it. |
+| `shared/lib/reader.ts` | Who's reading: Eagle, Raven or Bear. |
 | `shared/lib/save.ts` | What the map and the Sandbox share for saving a picture of the map. |
 | `shared/lib/score-layer.ts` | Draws the Sandbox's coloured score map, using the graphics card to score every pixel at once. |
 | `shared/lib/setups.ts` | Keeps the Sandbox setups a visitor has saved and named, in their own browser, and reads and writes them as a file. |
