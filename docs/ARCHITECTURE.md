@@ -81,7 +81,7 @@ ecoscapes-portal-<id>/
   places.json          towns and landmarks, for search            (optional)
   map-names.json       peaks, valleys, glaciers, lakes for the Map view (optional)
   MAP_THEMES.md        preset map views, cards on the map's search (optional)
-  story/             a folder a tour: <name>/<name>.md + photos  (optional: Stories)
+  story/             a folder a tour: <name>/eagle-<name>.md + photos  (optional: Stories)
   reports/, targets.json                                           (optional: EcoProfiles)
   layer-descriptions.md                                            (optional: Data Sandbox)
   home/                a Home story at / (home/home.md, its backdrop,

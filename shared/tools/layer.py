@@ -1262,9 +1262,16 @@ def ontology_nodes():
 # last accepted: a concept renamed under a card (Species at Risk {#2.2.3} that
 # became Species Occurrences) is then said, until `check --accept`.
 STORY_CONCEPTS = PORTAL / "ontology/story-concepts.json"
+def main_file(folder):
+    """A tour's main file: eagle-<name>.md, or <name>.md in a portal that
+    hasn't renamed its own."""
+    eagle = folder / f"eagle-{folder.name}.md"
+    return eagle if eagle.is_file() else folder / f"{folder.name}.md"
+
+
 def story_files():
-    """Home's story (home/home.md) and each tour's (story/<name>/<name>.md)."""
-    tours = sorted(d / f"{d.name}.md" for d in (PORTAL / "story").glob("*") if (d / f"{d.name}.md").is_file()) if (PORTAL / "story").is_dir() else []
+    """Home's story (home/home.md) and each tour's (story/<name>/eagle-<name>.md)."""
+    tours = sorted(main_file(d) for d in (PORTAL / "story").glob("*") if main_file(d).is_file()) if (PORTAL / "story").is_dir() else []
     return [f for f in [PORTAL / "home" / "home.md"] if f.is_file()] + tours
 
 
@@ -1292,7 +1299,7 @@ def unused_recordings():
     [(path in the portal, bytes)]. Played: one a .md file names (audio: or any
     other way), one found by a card's name, with its .vtt, where the card has no
     audio: line (shared/story/captions.ts), and the second voice of either."""
-    stories = sorted(d for d in (PORTAL / "story").glob("*") if not d.name.startswith("_") and (d / f"{d.name}.md").is_file())
+    stories = sorted(d for d in (PORTAL / "story").glob("*") if not d.name.startswith("_") and main_file(d).is_file())
     folders = [(d, f"media/stories/{d.name}/") for d in stories] + [(PORTAL / "home", "media/home/")]
     texts = {f: re.sub(r"<!--.*?-->", "", f.read_text(encoding="utf-8"), flags=re.S)
              for d in [PORTAL, *(d for d, _ in folders)] for f in d.glob("*.md")}
@@ -1399,8 +1406,8 @@ def cmd_check(layers, accept=False):
     # Every story with the site add-on (a site.md) has its story and its photo.
     for site in sorted((PORTAL / "story").glob("*/site.md")):
         name = site.parent.name
-        if not (site.parent / f"{name}.md").exists():
-            errors.append(f"story/{name}/: it has a site.md but no {name}.md for the site to tell")
+        if not main_file(site.parent).exists():
+            errors.append(f"story/{name}/: it has a site.md but no eagle-{name}.md for the site to tell")
         if not (site.parent / "pano.jpg").exists():
             warnings.append(f"story/{name}/: it has a site.md but no pano.jpg, its 360° photo")
 

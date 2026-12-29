@@ -7,18 +7,18 @@
 // copies them.
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { portalPath } from './portal-dir.mjs';
+import { mainFile, portalPath } from './portal-dir.mjs';
 
 /** The portal's media folder, absolute. */
 export const MEDIA_DIR = portalPath('media');
-/** The tours' folders, absolute: one each, its words in <name>/<name>.md. */
+/** The tours' folders, absolute: one each, its words in <name>/eagle-<name>.md. */
 export const TOURS_DIR = portalPath('story');
 /** Home's folder, absolute: home.md, its backdrop, film, photos and phone/. */
 export const HOME_DIR = portalPath('home');
 /** The story folders, each at its own address: where under /media/, the
  *  folder, and (for a folder of folders) the file that makes one count. */
 export const MOUNTS = [
-  { at: 'media/stories/', dir: TOURS_DIR, each: (name) => `${name}.md` },
+  { at: 'media/stories/', dir: TOURS_DIR, each: (name) => mainFile(path.join(TOURS_DIR, name), name) },
   { at: 'media/home/', dir: HOME_DIR },
 ];
 /** The core's public/ folder, absolute. */

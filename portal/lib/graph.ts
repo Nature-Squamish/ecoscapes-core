@@ -27,6 +27,9 @@ export type GraphOpts = {
   arc: (id: string) => void;
   /** The card that tells you about the chosen dot. */
   card: HTMLElement;
+  /** The buttons under a concept's card, as HTML, in place of its arc and its
+   *  place in the main story (a story's own web, story-page.ts). */
+  ways?: (id: string) => string;
 };
 
 const el = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}) => {
@@ -314,7 +317,7 @@ export class Graph {
       ${trail.length ? `<p class="trail">${trail.map(esc).join(' › ')}</p>` : ''}
       ${press.length ? `<h4>Threats</h4><div class="chips">${chips(press, 'press')}</div>` : ''}
       ${help.length ? `<h4>Protections</h4><div class="chips">${chips(help, 'help')}</div>` : ''}
-      ${this.arcs[n.id] ? `<button type="button" class="go" data-walk-arc="${n.id}">Follow Its Story Arc</button>` : ''}
-      <button type="button" class="go plain" data-go="${n.id}">In the Main Story</button>`;
+      ${this.opts.ways ? this.opts.ways(n.id) : `${this.arcs[n.id] ? `<button type="button" class="go" data-walk-arc="${n.id}">Follow Its Story Arc</button>` : ''}
+      <button type="button" class="go plain" data-go="${n.id}">In the Main Story</button>`}`;
   }
 }

@@ -15,7 +15,7 @@
 // step before are as they were when last filmed is left alone, and the clips
 // of a card no longer in the story are deleted.
 import { chromium } from 'playwright';
-import { portalPath } from '../portal-dir.mjs';
+import { mainFile, portalPath } from '../portal-dir.mjs';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -127,8 +127,8 @@ await page.clock.install();
 // A tour (<portal>/story/) plays at /story/<name>/; Home's own story
 // ("home", <portal>/home/home.md) at /.
 const isHome = slug === 'home';
-if (!isHome && !fs.existsSync(portalPath('story', slug, `${slug}.md`))) {
-  console.error(`No ${portalPath('story', slug, `${slug}.md`)} (or "home", for Home's own)`);
+if (!isHome && !fs.existsSync(portalPath('story', slug, mainFile(portalPath('story', slug), slug)))) {
+  console.error(`No ${portalPath('story', slug, mainFile(portalPath('story', slug), slug))} (or "home", for Home's own)`);
   process.exit(1);
 }
 await page.goto(`${BASE}/${isHome ? '' : `story/${slug}/`}?render`);

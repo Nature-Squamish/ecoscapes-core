@@ -523,22 +523,25 @@ What is sent (`shared/lib/track.ts`), most once a visit:
 | --- | --- | --- |
 | `map_layers` | `layers`: the ids put on, a list | As the reader leaves the Map |
 | `map_layer_first` | `layer` | The first layer a visit puts on |
-| `map_tool` | `tool`: search, web, lens, satellite, inspect, measure, follow, area, 3d, light | The first use of each tool |
+| `map_tool` | `tool`: search, web, lens, satellite, inspect, measure, follow, area, 3d, light, comment, methods | The first use of each tool |
 | `map_report_made` | | An area's report opened |
 | `map_report` | `result`: finished, failed or closed while loading | How each report asked for ended (`map_report_made` counts the asking) |
 | `map_start` | `how`: shown, then search, place search, all layers, jump straight in, quick start guide or curated: (the map's id) | The Map's opening screen shown, and the first choice made on it |
 | `error` | `what`: page or map and the message; `page` | Something broke. Each message once a page, five at most |
 | `map_summary` | | The Map's Summary dashboard opened |
 | `map_dashboard_export` | | The Map dashboard's charts saved as PNG pictures |
+| `mode_chosen` | `to`: eagle, raven or bear | A mode picked, on a welcome, the header or the nudge |
+| `mode_time` | `mode`: eagle, raven or bear, `seconds` | As the reader leaves a page or changes mode: how long that mode was on screen, ten seconds at least. Add up the seconds for each mode |
+| `mode_nudge` | `to`: raven or bear, `page`, `answer`: shown, yes or no | The next mode offered to someone who has got going, and what they said (neither: they let it go) |
 | `map_tour` | `how`: audio, words or skip | The Map's guide: the tour begun with sound (audio) or without (words), or the offer put away (skip) |
-| `story_tour` | `how`: listen, audio, words or skip | The same on a story, and Listen pressed |
+| `story_tour` | `how`: listen, quiet, audio, words or skip | The same on a story, and Listen or Turn narration off pressed |
 | `map_share` | `how`: link or picture | The first copy of the link, or save of a picture |
 | `map_device` | `kind`: phone or desktop | Once a visit, on the Map |
 | `map_time` | `stayed`: 30s, 2m, 5m or 15m | As the Map has been on screen that long, each once a visit |
 | `story_depth` | `story`, `card` (the furthest reached), `of`, `seconds` (time on screen so far) | As the reader leaves a story; again after a new card or 30 seconds more, so the last one in a visit is the total |
 | `story_finished` | `story` | The story's last card reached |
 | `story_reach` | `reach`: story, reader and mark in one, like `story/home · resident · 50%` | The first card, then 25%, 50%, 75% and 90% of the way through. The reader is the welcome's answer (`story_who`'s values), else `not said` |
-| `story_who` | `story`, `who`: resident, manager, planner or scientist | Which sounds most like you? on a story's welcome: the answer ended on, once a visit |
+| `story_who` | `story`, `who`: eagle, raven or bear | How would you like to explore EcoScapes? on a story's welcome: the answer ended on, once a visit |
 | `story_narration` | `view`: read or explore | The first narration played |
 | `story_action` | `story` | A card's action offered |
 | `story_detour` | `story`, `arc` | The first time each detour is taken |
@@ -574,17 +577,17 @@ A module is on when its files are there:
 
 | Module | Files | Address |
 | --- | --- | --- |
-| Stories | `story/<name>/<name>.md`, a folder a tour, its photos beside it | `/story/` |
+| Stories | `story/<name>/eagle-<name>.md`, a folder a tour, its photos beside it | `/story/` |
 | EcoProfiles | `reports/biodiversity-profile.md` + `targets.json` | `/ecoprofile` |
 | Data Sandbox | `layer-descriptions.md` (and its examples, `sandbox-presets.json`) | `/data-sandbox` |
-| First page | `story/home/home.md`, a tour; without it, `/` is the Map | `/` |
+| First page | `story/home/eagle-home.md`, a tour; without it, `/` is the Map | `/` |
 
 **Tours.** Copy the demo's `story/the-valley/` to start (renaming the folder and its file together): each `##` is a
 card, with `map:` (a layer id) and `at:` (lon, lat, zoom). Or write it in the
 Story Director at http://localhost:4321/director/ in dev, beside the story as
 readers see it. [CONTENT.md](CONTENT.md) has the whole story format.
 
-**Your first page.** Name one tour `home` (`story/home/home.md`) and the
+**Your first page.** Name one tour `home` (`story/home/eagle-home.md`) and the
 portal opens on it: `/` (and `/home`) shows it, as well as its own address,
 `/story/home/`. Its photos and videos go beside it. Without one, the portal
 opens on the Map. Put it in `story/`, not beside `portal.md`: a `home/home.md` there is Nature

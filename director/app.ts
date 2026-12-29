@@ -5,10 +5,11 @@
 // other; framing a card's view on the map; opening, starting and
 // downloading a story, with its site add-on if it has one (./site); and the
 // keys.
-import { createStoryFile } from './lib/story-file';
+import { createStoryFile, editOf } from './lib/story-file';
 import type { Change } from './lib/build';
 import * as B from './lib/build';
-import { DRAFT_KEY, readDraft, type Draft } from '../shared/story/preview';
+import { DRAFT_KEY, readDraft, type Draft, type Others, type VersionKey } from '../shared/story/preview';
+import { areaFileNames } from '../shared/story/area-files';
 import { parseStory, slug, storyCategory, storyCover, storyCredit, storyDraft, storyIntro, storyListed, storyTitle, withCategory, withCover, withCredit, withDraft, withIntro, withListed, withTitle, readPlace, storyPinLine, withPinLine, type CreditKey, type Problem } from '../shared/story/parse';
 import { allFiles, dropFiles, putFile } from '../shared/story/local-media';
 import { createStage, isStory, screenOf, type Mode } from './stage';
@@ -22,6 +23,8 @@ import { createNarration, stale, type Which } from './narration';
 import { editViews, viewsIn } from '../shared/story/view-at';
 import { createPages } from './pages';
 import { createSite, siteFiles, siteFrom, siteMissing, type Site } from './site';
+import { othersOf, portalVersions, VERSION_KEYS, versionFile, versionName, levelCopy, partsKey, withParts } from './versions';
+import { LEVELS, type Level } from '../shared/lib/reader';
 import { aiPrompt, day, esc, keepCopy, markSaved, savedStories, starter, store, time, VERSIONS, type Config } from './state';
 
 const app = document.getElementById('app')!;
@@ -52,17 +55,25 @@ let saveFailed = false;
 const savedSay = (t: number) => (nameEl.title = `Your story’s name. Last saved at ${time(t)}, in this browser only. Download it to share it.`);
 const firstVisit = !readDraft();
 let draft: Draft = readDraft() ?? (home ? { name: home.name, text: home.text, saved: 0 } : { name: 'A new story', text: starter(cfg.layers), saved: 0 });
+/** The version open (none: the main story), whether it's been changed, and the
+ *  story's others as they were left. A draft from before there were versions
+ *  has the portal's. */
+let level: Level | undefined = draft.level;
+let edited = draft.edited ?? true;
+let others: Others = draft.others ?? othersOf(portalVersions(cfg.stories, draft.name), draft.level ?? 'main');
 // Photos kept in this browser that neither this story nor its History names
 // any more, let go.
 const stories = savedStories();
-if (stories) void tidyKept(stories.map((v) => v.text), stories.map((v) => v.site));
+if (stories) void tidyKept(stories.flatMap((v) => [v.text, ...Object.values(v.others ?? {}).map((o) => o.text)]), stories.map((v) => v.site));
 let lastVersion = 0, versionTried = 0;
 function save() {
   // Whatever was waiting to save, saved now: not saved again after.
   clearTimeout(saveSoon);
   saveSoon = 0;
   const site = siteUi?.get();
-  draft = { name: nameEl.value.trim() || 'Untitled story', text: editor.text(), saved: Date.now(), ...(site ? { site } : {}) };
+  const text = editor.text();
+  if (text !== draft.text) edited = true;
+  draft = { name: nameEl.value.trim() || 'Untitled story', text, saved: Date.now(), edited, others: { ...others }, ...(level ? { level } : {}), ...(site ? { site } : {}) };
   showDraft();
   narration.refresh();
   const ok = store.set(DRAFT_KEY, draft);
@@ -89,7 +100,7 @@ function when(t: number) {
 function listVersions() {
   const all = store.get<Draft[]>(VERSIONS, []);
   $('versions').innerHTML = all.length
-    ? all.map((v, k) => `<button type="button" data-version="${k}"><span class="nm">${esc(v.name)}</span><span class="when">${when(v.saved)}</span></button>`).join('')
+    ? all.map((v, k) => `<button type="button" data-version="${k}"><span class="nm">${esc(v.name)}${v.level ? ` (${versionName(v.level)})` : ''}</span><span class="when">${when(v.saved)}</span></button>`).join('')
     : '<p class="none">Nothing here yet. A copy is saved every few minutes while you write.</p>';
 }
 
@@ -101,6 +112,7 @@ const saveNow = () => saveSoon && (clearTimeout(saveSoon), (saveSoon = 0), save(
 addEventListener('pagehide', saveNow);
 document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && saveNow());
 const editor = createStoryFile($('editor'), draft.text, {
+  allow: (was, next) => !level || partsKey(was) === partsKey(next) || (note(PARTS_SAY), false),
   change() {
     clearTimeout(saveSoon);
     saveSoon = window.setTimeout(save, 300);
@@ -176,6 +188,7 @@ siteRow.addEventListener('click', () => siting(true));
 const introRow = $('intro-row'), introWords = $<HTMLTextAreaElement>('intro-words');
 const introPin = $<HTMLInputElement>('intro-pin');
 const credits = [...$('intro-form').querySelectorAll<HTMLInputElement>('[data-credit]')];
+const INTRO_BLANK = introWords.placeholder;
 /** The intro in the panel, in place of the card picked; or back. */
 function introducing(on: boolean) {
   if (on === app.classList.contains('introducing')) return;
@@ -188,6 +201,11 @@ function introducing(on: boolean) {
     introWords.value = storyIntro(editor.text()).join('\n');
     for (const f of credits) f.value = storyCredit(editor.text(), f.dataset.credit as CreditKey);
     introPin.value = storyPinLine(editor.text());
+    // A level's version left blank has the main story's; the pin is the story's alone.
+    const main = level ? (others.main?.text ?? '') : '';
+    introWords.placeholder = storyIntro(main).join('\n') || INTRO_BLANK;
+    for (const f of credits) f.placeholder = storyCredit(main, f.dataset.credit as CreditKey) || 'No one';
+    $('intro-maps').hidden = !!level;
     $('intro-pin-say').textContent = '';
   }
   tree.draw();
@@ -250,10 +268,26 @@ function refresh() {
   // The timeline kept true even where the form isn't drawn (typing, Markdown).
   else if (picked() && !$('timeline').hidden && !narration.shows(picked()!)) drawTimeline();
 }
+const PARTS_SAY = 'Parts are the same in every mode. Change them in the <b>Eagle</b> story.';
+/** A part card can only be looked at in Raven and Bear: its form, its timeline
+ *  and the buttons that copy or delete it are off. */
+function showLock() {
+  const lock = !!level && picked()?.kind === 'part';
+  for (const id of ['form', 'timeline']) $(id).inert = lock;
+  for (const id of ['dup-btn', 'del-btn']) $<HTMLButtonElement>(id).disabled = lock;
+}
 /** A change from the form or the cards, made in the file. */
 function apply(c: Change) {
   const lines = editor.lines();
   if (c.to - c.from === c.insert.length && c.insert.every((l, k) => l === lines[c.from + k])) return false;
+  if (level) {
+    const was = editor.text(), e = editOf(was, c);
+    if (partsKey(was.slice(0, e.from) + e.insert + was.slice(e.to)) !== partsKey(was)) {
+      note(PARTS_SAY);
+      form.draw();
+      return false;
+    }
+  }
   own = true;
   try {
     editor.apply(c);
@@ -407,6 +441,7 @@ const cardActions: Parameters<typeof createForm>[1] = {
   },
 };
 const form = createForm($('form'), cardActions);
+new MutationObserver(showLock).observe($('form'), { childList: true, subtree: true });
 function focusTitle() {
   const t = document.querySelector<HTMLInputElement>('#form [data-f="name"]');
   t?.focus();
@@ -427,6 +462,7 @@ const tree = createTree($('tree'), {
     pickAt(m.head, true);
   },
   note,
+  fixed: (c) => !!level && c.kind === 'part',
 });
 const KIND_SAY: Record<B.Kind, string> = {
   part: 'A title card that starts a new theme',
@@ -441,8 +477,10 @@ $('add-btn').addEventListener('click', (e) => {
   // Closer looks aren't offered any more (a view with a card does it); the ones
   // a story has are still edited and moved.
   const opts: Opt[] = B.KINDS.filter((k) => k !== 'look' && k !== 'pinned').map((k) => {
-    const ok = B.addAt(cards, picked(), k, lines.length) !== null;
-    return { value: k, off: ok ? undefined : KIND_NEEDS[k], html: `<span class="nm"><b>${B.KIND_NAME[k]}</b><small>${ok ? KIND_SAY[k] : KIND_NEEDS[k]}</small></span>` };
+    const shared = k === 'part' && !!level;
+    const ok = !shared && B.addAt(cards, picked(), k, lines.length) !== null;
+    const why = shared ? 'Add parts in the Eagle story' : KIND_NEEDS[k];
+    return { value: k, off: ok ? undefined : why, html: `<span class="nm"><b>${B.KIND_NAME[k]}</b><small>${ok ? KIND_SAY[k] : why}</small></span>` };
   });
   pop.open(at, [{ title: picked() ? `Add after “${picked()!.name}”` : undefined, opts }], (k) => {
     const kind = k as B.Kind, lines = editor.lines();
@@ -696,25 +734,101 @@ function mayReplace() {
 /** The story replaced (a new one, a file, a site story, a version), the one
  *  there was kept as a version first (mayReplace asked before); false if it
  *  couldn't be. */
-function replace(name: string, text: string, site?: Site) {
+function replace(name: string, text: string, site?: Site, version: { level?: Level; others?: Others; edited?: boolean } = {}) {
   frame(null);
   const kept = keepVersion();
-  storyNo++;
-  introducing(false);
-  siting(false);
+  level = version.level;
+  others = { ...(version.others ?? othersOf(portalVersions(cfg.stories, name), level ?? 'main')) };
   siteUi.set(site ? structuredClone(site) : undefined);
   showSite();
   nameEl.value = name;
   showName();
-  editor.setText(text);
+  const fit = level && others.main ? withParts(others.main.text, text) : text;
+  editor.setText(fit);
+  putUp(fit, version.edited ?? true);
+  return kept;
+}
+/** The words just put in the editor shown as the story open: on the card named, or the first. */
+function putUp(text: string, changed: boolean, card?: string) {
+  storyNo++;
+  introducing(false);
+  siting(false);
+  draft.text = text;
+  edited = changed;
   cards = B.readCards(text);
-  sel = cards.length ? 0 : -1;
+  sel = cards.length ? Math.max(0, cards.findIndex((c) => c.name === card)) : -1;
   save();
   tree.draw();
   form.draw();
   stage.redraw(true);
-  return kept;
 }
+
+// ---- The story's versions: the main one, and one for each mode (./versions) ----
+const versionsOf = $('versions-of');
+const versionOpen = (): VersionKey => level ?? 'main';
+/** The switch as the story is: those written, the one open, and those to start. Home has only the one. */
+function drawVersions() {
+  versionsOf.hidden = whose().isHome;
+  versionsOf.querySelectorAll<HTMLElement>('[data-of]').forEach((b) => {
+    const k = b.dataset.of as VersionKey, on = k === versionOpen(), there = on || !!others[k];
+    b.setAttribute('aria-pressed', String(on));
+    b.classList.toggle('none', !there);
+    b.title = k === 'main' ? 'The story itself: what Eagles read, and every mode without a version of its own' : there ? `What readers see in ${versionName(k)} mode` : `No ${versionName(k)} version yet. Click to start one.`;
+  });
+  $('version-remove').hidden = !level;
+  $('version-remove').textContent = level ? `Remove the ${versionName(level)} version` : '';
+}
+/** Before the version open is left: what's being typed kept, and asked first if a clip is being made for it. */
+function mayLeave() {
+  form.flush();
+  saveNow();
+  return !narration.busy() || confirm('A narration clip is still being made. If you change version now, it won’t be added. Change anyway?');
+}
+/** Another version opened, the one open left as it is (unless it's being removed). */
+function openVersion(k: VersionKey, next: { text: string; edited?: boolean }, keep = true) {
+  frame(null);
+  const card = picked()?.name;
+  if (keep) others[versionOpen()] = { text: editor.text(), edited };
+  delete others[k];
+  level = k === 'main' ? undefined : k;
+  // Its parts as Eagle has them now.
+  const text = level && others.main ? withParts(others.main.text, next.text) : next.text;
+  editor.swapText(text);
+  putUp(text, !!next.edited || text !== next.text, card);
+}
+versionsOf.addEventListener('click', (e) => {
+  const k = (e.target as Element).closest<HTMLElement>('[data-of]')?.dataset.of as VersionKey | undefined;
+  if (!k || k === versionOpen() || !mayLeave()) return;
+  const there = others[k];
+  if (there) openVersion(k, there);
+  else if (k !== 'main') startVersion(k);
+});
+/** A level with no version yet: started from the main story. */
+function startVersion(k: Level) {
+  const name = versionName(k);
+  dlg.innerHTML =
+    `<div class="d-in"><h2>Start the ${name} version</h2><p>This story has no ${name} version yet, so ${name} readers see the Eagle story. Start with a copy and change what you like. The Eagle story stays as it is.</p>` +
+    '<div class="d-choices"><button type="button" data-from="all"><b>Copy the whole story</b><small>Every card, ready to trim or rewrite</small></button>' +
+    '<button type="button" data-from="parts"><b>Copy just the parts</b><small>The same title cards, with room for your own chapters</small></button></div>' +
+    '<div class="d-btns"><button type="button" class="pill" data-close>Cancel</button></div></div>';
+  dlg.querySelector('[data-close]')!.addEventListener('click', () => dlg.close());
+  dlg.querySelector('.d-choices')!.addEventListener('click', (e) => {
+    const from = (e.target as Element).closest<HTMLElement>('[data-from]')?.dataset.from;
+    if (!from) return;
+    dlg.close();
+    openVersion(k, { text: levelCopy(level ? (others.main?.text ?? '') : editor.text(), from === 'parts'), edited: true });
+    note(`The <b>${name}</b> version is ready to edit. Keep the part titles the same, so readers can change mode part way through.`);
+  });
+  dlg.showModal();
+}
+$('version-remove').addEventListener('click', () => {
+  if (!level || !others.main || !mayLeave()) return;
+  const name = versionName(level), file = place().path, there = !!portalVersions(cfg.stories, draft.name)[level];
+  if (!confirm(`Remove the ${name} version?\n\n${name} readers will see the Eagle story. A copy is kept in History.${there ? `\n\nThe portal still has it until ${cfg.portalDir}/${file} is deleted there.` : ''}`)) return;
+  if (!keepVersion() && !confirm('Your browser is full, so a copy couldn’t be kept in History. Remove it anyway? You can’t get it back.')) return;
+  openVersion('main', others.main, false);
+  note(`The ${name} version is gone. You’re back in the Eagle story.`);
+});
 const menu = $('story-menu'), menuBtn = $('story-btn');
 const findEl = $<HTMLInputElement>('story-find');
 /** The stories filtered to those whose name has every word typed, in both columns. */
@@ -756,15 +870,15 @@ menu.addEventListener('click', (e) => {
   if (b.dataset.version !== undefined) {
     const v = store.get<Draft[]>(VERSIONS, [])[Number(b.dataset.version)];
     if (!v || !mayReplace()) return;
-    const kept = replace(v.name, v.text, v.site);
+    const kept = replace(v.name, v.text, v.site, v);
     note(`You’re back to <b>${esc(v.name)}</b> from ${time(v.saved)}.${kept ? ' What you had before is saved in History too.' : ''}`);
   }
 });
 function openSite(k: number) {
   const st = cfg.stories[k];
   if (!st || !mayReplace()) return;
-  const own = cfg.sites.find((x) => st.kind === 'Tour' && `${x.name}.md` === st.file.replace(/^.*\//, ''));
-  replace(st.name, st.text, own ? siteFrom(own, cfg.base) : undefined);
+  const own = cfg.sites.find((x) => st.kind === 'Tour' && x.name === folderOf(st.file));
+  replace(st.name, st.text, own ? siteFrom(own, cfg.base) : undefined, { edited: false });
   note(`Opened <b>${esc(st.name)}</b>. When you’re happy with your changes, download it to send them in.`);
 }
 $<HTMLInputElement>('open').addEventListener('change', async (e) => {
@@ -773,7 +887,11 @@ $<HTMLInputElement>('open').addEventListener('change', async (e) => {
   if (!f) return;
   const text = await f.text();
   if (!mayReplace()) return;
-  replace(storyTitle(text) ?? f.name.replace(/\.(md|markdown|txt)$/i, '').replace(/[-_]+/g, ' '), text);
+  // One of a portal story's versions, by its file's name: opened as that.
+  const [, l, of] = f.name.match(/^([a-z]+)-(.+)\.(?:md|markdown|txt)$/i) ?? [];
+  const as = LEVELS.find((x) => x.id === l?.toLowerCase())?.id, st = as && cfg.stories.find((s) => s.kind === 'Tour' && folderOf(s.file) === of);
+  if (as && st) replace(st.name, text, undefined, { level: as });
+  else replace(storyTitle(text) ?? f.name.replace(/\.(md|markdown|txt)$/i, '').replace(/[-_]+/g, ' '), text);
   note(`Opened <b>${esc(f.name)}</b>.`);
 });
 const dlg = $<HTMLDialogElement>('dlg');
@@ -832,12 +950,14 @@ function showDraft() {
   b.setAttribute('aria-pressed', String(on));
   b.querySelector('b')!.textContent = on ? 'On' : 'Off';
   showListing();
+  drawVersions();
 }
 // ---- On the stories page ----
 /** The chip (its state in a word), and the pop-over's fields, as the story has them; not for Home's story, which isn't on the list. */
 function showListing() {
   const on = storyListed(draft.text), cat = storyCategory(draft.text), chip = $('listing-chip');
-  chip.hidden = whose().isHome;
+  // The list is the whole story's: set in the main version.
+  chip.hidden = whose().isHome || !!level;
   chip.querySelector('b')!.textContent = !on ? 'Off' : (cat ?? 'On');
   const box = $<HTMLInputElement>('listing-cat'), sw = $<HTMLInputElement>('listing-on');
   sw.checked = on;
@@ -943,24 +1063,27 @@ showDraft();
 // ---- Watching it, and sending it in ----
 $('watch-btn').addEventListener('click', () => (save(), window.open(cfg.preview, '_blank')));
 $('viewer-btn').addEventListener('click', () => window.open(cfg.viewer, '_blank'));
-/** Home's own story, or one of the site's, and its file's name without .md. */
+/** A tour's folder, which is its name, from its file's path. */
+const folderOf = (file: string) => file.split('/').at(-2) ?? '';
+/** Home's own story, or one of the site's, and its folder's name. */
 function whose() {
-  const isHome = !!home && (draft.text === home.text || (draft.name === home.name && storyTitle(draft.text) === null));
+  const isHome = !!home && !level && (draft.text === home.text || (draft.name === home.name && storyTitle(draft.text) === null));
   // A portal story keeps its own folder, whatever its title says.
   const there = cfg.stories.find((s) => s.kind === 'Tour' && s.name === draft.name);
-  return { isHome, name: isHome ? 'home' : there?.file.match(/([^/]+)\.md$/)?.[1] ?? (slug(draft.name) || 'story') };
+  return { isHome, name: isHome ? 'home' : (there && folderOf(there.file)) ?? (slug(draft.name) || 'story') };
 }
 /** Where the story's file is in the portal, and where its media is served. */
 function place() {
   const { isHome, name } = whose(), dir = isHome ? 'home' : `story/${name}`;
-  return { path: `${dir}/${name}.md`, media: `${cfg.base.replace(/\/$/, '')}/media/${isHome ? 'home' : `stories/${name}`}/` };
+  return { path: `${dir}/${isHome ? 'home.md' : versionFile(name, versionOpen())}`, media: `${cfg.base.replace(/\/$/, '')}/media/${isHome ? 'home' : `stories/${name}`}/` };
 }
 /** The story as it goes into the portal: its file, where it goes, its media
  *  folder, and the photos and videos added here that it names (kept in this browser). */
 async function bundle() {
   save();
   // The same GeoJSON kept under two names (picked twice before): one, and the cards that named the other named it.
-  const merged = await mergeAreaFiles(draft.text);
+  // Not where another version names files too: they may be the same ones.
+  const merged = Object.values(others).some((o) => areaFileNames(o.text).length) ? null : await mergeAreaFiles(draft.text);
   if (merged !== null) {
     editor.setText(merged);
     cards = B.readCards(merged);
@@ -969,13 +1092,18 @@ async function bundle() {
     stage.changed();
   }
   const { isHome, name } = whose();
-  const text = isHome ? draft.text : withTitle(draft.text, draft.name);
+  // The story's name is in its main version; a level's has it from there.
+  const asFile = (k: VersionKey, t: string) => (isHome || k !== 'main' ? t : withTitle(t, draft.name));
+  const text = asFile(versionOpen(), draft.text);
   // A story is a folder, its words in a file of the same name, its photos and videos beside them.
   const mediaDir = isHome ? 'home' : `story/${name}`;
-  return { isHome, name, text, storyPath: `${mediaDir}/${name}.md`, mediaDir, kept: await keptFor(text) };
+  // Its other versions, and whether each has anything the portal hasn't.
+  const had = portalVersions(cfg.stories, draft.name);
+  const also = isHome ? [] : VERSION_KEYS.flatMap((k) => (others[k] ? [{ file: versionFile(name, k), text: asFile(k, others[k]!.text), had: had[k], fresh: !!others[k]!.edited || had[k] === undefined }] : []));
+  return { isHome, name, text, storyPath: `${mediaDir}/${isHome ? 'home.md' : versionFile(name, versionOpen())}`, mediaDir, also, had: had[versionOpen()], kept: await keptFor([text, ...also.map((a) => a.text)].join('\n')) };
 }
 $('download-btn').addEventListener('click', async () => {
-  const { isHome, name, text, storyPath, mediaDir, kept } = await bundle();
+  const { isHome, name, text, storyPath, mediaDir, also, kept } = await bundle();
   // The story's folder, zipped: its words and the photos and videos added here.
   // With its site add-on, once that has all it needs: site.md and the 360° photo.
   const site = siteUi.get();
@@ -986,7 +1114,7 @@ $('download-btn').addEventListener('click', async () => {
   } catch (e) {
     return note(esc((e as Error).message));
   }
-  const zip = await zipStory(storyPath, text, mediaDir, [...kept, ...more]);
+  const zip = await zipStory(storyPath, text, mediaDir, [...also.map((a) => ({ name: a.file, blob: new Blob([a.text]) })), ...kept, ...more]);
   const got = `${name}.zip`;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(zip);
@@ -996,7 +1124,7 @@ $('download-btn').addEventListener('click', async () => {
   const live = `<li>Once it’s merged, your story will be live at <code>${isHome ? '/' : `/story/${esc(name)}/`}</code>.</li></ol>`;
   dlg.innerHTML =
     `<div class="d-in"><h2>Downloaded ${esc(got)}</h2><p>Your story is saved to your computer. Nobody else can see it until it’s added to the site. Here’s how:</p><ol>` +
-    `<li>Unzip it. You’ll get the story’s folder, <code>${esc(mediaDir)}/</code>, with its words (<code>${esc(name)}.md</code>)${kept.length ? ` and ${kept.length === 1 ? 'its photo' : `its ${kept.length} photos and videos`}` : ''}${siteToo ? ', plus the site’s words and 360° photo' : ''}.</li>` +
+    `<li>Unzip it. You’ll get the story’s folder, <code>${esc(mediaDir)}/</code>, with its words (${[storyPath.replace(/^.*\//, ''), ...also.map((a) => a.file)].map((f) => `<code>${esc(f)}</code>`).join(', ')})${kept.length ? ` and ${kept.length === 1 ? 'its photo' : `its ${kept.length} photos and videos`}` : ''}${siteToo ? ', plus the site’s words and 360° photo' : ''}.</li>` +
     `<li>In a pull request on GitHub, copy what’s in it into <code>${esc(cfg.portalDir)}/${esc(mediaDir)}/</code>${isHome ? ', replacing home.md (its backdrop and film stay as they are)' : ', making the folder if it’s new'}.</li>` +
     live +
     `<p>Not on GitHub? Just send the zip to whoever looks after the site.</p><div class="d-btns"><button type="button" class="pill gold" data-close>Got it</button></div></div>`;
@@ -1013,12 +1141,16 @@ if (cfg.devSave) {
   const btn = $<HTMLButtonElement>('save-btn');
   btn.hidden = false;
   btn.addEventListener('click', async () => {
-    const { isHome, name, text, storyPath, mediaDir, kept } = await bundle();
-    const there = cfg.stories.find((st) => (isHome ? st.kind === 'Home' : st.kind === 'Tour' && st.file.replace(/^.*\//, '') === `${name}.md`));
-    if (there && there.text !== text && !confirm(`This replaces ${cfg.portalDir}/${storyPath} with the story you have here. Git keeps the one there now, so you can get it back. Save it?`)) return;
+    const { isHome, name, text, storyPath, mediaDir, also, had, kept } = await bundle();
+    const there = isHome ? home!.text : (had ?? (level ? undefined : cfg.stories.find((st) => st.kind === 'Tour' && folderOf(st.file) === name)?.text));
+    // The other versions go too, those with anything new in them.
+    const send = also.filter((a) => a.fresh);
+    const over = [...(there !== undefined && there !== text ? [storyPath] : []), ...send.filter((a) => a.had !== undefined && a.had !== a.text).map((a) => `${mediaDir}/${a.file}`)];
+    if (over.length && !confirm(`This replaces ${over.map((f) => `${cfg.portalDir}/${f}`).join(' and ')} with what you have here. Git keeps what’s there now, so you can get it back. Save it?`)) return;
     const form = new FormData();
     form.set('path', storyPath);
     form.set('story', text);
+    for (const a of send) form.append('version', new Blob([a.text.endsWith('\n') ? a.text : `${a.text}\n`]), a.file);
     for (const f of kept) form.append('file', f.blob, f.name);
     // Its site add-on too, once that has all it needs.
     const site = siteUi.get();
@@ -1033,10 +1165,15 @@ if (cfg.devSave) {
       if (!r.ok || got.error) return note(esc(got.error ?? `The dev server answered ${r.status}.`));
       const wrote = got.wrote as string[], own = /\/(site\.md|pano\.jpg|pano-card\.jpg)$/;
       const siteWrote = wrote.some((w) => own.test(w));
-      const media = wrote.filter((w) => w !== storyPath && !own.test(w)).length;
+      const words = wrote.filter((w) => w === storyPath || send.some((a) => w === `${mediaDir}/${a.file}`));
+      const media = wrote.filter((w) => !words.includes(w) && !own.test(w)).length;
+      // All in the portal now: nothing to send again until it's changed.
+      edited = false;
+      for (const o of Object.values(others)) o.edited = false;
+      save();
       const root = location.pathname.replace(/director\/?$/, '');
       const said = wrote.length
-        ? `Saved <code>${esc(`${got.portal}/${storyPath}`)}</code>${media ? ` and ${media === 1 ? '1 photo' : `${media} photos and videos`} in <code>${esc(mediaDir)}/</code>` : ''}${siteWrote ? ', with its site’s words and 360° photo' : ''}. ${isHome ? 'Home' : `<a href="${esc(`${root}story/${name}/`)}" target="_blank">Its page</a>`} shows it now.`
+        ? `Saved ${(words.length ? words : [storyPath]).map((w) => `<code>${esc(`${got.portal}/${w}`)}</code>`).join(' and ')}${media ? ` and ${media === 1 ? '1 photo' : `${media} photos and videos`} in <code>${esc(mediaDir)}/</code>` : ''}${siteWrote ? ', with its site’s words and 360° photo' : ''}. ${isHome ? 'Home' : `<a href="${esc(`${root}story/${name}/${level ? `${level}/` : ''}`)}" target="_blank">Its page</a>`} shows it now.`
         : 'Nothing to save: the portal already has this story and its photos.';
       try {
         sessionStorage.setItem(SAVED, said);

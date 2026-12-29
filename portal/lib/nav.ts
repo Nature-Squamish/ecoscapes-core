@@ -168,6 +168,11 @@ function phoneMap(html: string, map: string) {
   return `${html.slice(0, end)}<li class="menu-item"><a href="${map}" class="menu-link">Map</a></li>\n${html.slice(end)}`;
 }
 
+/** The reader's mode (Eagle, Raven or Bear) at the end of a
+ *  menu, to see and change: worked by shared/lib/reader-picker.ts,
+ *  which writes the level in. */
+const addLevel = (menu: string) => menu.replace(/<\/ul>\s*$/, '<li class="menu-item reader-level"><a href="#" class="menu-link">Mode</a></li></ul>');
+
 /** Stories, a menu of its own after the acts' (after Connectivity's <li>,
  *  made as it is): itself the list of stories, and under it All stories, the
  *  same list, then the photo galleries where the portal has them; the stories
@@ -219,6 +224,12 @@ export function sectionNav(html: string, sections: Section[], map: string, home:
   };
   let out = phoneMap(toMap(toHome(html, home), map), map);
   for (const r of menus(out).reverse()) out = out.slice(0, r.start) + oneMenu(out.slice(r.start, r.end)) + out.slice(r.end);
+  // In the desktop's last menu (by the search), and the phone's.
+  if (stories) {
+    const phone = out.indexOf('id="ast-mobile-header"'), all = menus(out);
+    const desk = all.filter((r) => phone < 0 || r.start < phone).at(-1), hand = phone < 0 ? undefined : all.find((r) => r.start > phone);
+    for (const r of [hand, desk]) if (r) out = out.slice(0, r.start) + addLevel(out.slice(r.start, r.end)) + out.slice(r.end);
+  }
   if (portalHas('menu.md')) {
     const starts = Object.fromEntries(sections.map((s, i) => [SHORT[i] ?? s.name, s.start]));
     out = megaMenu(out, portalText('menu.md'), topItems(out), starts, picks.map((p) => p.href));

@@ -50,7 +50,8 @@ async function openZip(f: File) {
     return show(null, `“${f.name}” couldn’t be opened. Is it a zip from the Story Director?`);
   }
   const paths = Object.keys(files).filter((p) => !p.endsWith('/') && !p.split('/').some((x) => x.startsWith('.') || x === '__MACOSX'));
-  const md = paths.find((p) => /\.md$/i.test(p));
+  // Eagle's, where the zip has a story's other versions too.
+  const md = paths.find((p) => /(^|\/)eagle-[^/]*\.md$/i.test(p)) ?? paths.find((p) => /\.md$/i.test(p));
   if (!md) return show(null, `There’s no story (.md) in “${f.name}”.`);
   await clearKept();
   try {

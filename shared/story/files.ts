@@ -1,16 +1,20 @@
 // In short: The story files, read at build time. Every story is a folder in
 // <portal>/story/, named for it, with its words in a file of the same name
-// and its photos and videos beside it (<portal>/story/<name>/<name>.md):
+// and its photos and videos beside it (<portal>/story/<name>/eagle-<name>.md):
 // one page each, /story/<name>/, and a card each on /story/ unless it's
 // unlisted. One with a site.md in its
 // folder has the site add-on (site/): a 360° photo ahead of it, sharing a
-// photo at its end.
+// photo at its end. A story can also be written for each mode
+// (shared/lib/reader.ts), in raven-<name>.md and
+// bear-<name>.md beside it: still one story, with a page for each.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { inlineAreaFiles } from './area-files';
 import { storyCategory, storyListed, storyTitle } from './parse';
 import { portalRel } from '../lib/portal';
+import { mainFile } from '../portal-dir.mjs';
 import { STORY_ICONS } from './story-icons';
+import { FIRST, LEVELS, type Level } from '../lib/reader';
 
 export const STORIES_DIR = portalRel('story');
 
@@ -30,7 +34,12 @@ export type StoryFile = { slug: string; name: string; file: string; text: string
   /** Its icon on the stories map (`icon:` above its first heading): a Lucide name from story-icons.ts. */
   icon?: string;
   /** Who wrote it (`written-by:` above its first heading). Credited on the welcome. */
-  writer?: string };
+  writer?: string;
+  /** The level of reader it's written for: a <level>-<name>.md. */
+  level?: Level;
+  /** The story as written for each level that has its own file, lowest first.
+   *  A level without one reads eagle-<name>.md. */
+  levels: StoryFile[] };
 
 /** A story's pin on the Map: where it goes, and the card that floats open
  *  over it. */
@@ -106,23 +115,29 @@ function readStories(folder: string, dir: string): StoryFile[] {
   let slugs: string[] = [];
   try {
     // A folder starting with _ is a draft, left out.
-    slugs = readdirSync(dir).filter((f) => !f.startsWith('_') && !f.startsWith('.') && existsSync(join(dir, f, `${f}.md`)));
+    slugs = readdirSync(dir).filter((f) => !f.startsWith('_') && !f.startsWith('.') && existsSync(join(dir, f, mainFile(join(dir, f), f))));
   } catch {
     return [];
   }
-  return slugs.sort().map((slug) => {
+  const read = (slug: string, level?: Level, base?: StoryFile): StoryFile => {
+    const own = level ? `${level}-${slug}.md` : mainFile(join(dir, slug), slug);
     // An area: file.geojson line is written out as the file's outlines.
-    const written = readFileSync(join(dir, slug, `${slug}.md`), 'utf8');
+    const written = readFileSync(join(dir, slug, own), 'utf8');
     const text = inlineAreaFiles(written, (n) => (existsSync(join(dir, slug, basename(n))) ? readFileSync(join(dir, slug, basename(n)), 'utf8') : undefined));
-    const fallback = slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    const fallback = base?.name ?? slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
     const name = storyTitle(text) ?? fallback;
-    const file = tourFile(folder, slug);
-    return { slug, name, file, text, written, listed: storyListed(text), category: storyCategory(text), pin: storyPin(text, name, file), narrators: storyNarrators(text), icon: storyIcon(text, file), writer: storyWriter(text) };
-  });
+    const file = `${folder}/${slug}/${own}`;
+    // A level's file says only what's different: the rest is the story's.
+    if (base) return { ...base, name, file, text, written, narrators: storyNarrators(text) ?? base.narrators, writer: storyWriter(text) ?? base.writer, level, levels: [] };
+    const story: StoryFile = { slug, name, file, text, written, listed: storyListed(text), category: storyCategory(text), pin: storyPin(text, name, file), narrators: storyNarrators(text), icon: storyIcon(text, file), writer: storyWriter(text), levels: [] };
+    story.levels = LEVELS.filter((l) => l.id !== FIRST && existsSync(join(dir, slug, `${l.id}-${slug}.md`))).map((l) => read(slug, l.id, story));
+    return story;
+  };
+  return slugs.sort().map((slug) => read(slug));
 }
 
-/** A tour's file: <portal>/story/<name>/<name>.md. */
-export const tourFile = (folder: string, slug: string) => `${folder}/${slug}/${slug}.md`;
+/** A tour's file: <portal>/story/<name>/eagle-<name>.md. */
+export const tourFile = (folder: string, slug: string) => `${folder}/${slug}/${mainFile(resolve(folder, slug), slug)}`;
 
 /** The site's stories (<portal>/story/): a page each, /story/<name>/. */
 export const listStories = () => storiesIn(STORIES_DIR);

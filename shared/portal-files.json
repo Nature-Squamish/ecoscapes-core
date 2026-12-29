@@ -127,7 +127,7 @@
       "what": "The tours: a folder each, with its words in a file of the same name (<name>/<name>.md) and its photos and videos beside it; a page each. One with a site.md and pano.jpg is a site too (docs/SITES.md)",
       "folder": true
     },
-    "story/home/home.md": {
+    "story/home/eagle-home.md": {
       "need": "stories",
       "what": "The flagship tour: the portal's first page, at / (unless it has home/home.md)"
     },

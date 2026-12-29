@@ -23,7 +23,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `src/pages/[story]/[slug].astro` | /story/&lt;name>/: a tour on its own page (portal/HomePage.astro). |
 | `src/pages/[story]/index.astro` | /story/: the stories on a map (portal/StoriesMapPage.astro). |
 | `src/pages/ecoprofile/[report].astro` | /ecoprofile/everything/: the "Everything we know" report, and the map's other layer reports. |
-| `src/pages/index.astro` | /: Home where the portal has home/home.md, else its tour called home (story/home/home.md), else the Map. |
+| `src/pages/index.astro` | /: Home where the portal has home/home.md, else its tour called home (story/home/eagle-home.md), else the Map. |
 | `src/pages/manifest.webmanifest.ts` | The install-as-app manifest, made at build from the portal: its names (portal.md's app:) and the colour behind the splash screen and in the phone's bar (the brand's bg). |
 | `src/pages/map-boundaries/[...id].json.ts` | Each boundary's outline for the Map (/map-boundaries/&lt;id>.json), read when it's first ticked, reported on or measured. |
 | `src/pages/map-docs.json.ts` | The documentation's words for the Map's layers (/map-docs.json), read by the legend's (i) when it is first opened. |
@@ -84,14 +84,14 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | File | What it does |
 | --- | --- |
 | `portal/HomePage.astro` | The Home page: the organisation's own site header, the hero, then a living graph of the portal's ontology to step into the story, then the story itself told as you scroll -- one map behind it all, changing and flying about as each part comes up. |
-| `portal/HomeTour.astro` | / in a portal whose first page is a tour: &lt;portal>/story/home/home.md, as its own page shows it. |
+| `portal/HomeTour.astro` | / in a portal whose first page is a tour: &lt;portal>/story/home/eagle-home.md, as its own page shows it. |
 | `portal/PresenterPage.astro` | The presenter's notes for a story in Present mode: the words of what's on the projector, what's next, back and on, and a timer. |
 | `portal/SiteHeader.astro` | The organisation's own header (&lt;portal>/header/), as the landing page, its stories and the Stories page wear it. |
 | `portal/StoriesMapPage.astro` | The list of stories (/story/) as a full-screen map: each story an icon chip on its pin, opening to a card; click it for its numbered stops, joined by a dotted line. |
 | `portal/StoriesPage.astro` | The list of stories, a card each: /story-list/, where phones and tablets are sent from the stories map. |
 | `portal/StoryCredits.astro` | One line on a story's welcome: who wrote it, who narrates it (in the voice the reader has picked), and how long it takes. |
 | `portal/WelcomePlayer.astro` | A site photo's narration player: play or pause, start again, and how far through, and which of two voices where the story has two. |
-| `portal/WhoChooser.astro` | "Which sounds most like you?" on a story's welcome, the home story's too. |
+| `portal/WhoChooser.astro` | "How would you like to explore EcoScapes?" on a story's welcome, the home story's too: Eagle, Raven or Bear (shared/lib/reader.ts). |
 | `portal/lib/docs.ts` | Reads the EcoScapes documentation (the markdown file in the project root) into the levels the home page shows: sections, their topics, each topic's parts, and the data layers under each part. |
 | `portal/lib/graph.ts` | The ontology as a living constellation: every concept a dot, laid out as a radial tree (the root in the middle, the three acts round it, their parts further out), drifting gently. |
 | `portal/lib/mega-menu.ts` | The header's full-width menus: each menu a portal's menu.md names drops as a panel, its intro on the left and the menu's own links beside it (cards, or columns under headings where the menu has sub-menus). |
@@ -103,7 +103,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `portal/presenter-time.ts` | The presenter notes' clock (portal/PresenterPage.astro): the talk's length shared between its cards, counting down for the talk and for the card showing (past zero, how far over), whether you're ahead or behind, and its plan (▾): the talk's length, and a row a card, its time to change and its name to go to. |
 | `portal/presenter.ts` | The presenter notes window's script (portal/PresenterPage.astro): hears what the story page in Present mode is showing and shows its words and what's next; sends back and on; and runs the clock (portal/presenter-time.ts). |
 | `portal/story-page.ts` | Everything a story page does in the browser: its map, the cards and the bar, the overview, charts, closer looks, arcs and the tour. |
-| `portal/story-video.ts` | Save > Export to video on a story: the whole story filmed as one upright video (1080 x 1920, 30 a second) in this browser, with its narration laid in where each card is held. |
+| `portal/story-video.ts` | Save > Export to video on a story: one card, a run of cards or the whole story filmed as one upright video (1080 x 1920, 30 a second) in this browser, with its narration laid in where each card is held. |
 | `portal/tools/extract-ontology.py` | Reads the portal's ontology workbook (.xlsx) into &lt;portal>/ontology/ontology.json, the nodes and links the home page's graph draws, and the Map's links between layers into &lt;portal>/connections.json (below). |
 | `portal/tools/extract-wp-nav.py` | lifts the WordPress site's header (logo and both menus) out of a saved copy of its home page, with just the Astra theme rules that style it, so /home/ can wear the same nav. |
 
@@ -295,7 +295,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/tools/release.py` | Makes a release of the core: what every portal on "stable" builds. |
 | `shared/tools/render-backdrop.mjs` | Films the slow turn behind Home's A Connected Landscape screen. |
 | `shared/tools/render-story.mjs` | Films a story as short upright clips. |
-| `shared/tools/story-reload.mjs` | In dev, saving a story file (&lt;portal>/story/&lt;name>/&lt;name>.md, &lt;portal>/home/home.md), or the layers (layers.index.json, layers.json), redraws its pages, as saving code does. |
+| `shared/tools/story-reload.mjs` | In dev, saving a story file (&lt;portal>/story/&lt;name>/eagle-&lt;name>.md, &lt;portal>/home/home.md), or the layers (layers.index.json, layers.json), redraws its pages, as saving code does. |
 | `shared/tools/streams-handler.mjs` | A streamed layer's addresses, and the worker's answer for those with a key: /streams/&lt;id> (GeoJSON shapes, one answer) or /streams/&lt;id>/&lt;z>/&lt;x>/&lt;y> (a tile: WMS, picture tiles or vector tiles), asked of its makers' service with the key added here, so the key never reaches the browser. |
 | `shared/tools/sw-version.mjs` | Gives the offline cache a new version name when the photos or videos change, so visitors get the new ones and not stale copies. |
 | `shared/tools/thin-boundaries.mjs` | Thins &lt;portal>/boundaries.geojson as the story pages import it, so each page's script carries the outlines it draws, not the whole file. shared/story/boundaries.ts imports the file as '?raw&thin' and thins it to what a screen shows. |
@@ -347,7 +347,7 @@ In a portal's own repo, `<portal>/`. From `shared/portal-files.json`.
 | `header/wp-nav.css` | home | The styles the WordPress header needs |
 | `header/wp-body-class.txt` | home | The &lt;body> classes the WordPress styles expect |
 | `story/` | stories | The tours: a folder each, with its words in a file of the same name (&lt;name>/&lt;name>.md) and its photos and videos beside it; a page each. One with a site.md and pano.jpg is a site too (docs/SITES.md) |
-| `story/home/home.md` | stories | The flagship tour: the portal's first page, at / (unless it has home/home.md) |
+| `story/home/eagle-home.md` | stories | The flagship tour: the portal's first page, at / (unless it has home/home.md) |
 | `targets.json` | ecoprofile | The targets a report measures an area against |
 | `reports/biodiversity-profile.md` | ecoprofile | The area report's template |
 | `sandbox-presets.json` | sandbox | The Data Sandbox's examples: each a name, a line about it, how its layers combine, and the layers with their weights |

@@ -24,6 +24,7 @@ import { LAYERS, mapLayers, yearsFile } from '../shared/lib/layers';
 import { docsFor } from '../portal/lib/docs';
 import { webRoles } from '../shared/layer-roles.mjs';
 import { portalComments } from '../shared/comments.mjs';
+import { portalSettings } from '../shared/tools/portal-files.mjs';
 import { viewPanelHtml } from '../shared/lib/map-view';
 import { GOTO_ICON, gotoPanelHtml } from '../shared/lib/goto';
 import { sampleGrid, studyArea } from '../shared/lib/study-area';
@@ -208,7 +209,7 @@ const config = {
   glyphs: asset('/tiles/fonts/{fontstack}/{range}.pbf'),
   layers,
   // The layers the documentation has words for, and where they are (the legend's (i), /map-docs.json).
-  docs: { url: asset('/map-docs.json'), ids: Object.keys(docsFor(LAYERS.filter((e) => e.map))) },
+  docs: { url: asset('/map-docs.json'), ids: Object.keys(docsFor(LAYERS.filter((e) => e.map))), published: portalSettings().ontology?.published },
   themes,
   mapThemes,
   themePreviews,
@@ -434,6 +435,28 @@ const header = orgHeader();
     <!-- Under the Bear's pill: the tour and the keys (with a mouse and a
          keyboard only), then the credits. -->
     <div class="foot-left">
+      <!-- Act's one button for what's below: a card with them in it (page/legend.ts). -->
+      <button class="step" id="more-btn" type="button" aria-label="More" title="More" aria-haspopup="dialog">
+        <!-- Lucide "ellipsis" (ISC licence: README.md, Licence) -->
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></svg>
+      </button>
+      <!-- Act's way to comment from the foot of the map, where the portal takes comments: it arms the same
+           thing as Comment among the tools (page/tools.ts). -->
+      <!-- Act's two for passing a finding on and judging it (page/legend.ts). -->
+      <button class="step" id="foot-link" type="button" aria-label="Copy link to this view" title="Copy link to this view">
+        <!-- Lucide "link" (ISC licence: README.md, Licence) -->
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>
+      </button>
+      <button class="step" id="foot-methods" data-track="map_tool" data-track-tool="methods" type="button" aria-label="Methods and data" title="Methods and data: how the maps that are on were made" aria-haspopup="dialog">
+        <!-- Lucide "book-open" (ISC licence: README.md, Licence) -->
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14" /><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" /></svg>
+      </button>
+      {portalComments() && (
+        <button class="step" id="foot-comment" data-track="map_tool" data-track-tool="comment" type="button" aria-pressed="false" aria-label="Add a comment" title="Add a comment: click the map to pick a place">
+          <!-- Lucide "message-square-plus" (ISC licence: README.md, Licence) -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /><line x1="12" x2="12" y1="7" y2="13" /><line x1="9" x2="15" y1="10" y2="10" /></svg>
+        </button>
+      )}
       <button class="step" id="tour-btn" type="button" aria-label="Quick Start Guide" title="Quick Start Guide">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.4 9.4a2.7 2.7 0 1 1 3.8 2.5c-.8.4-1.2 1-1.2 1.9v.4M12 17.2h.01" /></svg>
       </button>
@@ -840,13 +863,13 @@ const header = orgHeader();
     font: 600 13px/1.2 var(--brand-font); text-decoration: none; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
   }
   body.embed { --nav-h: 0px !important; --ver-h: 0px !important; }
-  body.embed :is(.wp-nav, .version-line, .brand, .map-menu, .animal-btn, #tour-btn, #keys-btn, #learn-dock, .webmap, .land-dim),
+  body.embed :is(.wp-nav, .version-line, .brand, .map-menu, .animal-btn, #tour-btn, #keys-btn, #more-btn, #foot-link, #foot-methods, #foot-comment, #learn-dock, .webmap, .land-dim),
   body.embed .map-side > :not(.tool-zoom) { display: none !important; }
   body.embed .map-side { top: 56px; bottom: auto; }
   body.embed-no-link .map-side { top: 12px; }
   body.embed-no-legend .legend, body.embed-no-zoom .map-side, body.embed-no-link .embed-open { display: none !important; }
   /* Its legend is a key alone: each map's name and colours, open where there's room. */
-  body.embed .legend-body :is(p, .lg-look, .lg-fade, .lg-off, .lg-about, .lg-time) { display: none !important; }
+  body.embed .legend-body :is(p, .lg-look, .lg-fade, .lg-off, .lg-about, .lg-what, .lg-words, .lg-time) { display: none !important; }
   body.embed .legend .legend-body { width: 220px; }
 
   body.map-site {
@@ -2347,6 +2370,18 @@ const header = orgHeader();
     .map-page { --left-foot: calc(46px + 0.6rem); }
     #keys-btn, #tour-btn { display: none; }
   }
+  /* Act has one button here, the card behind it holding the rest; and no Learn about this map. */
+  #foot-comment[aria-pressed='true'] { color: var(--accent); }
+  .map-page:not(.acting) :is(#more-btn, #foot-link, #foot-methods, #foot-comment), .map-page.acting :is(#tour-btn, #keys-btn, #credits-btn, #learn-dock, #learn-btn) { display: none; }
+  .info :global(.method) { padding: 0.8rem 0; border-top: 1px solid var(--line); }
+  .info :global(.method h3) { margin: 0 0 0.4rem; }
+  .info :global(.method summary) { cursor: pointer; margin: 0.4rem 0; font-weight: 600; }
+  .info :global(.method :is(button, a.method-full)) { display: inline-block; text-decoration: none; appearance: none; margin-top: 0.3rem; padding: 0.25rem 0.8rem; border: 1px solid var(--accent); border-radius: 999px; background: none; color: var(--ink); font: 700 0.75rem/1.2 var(--brand-font); cursor: pointer; }
+  .info :global(.more-list) { display: grid; gap: 0.5rem; }
+  .info :global(.more-list button) { display: flex; align-items: center; gap: 0.7rem; padding: 0.7rem 0.9rem; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--ink); font: 600 0.95rem/1.3 var(--brand-font); text-align: left; cursor: pointer; }
+  .info :global(.more-list button:hover) { background: rgba(255, 255, 255, 0.07); }
+  .info :global(.more-list button:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .info :global(.more-list svg) { width: 20px; height: 20px; flex: none; }
   .map-page :global(.animal-btn) { bottom: calc(1rem + var(--foot) + var(--left-foot)); }
   /* Credits and the keys: a card in the middle, the map faded behind it. */
   .info {
@@ -2366,6 +2401,8 @@ const header = orgHeader();
   .info.info-docs { width: min(46rem, calc(100vw - 2rem)); height: min(38rem, calc(var(--map-h) - 2rem)); overflow: hidden; }
   .info.info-docs[open] { display: flex; flex-direction: column; }
   .info.info-docs .info-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  /* Methods and data takes the same card, and scrolls as one list. */
+  .info.info-docs .info-body:has(> :global(.method)) { display: block; overflow-y: auto; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.22) transparent; }
   .info.info-docs :global(.doc-panel) { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.3rem; }
   /* A layer's words, with the layer over the whole study area as a panel down the card's left edge. */
   .info.info-docs { width: min(72rem, calc(100vw - 2rem)); height: min(42rem, calc(var(--map-h) - 2rem)); }
@@ -2828,7 +2865,7 @@ const header = orgHeader();
          inside it, its head staying put. */
       display: flex;
       flex-direction: column;
-      max-height: calc(100dvh - var(--safe-t) - 2.6rem - var(--foot) - var(--left-foot) - var(--pill-h, 112px) - var(--below, 0px));
+      max-height: calc(100dvh - var(--safe-t) - 2.6rem - var(--foot) - var(--left-foot) - var(--pill-h, 112px) - var(--below, 0px) - var(--here-h, 0px));
     }
     .legend .legend-head { flex: none; }
     .legend .legend-body {
@@ -3007,7 +3044,8 @@ const header = orgHeader();
   .legend-dots { display: none; gap: 3px; }
   .legend-head[aria-expanded='false'] .legend-dots { display: flex; }
   .legend-dots :global(i) { width: 8px; height: 8px; border-radius: 2px; }
-  .legend-body { padding: 0 0.3rem 0.75rem 0.85rem; margin-right: 0.25rem; display: grid; gap: 0.55rem; }
+  /* The same room each side of the cards, whether or not there's a scrollbar. */
+  .legend-body { padding: 0 max(0px, calc(0.75rem - var(--sb, 0px))) 0.75rem 0.75rem; display: grid; gap: 0.55rem; }
   /* Each map in a small card, as the dashboard's indicators are. */
   .legend-body :global(.lg-card) { padding: 0.6rem 0.65rem 0.55rem; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, 0.04); }
   .legend-body[hidden] { display: none; }
@@ -3083,6 +3121,12 @@ const header = orgHeader();
   }
   .legend-body :global(.lg-off svg) { width: 12px; height: 12px; }
   .legend-body :global(.lg-off:hover) { color: #ff8a80; border-color: #ff8a80; }
+  /* Observe's heading over a layer's explanation. */
+  .legend-body :global(.lg-what) { margin: 0.55rem 0 0; font: 700 0.72rem/1.4 var(--brand-font); color: var(--gold, #ffc635); }
+  .legend-body :global(.lg-words) { appearance: none; display: block; margin: 0.3rem 0 0.65rem; padding: 0; border: 0; background: none; font: 600 0.72rem/1.4 var(--brand-font); color: var(--gold, #ffc635); cursor: pointer; }
+  .legend-body :global(.lg-words + p) { margin: -0.3rem 0 0.65rem; }
+  .legend-body :global(.lg-words:hover) { text-decoration: underline; text-underline-offset: 3px; }
+  .legend-body :global(.lg-words:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
   .legend-body :global(.lg-about) { appearance: none; flex: none; width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--ink-dim); cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .legend-body :global(.lg-about svg) { width: 12px; height: 12px; }
   .legend-body :global(.lg-about:hover) { color: var(--ink); border-color: var(--ink-dim); }
@@ -3470,7 +3514,10 @@ const header = orgHeader();
   :global(.here-tag.open .ht-row) { padding: 0.3rem 0.5rem; margin: 0 -0.5rem; border-radius: 8px; cursor: pointer; font-weight: 400; color: var(--ink-dim); }
   :global(.here-tag.open .ht-row:hover) { background: rgba(255, 255, 255, 0.07); color: var(--ink); }
   :global(.here-tag.open .ht-row.sel) { background: rgba(255, 255, 255, 0.12); color: var(--ink); }
-  :global(.here-tag .ht-sec:not(.sel)) { visibility: hidden; }
+  :global(.here-tag .ht-close) { display: none; }
+  :global(.here-tag.open .ht-close) { display: block; position: absolute; top: 0.25rem; right: 0.55rem; font-size: 1.15rem; line-height: 1; color: var(--ink-dim); cursor: pointer; }
+  :global(.here-tag.open .ht-close:hover) { color: var(--ink); }
+  :global(.here-tag.open .ht-rows) { padding-right: 1.4rem; }
   /* A phone: the list over the words, not beside them. */
   @media (max-width: 56.24rem) {
     :global(body .here-tag.open) { grid-template-columns: minmax(0, 1fr); }
@@ -3484,10 +3531,10 @@ const header = orgHeader();
   :global(.here-tag .ht-more) { display: none; }
   :global(.here-tag.open) {
     display: grid;
-    grid-template-columns: minmax(9rem, auto) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     align-items: start;
     gap: 0 0.9rem;
-    width: min(34rem, calc(100vw - 6rem));
+    width: min(19rem, calc(100vw - 6rem));
     max-width: calc(100vw - 6rem);
     padding: 0.32rem 0.7rem 0.4rem 0.55rem;
     border-radius: 12px;
@@ -3496,19 +3543,32 @@ const header = orgHeader();
     cursor: default;
     background: rgba(var(--glass), 0.97);
   }
+  /* A wide screen: opened, a small card in the left column, not stood over the
+     pin -- the list over the words. The map's own placing is set aside. */
+  :global(body .here-tag.open.docked) {
+    position: fixed !important;
+    transform: none !important;
+    inset: auto !important;
+    left: 1rem !important;
+    bottom: var(--dock-bottom, 1rem) !important;
+    z-index: 5;
+    box-sizing: border-box;
+    width: 19rem;
+    grid-template-columns: minmax(0, 1fr);
+    border-color: var(--line);
+  }
+  :global(body .here-tag.open.docked.at-pin) { border-color: var(--accent); }
   :global(.here-tag.open .ht-row) { max-width: 100%; }
-  :global(.here-tag.open .ht-row > span) { overflow: hidden; text-overflow: ellipsis; }
+  :global(.here-tag.open .ht-row > span) { white-space: normal; }
   :global(.here-tag.open .sep) { display: none; }
   /* No wider than the names: its words wrap inside the width they set. */
   :global(.here-tag.open .ht-more) {
     display: block;
     min-width: 0;
-    max-height: 16rem;
-    overflow-y: auto;
-    padding-left: 0.9rem;
-    border-left: 1px solid rgba(255, 255, 255, 0.14);
+    padding-top: 0.5rem;
+    margin-top: 0.3rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
     white-space: normal;
-    animation: ht-words 0.2s ease-out 0.16s backwards;
   }
   :global(.here-tag .ht-more-in) { display: grid; gap: 0.6rem; }
   :global(.here-tag.open .ht-more-in) { padding: 0.15rem 0; }

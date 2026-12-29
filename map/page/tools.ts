@@ -6,7 +6,8 @@
  *  `export`, and names what it uses of the others below. */
 // Runs after this one: keep it the first import (see ./index.ts).
 import { here, locate, place, placing, say, spoof, spoofing, toast } from './here';
-import { quietly, track } from '../../shared/lib/track';
+import { ADVANCED_KEY, advancedOut } from '../../shared/lib/reader';
+import { quietly, track, trackOnce } from '../../shared/lib/track';
 import * as maplibregl from 'maplibre-gl';
 import { esc } from '../../shared/lib/save';
 import { measureTool } from '../lib/measure';
@@ -17,6 +18,7 @@ import { wireMove, wirePairs } from '../../shared/lib/map-tools';
 import { wireGoto } from '../../shared/lib/goto';
 import { slideTips } from '../../shared/lib/slide-tips';
 import { guide } from '../../shared/lib/guide';
+import { nudger } from '../../shared/lib/nudge';
 import { helpFits, helpSeen, startHelp } from '../../shared/lib/help-tour';
 import { map } from './address';
 import { setFollowing } from './follow';
@@ -24,7 +26,7 @@ import { search } from './landing';
 import { setLayer } from './lens';
 import { showKeys } from './legend';
 import { state } from './layers';
-import { commentHere, lookChanged, openTag, setLookChanged, setTag, setTagShown, tag, tagShown, updateHere } from './under-you';
+import { commentHere, lookChanged, openTag, setLookChanged, setTag, setTagShown, tag, tagShown, updateHere, openWhenRead } from './under-you';
 import { showSave } from './save';
 
 // ---- The inspector ---------------------------------------------------------
@@ -121,9 +123,17 @@ export const ruler = measureTool(map, document.getElementById('measure-btn')!, {
 });
 setMeasureParam(ruler.param);
 ruler.load(new URLSearchParams(location.hash.slice(1)).get('measure'));
+// A click on the map drops the pin and opens What's here, in every mode, unless
+// another tool is taking the clicks or it was on a pin of the map's own.
 map.on('click', (e) => {
-  if (!inspecting) return;
+  if (commenting || placing || document.querySelector('#measure-btn[aria-pressed="true"], #area-btn[aria-pressed="true"]')) return;
+  if ((e.originalEvent.target as Element | null)?.closest?.('.maplibregl-marker')) return;
+  // Nothing on to report: no pin, unless Inspect asked for one.
+  if (!inspecting && !config.layers.some((l) => state.get(l.id)!.on && l.legend.length)) return;
+  if (!inspecting) inspect(true);
+  trackOnce('map_tool', { tool: 'inspect' });
   toast.hidden = true;
+  openWhenRead();
   setProbe([e.lngLat.lng, e.lngLat.lat]);
 });
 addEventListener('keydown', (e) => {
@@ -147,11 +157,13 @@ export function comment(on: boolean) {
   }
   commenting = on;
   commentBtn.setAttribute('aria-pressed', String(on));
+  document.getElementById('foot-comment')?.setAttribute('aria-pressed', String(on));
   el.classList.toggle('commenting', on);
   if (on) say('Click the map where you want to leave a comment.');
   else toast.hidden = true;
 }
 commentBtn?.addEventListener('click', () => comment(!commenting));
+document.getElementById('foot-comment')?.addEventListener('click', () => comment(!commenting));
 map.on('click', (e) => {
   if (!commenting || !config.comments) return;
   const at: LngLat = [e.lngLat.lng, e.lngLat.lat];
@@ -165,12 +177,13 @@ addEventListener('keydown', (e) => {
 // ---- The basic tools, and Advanced -----------------------------------------
 // Plain version: The pad and the zoom (shared/lib/map-tools.ts), and the
 // Advanced button, which shows the rest of the tools up the column above it
-// and then says Basic, to put them away. Remembered in this browser.
+// and then says Basic, to put them away. Eagles start without them, the
+// other levels with them out (shared/lib/reader.ts); what someone presses
+// themselves is remembered in this browser until they change level.
 wireMove(map, document.getElementById('map-side')!);
 slideTips(document.getElementById('map-side')!);
 const advBtn = document.getElementById('adv-btn')!;
 const advRow = document.getElementById('side-advanced')!;
-const ADVANCED_KEY = 'ecoscapes-advanced';
 const advLabel = advBtn.querySelector('.way-label')!;
 const setAdvanced = (on: boolean, keep = true) => {
   advRow.hidden = !on;
@@ -224,9 +237,8 @@ for (const [id, off, on] of [
 // Plain version: Map view, Interpret, Places and Reports are each one button
 // that splits into its tools (wirePairs, shared/lib/map-tools.ts).
 wirePairs();
-try {
-  if (localStorage.getItem(ADVANCED_KEY) === '1') setAdvanced(true);
-} catch {}
+setAdvanced(advancedOut(), false);
+addEventListener('reader:level', () => setAdvanced(advancedOut(), false));
 
 // ---- The tour ---------------------------------------------------------------
 // Plain version: The help tour (shared/lib/help-tour.ts) over the map set up
@@ -251,15 +263,11 @@ const tourSetup = async () => {
   return map;
 };
 /** The tour over: its pin, its tag and the inspector put away, and Advanced
- *  back as the person had it (closed, unless they opened it themselves). */
+ *  back as the person had it. */
 const tourDone = () => {
   openTag(false);
   inspect(false);
-  let kept = false;
-  try {
-    kept = localStorage.getItem(ADVANCED_KEY) === '1';
-  } catch {}
-  setAdvanced(kept, false);
+  setAdvanced(advancedOut(), false);
 };
 /** The tour on this map as it is, no reload and no jump: the search put away
  *  and, only on an empty map, the demo's layers (portal.md's tour: map:) put
@@ -291,6 +299,16 @@ const helper = guide({
   clear: ['#cmp-bar', '.ts-bar', '.sun-bar', '.learn-map', '.start-btn', '.toast'],
   dismissed: () => track('map_tour', { how: 'skip' }),
 });
+// Got going in one mode: would they like the next (shared/lib/nudge.ts)?
+const nudge = nudger(helper);
+const maps = document.getElementById('legend-body')!;
+const countMaps = () => {
+  for (const x of maps.querySelectorAll<HTMLElement>('[data-off]')) nudge.did(1, `map:${x.dataset.off}`);
+};
+new MutationObserver(countMaps).observe(maps, { childList: true });
+countMaps();
+maps.addEventListener('click', (e) => (e.target as Element).closest('.lg-about') && nudge.did(2));
+map.on('click', () => nudge.did(1));
 const tourBtn = document.getElementById('tour-btn')!;
 const tourActs = [
   { label: 'Audio tour', run: () => (track('map_tour', { how: 'audio' }), startTour(false, true)) },

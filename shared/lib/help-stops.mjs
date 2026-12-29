@@ -49,7 +49,7 @@ export const HELP = {
     { at: ['#locate', '.map-side .tool-pad', '.map-side .tool-zoom', '#clear-btn'], try: ['.map-side .tool-pad', '.map-side .tool-zoom'], title: 'Map tools', words: '<p><b>Locate</b> shows where you are, then follows you, then stops. Use the arrows to move the map and the plus and minus to zoom. You can also simply drag and scroll the map. The red bin clears every map, back to the base map.</p>' },
     { at: ['.animal-btn'], title: 'Animal use profile', words: '<p>Each part of EcoScapes invites you to see the land as one of its best-known animals does. Here on the Map, it’s the bear.</p>' },
     { at: ['.foot-left'], title: 'Help and credits', words: '<p>Here you can find this tour again, the keyboard shortcuts, and who made each map.</p>' },
-    { at: ['#tour-btn'], title: 'You’re ready to go!', words: '<p>That’s the Map! Press the <b>?</b> button at any time to see this tour again. And if you forget what a button does, press <kbd>H</kbd> to label everything on screen.</p>', say: 'That’s the Map! Press the question mark button at any time to see this tour again. And if you forget what a button does, press H to label everything on screen.' },
+    { at: ['#tour-btn', '#more-btn'], title: 'You’re ready to go!', words: '<p>That’s the Map! Press the <b>?</b> button at any time to see this tour again. And if you forget what a button does, press <kbd>H</kbd> to label everything on screen.</p>', say: 'That’s the Map! Press the question mark button at any time to see this tour again. And if you forget what a button does, press H to label everything on screen.' },
   ],
 };
 
@@ -100,6 +100,10 @@ export const REF = {
     [['#cmp-bar'], 'Compare the maps on'],
     [['.here-tag'], 'What’s here. Click to read more'],
     [['.animal-btn'], 'See the land as a bear does'],
+    [['#more-btn'], 'The guide, the shortcuts and the credits'],
+    [['#foot-link'], 'Copy a link to this view'],
+    [['#foot-methods'], 'Methods and data'],
+    [['#foot-comment'], 'Add a comment'],
     [['#tour-btn'], 'The guided tour'],
     [['#keys-btn'], 'Keyboard shortcuts'],
     [['#credits-btn'], 'Who made each map'],

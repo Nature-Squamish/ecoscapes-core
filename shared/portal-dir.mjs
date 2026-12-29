@@ -7,6 +7,7 @@
 // PORTAL_DIR in the env names the folder; without it, the example portal.
 // A real portal is its own repo, beside this one:
 //   PORTAL_DIR=../ecoscapes-portal-nature-squamish npm run dev
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 /** The portal folder, absolute. */
@@ -16,3 +17,6 @@ export const PORTAL_ABS = path.resolve(process.env.PORTAL_DIR || 'portals/exampl
 export const PORTAL_DIR = path.relative(process.cwd(), PORTAL_ABS) || '.';
 /** A file in the portal, absolute. */
 export const portalPath = (...parts) => path.join(PORTAL_ABS, ...parts);
+/** The name of a story's main file (Eagle's), in its folder `dir`:
+ *  eagle-<name>.md, or <name>.md in a portal that hasn't renamed its own. */
+export const mainFile = (dir, name) => (existsSync(path.join(dir, `eagle-${name}.md`)) ? `eagle-${name}.md` : `${name}.md`);

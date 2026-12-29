@@ -13,14 +13,20 @@ dialog.sv::backdrop { background: rgba(0, 0, 0, 0.55); }
 .sv p { margin: 0 0 0.8rem; line-height: 1.5; }
 .sv-note { color: var(--ink-dim); font-size: 0.8rem; }
 .sv-body { display: grid; gap: 0.7rem; margin: 0.9rem 0; }
-.sv-opt { display: grid; gap: 0.15rem; }
-.sv-opt small { color: var(--ink-dim); font-size: 0.76rem; }
+.sv-opt { display: grid; grid-template-columns: auto 1fr; align-items: center; justify-content: start; column-gap: 0.5rem; row-gap: 0.15rem; }
+.sv-opt input { margin: 0; }
+.sv-opt small { grid-column: 2; color: var(--ink-dim); font-size: 0.76rem; }
+.sv-what { display: grid; gap: 0.4rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.sv-what legend { padding: 0; margin-bottom: 0.4rem; font-weight: 600; }
+.sv-run { display: grid; gap: 0.4rem; margin-left: 1.5rem; }
+.sv-run[hidden] { display: none; }
+.sv-run label { display: grid; grid-template-columns: 2.8rem minmax(0, 1fr); align-items: center; }
+.sv-what select, .sv-select select { font: inherit; padding: 0.25rem 0.4rem; border-radius: 8px; border: 1px solid var(--line); background: var(--bg-lift); color: var(--ink); min-width: 0; }
 .sv-select { display: flex; align-items: center; gap: 0.5rem; }
-.sv-select select { font: inherit; padding: 0.25rem 0.4rem; border-radius: 8px; border: 1px solid var(--line); background: var(--bg-lift); color: var(--ink); }
 .sv-row { display: flex; justify-content: flex-end; align-items: center; gap: 0.6rem; margin-top: 1rem; }
 .sv button, .sv a.sv-go, .sv a.sv-link { font: inherit; font-size: 0.85rem; padding: 0.5rem 1rem; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--ink); cursor: pointer; text-decoration: none; }
 .sv button:hover, .sv a.sv-link:hover { background: var(--bg-lift); }
-.sv .sv-go { background: var(--accent); border-color: var(--accent); color: #0b1d3a; font-weight: 600; }
+.sv .sv-go, .sv a.sv-go { background: var(--accent); border-color: var(--accent); color: #0b1d3a; font-weight: 600; }
 .sv a.sv-link { border: 0; color: var(--ink-dim); margin-right: auto; padding-left: 0; text-decoration: underline; }
 .sv-live { display: flex; gap: 1.1rem; align-items: flex-start; }
 /* The story filming in a window: drawn at a phone's size, shown smaller. */

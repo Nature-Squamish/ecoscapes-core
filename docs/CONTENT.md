@@ -19,8 +19,8 @@ below (`layers.json`, `home/home.md`) is in that folder.
 | Changes to layers | `<portal>/layers.json` | Map, Home, Data Sandbox | By hand |
 | Home's story (needs an ontology) | `<portal>/home/home.md`, its photos beside it | Home, at `/` | By hand, or in the Story Director (`/director/`) |
 | The area report | `<portal>/reports/biodiversity-profile.md` | `/ecoprofile/` (Area, then Make the report, on the Map) | By hand (the guide is at its foot) |
-| Other stories | `<portal>/story/<name>/<name>.md`, its photos beside it | Each its own page, `/story/<name>/` | In the Story Director, then a pull request |
-| The flagship story (optional) | `<portal>/story/home/home.md` | `/`, in a portal without its own `home/home.md` (else the Map is there), and `/story/home/` | As any other story |
+| Other stories | `<portal>/story/<name>/eagle-<name>.md`, its photos beside it | Each its own page, `/story/<name>/` | In the Story Director, then a pull request |
+| The flagship story (optional) | `<portal>/story/home/eagle-home.md` | `/`, in a portal without its own `home/home.md` (else the Map is there), and `/story/home/` | As any other story |
 | Map connections | `<portal>/connections.json` | Map (the web, and short names in the search) | Its links: `npm run ontology`, from the workbook's Connections sheet, where it has one; its names and starts, by hand. The Map offers the web only with links here and an ontology |
 | Home's big ideas (optional) | `<portal>/home-concepts.md` | Home's second screen, in place of the network of concepts | By hand |
 | The stories page (optional) | `<portal>/stories.md` | `/story/`: its themes, a row of stories each | By hand |
@@ -41,6 +41,10 @@ Run everything from the repo root. You'll need `brew install gdal pmtiles` and
 
 1. Put the workbook and the documentation in `<portal>/ontology/`, and name
    them in `portal.md` under `ontology:`.
+   Where the documentation is also published (a Zenodo record, say),
+   `published:` under `ontology:` gives its address by part (`1:`, `2:`, the
+   first number of a map's heading) or for every map (`all:`): **Full
+   documentation** in the Map's Methods and data (Act) then links there.
 2. `npm run ontology`. It writes `ontology/ontology.json` and `themes.json`, and
    checks every layer's concept. Where the workbook has a Connections sheet
    (each concept's "Vulnerable to", "Adaptive Capacity" and "Related
@@ -131,7 +135,7 @@ notes, for the writer to add.
   Director's story leaves out.
 - **Any other story** is a folder in `<portal>/story/`, named for it, with
   its words in a file of the same name and its photos and videos beside them
-  (`story/<name>/<name>.md`). It becomes its own page, `/story/<name>/`:
+  (`story/<name>/eagle-<name>.md`). It becomes its own page, `/story/<name>/`:
   the story over its map with just the logo above it, no ontology needed. Its
   name is the `title:` line at the top, which the director writes on
   download. A folder starting with `_` is a draft, left out. The one named
@@ -156,13 +160,19 @@ notes, for the writer to add.
   The Intro row also has the credit lines below (Written by, Narrated by and
   the second voice).
   Every story's welcome, the home story's too, asks **Which
-  sounds most like you?**: I'm new here (Read), I know maps (Explore),
-  I use maps at work, or I'm a researcher (the map and the data offered
-  first, with the story still a press away). I'm new here
-  is already picked for someone who hasn't said. The answer is remembered and
-  marked next time, and the story's end page offers what suits it: Resources
-  and more stories; the Map and more stories; the Map and the documentation; or
-  the data and the Map's methods. Keep the line to one claim a newcomer should care about, and the
+  sounds most like you?** with three modes, after the teaching to observe,
+  appreciate and act accordingly: Eagle (Story view), Raven (Explore view) or
+  Bear (Explore view, with the Map and the data offered beside the story).
+  On the Map, an Eagle starts with the basic tools and the others with the
+  Advanced ones out too; the button there still shows or hides them for anyone.
+  A phone is always Eagle: it asks nothing, and says to use a computer to
+  explore more.
+  Eagle is already picked for someone who hasn't said. The answer is
+  remembered and used by every story, and can be changed at any time: on any
+  welcome, or from the header, by its search (on a phone, in its menu). The
+  story's end page offers what suits it: Resources and more stories; the Map
+  and more stories; or the Map, the data and the documentation. A story can
+  also be written differently for each ("A story for each mode", below). Keep the line to one claim a newcomer should care about, and the
   words under it to two or three short sentences.
   A reader who scrolls past the welcome without pressing one of its ways in
   (so the browser won't play sound) is offered the narration by the guide's
@@ -397,7 +407,7 @@ map** button, on screen only, which shows just the land it counts: on the map
 beside the panel, or in its section's picture on the report's own page. Beside
 the map, one question is open at a time and the map shows its layers.
 
-### `home/home.md` and `story/<name>/<name>.md`
+### `home/home.md` and `story/<name>/eagle-<name>.md`
 
 The full guide is in the comment at the top of `home/home.md`. A story in
 `story/` is written the same way, except the `{#…}` numbers are optional
@@ -927,7 +937,8 @@ replay where the card is narrated, how far along they are, More and Next), and
 the years or the photo slider where a card has them. More holds Auto play, Back
 to welcome page and **Explore view**, which swaps to the whole screen:
 the story bar, the overview and What's here, the map's tools, story arcs,
-Connections, and the Methods and Metadata tabs. The same row of controls sits
+the **Web** button (how the portal's concepts connect, lit at what the card's map
+shows, where the portal has an ontology), and the Methods and Metadata tabs. The same row of controls sits
 at the foot of the open map there, with **Story view** in it to swap back. The
 choice is remembered in the browser; `?view=explore` or `?view=read` in an
 address picks one (the home story always opens in Read). A reader who moves the
@@ -939,6 +950,10 @@ foot of the map.
 In Explore view the player has a speaker button that turns narration off,
 captions and all, leaving one button to turn it back on. The choice is
 remembered; Story view, being the narrated one, isn't affected.
+
+A story that starts reading itself aloud offers **Turn narration off** on its
+first card. That stops it in either view, with the words still on screen, and
+no other story starts reading in that tab until play is pressed.
 
 While a narration plays the screen is kept from sleeping, where the browser
 allows it (some refuse on low battery).
@@ -1062,13 +1077,22 @@ Write a `present:` line for any card whose title alone doesn't say enough
 (in the Story Director: Words, **Presenting**). A card without one
 shows its title, and its text is still in the notes.
 
+#### Upright screenshot
+
+**Save** then **Screenshot 9:16** saves the map as it is on screen as a
+1080 × 1920 picture, with none of the words or buttons over it. It takes a
+column the height of the window, from where the view is centred.
+
 #### Export to video
 
-A story can be saved as one upright video (1080 × 1920, 30 a second), for
-cutting up into a reel or a post. On a computer, on the story's page, press
+One card, a few cards or a whole story can be saved as an upright video
+(1080 × 1920, 30 a second), for a reel or a post. On a computer, on the story's page, press
 **Save** (under the map's tools) and choose **Export to video**.
 
-- The story is filmed from its first card to its last: the map flies from card
+- **What to film** is the card on screen, a run of cards you pick, or the whole
+  story. **Start with the flight in** opens the video on the way to its first
+  card; turn it off to open already there.
+- The map flies from card
   to card as it does for a reader, then is held. A card with a narration
   recording is held while it plays, and the recording is laid into the video
   beside it, so the sound and the picture stay together. Years that the
@@ -1090,6 +1114,42 @@ cutting up into a reel or a post. On a computer, on the story's page, press
   computer). Narration is added where the browser can make AAC sound; without
   it the video is silent. It isn't there on phones or in the Story Director's
   preview.
+
+#### A story for each mode
+
+One story can be told differently for each mode. `story/<name>/eagle-<name>.md` is
+the Eagle story. Beside it, add a file for Raven or Bear where they should read
+something different:
+
+```
+story/landscapes/eagle-landscapes.md         # the story, as an Eagle reads it
+story/landscapes/raven-landscapes.md         # what a Raven reads instead
+story/landscapes/bear-landscapes.md          # what a Bear reads instead
+```
+
+- A portal that hasn't renamed its main files may still call them `<name>.md`.
+- A mode with no file of its own reads `eagle-<name>.md`, which has to be there.
+- It's still one story: one card on the list, one pin, one set of menus, all
+  from `eagle-<name>.md`. A reader who opens it is sent to their own version, at
+  `/story/<name>/raven/` and so on.
+- The parts are the same in every mode: the Director keeps a version's part
+  cards as Eagle's are and won't let them be changed, added, moved or deleted
+  there. Change the chapters and sections in them. The menus, and a reader who changes mode
+  part way, find their place by the headings. A link to a card the reader's own
+  version hasn't got opens the version it was made in.
+- Each file is a whole story, written as any other. Left out above the first
+  heading, `title:`, `intro:` and the credits are taken from `eagle-<name>.md`. Photos
+  and recordings sit in the same folder, so versions can share them. Two cards
+  with the same heading but different words need an `audio:` line each.
+- In the Story Director, open the story and pick a version above its cards:
+  **Eagle** (`eagle-<name>.md`), **Raven** or **Bear**. One
+  with a + isn't written yet: pressing it starts it, from a copy of the whole
+  Eagle story or of just its parts. Each version keeps its own changes as you
+  switch between them. **Download** has all of them in the zip, and **Save to portal**
+  writes the one open and any others that have changed. The story's name,
+  pin and place on the stories page are set in **Eagle**. **Remove the …
+  version** (under **⋯**) takes one out of your copy; the portal's file is
+  deleted by hand.
 
 ### `<portal>/stories.md`
 

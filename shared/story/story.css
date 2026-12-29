@@ -102,6 +102,7 @@
 .node-card .pill.help { border-color: rgba(138, 195, 199, 0.55); }
 .node-card .pill.help:hover { background: rgba(138, 195, 199, 0.18); }
 .node-card .go { margin-top: 16px; width: 100%; padding: 10px 20px; border: 0; border-radius: 30px; background: var(--gold); color: var(--brand-on-accent); font: 700 14px var(--brand-font); text-transform: uppercase; cursor: pointer; }
+.node-card a.go { display: block; box-sizing: border-box; text-align: center; text-decoration: none; }
 .node-card .go:hover { filter: brightness(1.1); }
 .node-card .go.plain { margin-top: 8px; background: rgba(var(--glass), 0.5); color: #fff; border: 2px solid var(--blue); }
 .node-card .go.plain:hover { background: rgba(var(--glass), 0.85); filter: none; }
@@ -1674,16 +1675,17 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
 .welcome-who { margin: 0 0 6px; }
 .welcome-who-q { margin: 0 0 6px; font: 700 21px/1.3 var(--brand-font); color: #fff; }
 .welcome-who-hint { margin: 0 0 16px; font-size: 14.5px; line-height: 1.45; color: #fff; }
-.who-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.who-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .who {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 14px 10px; border-radius: 10px; text-align: center; cursor: pointer;
   background: rgba(7, 15, 22, 0.72); border: 1px solid rgba(255, 255, 255, 0.22); color: var(--ink); font-family: var(--brand-font); text-decoration: none;
 }
 .who strong { font-size: 14.5px; line-height: 1.25; }
-.who svg { width: 28px; height: 28px; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.who small { font-size: 12.5px; line-height: 1.35; opacity: 0.85; text-wrap: balance; }
+.who .animal { width: 40px; height: 40px; color: #fff; }
 .who:hover, .who:focus-visible { border-color: var(--gold); }
 .who[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); background: rgba(38, 36, 16, 0.86); }
-.who[aria-pressed="true"] svg { stroke: var(--gold); }
+.who[aria-pressed="true"] .animal { color: var(--gold); }
 .who-ways { display: grid; margin-top: 24px; }
 .who-go { grid-area: 1 / 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 320px); justify-content: center; align-items: stretch; gap: 8px; }
 /* Unpicked ones keep their room (over the site's [hidden] rule), unseen. */
@@ -1692,7 +1694,6 @@ body.overlay-open :is(.read-bar, .view-toggle), body.presenting :is(.read-bar, .
 /* A link that leaves the site: its icon, after the words. */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .ext-icon { flex: none; margin-left: 0.5em; width: 0.95em; height: 0.95em; align-self: center; }
-@media (max-width: 520px) { .who-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Read on a phone, a story heard and watched rather than read
    The map fills the screen. There's no card: its words come as captions over
@@ -2125,7 +2126,7 @@ body.presenting .narration-seconds { display: none; }
   .welcome-claim h1 { margin-bottom: 8px; font-size: 27px; }
   .welcome-claim .welcome-lead { font-size: 13.5px; line-height: 1.45; }
   .welcome-claim .welcome-who { margin-top: 28px; }
-  .welcome-claim .who-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .welcome-claim .who-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .welcome-claim .who-go .button { padding-inline: 8px; font-size: 13px; }
 }
 

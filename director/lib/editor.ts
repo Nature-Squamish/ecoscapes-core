@@ -6,7 +6,7 @@ import {
   EditorView, Decoration, MatchDecorator, ViewPlugin, type DecorationSet, type ViewUpdate,
   crosshairCursor, drawSelection, dropCursor, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, rectangularSelection,
 } from '@codemirror/view';
-import { EditorState, Prec, StateEffect, StateField, type Extension } from '@codemirror/state';
+import { EditorState, Prec, StateEffect, StateField, Transaction, type Extension } from '@codemirror/state';
 import { HighlightStyle, LanguageSupport, bracketMatching, foldGutter, foldKeymap, foldService, indentOnInput, syntaxHighlighting, syntaxTree } from '@codemirror/language';
 import { commonmarkLanguage, markdownKeymap, pasteURLAsLink } from '@codemirror/lang-markdown';
 import { defaultKeymap, history, historyKeymap, isolateHistory } from '@codemirror/commands';
@@ -181,7 +181,7 @@ const cardField = StateField.define<DecorationSet>({
 /** `made`: the changes already made to `text` before the editor opened
  *  (story-file.ts), made again here, each a step of its own to undo, the
  *  page not told of them (it made them). */
-export function createEditor(parent: HTMLElement, text: string, on: { change: () => void; cursor: (line: number) => void }, made: { from: number; to: number; insert: string }[] = []) {
+export function createEditor(parent: HTMLElement, text: string, on: { change: () => void; cursor: (line: number) => void; allow: (was: string, next: string) => boolean }, made: { from: number; to: number; insert: string }[] = []) {
   let last = -1, replaying = false;
   const listen = EditorView.updateListener.of((u) => {
     if (replaying) return;
@@ -192,7 +192,10 @@ export function createEditor(parent: HTMLElement, text: string, on: { change: ()
       if (line !== last && u.view.hasFocus) on.cursor((last = line));
     }
   });
-  const extensions: Extension[] = [setup, storyMarkdown, theme, syntaxHighlighting(highlight), settings, notes, cardField, listen, EditorView.lineWrapping];
+  // What's typed, pasted or dragged in the Markdown, unless it isn't allowed.
+  const guard = EditorState.transactionFilter.of((tr) =>
+    !tr.docChanged || !['input', 'delete', 'move'].some((e) => tr.isUserEvent(e)) || on.allow(tr.startState.doc.toString(), tr.newDoc.toString()) ? tr : []);
+  const extensions: Extension[] = [guard, setup, storyMarkdown, theme, syntaxHighlighting(highlight), settings, notes, cardField, listen, EditorView.lineWrapping];
   const view = new EditorView({ parent, state: EditorState.create({ doc: text, extensions }) });
   replaying = true;
   try {
@@ -206,6 +209,10 @@ export function createEditor(parent: HTMLElement, text: string, on: { change: ()
     /** All of it replaced (a new story, a file opened): undo kept. */
     setText(next: string) {
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next } });
+    },
+    /** Another version of the story: Undo doesn't go back to the one before. */
+    swapText(next: string) {
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next }, annotations: Transaction.addToHistory.of(false) });
     },
     /** Lines from..to (0-based) become `insert`, the cursor left on the card. */
     apply(c: Change) {

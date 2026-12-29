@@ -3,6 +3,7 @@
 // in this browser, a new story to start from, and a few small helpers.
 
 import { DRAFT_KEY, type Draft } from '../shared/story/preview';
+import type { Level } from '../shared/lib/reader';
 
 export type Layer = { id: string; name: string; chapter: string; years: number[]; outline?: true; colour?: string; about?: string;
   /** Its key, lowest class first: what a <legend tag> in a card's words can name. */
@@ -12,7 +13,8 @@ export type Place = { name: string; kind: string; lon: number; lat: number };
 export type Scheme = { id: string; name: string; set: boolean; look: string };
 export type Config = {
   hasHome: boolean;
-  stories: { name: string; file: string; text: string; kind: string }[];
+  /** `levels`: the story as written for each level of reader that has its own file. */
+  stories: { name: string; file: string; text: string; kind: string; levels?: Partial<Record<Level, string>> }[];
   preview: string;
   layers: Layer[];
   /** The portal's towns and landmarks, for the AI prompt to place views and pins by. */
@@ -294,7 +296,7 @@ export function fitVersions<T>(all: T[], max = VERSIONS_MAX, chars = VERSIONS_CH
  *  both the same as the newest. */
 export function keepCopy(v: Draft): boolean {
   const had = store.get<Draft[]>(VERSIONS, []), all = Array.isArray(had) ? had : [];
-  if (all[0]?.text === v.text && JSON.stringify(all[0].site) === JSON.stringify(v.site)) return true;
+  if (all[0]?.text === v.text && JSON.stringify([all[0].site, all[0].level, all[0].others]) === JSON.stringify([v.site, v.level, v.others])) return true;
   let list = fitVersions([v, ...all]);
   while (!store.set(VERSIONS, list)) {
     if (list.length <= 1) return false;

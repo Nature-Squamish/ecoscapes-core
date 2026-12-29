@@ -215,8 +215,8 @@ export function createPages(o: Ctx) {
   function list() {
     const portal = cfg.storiesPage ?? '';
     const f = readStoriesFile(open(STORIES_KEY, portal));
-    /** The portal's stories, Home's aside (it has no card there), by file name. */
-    const all = new Map(cfg.stories.filter((s) => s.kind === 'Tour').map((s) => [s.file.replace(/^.*\//, '').replace(/\.md$/, ''), s]));
+    /** The portal's stories, Home's aside (it has no card there), by folder name. */
+    const all = new Map(cfg.stories.filter((s) => s.kind === 'Tour').map((s) => [s.file.split('/').at(-2)!, s]));
     let changed = false;
     const btn = (act: string, label: string, sign: string, off = false) => `<button type="button" class="sp-b" data-sp="${act}" aria-label="${esc(label)}" title="${esc(label)}"${off ? ' disabled' : ''}>${sign}</button>`;
 

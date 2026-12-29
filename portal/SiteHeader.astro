@@ -173,6 +173,21 @@ const { html } = Astro.props as { html: string };
 
   /* The search (lib/search-box.ts): its button in the menu, and the box. */
   .wp-nav .search-open { display: flex; align-items: center; background: none; border: 0; padding-top: 0; padding-bottom: 0; color: inherit; font: inherit; cursor: pointer; }
+  /* The menus' words never break, and on a wide screen they're a size under
+     WordPress's, so Data and the mode's pill have room beside them. */
+  .wp-nav #ast-desktop-header .main-header-menu > .menu-item { flex: none; white-space: nowrap; }
+  @media (min-width: 1305px) {
+    .wp-nav #ast-desktop-header .main-header-menu > .menu-item > .menu-link:not(.search-open) { font-size: 14px !important; }
+    .wp-nav #ast-desktop-header .ast-builder-menu-1 .main-header-menu > .menu-item > .menu-link { padding: 0 8px !important; }
+  }
+  /* The right of the bar as one set: the organisation's gold rule goes, so its
+     last menu reads with the rest, and a thin one sets off the search, a round
+     button like the mode's pill after it (shared/lib/reader-picker.css). */
+  .wp-nav #ast-desktop-header .ast-header-divider-element { display: none; }
+  .wp-nav #ast-desktop-header li:has(> .search-open) { display: flex; flex-direction: row; align-items: center; margin-left: -11px; }
+  .wp-nav #ast-desktop-header li:has(> .search-open)::before { content: ''; flex: none; width: 1px; height: 22px; margin-right: 20px; background: rgba(255, 255, 255, 0.25); }
+  .wp-nav #ast-desktop-header li > .search-open { box-sizing: border-box; justify-content: center; flex: none; width: 34px !important; min-width: 34px; height: 34px !important; min-height: 0 !important; margin: 0; padding: 0; line-height: 1; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 50%; }
+  .wp-nav #ast-desktop-header li > .search-open:is(:hover, :focus-visible) { border-color: #f2c14e; }
   .wp-nav #ast-desktop-header .search-open { color: #fff; }
   .wp-nav #ast-desktop-header .search-open:is(:hover, :focus-visible) { color: #f2c14e; }
   .wp-nav .search-box { width: min(680px, calc(100vw - 32px)); margin: auto; padding: 0; border: 0; border-radius: 24px; background: rgba(0, 0, 0, 0.95); color: #fff; text-align: center; }
@@ -191,4 +206,8 @@ const { html } = Astro.props as { html: string };
 
 <script>
   import './lib/wp-header';
+</script>
+
+<script>
+  import '../shared/lib/reader-picker';
 </script>

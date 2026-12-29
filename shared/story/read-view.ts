@@ -54,6 +54,9 @@ type Options = {
 };
 
 const OFF = 'ecoscapes:narration-off';
+/** Turned off from the guide's card: no story reads itself aloud, in either
+ *  view, until play is pressed. For this visit (the tab). */
+const QUIET = 'ecoscapes:narration-quiet';
 // Lucide's volume-2 and volume-x.
 const SPEAKER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 5.6a10 10 0 0 1 0 12.8"/></svg>';
 const MUTED = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>';
@@ -187,7 +190,13 @@ export function readView({ help, place, step, changed, audio, look, key, refs, c
   /** Played from the Director's timeline: it stays on this card. */
   let driven = false;
   /** The reader paused: Read stops narrating until they press play again. */
-  let hushed = !!preview;
+  let quieted = false;
+  try { quieted = !preview && sessionStorage.getItem(QUIET) === '1'; } catch { /* private mode */ }
+  const setQuiet = (on: boolean) => {
+    quieted = on;
+    try { on ? sessionStorage.setItem(QUIET, '1') : sessionStorage.removeItem(QUIET); } catch { /* private mode */ }
+  };
+  let hushed = !!preview || quieted;
   let auto = true;
   try { if (!preview) auto = localStorage.getItem(AUTO) !== 'off'; } catch { /* private mode */ }
   const showAuto = () => autoB.setAttribute('aria-pressed', String(auto));
@@ -227,7 +236,7 @@ export function readView({ help, place, step, changed, audio, look, key, refs, c
     try { if (!preview) localStorage.setItem(OFF, off ? '1' : '0'); } catch { /* private mode */ }
     if (off) endIntro();
     showOff();
-    if (!off) (listening = true), (hushed = false), void sound.play().catch(() => {});
+    if (!off) setQuiet(false), (listening = true), (hushed = false), void sound.play().catch(() => {});
   });
   const showPlay = () => {
     const on = !sound.paused;
@@ -319,11 +328,12 @@ export function readView({ help, place, step, changed, audio, look, key, refs, c
   play.addEventListener('click', () => {
     clearTimeout(nextTimer);
     driven = false;
-    if (sound.paused) (listening = true), (hushed = false), void sound.play().catch(() => {});
+    if (sound.paused) setQuiet(false), (listening = true), (hushed = false), void sound.play().catch(() => {});
     else (listening = false), (hushed = true), sound.pause();
   });
   again.addEventListener('click', () => {
     clearTimeout(nextTimer);
+    setQuiet(false);
     (listening = true), (hushed = false);
     seekTo = null;
     sound.currentTime = 0;
@@ -415,6 +425,7 @@ export function readView({ help, place, step, changed, audio, look, key, refs, c
   /** From the reader's press to start the story: wakes the sound so Read's
    *  narration can play as the first card comes up. */
   function listen() {
+    if (quieted) return;
     hushed = false;
     listening = true;
     if (!sound.src || sound.paused) {
@@ -708,7 +719,7 @@ export function readView({ help, place, step, changed, audio, look, key, refs, c
   /** Once a browser: the intro, over the card `first` as it's arrived at. */
   function startIntro(first: string) {
     introEl = document.getElementById(reading ? 'read-intro' : 'explore-intro');
-    if (!introEl || intro || silenced()) return;
+    if (!introEl || intro || silenced() || quieted) return;
     // Once for each view; every time in the Director, or with ?intro in the
     // address (to hear it again).
     if (!preview && !new URLSearchParams(location.search).has('intro')) try {
@@ -847,18 +858,27 @@ export function readView({ help, place, step, changed, audio, look, key, refs, c
 /** From a press while a card is already up (the reader scrolled in, and its
    *  narration was left waiting): play it now. */
   function listenNow() {
+    setQuiet(false);
     (hushed = false), (listening = true);
     narrate();
     if (!intro && src && sound.paused && !silenced()) void sound.play().catch(() => { listening = false; showPlay(); showTime(); });
     showPlay();
   }
+  /** Turned off from the guide's card: it stops here, and doesn't start again
+   *  by itself. The words stay on screen. */
+  function quiet() {
+    setQuiet(true);
+    clearTimeout(nextTimer);
+    (listening = false), (hushed = true);
+    sound.pause();
+  }
   /** How the reader stands with the narration, for the guide (story-page.ts):
    *  hearing it, never started it, paused it, or switched it off for good. */
-  const hearing = (): 'on' | 'unheard' | 'paused' | 'off' => (silenced() ? 'off' : hushed ? 'paused' : listening ? 'on' : 'unheard');
+  const hearing = (): 'on' | 'unheard' | 'paused' | 'off' => (silenced() || quieted ? 'off' : hushed ? 'paused' : listening ? 'on' : 'unheard');
   /** Where the card's narration has got to, in the seconds its timed lines use, asked each frame by a flyover. */
   const heardAt = () => {
     const first = src?.includes('-voice2.') && sound.duration ? place()?.secs : undefined, scale = first ? Number(first) / sound.duration : 1;
     return { t: sound.currentTime * scale, rate: sound.paused ? 0 : sound.playbackRate * scale };
   };
-  return { clock: heardAt, drive, set, listen, listenNow, hearing, intro: startIntro, reading: () => reading };
+  return { clock: heardAt, drive, set, listen, listenNow, quiet, hearing, intro: startIntro, reading: () => reading };
 }

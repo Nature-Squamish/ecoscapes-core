@@ -93,6 +93,9 @@ def check(portal: Path) -> int:
     print(f"\n  {portal}\n")
     for name, entry in files().items():
         path = portal / name
+        # A portal that hasn't renamed its home tour's file.
+        if name == "story/home/eagle-home.md" and not path.is_file():
+            path = portal / "story/home/home.md"
         there = path.is_dir() if entry.get("folder") else path.is_file()
         if there and entry.get("folder"):
             there = any(path.glob("*.md")) or any(path.iterdir())
@@ -124,7 +127,7 @@ def check(portal: Path) -> int:
         ("EcoProfiles", mod("ecoprofile", has.get("reports/biodiversity-profile.md"))),
         ("Data Sandbox", mod("sandbox", True)),
     ]
-    tour = mod("stories", has.get("story/home/home.md"))
+    tour = mod("stories", has.get("story/home/eagle-home.md"))
     first = "Home" if has.get("home/home.md") else "its home tour" if tour else "the Map"
     print(f"\n  Opens on {first}. Has: {', '.join(p for p, on in parts if on and p != 'Home at /')}.")
     off = [p for p, on in parts if not on and p != "Home at /"]

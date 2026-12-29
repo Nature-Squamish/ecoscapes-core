@@ -6,6 +6,7 @@
  *  `export`, and names what it uses of the others below. */
 // Runs after this one: keep it the first import (see ./index.ts).
 import { timeSeries } from './time';
+import { FIRST, readLevel } from '../../shared/lib/reader';
 import { snapOpacity } from '../lib/lens';
 import { abs, esc } from '../../shared/lib/save';
 import { BASEMAP_CREDIT } from '../../shared/lib/terrain';
@@ -171,7 +172,17 @@ export function legendLayers() {
 /** A key whose entries are ranges in order (< 300 m, 300 - 900 m, > 1,800 m), few enough for one bar in the panel. */
 const ordered = (key: Key[]) => key.length >= 3 && key.length <= 6 && key.every((k) => /^\s*[<>≤≥]?\s*[\d,.]+/.test(k.label));
 const docIds = new Set(config.docs.ids);
+/** In Act: the layers whose explanation has been opened. */
+const opened = new Set<string>();
 export function renderLegend() {
+  // Observe (Eagle, and every phone) reads the map and doesn't restyle it: no
+  // colours to change, no (i), and its explanation headed in words.
+  const level = readLevel() ?? FIRST;
+  const observing = level === 'eagle';
+  // Act: a layer's explanation waits behind Show more, so more layers fit, and the
+  // foot of the map has one button for the rest (MapPage.astro).
+  const acting = level === 'bear';
+  document.querySelector('.map-page')?.classList.toggle('acting', acting);
   // Whenever what is on changes, so does whether there are two to compare.
   cmpSoon();
   // A slider in it held: drawn once it is let go, not swapped from under
@@ -240,7 +251,7 @@ export function renderLegend() {
           : `<button class="lg-off" type="button" data-off="${esc(l.id)}" aria-label="Take ${esc(l.name)} off the map" title="Take off the map">` +
             `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6" /></svg></button>`;
       // The documentation's words for it, in a card with tabs (not where it has none).
-      const about = docIds.has(l.id)
+      const about = docIds.has(l.id) && !observing
         ? `<button class="lg-about" type="button" data-doc="${esc(l.id)}" data-name="${esc(l.name)}" aria-label="About ${esc(l.name)}" title="About this layer">` +
           `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg></button>`
         : '';
@@ -266,7 +277,7 @@ export function renderLegend() {
       // Its colours: its own, or a theme, for anyone the makers' colours
       // do not work for.
       // (A streamed layer keeps its makers' colours: its parts are named by them.)
-      const look = lensOnly || l.kind === 'imagery' || l.stream
+      const look = observing || lensOnly || l.kind === 'imagery' || l.stream
         ? ''
         : `<label class="lg-look"><span>Colours</span><select data-look="${esc(l.id)}" aria-label="${esc(l.name)} colours">` +
           `<option value="">Original</option>` +
@@ -278,10 +289,18 @@ export function renderLegend() {
       const few = groupsOf(l.id)
         ? `<button class="lg-fewer" type="button" data-fewer="${esc(l.id)}" aria-pressed="${fewer.has(l.id)}">${fewer.has(l.id) ? 'Show every class' : 'Fewer colours'}</button>`
         : '';
-      return `<div class="lg-card${through ? ' lg-ts' : ''}">${lensOnly ? '<span class="lg-where">In the lens</span>' : ''}${name}` + (l.about ? `<p>${esc(l.about)}</p>` : '') + body + few + look + fade + streamNote(l) + `</div>`;
+      const open = opened.has(l.id);
+      const words = !l.about
+        ? ''
+        : acting
+          ? `<button class="lg-words" type="button" data-words="${esc(l.id)}" aria-expanded="${open}">${open ? 'Show less' : 'Show more'}</button>` + (open ? `<p>${esc(l.about)}</p>` : '')
+          : `${observing ? '<h4 class="lg-what">What is this data?</h4>' : ''}<p>${esc(l.about)}</p>`;
+      return `<div class="lg-card${through ? ' lg-ts' : ''}">${lensOnly ? '<span class="lg-where">In the lens</span>' : ''}${name}` + words + body + few + look + fade + streamNote(l) + `</div>`;
     })
     .join('');
   legendBody.scrollTop = scrolled;
+  // A scrollbar that takes room comes off the right padding (MapPage.astro).
+  legendBody.style.setProperty('--sb', `${legendBody.offsetWidth - legendBody.clientWidth}px`);
 }
 /** On a wide screen the legend shares its corner with the sheet: moved to
  *  just below it while it is open, or faded out if it would not fit. */
@@ -455,7 +474,7 @@ let infoFor: string | null = null;
 const openInfo = (key: string, html: string) => {
   if (info.open && infoFor === key) return info.close();
   infoFor = key;
-  info.classList.toggle('info-docs', key.startsWith('doc:'));
+  info.classList.toggle('info-docs', key.startsWith('doc:') || key === 'methods');
   infoBody.innerHTML = html;
   if (!info.open) info.showModal();
   info.scrollTop = 0;
@@ -655,3 +674,69 @@ document.getElementById('keys-btn')!.addEventListener('click', showKeys);
 document.getElementById('start-btn')?.addEventListener('click', () => document.getElementById('search-btn')?.click());
 
 // Set from other modules (an import can be read, not written to).
+
+// The mode changed: its cards drawn again.
+addEventListener('reader:level', () => renderLegend());
+
+// Act's Show more, on a layer's explanation.
+legendBody.addEventListener('click', (e) => {
+  const id = (e.target as HTMLElement).closest<HTMLElement>('[data-words]')?.dataset.words;
+  if (!id) return;
+  if (!opened.delete(id)) opened.add(id);
+  renderLegend();
+  legendBody.querySelector<HTMLElement>(`[data-words="${CSS.escape(id)}"]`)?.focus();
+});
+// Act's one button at the foot: a card with the guide, the keys and the credits,
+// each pressing its own button.
+const MORE: [string, string][] = [['tour-btn', 'Quick Start Guide'], ['keys-btn', 'Keyboard shortcuts'], ['credits-btn', 'Map credits']];
+document.getElementById('more-btn')!.addEventListener('click', () => {
+  openInfo('more', `<h2 id="info-title">More</h2><div class="more-list">${MORE.map(([id, what]) => `<button type="button" data-press="${id}">${document.getElementById(id)!.innerHTML}<span>${what}</span></button>`).join('')}</div>`);
+});
+document.getElementById('info')!.addEventListener('click', (e) => {
+  const id = (e.target as HTMLElement).closest<HTMLElement>('[data-press]')?.dataset.press;
+  if (!id) return;
+  (document.getElementById('info') as HTMLDialogElement).close();
+  document.getElementById(id)!.click();
+});
+
+// Act's Copy link: the same as Save > Copy link.
+document.getElementById('foot-link')!.addEventListener('click', (e) => {
+  e.stopPropagation();
+  document.querySelector<HTMLElement>('[data-save="link"]')?.click();
+});
+/** Where the whole documentation is published for a map (portal.md's ontology:
+ *  published:, by the map's part, or `all`), else the card behind its (i). */
+const full = (l: Layer) => {
+  const at = config.docs.published;
+  const url = at?.[l.theme.split('-')[0]] ?? at?.all;
+  if (url) return `<a class="method-full" href="${esc(url)}" target="_blank" rel="noopener">Full documentation</a>`;
+  return docIds.has(l.id) ? `<button type="button" data-doc="${esc(l.id)}" data-name="${esc(l.name)}">Full documentation</button>` : '';
+};
+// Act's Methods and data: for each map that is on, how it was made and what it
+// is, out of the documentation, with the rest of its words a click away.
+const FACTS = ['Resolution/Scale', 'Temporal Range', 'Source', 'License Type'];
+document.getElementById('foot-methods')!.addEventListener('click', async () => {
+  const head = '<h2 id="info-title">Methods and data</h2>';
+  const on = legendLayers();
+  openInfo('methods', head + '<p>Loading…</p>');
+  if (infoFor !== 'methods') return;
+  try {
+    const { docs, of } = await loadDocs();
+    if (infoFor !== 'methods') return;
+    infoBody.innerHTML = head + (on.length ? on.map((l) => {
+      const d = docs[of[l.id]];
+      const rows = d ? [...d.tables.flat(), ...(d.license ?? [])].filter(([k]) => FACTS.includes(k)) : [];
+      return `<section class="method"><h3>${esc(l.name)}</h3>` +
+        (rows.length ? `<table class="doc-table"><tbody>${rows.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('')}</tbody></table>` : `<p>Data: ${esc(l.source ?? 'not recorded')}</p>`) +
+        (d?.methods.length ? `<details><summary>How it was made</summary>${paras(d.methods)}</details>` : '<p>No methods written for this map yet.</p>') +
+        full(l) +
+        `</section>`;
+    }).join('') : '<p>Add a map to see how it was made.</p>');
+  } catch {
+    if (infoFor === 'methods') infoBody.innerHTML = head + "<p>Couldn't read the documentation just now.</p>";
+  }
+});
+infoBody.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('.method [data-doc]');
+  if (b) void showDocs(b.dataset.doc!, b.dataset.name!);
+});

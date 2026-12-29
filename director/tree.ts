@@ -21,6 +21,8 @@ export type TreeCtx = {
   /** A card (and those under it) moved in the file: the change, and where its heading lands. */
   moved(m: { change: import('./lib/build').Change; head: number }): void;
   note(html: string): void;
+  /** A card that can't be moved (a part, in Raven or Bear). */
+  fixed(c: B.Card): boolean;
 };
 
 const PART_COLOURS = ['#FDD205', '#8FAD3D', '#8AC3C7'];
@@ -143,6 +145,7 @@ export function createTree(el: HTMLElement, x: TreeCtx) {
     const n = (e.target as Element).closest<HTMLElement>('[data-n]')?.dataset.n;
     dragged = n === undefined ? null : x.cards()[Number(n)];
     if (!dragged) return;
+    if (x.fixed(dragged)) return void ((dragged = null), e.preventDefault());
     e.dataTransfer!.effectAllowed = 'move';
     e.dataTransfer!.setData('text/plain', dragged.name);
     el.querySelectorAll<HTMLElement>('[data-n]').forEach((r) => {

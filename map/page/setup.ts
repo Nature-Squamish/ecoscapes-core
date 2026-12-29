@@ -54,7 +54,7 @@ type Config = {
   /** When the portal takes comments (portal.md's comments:): where their addresses start, and the address "get in touch" writes to. */
   comments?: { url: string; contact?: string };
   /** The layers the documentation has words for (the legend's (i)), and the file they're read from. */
-  docs: { url: string; ids: string[] };
+  docs: { url: string; published?: Record<string, string>; ids: string[] };
   bounds: [LngLat, LngLat];
   limit: [LngLat, LngLat];
   declination: number;

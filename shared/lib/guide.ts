@@ -74,6 +74,7 @@ export function guide({ page, button, found, side, clear, dismissed }: Page) {
   /** Beside the page's edge at the foot, lifted over whatever stands there. */
   const place = () => {
     if (!card) return;
+    if (card.classList.contains('up')) return underMode(card);
     card.style.removeProperty('--lift');
     // Laid out, not as drawn: it may be mid-way through easing in.
     const left = card.offsetLeft, right = left + card.offsetWidth, tall = card.offsetHeight;
@@ -87,6 +88,17 @@ export function guide({ page, button, found, side, clear, dismissed }: Page) {
     for (const r of boxes) if (r.top < foot - lift + 8 && r.bottom > foot - lift - tall - 8) lift = Math.max(lift, foot - r.top + 12);
     // Never off the top: over something rather than out of sight.
     card.style.setProperty('--lift', `${Math.max(0, Math.min(lift, foot - tall - 70))}px`);
+  };
+  /** The nudge's card: under the header on the right, its arrow up at the mode
+   *  button (where that's showing). */
+  const underMode = (el: HTMLElement) => {
+    const b = document.querySelector<HTMLElement>('.reader-level');
+    const r = b?.checkVisibility({ visibilityProperty: true }) ? b.getBoundingClientRect() : null;
+    const right = r ? Math.max(12, innerWidth - r.right) : 16;
+    el.style.right = `${right}px`;
+    el.style.top = `${r ? r.bottom + 14 : 16}px`;
+    el.classList.toggle('pointed', !!r);
+    if (r) el.style.setProperty('--at', `${innerWidth - right - (r.left + r.width / 2)}px`);
   };
   const watch = new ResizeObserver(place);
 
@@ -142,11 +154,11 @@ export function guide({ page, button, found, side, clear, dismissed }: Page) {
     setTimeout(point, 350);
   }
 
-  function show(ask: Ask, offered: boolean) {
+  function show(ask: Ask, offered: boolean, refused?: () => void) {
     away();
     asked = offered;
     const el = document.createElement('section');
-    el.className = `guide-card ${side}`;
+    el.className = `guide-card ${refused ? 'up' : side}`;
     el.setAttribute('role', offered ? 'region' : 'dialog');
     el.setAttribute('aria-labelledby', 'guide-card-title');
     el.innerHTML =
@@ -162,6 +174,7 @@ export function guide({ page, button, found, side, clear, dismissed }: Page) {
     ask.acts.forEach((a) => add('.guide-acts', a));
     (ask.links ?? []).forEach((a) => add('.guide-links', a));
     const no = () => {
+      if (refused) return (away(), refused());
       if (offered) return dismiss();
       away();
       from?.focus?.({ preventScroll: true });
@@ -188,7 +201,7 @@ export function guide({ page, button, found, side, clear, dismissed }: Page) {
     // Left alone, it goes; not while it's being read with the pointer or the keyboard on it.
     const later = () => {
       clearTimeout(timer);
-      timer = window.setTimeout(() => (card === el && (el.matches(':hover, :focus-within') || document.hidden) ? later() : card === el && away(true)), STAYS);
+      timer = window.setTimeout(() => (card === el && (el.matches(':hover, :focus-within') || document.hidden) ? later() : card === el && away(!refused)), STAYS);
     };
     later();
   }
@@ -218,6 +231,13 @@ export function guide({ page, button, found, side, clear, dismissed }: Page) {
       show(ask, false);
     },
     showing: () => !!card,
+    /** Another thing to ask, on the same card but by its own rules (nudge.ts):
+     *  not once the guide has been put away this visit. Closing it calls `no`. */
+    nudge(ask: Ask, no: () => void) {
+      if (stopped || card || read().quiet) return false;
+      show(ask, true, no);
+      return true;
+    },
     /** Put away without it being an answer: the page has gone on to something else. */
     away: () => away(),
     /** A tour left before its end counts as a no. */

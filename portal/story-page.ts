@@ -12,14 +12,16 @@ import { addRelief, BASEMAP_CREDIT, EXAGGERATION } from '../shared/lib/terrain';
 import { panoStage, type PanoSpot } from '../shared/story/pano';
 import { areaOverlay, areaSpot, type AreaHow } from '../shared/story/area';
 import type { Area } from '../shared/story/parse';
-import { abs, settled, stamp } from '../shared/lib/save';
+import { abs, downloadCanvas, settled, stamp } from '../shared/lib/save';
 import { uiMenu } from '../shared/lib/ui-menu';
 import { readView } from '../shared/story/read-view';
 import { ICONS, MOVE_HTML, wireMove, wirePairs } from '../shared/lib/map-tools';
 import { GOO_FILTER, GROUND_BUTTON } from '../shared/lib/map-tools-markup';
 import { guide, type Ask } from '../shared/lib/guide';
+import { nudger } from '../shared/lib/nudge';
 import { helpFits, helpSeen, startHelp } from '../shared/lib/help-tour';
 import { keepAwake } from '../shared/lib/keep-awake';
+import { readLevel, setLevel, viewOfLevel, type Level } from '../shared/lib/reader';
 import { nextSpeed, setSpeed, speedChosen, speedLabel } from '../shared/story/speed';
 import { chooseVoice, inVoice, voiceChosen } from '../shared/story/voice';
 import { keptNames, showNames } from '../shared/lib/map-names';
@@ -76,6 +78,8 @@ type Config = {
   chapters: number[];
   nodes: Concept[];
   arcs: Record<string, Arc>;
+  /** A story's web of connections (HomePage.astro), where the portal has an ontology. */
+  web?: { arcs: Record<string, Arc>; layers: Record<string, string>; cards: Record<string, string>; maps: Record<string, string> };
   anchorOf: Record<string, string>;
   told: Record<string, Told>;
   looks: Record<string, Look[]>;
@@ -108,7 +112,7 @@ const inDirector = previewing && parent !== window;
 const rendering = new URLSearchParams(location.search).has('render');
 let directing = false;
 /** Straight to each view, as inside the director: not while it's filmed for
- *  phones there (Export to Mobile, ?render), which flies as the page does. */
+ *  phones there (Export to video, ?render), which flies as the page does. */
 const instant = inDirector && !new URLSearchParams(location.search).has('render');
 /** A story on its own page (<portal>/story/): no welcome, graph or tour. */
 const standalone = story.dataset.standalone !== undefined;
@@ -142,7 +146,24 @@ const arcFromGraph = (node: string) => {
 // there instead (home-concepts.md).
 const introEl = document.getElementById('graph-intro');
 const intro = introEl ? new Graph(introEl, cfg.nodes, cfg.arcs, { open: goTo, arc: arcFromGraph, card: document.getElementById('card-intro')! }) : null;
-const big = new Graph(document.getElementById('graph-overlay')!, cfg.nodes, cfg.arcs, { open: goTo, arc: arcFromGraph, card: document.getElementById('card-overlay')! });
+const big = new Graph(document.getElementById('graph-overlay')!, cfg.nodes, cfg.web?.arcs ?? cfg.arcs, {
+  // In a story, a concept's card goes to the card that shows it, or to the Map.
+  open: (node) => {
+    if (!cfg.web) return goTo(node);
+    closeOverlay();
+    goStep(cfg.steps.findIndex((s) => s.id === cfg.web!.cards[node]));
+  },
+  arc: arcFromGraph,
+  card: document.getElementById('card-overlay')!,
+  ways: cfg.web && ((node) =>
+    (cfg.web!.cards[node] && node !== conceptNow() ? `<button type="button" class="go" data-go="${esc(node)}">In This Story</button>` : '') +
+    (cfg.web!.maps[node] ? `<a class="go plain" href="${esc(cfg.explore)}#layers=${esc(cfg.web!.maps[node])}">See It on the Map</a>` : '')),
+});
+/** The concept the web opens on: the one the card's map shows, if any. */
+const conceptNow = () => {
+  const beat = cfg.steps[current];
+  return (beat?.map ? mapStack(beat.map).map((l) => cfg.web?.layers[l.id]).find(Boolean) : undefined) ?? null;
+};
 if (intro) new IntersectionObserver((es) => intro.run(es[es.length - 1].isIntersecting)).observe(document.getElementById('connect')!);
 document.querySelectorAll<HTMLButtonElement>('[data-try]').forEach((b) => b.addEventListener('click', () => intro?.choose(b.dataset.try!)));
 
@@ -150,6 +171,8 @@ const overlay = document.getElementById('overlay')!;
 let opener: HTMLElement | null = null;
 function openOverlay(node: string | null) {
   opener = document.activeElement as HTMLElement;
+  // The story waits, its narration quiet, while the web's over it.
+  if (cfg.web) dispatchEvent(new CustomEvent('story:tour', { detail: true }));
   overlay.hidden = false;
   document.body.classList.add('overlay-open');
   big.run(true);
@@ -162,6 +185,7 @@ function closeOverlay() {
   overlay.hidden = true;
   document.body.classList.remove('overlay-open');
   big.run(false);
+  if (cfg.web) dispatchEvent(new CustomEvent('story:tour', { detail: false }));
   seenChanged();
   opener?.focus({ preventScroll: true });
 }
@@ -169,7 +193,7 @@ document.getElementById('overlay-x')!.addEventListener('click', closeOverlay);
 addEventListener('keydown', (e: KeyboardEvent) => e.key === 'Escape' && closeOverlay());
 document.addEventListener('click', (e) => {
   const b = (e.target as Element).closest<HTMLElement>('.open-graph');
-  if (b) openOverlay(b.dataset.node ?? cfg.steps[current]?.node ?? null);
+  if (b) openOverlay(cfg.web ? conceptNow() : b.dataset.node ?? cfg.steps[current]?.node ?? null);
 });
 
 // ---- The map ---------------------------------------------------------------------
@@ -221,7 +245,9 @@ const backOff = () => (narrow() && !rendering && !directing ? Math.min(0, Math.l
  *  card and its closer looks (their words float over the map, not moving
  *  it), so steps that share a view frame it identically. */
 const padding = (centred = false) =>
-  narrow() ? { top: 100, bottom: innerHeight * (document.body.classList.contains('reading') ? 0.24 : 0.45), left: 20, right: 20 }
+  // Filming upright draws the map alone, so there are no words to leave room for.
+  rendering && narrow() ? { top: 60, bottom: 60, left: 20, right: 20 }
+  : narrow() ? { top: 100, bottom: innerHeight * (document.body.classList.contains('reading') ? 0.24 : 0.45), left: 20, right: 20 }
   : centred ? { top: 120, bottom: 120, left: 120, right: 120 }
   : { top: 90, bottom: 70, left: Math.min(500, innerWidth * 0.38), right: 40 + side.offsetWidth };
 // In dev, the map to hand from the console and the tests.
@@ -417,7 +443,8 @@ tools.innerHTML =
   '<button type="button" data-save="full">Map: Full<small>The whole area, with its key</small></button>' +
   '<button type="button" data-save="view">Map: View<small>What\'s on screen, 4:5 upright, with its key</small></button>' +
   '<button type="button" data-save="grab">Screengrab<small>The map as it is on screen</small></button>' +
-  (previewing || new URLSearchParams(location.search).has('render') ? '' : '<button type="button" data-save="video">Export to video<small>The whole story, with its narration</small></button>') +
+  (previewing || new URLSearchParams(location.search).has('render') ? '' : '<button type="button" data-save="video">Export to video<small>This card or more, upright, with narration</small></button>') +
+  '<button type="button" data-save="upright">Screenshot 9:16<small>This view upright, the map only</small></button>' +
   '<button type="button" data-save="link">Copy link<small>Opens the story at this card</small></button>' +
   '</div>' +
   `<button type="button" class="step" id="tool-save" aria-expanded="false" aria-controls="tool-save-menu" aria-label="Save the map" title="Save the map as a picture">${ICONS.save}</button>` +
@@ -432,6 +459,8 @@ tools.innerHTML =
   `<div class="view-menu" id="view-menu" role="group" aria-label="Map view" hidden>${viewPanelHtml(cfg.hasNames)}</div>` +
   `<button type="button" class="step pair-main" aria-expanded="false" aria-controls="pair-mapview" aria-label="Map view" title="Map view: the base map and 3D">${ICONS.map}</button>` +
   '</div>' +
+  // The web of connections, as the Map's own Web button (Explore view's).
+  (cfg.web ? '<button type="button" class="step open-graph" id="tool-web" aria-label="Web" title="Web: how everything connects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5C11 9 7 13 4.6 16.3M19.4 16.3C16 14 10 13 4.6 16.3M12 3.5c1 5.5 4.5 9.5 7.4 12.8M3.6 11c5 .5 11.5.5 16.8 0" stroke-width="1.1" /></svg></button>' : '') +
   '<div class="tool-view-wrap" id="goto-wrap">' +
   `<div class="view-menu" id="goto-menu" role="status" aria-live="polite" hidden></div>` +
   `<button type="button" class="step" id="goto-btn" aria-label="Locate" title="Locate: where you are">${GOTO_ICON}</button>` +
@@ -540,6 +569,27 @@ const sheetInfo = (title = 'Sea-to-Sky EcoScapes map'): SheetInfo => ({
     return { name: x.year !== undefined ? `${l.name}, ${x.year}` : l.name, about: l.about, kind: l.kind, legend: l.outline ? [] : keyOf(l, x.look), source: l.source };
   }),
 });
+const storySlug = () => location.pathname.replace(/\/+$/, '').split('/').pop() || 'story';
+/** The map as an upright picture (1080 x 1920), nothing over it: a column the
+ *  height of the screen, taken where the view is centred (beside the words). */
+async function uprightShot() {
+  const el = map.getContainer();
+  const h = Math.min(el.clientHeight, (el.clientWidth * 16) / 9), w = (h * 9) / 16;
+  const mid = map.project(map.getCenter());
+  const x = Math.max(0, Math.min(el.clientWidth - w, mid.x - w / 2)), y = Math.max(0, Math.min(el.clientHeight - h, mid.y - h / 2));
+  const { shot, crop } = await shoot(map, { x, y, w, h }, 1920);
+  const out = document.createElement('canvas');
+  out.width = 1080;
+  out.height = 1920;
+  const ctx = out.getContext('2d')!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(shot, crop.x, crop.y, crop.w, crop.h, 0, 0, out.width, out.height);
+  try {
+    await downloadCanvas(`${storySlug()}-${stamp()}.png`, out);
+  } finally {
+    out.width = shot.width = 0;
+  }
+}
 let saving = false;
 saveMenu.addEventListener('click', async (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-save]');
@@ -548,8 +598,8 @@ saveMenu.addEventListener('click', async (e) => {
     showSaveMenu(false);
     stopSpin();
     const { exportVideo } = await import('./story-video');
-    const slug = location.pathname.replace(/\/+$/, '').split('/').pop() || 'story';
-    await exportVideo({ url: location.pathname, title: document.title, file: `${slug}-${stamp()}.mp4` });
+    const cards = cfg.steps.flatMap((s, i) => (s.kind === 'stop' ? [] : [{ i, name: cfg.names[i] ?? s.id }]));
+    await exportVideo({ url: location.pathname, slug: storySlug(), stamp: stamp(), cards, current: cardOf(current) });
     return;
   }
   if (b.dataset.save === 'link') {
@@ -567,7 +617,8 @@ saveMenu.addEventListener('click', async (e) => {
   stopSpin();
   try {
     const info = sheetInfo();
-    if (b.dataset.save === 'grab') await screengrab(map, sheetInfo('EcoScapes Sea-to-Sky map'));
+    if (b.dataset.save === 'upright') await uprightShot();
+    else if (b.dataset.save === 'grab') await screengrab(map, sheetInfo('EcoScapes Sea-to-Sky map'));
     else if (b.dataset.save === 'view') {
       const el = map.getContainer(), aspect = sheetAspect(info);
       const w = Math.min(el.clientWidth * 0.9, el.clientHeight * 0.9 * aspect), h = w / aspect;
@@ -1815,13 +1866,11 @@ atLeave(() => {
   send('story_depth', { story: pageId(), card: furthest, of: cfg.steps.length, seconds });
 });
 // How far each kind of reader gets, to see whether a story is pitched right:
-// one value holding the story, their answer to "Which sounds most like you?" and
+// one value holding the story, their answer to "How would you like to explore EcoScapes?" and
 // the mark passed, because Umami's chart can't join two events.
-const WHO = 'ecoscapes:who';
 const marks = [[0, 'start'], [0.25, '25%'], [0.5, '50%'], [0.75, '75%'], [0.9, '90%']] as const;
 function countReach(i: number) {
-  let who: string | null = null;
-  try { who = localStorage.getItem(WHO); } catch { /* private mode */ }
+  const who = story.dataset.level ?? readLevel();
   for (const [share, mark] of marks) {
     if (i >= share * cfg.steps.length) trackOnce('story_reach', { reach: `${pageId()} · ${who || 'not said'} · ${mark}` });
   }
@@ -1848,7 +1897,10 @@ function enter(i: number) {
   beatOf(i)?.classList.add('now');
   furthest = Math.max(furthest, i);
   countReach(i);
-  if (i >= cfg.steps.length) trackOnce('story_finished', { story: pageId() });
+  if (i >= cfg.steps.length) {
+    trackOnce('story_finished', { story: pageId() });
+    dispatchEvent(new Event('story:finished'));
+  }
   // A colour picked out from a tag in the words goes back with the card.
   if (keyPick) pickKey(keyPick.id, []);
   scripted = '';
@@ -2403,6 +2455,12 @@ const jumpTo = (() => {
   }
   return el;
 })();
+// Changing level (reader:level, below) comes in at #welcome: past a landing
+// screen, where there's one above it.
+if (welcome && !jumpTo && location.hash === '#welcome' && document.getElementById('home-hero')) {
+  history.scrollRestoration = 'manual';
+  void (document.fonts?.ready ?? Promise.resolve()).then(() => requestAnimationFrame(() => welcome.scrollIntoView({ behavior: 'instant' })));
+}
 let jumping = !!jumpTo;
 /** The map's first flight, to the card the address names: no flight. */
 let arriving = false;
@@ -3636,7 +3694,7 @@ document.querySelector('.outro-share')?.addEventListener('click', async () => {
 });
 
 // The welcome's ways in (WhoChooser.astro). Picking who's reading brings up
-// the way on, and is remembered (until then the page has "I'm new here" picked,
+// the way on, and is remembered (until then the page has Eagle picked,
 // which counts as not said); any press that starts the story sets the view
 // and wakes the narration, so it can play.
 function pickWho(who: string) {
@@ -3652,12 +3710,28 @@ function endFor(who: string) {
   for (const el of end.querySelectorAll<HTMLElement>('[data-for]')) el.hidden = !el.dataset.for!.split(' ').includes(who);
   end.classList.toggle('has-more', !!end.querySelector('.outro-more:not([hidden])'));
 }
-try {
-  const was = localStorage.getItem(WHO);
-  if (was) pickWho(was);
-} catch { /* private mode */ }
+{
+  // On a page written for one level, that one, whoever's reading.
+  const level = (story.dataset.level as Level | undefined) ?? readLevel();
+  if (level) pickWho(level);
+}
+/** The story's versions for each level, where it has them (HomePage.astro). */
+const versions: Record<string, { href: string; ids: string[] }> | null = JSON.parse(story.dataset.versions ?? 'null');
+// The level changed, on the welcome or in the header (shared/lib/reader.ts): on
+// to the story as written for it, at the same card where it has it, or else its
+// welcome. With no version of its own, the same page in that level's view.
+addEventListener('reader:level', (e) => {
+  const level = (e as CustomEvent<Level>).detail;
+  const to = versions && (versions[level] ?? versions['']), here = versions?.[story.dataset.level ?? ''];
+  if (to && to !== here) {
+    const card = document.body.classList.contains('in-story') ? cfg.steps[current]?.id : undefined;
+    return location.assign(`${to.href}#${card && to.ids.includes(card) ? card : 'welcome'}`);
+  }
+  pickWho(level);
+  storyView?.set(viewOfLevel(level) === 'read');
+});
 // Counted once a visit, and only the answer they end on: trying each of the
-// four to see what it offers isn't four readers.
+// three to see what it offers isn't three readers.
 let reader = '';
 // The narrators credited on the welcome (narrated-by:), the second voice's
 // where the reader has switched to it.
@@ -3669,9 +3743,8 @@ atLeave(countWho);
 document.addEventListener('click', (e) => {
   const who = (e.target as Element).closest?.<HTMLElement>('#welcome .who')?.dataset.who;
   if (who) {
-    try { localStorage.setItem(WHO, who); } catch { /* private mode */ }
     reader = who;
-    return pickWho(who);
+    return setLevel(who as Level);
   }
   // A site on a computer: its photo comes after the welcome, over the page. Start
   // the story sets the view and opens it; Enter story, on it, is the way into the
@@ -3715,7 +3788,12 @@ const helper = guide({
   clear: ['.lab-sboard', '.read-bar', '.read-cap', '.map-tools', '.read-panel'],
   dismissed: () => send('story_tour', { how: 'skip' }),
 });
+// Read to its end: would they like the next mode (shared/lib/nudge.ts)?
+const nudge = nudger(helper);
+addEventListener('story:finished', () => nudge.finished());
+
 const listenAct = { label: 'Listen', run: () => (send('story_tour', { how: 'listen' }), storyView?.listenNow()) };
+const quietAct = { label: 'Turn narration off', run: () => (send('story_tour', { how: 'quiet' }), storyView?.quiet()) };
 const tourAct = (label: string, aloud: boolean) => ({ label, run: () => (send('story_tour', { how: aloud ? 'audio' : 'words' }), startTour(current, current, aloud)) });
 /** A narrated story the reader isn't listening to. Switched off is an answer:
  *  they aren't asked. Paused by hand, only by the reminder. */
@@ -3737,6 +3815,9 @@ function askSoon(i: number) {
  *  too, being heard: after them (story:intro-over). */
 const busy = () => !!detour || helpOpen() || guideOpen() || !overlay.hidden || animalOpen() || directing || document.hidden ||
   ['read-intro', 'presenting', 'panel-open'].some((c) => document.body.classList.contains(c));
+/** The card showing is the one to turn the narration off: the next card's
+ *  starting to play doesn't answer it. */
+let aboutOff = false;
 /** The narration has been offered since the page was opened. */
 let offeredSound = false;
 /** Next pressed with the narration never started (scrolled in past the
@@ -3752,6 +3833,12 @@ function ask(i: number) {
   if (busy()) return;
   const reminder = partTwo > 0 && i >= partTwo && !helper.may();
   const listen = unheard(reminder), tour = helpFits() && !toured();
+  // Already reading itself aloud: how to stop it, in place of the offer to listen.
+  if (!reminder && storyView?.hearing() === 'on' && document.querySelector('.beat[data-audio]')) {
+    aboutOff = helper.offer({ title: 'Prefer to read?', words: 'The story is reading itself aloud. You can turn that off and go at your own pace.', acts: [quietAct, ...(tour ? [tourAct('Show me around', true)] : [])] });
+    return;
+  }
+  aboutOff = false;
   if (reminder ? !listen : !listen && !tour) return;
   const acts = [...(listen ? [listenAct] : []), ...(tour ? [tourAct('Show me around', true)] : [])];
   const words: Ask = reminder
@@ -3767,9 +3854,10 @@ addEventListener('story:intro-over', () => askSoon(current));
 // Back on the welcome: the offer isn't about that page.
 addEventListener('story:seen', () => { if (!document.body.classList.contains('in-story')) helper.away(); });
 // They've pressed play for themselves: nothing left to ask.
-addEventListener('story:listening', () => helper.away());
+addEventListener('story:listening', () => { if (!aboutOff) helper.away(); });
 /** From the Quick Start Guide buttons, and ?. */
 function openHelp() {
+  aboutOff = false;
   if (!helpFits() || helpOpen() || guideOpen() || previewing) return;
   helper.open({
     title: 'Quick Start Guide',
@@ -4914,8 +5002,8 @@ if (new URLSearchParams(location.search).has('render')) {
         return map.getCanvas().toDataURL('image/jpeg', quality);
       },
       /** The map drawn fresh, its canvas to be read in the same task: for the
-       *  director's Export to Mobile (director/film.ts), which draws it straight
-       *  into its video. */
+       *  video export (portal/story-video.ts), which draws it
+       *  straight into its video. */
       canvas() {
         map.redraw();
         return map.getCanvas();

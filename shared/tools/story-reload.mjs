@@ -1,4 +1,4 @@
-// In short: In dev, saving a story file (<portal>/story/<name>/<name>.md, <portal>/home/home.md), or
+// In short: In dev, saving a story file (<portal>/story/<name>/eagle-<name>.md, <portal>/home/home.md), or
 // the layers (layers.index.json, layers.json), redraws its pages, as saving code does.
 /**
  * The story files are read off disk when a page is made (shared/story/files.ts,

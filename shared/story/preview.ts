@@ -3,6 +3,7 @@
 // own before its script starts, and the messages between the page and the
 // director around it -- where the reader is, what's wrong with the story,
 // and the director asking it to go somewhere.
+import type { Level } from '../lib/reader';
 import { areaOf, mapProblems, readConfig, shownOf, storyConfig, viewOf, type ShownView } from './views';
 import { esc, interpretBox, paras, parseStory, slug, type Problem, type Step, storyDraft } from './parse';
 import { AUDIO_DATA, audioData, renderBeats, renderRail, storyModel } from './render';
@@ -15,7 +16,17 @@ export const DRAFT_KEY = 'ecoscapes-director-draft';
  *  one being written; the preview draws it with ?story=viewer. */
 export const VIEWER_KEY = 'ecoscapes-viewer-story';
 /** `site`: its site add-on, as the Director keeps it (director/site.ts). */
-export type Draft = { name: string; text: string; saved: number; site?: import('../../director/site').Site };
+export type Draft = { name: string; text: string; saved: number; site?: import('../../director/site').Site;
+  /** The version open, if it's one for a level of reader; none, the main story. */
+  level?: Level;
+  /** Whether it's been changed since it was opened or last saved to the portal. */
+  edited?: boolean;
+  /** The story's other versions, as they were left (director/versions.ts). */
+  others?: Others };
+/** A story's versions: the main one, and one for each level that has its own. */
+export type VersionKey = 'main' | Level;
+export type Other = { text: string; edited?: boolean };
+export type Others = Partial<Record<VersionKey, Other>>;
 /** Whose kept photos the preview shows: the Story Viewer's (?story=viewer) or the Director's. */
 const keptScope = () => (typeof location !== 'undefined' && new URLSearchParams(location.search).get('story') === 'viewer' ? 'viewer' : 'draft');
 /** The story being written. `inline`: its area: files written out (for the page that draws it; the director keeps the line as written). */

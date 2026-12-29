@@ -19,6 +19,7 @@ import { listStories } from '../shared/story/files';
 import { readCatalogue } from '../shared/lib/catalogue';
 import { LANDMARKS, TOWNS } from '../shared/lib/towns';
 import type { Layer, Place } from './state';
+import { VERSION_KEYS, versionName } from './versions';
 import { getCollection } from 'astro:content';
 
 const homeStory = HAS_HOME ? readFileSync(resolve(STORY_FILE), 'utf8') : '';
@@ -60,7 +61,7 @@ const layers = LAYERS.filter((e) => e.map && drawable.has(e.id)).map((e) => {
 const tours = listStories();
 const stories = [
   ...(HAS_HOME ? [{ name: 'Home', file: STORY_FILE, text: homeStory, kind: 'Home' }] : []),
-  ...tours.map((s) => ({ name: s.name, file: s.file, text: s.text, kind: 'Tour' })),
+  ...tours.map((s) => ({ name: s.name, file: s.file, text: s.text, kind: 'Tour', levels: Object.fromEntries(s.levels.map((l) => [l.level, l.text])) })),
 ];
 /** The same in groups, for the Stories menu: the main ones (Home's, and the
  *  first theme in <portal>/stories.md, in its order), those that are a site,
@@ -141,6 +142,10 @@ const I = {
     <!-- The story's cards, in order. -->
     <nav class="sd-cards" id="cards" aria-label="The story's cards">
       <div class="cards-top">
+        <!-- The story's versions: Eagle (the story itself), Raven and Bear. -->
+        <div class="versions" id="versions-of" role="group" aria-label="Version of the story">
+          {VERSION_KEYS.map((k) => <button type="button" data-of={k}>{versionName(k)}</button>)}
+        </div>
         <button type="button" class="row site-row" id="intro-row" aria-selected="false" title="The words on the story’s welcome page"><span class="nm">Intro</span><span class="k">Welcome page</span></button>
         <button type="button" class="row site-row" id="site-row" hidden aria-selected="false"><span class="nm">Site opening</span><span class="k">360°</span><i class="bad" id="site-bad" hidden></i></button>
       </div>
@@ -197,6 +202,7 @@ const I = {
               <button type="button" id="listing-chip" aria-haspopup="dialog" aria-expanded="false">Story page: <b>On</b></button>
               <label class="switch"><input type="checkbox" id="site-on" /> Site (360° opening)</label>
               <hr />
+              <button type="button" id="version-remove" class="danger" hidden>Remove this version</button>
               <button type="button" id="dup-btn">Copy this card</button>
               <button type="button" id="del-btn" class="danger">Delete this card</button>
               <hr />
@@ -304,7 +310,7 @@ const I = {
           <label class="field"><span>Second voice</span><input type="text" data-credit="narrated-by-2" maxlength="80" placeholder="No one" autocomplete="off" /></label>
           <p class="hint">Shown on the welcome page. Leave one blank to leave it out. The second voice is only shown with a narrator, to readers who pick that voice.</p>
         </section>
-        <section class="f-sec"><h3>On the maps</h3>
+        <section class="f-sec" id="intro-maps"><h3>On the maps</h3>
           <label class="field"><span>Pin</span><input type="text" id="intro-pin" placeholder="longitude, latitude" autocomplete="off" spellcheck="false" /></label>
           <p class="hint" id="intro-pin-say" role="status"></p>
           <p class="hint">Where the story sits on the stories map. Leave it blank to use the first view in the story. A pin also puts the story on the main map.</p>
@@ -400,6 +406,16 @@ const I = {
 
   /* ---- The story's name, over its cards ---- */
   .cards-top { display: grid; gap: 6px; padding: 12px 12px 12px; background: var(--sd-raised); border-bottom: 1px solid var(--sd-line); }
+  .versions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 4px; }
+  .versions[hidden] { display: none; }
+  #form[inert]::before { content: 'Parts are the same in every mode. Change this one in the Eagle story.'; display: block; margin-bottom: 10px; padding: 8px 10px; border: 1px solid var(--sd-gold); border-radius: 8px; font-size: 12.5px; }
+  #form[inert] > *, #timeline[inert] { opacity: 0.55; }
+  .versions button { appearance: none; height: 28px; padding: 0 8px; border: 1px solid var(--sd-line); border-radius: 8px; background: rgba(255, 255, 255, 0.04); color: var(--sd-ink); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .versions button:hover { border-color: var(--sd-gold); }
+  .versions button[aria-pressed='true'] { background: var(--sd-btn); color: var(--sd-on-btn); }
+  /* One not written yet: pressed to start it. */
+  .versions button.none { border-style: dashed; background: none; color: var(--sd-dim); font-weight: 500; }
+  .versions button.none::before { content: '+ '; }
   .cards-top .brand { padding: 0 2px; font-weight: 700; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--sd-gold); }
   /* The name: a box to type in, as tall as its lines, with a pencil to say so. */
   .name-box { position: relative; display: block; cursor: text; }

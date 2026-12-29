@@ -1,6 +1,6 @@
-// In short: Save > Export to video on a story: the whole story filmed as one
-// upright video (1080 x 1920, 30 a second) in this browser, with its narration
-// laid in where each card is held. The story opens again in a frame with its
+// In short: Save > Export to video on a story: one card, a run of cards or the
+// whole story filmed as one upright video (1080 x 1920, 30 a second) in this
+// browser, with its narration laid in where each card is held. The story opens again in a frame with its
 // clock stopped (?render&clock, shared/lib/held-clock.js), each card is flown to
 // and held a frame at a time with every tile in, the map is drawn straight
 // into the video (mediabunny), and a window shows how far it's got. The same
@@ -59,9 +59,9 @@ export async function canExport() {
 
 type Say = { card: number; of: number; name: string; at: number; left?: number; saving?: boolean };
 
-/** Films the story at `url`, to a file the person chose (`file`, from the
+/** Films the story at `url` (its cards from step `from` to step `to`), to a file the person chose (`file`, from the
  *  save picker, where the browser has one) or, without one, a download. */
-async function film(url: string, o: { narrate: boolean; hold: number; host: HTMLElement; file: FileSystemFileHandle | null; progress(s: Say): void; cancelled(): boolean }) {
+async function film(url: string, o: { narrate: boolean; hold: number; from: number; to: number; flyIn: boolean; host: HTMLElement; file: FileSystemFileHandle | null; progress(s: Say): void; cancelled(): boolean }) {
   const mb = await import('mediabunny');
   const { audio } = await canExport();
   const sound = o.narrate && audio;
@@ -97,7 +97,10 @@ async function film(url: string, o: { narrate: boolean; hold: number; host: HTML
     const r = win.__render!, held = win.__clock;
     if (!held) throw new Error('The page has no stopped clock: is the site up to date?');
     r.ratio(SCALE);
-    const steps = r.steps().filter((s) => s.kind !== 'stop');
+    const all = r.steps().filter((s) => s.kind !== 'stop');
+    const steps = all.filter((s) => s.i >= o.from && s.i <= o.to);
+    /** The card before the first one filmed, where its flight in starts. */
+    const before = all.filter((s) => s.i < o.from).pop();
     if (!steps.length) throw new Error('This story has no cards to film.');
     await waitFor(() => { const s = r.state(); return s.tiles && !s.loading; }, 60000, 'The story’s map didn’t finish loading.');
     await sleep(1500);
@@ -194,8 +197,8 @@ async function film(url: string, o: { narrate: boolean; hold: number; host: HTML
       await voice.add(buf);
     };
 
-    /** To step i, filmed: until it's arrived. */
-    const arrive = async (i: number) => {
+    /** To step i, until it's arrived: filmed, unless it's only getting into place. */
+    const arrive = async (i: number, filmed = true) => {
       const was = r.state().current;
       r.go(i);
       // Until the page has it: it learns which card is in view from the
@@ -205,11 +208,17 @@ async function film(url: string, o: { narrate: boolean; hold: number; host: HTML
       for (let f = 0; f < MOST_FRAMES; f++) {
         check();
         const s = await tick();
-        await add();
+        if (filmed) await add();
         still = s.moving ? 0 : still + 1;
         if ((s.arrived && f > 2) || still > FPS * 0.7) break;
       }
     };
+
+    // A run that starts part way: the camera is put on the card before first,
+    // so the first flight is the one a reader sees. With no flight in, it
+    // starts on the card itself.
+    if (!o.flyIn) await arrive(steps[0].i, false);
+    else if (before) await arrive(before.i, false);
 
     let spent = 0, guessedDone = 0;
     /** Real ms a guessed second of film takes: a first guess until a card's been filmed. */
@@ -222,7 +231,7 @@ async function film(url: string, o: { narrate: boolean; hold: number; host: HTML
       times.push({ at: frames / FPS, name: step.name });
       o.progress({ card: n + 1, of: steps.length, name: step.name, at: frames / FPS, left: left() });
       const startFrame = frames;
-      await arrive(step.i);
+      if (n || o.flyIn) await arrive(step.i);
       const voiceAt = (frames - startFrame) / FPS;
       // Its recording, if it has one, decoded now.
       let rec: AudioBuffer | null = null;
@@ -275,12 +284,19 @@ async function film(url: string, o: { narrate: boolean; hold: number; host: HTML
 
 /** Opens the Export to video window: what it makes, a choice or two, Start;
  *  then how far it's got; then the file. */
-export async function exportVideo(opts: { url: string; title: string; file: string }) {
+export async function exportVideo(opts: { url: string; slug: string; stamp: string; cards: { i: number; name: string }[]; current: number }) {
+  const { cards } = opts;
+  const here = Math.max(0, cards.findIndex((c) => c.i === opts.current));
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const options = (on: number) => cards.map((c, n) => `<option value="${n}"${n === on ? ' selected' : ''}>${n + 1}. ${esc(c.name)}</option>`).join('');
   const can = await canExport();
   const d = document.createElement('dialog');
   d.className = 'sv';
   d.setAttribute('aria-label', 'Export to video');
   document.body.append(d);
+  // The story behind is quiet, and stays on its card, while the window is open:
+  // as under the guided tour (shared/story/read-view.ts).
+  dispatchEvent(new CustomEvent('story:tour', { detail: true }));
   let cancelled = false, running = false;
   /** The finished files' addresses, which hold them in memory until let go. */
   let urls: string[] = [];
@@ -292,6 +308,7 @@ export async function exportVideo(opts: { url: string; title: string; file: stri
     cancelled = true;
     d.close();
     d.remove();
+    dispatchEvent(new CustomEvent('story:tour', { detail: false }));
   };
   d.addEventListener('cancel', (e) => (e.preventDefault(), running ? (cancelled = true) : close()));
   d.addEventListener('click', (e) => e.target === d && !running && close());
@@ -305,24 +322,42 @@ export async function exportVideo(opts: { url: string; title: string; file: stri
   const picker = 'showSaveFilePicker' in window;
   d.innerHTML =
     '<h2>Export to video</h2>' +
-    '<p class="sv-lead">The whole story as one upright video (1080 × 1920), with the map flying from card to card. Cut it up afterwards for a reel or a post.</p>' +
+    '<p class="sv-lead">An upright video (1080 × 1920) of the map only, for a reel or a post.</p>' +
     '<div class="sv-body">' +
+    '<fieldset class="sv-what"><legend>What to film</legend>' +
+    `<label><input type="radio" name="sv-what" value="card" checked /> This card: ${esc(cards[here]?.name ?? '')}</label>` +
+    '<label><input type="radio" name="sv-what" value="run" /> Some cards</label>' +
+    `<div class="sv-run" hidden><label>From <select id="sv-from">${options(here)}</select></label><label>to <select id="sv-to">${options(Math.min(cards.length - 1, here + 1))}</select></label></div>` +
+    '<label><input type="radio" name="sv-what" value="all" /> The whole story</label>' +
+    '</fieldset>' +
+    '<label class="sv-opt"><input type="checkbox" id="sv-fly" checked /> Start with the flight in<small>Off, the video opens already on the first card.</small></label>' +
     (can.audio ? '<label class="sv-opt"><input type="checkbox" id="sv-voice" checked /> Include the narration<small>Each card is held while its recording plays, and the recording is laid in beside it.</small></label>' : '<p class="sv-note">This browser can’t put sound in a video, so it will be silent.</p>') +
     '<label class="sv-opt sv-select">Hold cards with no narration for <select id="sv-hold"><option value="3">3 seconds</option><option value="5" selected>5 seconds</option><option value="8">8 seconds</option><option value="12">12 seconds</option></select></label>' +
     '</div>' +
-    '<p class="sv-note">It takes a few minutes, and the story plays out in a small window while it’s made. Keep this tab in front, and don’t close it.' + (picker ? '' : ' It’s kept in memory until it’s done, so a long story needs room.') + '</p>' +
+    '<p class="sv-note">The story plays out in a small window while it’s made. Keep this tab in front, and don’t close it.' + (picker ? '' : ' It’s kept in memory until it’s done, so a long story needs room.') + '</p>' +
     '<div class="sv-row"><button type="button" data-do="close">Cancel</button><button type="button" class="sv-go" data-do="start">Start</button></div>';
   d.showModal();
+  d.addEventListener('change', () => {
+    const run = d.querySelector<HTMLElement>('.sv-run');
+    if (run) run.hidden = d.querySelector<HTMLInputElement>('[name="sv-what"]:checked')!.value !== 'run';
+  });
 
   const body = d;
   const start = async () => {
     const narrate = can.audio && (d.querySelector<HTMLInputElement>('#sv-voice')?.checked ?? false);
     const hold = Number(d.querySelector<HTMLSelectElement>('#sv-hold')!.value);
+    const what = d.querySelector<HTMLInputElement>('[name="sv-what"]:checked')!.value;
+    const flyIn = d.querySelector<HTMLInputElement>('#sv-fly')!.checked;
+    const picked = (id: string) => Number(d.querySelector<HTMLSelectElement>(id)!.value);
+    // Chosen either way round.
+    const [a, b] = what === 'card' ? [here, here] : what === 'all' ? [0, cards.length - 1] : [picked('#sv-from'), picked('#sv-to')].sort((x, y) => x - y);
+    const part = a === 0 && b === cards.length - 1 ? '' : a === b ? `-card-${a + 1}` : `-cards-${a + 1}-${b + 1}`;
+    const name = `${opts.slug}${part}-${opts.stamp}.mp4`;
     // Asked before anything else: the save picker needs the click.
     let file: FileSystemFileHandle | null = null;
     if (picker) {
       try {
-        file = await (window as unknown as { showSaveFilePicker(o: unknown): Promise<FileSystemFileHandle> }).showSaveFilePicker({ suggestedName: opts.file, types: [{ description: 'Video', accept: { 'video/mp4': ['.mp4'] } }] });
+        file = await (window as unknown as { showSaveFilePicker(o: unknown): Promise<FileSystemFileHandle> }).showSaveFilePicker({ suggestedName: name, types: [{ description: 'Video', accept: { 'video/mp4': ['.mp4'] } }] });
       } catch {
         return;
       }
@@ -342,6 +377,9 @@ export async function exportVideo(opts: { url: string; title: string; file: stri
       const res = await film(opts.url, {
         narrate,
         hold,
+        from: cards[a].i,
+        to: cards[b].i,
+        flyIn,
         host: $('sv-view'),
         file,
         cancelled: () => cancelled,
@@ -359,9 +397,9 @@ export async function exportVideo(opts: { url: string; title: string; file: stri
         '<h2>The video is ready</h2>' +
         `<p class="sv-lead">${clock(res.seconds)} long${res.sound ? ', with its narration' : ', without sound'}. ${videoUrl ? 'Save it to your computer.' : 'It was saved where you chose.'}</p>` +
         '<div class="sv-row">' +
-        `<a class="sv-link" href="${chapters}" download="${opts.file.replace(/\.mp4$/, '')}-card-times.txt">When each card starts</a>` +
+        (a === b ? '' : `<a class="sv-link" href="${chapters}" download="${name.replace(/\.mp4$/, '')}-card-times.txt">When each card starts</a>`) +
         '<button type="button" data-do="close">Close</button>' +
-        (videoUrl ? `<a class="sv-go" href="${videoUrl}" download="${opts.file}">Save video</a>` : '') +
+        (videoUrl ? `<a class="sv-go" href="${videoUrl}" download="${name}">Save video</a>` : '') +
         '</div>';
     } catch (e) {
       running = false;

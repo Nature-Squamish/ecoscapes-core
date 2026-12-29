@@ -4,7 +4,7 @@
 // and list asks on() (through shared/lib/portal.ts), so a module that's off
 // leaves nothing behind: no page, no link, no pin.
 import { existsSync, readdirSync } from 'node:fs';
-import { portalPath } from './portal-dir.mjs';
+import { mainFile, portalPath } from './portal-dir.mjs';
 import { portalHas, portalSettings } from './tools/portal-files.mjs';
 
 /** Each module: its address, and the file or folder it can't be without. */
@@ -26,10 +26,10 @@ export function on(id) {
 }
 
 /** The portal's first page, at /: its Home (home/home.md); else its tour called
- *  home (story/home/home.md, with Stories on); else the Map. */
+ *  home (story/home/eagle-home.md, with Stories on); else the Map. */
 export function firstPage() {
   if (portalHas('home/home.md')) return 'home';
-  if (on('stories') && portalHas('story/home/home.md')) return 'tour';
+  if (on('stories') && portalHas(`story/home/${mainFile(portalPath('story', 'home'), 'home')}`)) return 'tour';
   return 'map';
 }
 

@@ -43,7 +43,12 @@ const STYLE = `
 .lp-swatch::-webkit-color-swatch { border: 1px solid rgba(255,255,255,.35); border-radius: 50%; }
 .lp-swatch::-moz-color-swatch { border: 1px solid rgba(255,255,255,.35); border-radius: 50%; }
 .lp-pick i { flex: none; width: 0.65rem; height: 0.65rem; border-radius: 50%; }
-.lp-pick.is-rel > span::after { content: '★'; margin-left: 0.4rem; color: var(--gold, #fdd205); font-size: 0.85em; }
+.lp-key { margin: 0 auto 0 0; font-size: 0.85rem; line-height: 1.4; opacity: 0.85; }
+.lp-key[hidden] { display: none; }
+.lp-key b { color: var(--gold, #fdd205); margin-right: 0.3rem; }
+.lp-star { margin-left: 0.4rem; font-style: normal; font-size: 0.85em; color: var(--gold, #fdd205); cursor: help; }
+.lp-star[hidden] { display: none; }
+.lp-pick.is-link { background: rgba(253, 210, 5, 0.14); box-shadow: inset 0 0 0 1px var(--gold, #fdd205); border-radius: 0.5rem; }
 .lp-with { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 1.1rem; border-top: 1px solid var(--line, rgba(255,255,255,.2)); }
 .lp-with[hidden] { display: none; }
 .lp-with > span { flex: none; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-dim, #aab); }
@@ -210,7 +215,7 @@ export function openLayerPicker(o: {
                   .map(
                     (l) =>
                       `<label class="lp-pick${o.on.has(l.id) && !o.onRemove ? ' is-on' : ''}" data-find="${esc(bits(`${l.name} ${l.extra ?? ''} ${sec} ${chapter}`).join(' '))}"><input type="checkbox" value="${esc(l.id)}"${o.on.has(l.id) ? (o.onRemove ? ' checked' : ' checked disabled') : ''} />` +
-                      `<i data-col="${esc(l.id)}" style="background:${esc(o.colourOf?.(l.id) ?? 'var(--ink-dim, #aab)')}"></i><span>${esc(l.name)}</span>${o.onInfo ? `<button type="button" class="lp-info" data-info="${esc(l.id)}" aria-label="About ${esc(l.name)}" title="About this map">i</button>` : ''}</label>`,
+                      `<i data-col="${esc(l.id)}" style="background:${esc(o.colourOf?.(l.id) ?? 'var(--ink-dim, #aab)')}"></i><span>${esc(l.name)}<em class="lp-star" role="img" hidden>★</em></span>${o.onInfo ? `<button type="button" class="lp-info" data-info="${esc(l.id)}" aria-label="About ${esc(l.name)}" title="About this map">i</button>` : ''}</label>`,
                   )
                   .join('') +
                 `</div>`,
@@ -221,7 +226,7 @@ export function openLayerPicker(o: {
       .join('') +
     `<p class="lp-none" hidden>${esc(o.noneLabel ?? 'No maps match.')}</p></div></div>` +
     (o.related && SHOW_WITH ? `<div class="lp-with" hidden><span>Works well with</span><ul></ul></div>` : '') +
-    `<div class="lp-foot">` + (o.focus ? `<label class="lp-focus"><input type="checkbox" role="switch"${o.focus.on ? ' checked' : ''} aria-label="Focus on this boundary: dim everything outside it" /><span class="lp-sw" aria-hidden="true"></span>` +
+    `<div class="lp-foot">` + (o.related ? `<p class="lp-key" hidden><b aria-hidden="true">★</b> Works well with the maps you’ve picked or have on</p>` : '') + (o.focus ? `<label class="lp-focus"><input type="checkbox" role="switch"${o.focus.on ? ' checked' : ''} aria-label="Focus on this boundary: dim everything outside it" /><span class="lp-sw" aria-hidden="true"></span>` +
       `<svg class="eye-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>` +
       `<svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>` +
       `<span>Focus on this boundary</span></label>` : '') + `<span class="lp-count" aria-live="polite"></span><button type="button" class="lp-cancel" data-x>Cancel</button>` +
@@ -237,15 +242,21 @@ export function openLayerPicker(o: {
     o.side?.ticked([...el.querySelectorAll<HTMLInputElement>('.lp-pick input[type="checkbox"]:checked')].map((i) => i.value));
     const n = ticked().length, off = dropped().length;
     add.disabled = !n && !off && !focusChanged();
-    // A star by the maps that work well with the ones picked (or already on).
+    // A star by the maps that work well with the ones picked (or already on), saying which.
     if (o.related) {
-      const near = new Set([...o.on, ...ticked()].flatMap((id) => o.related!(id)));
+      const from = [...o.on, ...ticked()], names = new Map(o.layers.map((l) => [l.id, l.name]));
       el.querySelectorAll<HTMLInputElement>('.lp-pick input').forEach((i) => {
-        const row = i.closest('.lp-pick')!, yes = near.has(i.value) && !i.checked && !i.disabled;
-        row.classList.toggle('is-rel', yes);
-        if (yes) row.setAttribute('title', '★ Works well with the maps you have picked or have on');
-        else row.removeAttribute('title');
+        const row = i.closest<HTMLElement>('.lp-pick')!, star = row.querySelector<HTMLElement>('.lp-star')!;
+        const with_ = i.checked || i.disabled ? [] : from.filter((id) => names.has(id) && o.related!(id).includes(i.value));
+        row.classList.toggle('is-rel', !!with_.length);
+        star.hidden = !with_.length;
+        star.dataset.from = with_.join(' ');
+        const said = with_.length ? `Works well with ${with_.map((id) => names.get(id)).join(', ')}` : '';
+        star.title = said;
+        star.setAttribute('aria-label', said);
       });
+      // What the stars mean, while there are any.
+      el.querySelector<HTMLElement>('.lp-key')!.hidden = !el.querySelector('.lp-pick.is-rel');
     }
     // A bar of the maps that work well with the ones picked: each a pill that ticks it.
     const bar = el.querySelector<HTMLElement>('.lp-with');
@@ -265,6 +276,12 @@ export function openLayerPicker(o: {
     sync();
   });
   sync();
+  // Over a star, the maps it works well with are lit.
+  const light = (star: Element | null) => {
+    const from = new Set((star as HTMLElement | null)?.dataset.from?.split(' '));
+    el.querySelectorAll<HTMLInputElement>('.lp-pick input').forEach((i) => i.closest('.lp-pick')!.classList.toggle('is-link', from.has(i.value)));
+  };
+  el.addEventListener('mouseover', (e) => light((e.target as Element).closest('.lp-star')));
   // The search narrows the list: a map stays when every word typed is the start of a word of its own.
   const find = el.querySelector<HTMLInputElement>('.lp-find')!, none = el.querySelector<HTMLElement>('.lp-none')!;
   find.addEventListener('input', () => {

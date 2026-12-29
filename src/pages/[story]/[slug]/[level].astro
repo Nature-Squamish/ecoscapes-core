@@ -1,0 +1,16 @@
+---
+// In short: /story/<name>/<level>/: a story as written for one level of reader (raven-<name>.md, and so on).
+// Only the levels a story has a file of its own for (shared/story/files.ts).
+// It's still one story: the lists, menus and pins link to /story/<name>/, which
+// sends each reader on to theirs (portal/HomePage.astro).
+import HomePage from '../../../../portal/HomePage.astro';
+import { on } from '../../../../shared/lib/portal';
+import { listStories, type StoryFile } from '../../../../shared/story/files';
+
+export function getStaticPaths() {
+  if (!on('stories')) return [];
+  return listStories().flatMap((s) => s.levels.map((story) => ({ params: { story: 'story', slug: s.slug, level: story.level! }, props: { story } })));
+}
+const { story } = Astro.props as { story: StoryFile };
+---
+<HomePage story={story} />

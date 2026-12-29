@@ -4,6 +4,7 @@
 // told as you scroll -- one map behind it all, changing and flying about as each
 // part comes up. The words and maps come from <portal>/home/home.md, the graph from
 // <portal>/ontology/ontology.json (portal/tools/extract-ontology.py).
+import { PHONE } from '../shared/lib/phone';
 import WhoChooser from './WhoChooser.astro';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { parse as parseYaml } from 'yaml';
@@ -32,6 +33,8 @@ import SiteHeader from './SiteHeader.astro';
 import { AWAY, renderBeats, renderRail, storyModel, type Extras } from '../shared/story/render';
 import { DRAFT_MARK, paras as storyParas, parseStory, plainText, readClosing, storyDraft, storyIntroHtml } from '../shared/story/parse';
 import { listStories, type StoryFile } from '../shared/story/files';
+import { FIRST, READER_KEY, WAS } from '../shared/lib/reader';
+import { firstPage } from '../shared/modules.mjs';
 import { captionsBeside, clipNames, wordsOf } from '../shared/story/captions';
 import { secondClip } from '../shared/story/voice';
 import { mapProblems, shownOf, storyConfig, viewOf, writeConfig } from '../shared/story/views';
@@ -62,13 +65,13 @@ const { preview = false, story: given, first = false } = Astro.props as { previe
 /** In a portal without a Home, the director's preview starts from a story of
  *  one card, as a new story does: the draft it is sent replaces it. */
 const own: StoryFile | undefined = given ?? (preview && !HAS_HOME
-  ? { slug: 'new-story', name: 'A new story', file: 'new-story.md', text: '# A new story\n\nWrite the story on the left.\n', written: '# A new story\n\nWrite the story on the left.\n', listed: false }
+  ? { slug: 'new-story', name: 'A new story', file: 'new-story.md', text: '# A new story\n\nWrite the story on the left.\n', written: '# A new story\n\nWrite the story on the left.\n', listed: false, levels: [] }
   : undefined);
 const ont = readOntology();
 const file = own?.file ?? STORY_FILE;
 /** Kept from search engines whatever the portal says: the director's preview, a
- *  tour that isn't listed (a site's tour, say). */
-const unlisted = preview || (own ? !own.listed : false);
+ *  tour that isn't listed (a site's tour, say), one level's version of a story. */
+const unlisted = preview || (own ? !own.listed || !!own.level : false);
 /** Where a story's photos and videos are (a file named alone in its words):
  *  its folder, <portal>/story/<story>/ (at /media/stories/<story>/), and
  *  Home's <portal>/home/ (at /media/home/). */
@@ -96,7 +99,9 @@ for (const s of preview ? [] : steps) {
 }
 if (!preview && existsSync(storyDir)) {
   const intros = own ? '' : 'intro.vtt';
-  for (const f of readdirSync(storyDir)) if (/^narration-.*\.vtt$/.test(f) && f !== intros && !heard.has(f)) console.warn(`[narration] ${file}: ${f} is no card's recording (renamed card?)`);
+  // A story with versions for each level keeps all their recordings together.
+  const leveled = !!own && (!!own.level || own.levels.length > 0);
+  for (const f of readdirSync(storyDir)) if (/^narration-.*\.vtt$/.test(f) && !leveled && f !== intros && !heard.has(f)) console.warn(`[narration] ${file}: ${f} is no card's recording (renamed card?)`);
 }
 // A legend: line misspelt (read as words) or naming no entry of its map's key
 // is said in the build's log.
@@ -232,7 +237,18 @@ const hello = titled ? steps[0].audio : undefined;
 const others = welcome ? listStories().filter((s) => s.listed && s.slug !== given.slug) : [];
 /** Under the story's name on its welcome: its intro: lines, else the words of
  *  its first card. */
-const introWords = own ? storyIntroHtml(own.text) : [];
+const whole = own && listStories().find((s) => s.slug === own.slug);
+const ownIntro = own ? storyIntroHtml(own.text) : [];
+const introWords = ownIntro.length || !own?.level ? ownIntro : storyIntroHtml(whole!.text);
+/** The story's versions for each level of reader (shared/story/files.ts):
+ *  where each is and the cards it has, `''` being <name>.md, which any level
+ *  without its own reads. None for a story with only the one. */
+const versions = welcome && whole?.levels.length
+  ? Object.fromEntries([whole, ...whole.levels].map((s) => [s.level ?? '', {
+      href: s.level ? moduleHref('stories', `${s.slug}/${s.level}/`) : s.slug === 'home' && firstPage() === 'tour' ? asset('/') : moduleHref('stories', `${s.slug}/`),
+      ids: parseStory(s.text).steps.map((x) => x.id),
+    }]))
+  : null;
 const lead = introWords.length ? introWords : welcome ? steps[0].text.filter((t) => plainText(t).trim()) : [];
 /** The story's own closing ({#END}): its words and the cards that hand the
  *  reader on, in place of the default end. */
@@ -325,6 +341,15 @@ const config = {
   ...(preview ? { mediaByName: Object.fromEntries([['Home', asset('/media/home/')], ...listStories().map((s) => [s.name, asset(`/media/stories/${s.slug}/`)])]), mediaRoot: asset('/media/stories/') } : {}),
   nodes: ont.nodes,
   arcs: own ? {} : ont.arcs,
+  // The web of connections in a story (its Web button): what each concept's
+  // linked to, the concept each of the story's layers shows, the first card
+  // that shows it, and a layer of it for the Map (the story's own, if it has one).
+  web: own && ont.nodes.length > 1 ? {
+    arcs: ont.arcs,
+    layers: Object.fromEntries(LAYERS.filter((l) => l.concept && l.map && (preview || used.has(l.id))).map((l) => [l.id, l.concept!])),
+    cards: Object.fromEntries([...steps].reverse().flatMap((s) => (s.kind === 'stop' ? [] : mapStack(s.map).flatMap((m) => LAYERS.filter((l) => l.id === m.id && l.concept).map((l) => [l.concept!, s.id]))))),
+    maps: Object.fromEntries([...LAYERS].reverse().sort((a, b) => Number(used.has(a.id)) - Number(used.has(b.id))).filter((l) => l.concept && l.map).map((l) => [l.concept!, l.id])),
+  } : undefined,
   anchorOf,
   told,
   bounds: data.bounds,
@@ -498,6 +523,23 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
 >
   {/* A phone: the credits, small after the version line at the foot, as on the Map. */}
   <button slot="version-extra" class="credits-link" id="credits-link" type="button">Credits</button>
+  {/* A story with versions for each level: from its own address, on to the
+      reader's (Eagle's, for someone who hasn't said) before anything is
+      drawn. Not where the address asks for a card that version hasn't got, or
+      for anything but reading (filming, presenting). */}
+  {versions && <script is:inline set:html={`(function () {
+    var all = ${JSON.stringify(versions).replace(/</g, '\\u003c')}, was = ${JSON.stringify(WAS)}, who = '';
+    var page = ${JSON.stringify(own!.level ?? '')};
+    // A phone is Eagle only: from another mode's page, on to the story itself.
+    if (matchMedia('${PHONE}').matches) { if (page) location.replace(all[''].href + location.search + location.hash); return; }
+    if (page) return;
+    try { who = localStorage.getItem('${READER_KEY}') || ''; } catch (e) {}
+    var to = all[was[who] || who || '${FIRST}'], q = new URLSearchParams(location.search);
+    if (!to || Array.from(q.keys()).some(function (k) { return ['welcome', 'at', 'view', 'intro'].indexOf(k) < 0; })) return;
+    var card = q.get('at') || decodeURIComponent(location.hash.slice(1));
+    if (card && card !== 'welcome' && to.ids.indexOf(card) < 0) return;
+    location.replace(to.href + location.search + location.hash);
+  })();`} />}
   {/* A story filmed (Save, Export to video): a clock that can be stopped, in
       place before any module runs (shared/lib/held-clock.js). It does nothing
       unless the address has ?clock. */}
@@ -580,7 +622,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
         <h1 id="welcome-title">{given.name}</h1>
         {lead.map((t) => <p class="welcome-lead" set:html={t} />)}
         <StoryCredits writer={writer} narrators={narrators} minutes={minutes} />
-        <WhoChooser start={steps[0].id} map={asset("/map/")} data={dataLink} />
+        <WhoChooser start={steps[0].id} map={asset("/map/")} data={dataLink} level={own!.level} />
       </div>
     </section>
   )}
@@ -725,7 +767,7 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
   <div class="present-brand" aria-hidden="true"><Fragment set:html={logoSvg} /></div>
 
   <!-- The story: the map stays put behind, the words scroll over it. -->
-  <section class="story" id="story" data-voices={twoVoices ? '2' : undefined} data-config={writeConfig(config)} data-preview={preview ? '' : undefined} data-standalone={own ? '' : undefined}>
+  <section class="story" id="story" data-voices={twoVoices ? '2' : undefined} data-level={own?.level} data-versions={versions ? JSON.stringify(versions) : undefined} data-config={writeConfig(config)} data-preview={preview ? '' : undefined} data-standalone={own ? '' : undefined}>
     <div class="stage">
       <div class="map" id="map"></div>
       <!-- A card that's a panorama (pano:): the photo the map fades into. -->
@@ -796,25 +838,23 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
                   {on('stories') && <a class="button blue" data-for="" href={moduleHref('stories')}>All Stories</a>}
                 </Fragment>}
                 {resourcesLink
-                  ? <a class="button gold" data-for="resident" href={resourcesLink} hidden>Resources</a>
-                  : on('stories') && <a class="button gold" data-for="resident" href={moduleHref('stories')} hidden>All Stories</a>}
-                <a class="button gold" data-for="manager planner" href={asset('/map/')} hidden>Open the Map</a>
-                {(docsLink ?? dataLink) && <a class="button blue" data-for="planner" href={docsLink ?? dataLink} target="_blank" rel="noopener" hidden>Documentation</a>}
-                {dataLink && <a class="button gold" data-for="scientist" href={dataLink} target="_blank" rel="noopener" hidden>Access our Data<svg class="ext-icon" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="sr-only"> (opens in a new tab)</span></a>}
-                {/* Without documentation, the methods are each layer's, on the Map. */}
-                <a class:list={['button', dataLink ? 'blue' : 'gold']} data-for="scientist" href={docsLink ?? asset('/map/')} hidden>{docsLink ? 'Documentation' : 'Methods and sources'}</a>
+                  ? <a class="button gold" data-for="eagle" href={resourcesLink} hidden>Resources</a>
+                  : on('stories') && <a class="button gold" data-for="eagle" href={moduleHref('stories')} hidden>All Stories</a>}
+                <a class="button gold" data-for="raven bear" href={asset('/map/')} hidden>Open the Map</a>
+                {dataLink && <a class="button blue" data-for="bear" href={dataLink} target="_blank" rel="noopener" hidden>Access our Data<svg class="ext-icon" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="sr-only"> (opens in a new tab)</span></a>}
+                {docsLink && <a class="button blue" data-for="bear" href={docsLink} target="_blank" rel="noopener" hidden>Documentation</a>}
                 {site && photos && <a class="button blue" href={`${asset('/galleries/')}#g-${site.id}`}>See photos from here</a>}
                 <a class="button blue" data-for="" href={welcome ? '#welcome' : `#${steps[0].id}`}>Back to the Start</a>
               </div>
               <p class="outro-small">
-                {on('stories') && <a data-for="resident manager planner scientist" href={moduleHref('stories')} hidden>All stories</a>}
-                <a data-for="resident manager planner scientist" href={welcome ? '#welcome' : `#${steps[0].id}`} hidden>Back to the start</a>
+                {on('stories') && <a data-for="eagle raven bear" href={moduleHref('stories')} hidden>All stories</a>}
+                <a data-for="eagle raven bear" href={welcome ? '#welcome' : `#${steps[0].id}`} hidden>Back to the start</a>
                 {closing && <button type="button" class="outro-share">Share this story</button>}
               </p>
               {closing && <p class="outro-shared" role="status" hidden>Link copied.</p>}
             </div>
             {others.length > 0 && on('stories') && (
-              <div class="outro-more" data-for=" resident manager">
+              <div class="outro-more" data-for=" eagle raven">
                 <h3>More stories</h3>
                 <ul>
                   {others.slice(0, 4).map((s) => <li><a href={moduleHref('stories', `${s.slug}/`)}>{s.name}<i aria-hidden="true">→</i></a></li>)}

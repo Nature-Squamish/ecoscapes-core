@@ -37,6 +37,7 @@ import { openCommentBox } from '../../shared/lib/comment-box';
 // The tag names what is under you in the layers that are on, top of the
 // stack first ("Grizzly bear: High"); with none on, there is no tag.
 /** How many of the layers that are on the tag names at most. */
+import { inspect } from './tools';
 const HERE_MOST = 2;
 const shortName = (l: Layer) => config.network.names[l.id] ?? l.name;
 
@@ -248,6 +249,7 @@ export async function updateHere() {
   inLayers = now;
 
   if (!at || !inLayers.length) {
+    undock();
     tag?.remove();
     tag = null;
     tagShown = false;
@@ -260,6 +262,11 @@ export async function updateHere() {
     el.setAttribute('aria-expanded', 'false');
     el.addEventListener('click', (e) => {
       e.stopPropagation();
+      // Its cross: the pin and the card put away.
+      if ((e.target as Element).closest('.ht-close')) {
+        inspect(false);
+        return;
+      }
       // Add a comment: the box, for where the pin (or you) is, with the map as it is.
       if ((e.target as Element).closest('.ht-comment-btn')) {
         const at = probe ?? here;
@@ -292,6 +299,7 @@ export async function updateHere() {
     // Closed, a small "What's here" button; opened, what is under you, a row
     // a layer, then each one's words (the list grew too big to sit open).
     el.innerHTML =
+      (forPin ? `<span class="ht-close" role="button" tabindex="0" aria-label="Close and take the pin off" title="Close">×</span>` : '') +
       `<span class="ht-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg>What's here</span>` +
       `<span class="ht-rows">` +
       inLayers
@@ -299,7 +307,7 @@ export async function updateHere() {
       .join('') +
       `</span>` +
       more();
-    pickRow(el, el.dataset.sel);
+    if (el.dataset.sel) pickRow(el, el.dataset.sel);
     // More than two: a short list, a row each, not one long line.
     el.classList.toggle('many', inLayers.length > 2);
     el.setAttribute('aria-label', `What's here ${forPin ? 'at the pin' : 'where you are'}: ${inLayers.map(words).join('; ')}`);
@@ -309,7 +317,16 @@ export async function updateHere() {
     tag.addTo(map);
     tagShown = true;
   }
+  if (opening && probe) {
+    opening = false;
+    openTag(true, false);
+  }
 }
+/** A click on the map: the card opens as soon as the spot has been read. */
+let opening = false;
+export const openWhenRead = () => {
+  opening = true;
+};
 /** Asked again when the layers that are on change. After the script has
  *  run, so everything updateHere reads is set up. */
 let hereQueued = false;
@@ -349,29 +366,12 @@ const pickRow = (el: HTMLElement, id?: string) => {
   el.dataset.sel = sel;
   el.querySelectorAll<HTMLElement>('.ht-row, .ht-sec').forEach((n) => n.classList.toggle('sel', n.dataset.layer === sel));
 };
+/** Under the values: where they're from, and Add a comment. */
 const more = () => {
-  // A layer once, though several of its parts are named.
-  const layers = inLayers.filter((h, i, a) => a.findIndex((x) => x.layer.id === h.layer.id) === i);
-  const parts = layers
-    .map(({ layer: l }) => {
-      const words = [l.about, l.here?.body].filter(Boolean) as string[];
-      // What it is at this point, in full (the list's row can be cut short).
-      const mine = inLayers.filter((h) => h.layer.id === l.id);
-      const at = mine
-        .map((h) => `<span class="ht-val"><i style="background:${esc(h.colour)}"></i>${esc(h.value ?? h.layer.here?.label ?? '')}</span>`)
-        .join('');
-      return (
-        `<span class="ht-sec" data-layer="${esc(l.id)}">` +
-        `<span class="ht-name">${esc(l.name)}</span>` +
-        words.map((w) => `<span class="ht-about">${esc(w)}</span>`).join('') +
-        (l.source ? `<span class="ht-src">Data: ${esc(l.source)}</span>` : '') +
-        (at ? `<span class="ht-at"><span class="ht-at-lab">Here</span>${at}</span>` : '') +
-        `</span>`
-      );
-    })
-    .join('');
+  const sources = [...new Set(inLayers.map((h) => h.layer.source).filter(Boolean) as string[])];
   const comment = config.comments ? `<button type="button" class="ht-comment-btn">Add a comment</button>` : '';
-  return parts ? `<span class="ht-more"><span class="ht-more-in">${parts}${comment}</span></span>` : '';
+  const src = sources.length ? `<span class="ht-src">Data: ${esc(sources.join('; '))}</span>` : '';
+  return src || comment ? `<span class="ht-more"><span class="ht-more-in">${src}${comment}</span></span>` : '';
 };
 /** The comment box for a place, with the layers on (and the year one is at), the camera and the address. */
 export function commentHere(at: LngLat, c: NonNullable<typeof config.comments>) {
@@ -392,6 +392,24 @@ export function commentHere(at: LngLat, c: NonNullable<typeof config.comments>) 
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 /** A phone: the card hangs from the tab bar (the style in MapPage.astro), with the control column folded away. */
 const onPhone = matchMedia('(max-width: 56.24rem)');
+/** A wide screen: the card opened is a small one under the legend, above the
+ *  buttons at the foot, the legend shortened by its height (MapPage.astro). */
+const wide = matchMedia('(min-width: 56.25rem) and (min-height: 30.01rem)');
+const page = document.querySelector<HTMLElement>('.map-page')!;
+const fit = () => {
+  const el = tag?.getElement();
+  if (!el?.classList.contains('docked')) return;
+  const foot = document.querySelector('.foot-left')?.getBoundingClientRect();
+  el.style.setProperty('--dock-bottom', `${foot?.height ? innerHeight - foot.top + 10 : 16}px`);
+  page.style.setProperty('--here-h', `${el.offsetHeight + 10}px`);
+};
+const sized = new ResizeObserver(fit);
+addEventListener('resize', () => (wide.matches ? fit() : openTag(false)));
+const undock = () => {
+  tag?.getElement().classList.remove('docked');
+  page.style.removeProperty('--here-h');
+  sized.disconnect();
+};
 export const openTag = (on: boolean, look = true) => {
   if (!tag) return;
   const el = tag.getElement();
@@ -402,23 +420,28 @@ export const openTag = (on: boolean, look = true) => {
   el.getAnimations().forEach((a) => a.cancel());
   el.classList.toggle('open', on);
   el.setAttribute('aria-expanded', String(on));
+  if (on && wide.matches) {
+    el.classList.add('docked');
+    sized.observe(el);
+    fit();
+  } else undock();
   if (onPhone.matches) {
     if (on) dropOpened('here');
     document.dispatchEvent(new CustomEvent('side-fold', { detail: on }));
   }
   if (!on) putBack();
   // Opened: the top layer (the first row) shows alone, until another is picked.
-  else {
+  else if (look) {
     pickRow(el);
     const sel = el.dataset.sel;
-    if (look && sel && state.get(sel)?.on) alone(sel);
+    if (sel && state.get(sel)?.on) alone(sel);
   }
   const to = el.getBoundingClientRect();
-  if (!still.matches && !onPhone.matches) {
+  if (!still.matches && !onPhone.matches && !wide.matches) {
     const size = (r: DOMRect, open: boolean) => ({ width: `${r.width}px`, height: `${r.height}px`, borderRadius: open ? '12px' : `${r.height / 2}px` });
     el.animate([size(from, !on), size(to, on)], { duration: 300, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' });
   }
-  if (!on || onPhone.matches) return;
+  if (!on || onPhone.matches || wide.matches) return;
   // Clear of the Legend's bar along the top, as well as the map's edge.
   const room = to.top - map.getContainer().getBoundingClientRect().top - 72;
   // And clear of the legend on its left and the controls on its right.

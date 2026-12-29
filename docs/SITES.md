@@ -8,11 +8,11 @@ Director makes them, and how the page works offline.
 
 ## Adding a site
 
-Any story (`<portal>/story/<name>/<name>.md`, its photos beside it) is a site
+Any story (`<portal>/story/<name>/eagle-<name>.md`, its photos beside it) is a site
 once its folder also has a `site.md`:
 
 ```
-<portal>/story/<name>/<name>.md      # the story, like any other
+<portal>/story/<name>/eagle-<name>.md      # the story, like any other
 <portal>/story/<name>/site.md        # where it is, its words, how the photo opens, its markers
 <portal>/story/<name>/pano.jpg       # 4096x2048 equirectangular
 <portal>/story/<name>/pano-card.jpg  # 1200x600, for the Map's pin

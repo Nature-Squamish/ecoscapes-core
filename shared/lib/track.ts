@@ -12,7 +12,8 @@
 
 type Data = Record<string, string | number | boolean>;
 
-const w = window as unknown as { umami?: { track?: (name: string, data?: Data) => void } };
+// (The build reads files that import this one, where there is no window.)
+const w = (typeof window === 'undefined' ? {} : window) as unknown as { umami?: { track?: (name: string, data?: Data) => void } };
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 /** Whether this page carries the Umami script, and is not framed in another

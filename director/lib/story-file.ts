@@ -4,7 +4,7 @@
 import type { Change } from './build';
 import type { Editor } from './editor';
 
-type On = { change: () => void; cursor: (line: number) => void };
+type On = { change: () => void; cursor: (line: number) => void; allow: (was: string, next: string) => boolean };
 /** A change in characters, as CodeMirror makes it. */
 type Edit = { from: number; to: number; insert: string };
 
@@ -53,6 +53,13 @@ export function createStoryFile(parent: HTMLElement, text: string, on: On) {
     setText(next: string) {
       if (ed) return ed.setText(next);
       change({ from: 0, to: text.length, insert: next });
+    },
+    /** Another version of the story: Undo doesn't go back to the one before. */
+    swapText(next: string) {
+      if (ed) return ed.swapText(next);
+      text = base = next;
+      edits.length = 0;
+      on.change();
     },
     /** Lines from..to (0-based) become `insert`, the cursor left on the card. */
     apply(c: Change) {
