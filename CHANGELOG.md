@@ -2,6 +2,10 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.17.1 (2026-12-29)
+
+- **Changing mode part way through a story is smoother.** The map stays on screen and the reader is taken to the start of the part they were in, in their mode's version. Nothing for a portal to do.
+
 ## v2.17.0 (2026-12-28)
 
 - **Three ways to explore.** A mode button in the header, and a question on a story's welcome: Observe (read the story), Appreciate (explore the maps as you go) and Act accordingly (dig into the maps and data). Phones stay on Observe.
