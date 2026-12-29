@@ -2,6 +2,17 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.17.0 (2026-12-28)
+
+- **Three ways to explore.** A mode button in the header, and a question on a story's welcome: Observe (read the story), Appreciate (explore the maps as you go) and Act accordingly (dig into the maps and data). Phones stay on Observe.
+- **The Map fits the mode.** Observe's legend heads each description "What is this data?". Act puts it behind Show more and has a tray of its own: More (guide, shortcuts, credits), Copy link, Methods and data, and Add a comment.
+- **What's here is one click.** Clicking the map drops a pin and opens a small card under the legend with each map's value there; its × takes it away.
+- **A nudge to the next mode** once someone has got going on the Map or finished a story.
+- **The star in All maps is explained**, and hovering it shows which maps it works with.
+- **Story files:** a story's main file may now be `eagle-<name>.md`. The old `<name>.md` still works, so nothing to do.
+- **Optional:** `published:` under `ontology:` in `portal.md` makes "Full documentation" link to where your documentation is published (docs/CONTENT.md).
+- **Analytics:** new events `mode_chosen`, `mode_time` and `mode_nudge`.
+
 ## v2.16.15 (2026-12-26)
 
 - **The map plays a layer's years like the stories do.** A layer with years has "Through time" on its legend card: a gold-edged player along the foot of the map, to play the years or jump to one, each stretch filling as it goes. Nothing for a portal to do.
