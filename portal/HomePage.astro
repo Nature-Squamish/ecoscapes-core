@@ -26,6 +26,7 @@ import { HAS_HOME, SEARCHABLE } from '../shared/lib/portal';
 import { LOGO, moduleHref, on, OWN_LOGO, portalHas, portalRel, portalText } from '../shared/lib/portal';
 import { inline, paras as mdParas, partColour, slug as slugOf } from '../shared/story/parse';
 import { mapStack } from '../shared/story/map-stack';
+import { COVER_SCRIPT } from '../shared/story/mode-switch';
 import { findEntry } from '../shared/story/tags';
 import { topLinks, menuSections, sectionNav } from './lib/nav';
 import { GALLERIES, orgHeader } from './lib/org-header';
@@ -540,6 +541,8 @@ const TRY = [['3.3.1.1', 'Grizzly bears'], ['1.1.4', 'Climate'], ['2.3.1', 'The 
     if (card && card !== 'welcome' && to.ids.indexOf(card) < 0) return;
     location.replace(to.href + location.search + location.hash);
   })();`} />}
+  {/* In from another mode's version, part way: that page's map, until this one's is drawn. */}
+  {versions && <script is:inline set:html={COVER_SCRIPT} />}
   {/* A story filmed (Save, Export to video): a clock that can be stopped, in
       place before any module runs (shared/lib/held-clock.js). It does nothing
       unless the address has ?clock. */}

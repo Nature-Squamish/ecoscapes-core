@@ -257,6 +257,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `shared/story/geojson-ring.ts` | Reads a GeoJSON file into the outlines a story card's area: line holds: every polygon's outer ring and its holes, as longitude, latitude pairs, the biggest first, rounded to about 1 m and thinned to a few hundred corners in all. |
 | `shared/story/local-media.ts` | Photos and videos added to a story in the Story Director (or in a zip opened in the Story Viewer), kept in this browser until the story is downloaded. |
 | `shared/story/map-stack.ts` | Reads a story step's map -- one layer, or several laid over each other -- from the one string it travels as. |
+| `shared/story/mode-switch.ts` | Changing mode part way through a story: the map's picture is carried over to the reader's new version, so it looks like one page. |
 | `shared/story/pano.ts` | A story card that is a panorama, not a map (pano:). |
 | `shared/story/parse.ts` | Reads a story file (markdown) into the steps a story page scrolls through: parts, chapters, sections and closer looks, each with its words and what the map does. |
 | `shared/story/present.ts` | Present mode on a story page: P opens the story laid out for a projector in a pop-up window of its own (no tabs or bookmarks to show), and turns this window into the presenter's notes (/presenter/, portal/PresenterPage.astro); Shift+P, or ?present in the address, lays this window out instead, with no notes. |

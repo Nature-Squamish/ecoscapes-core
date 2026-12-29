@@ -15,6 +15,7 @@ import type { Area } from '../shared/story/parse';
 import { abs, downloadCanvas, settled, stamp } from '../shared/lib/save';
 import { uiMenu } from '../shared/lib/ui-menu';
 import { readView } from '../shared/story/read-view';
+import { fetchAhead, switchCover, switchTo, uncover } from '../shared/story/mode-switch';
 import { ICONS, MOVE_HTML, wireMove, wirePairs } from '../shared/lib/map-tools';
 import { GOO_FILTER, GROUND_BUTTON } from '../shared/lib/map-tools-markup';
 import { guide, type Ask } from '../shared/lib/guide';
@@ -2443,11 +2444,13 @@ if (welcome && player) {
     }
   } else if (el && !welcome) location.hash = el.id;
 }
+/** Here by a change of mode: the last page's map, over this one until it's ready. */
+const lastMap = switchCover();
 const jumpTo = (() => {
   const el = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
   if (!el?.classList.contains('beat') || !el.dataset.i) return null;
   // A link to the title card is a link to the story: in at the welcome.
-  if (welcome && el.dataset.i === '0') {
+  if (welcome && el.dataset.i === '0' && !lastMap) {
     history.scrollRestoration = 'manual';
     history.replaceState(history.state, '', `${location.pathname}${location.search}`);
     scrollTo({ top: 0, behavior: 'instant' });
@@ -2461,6 +2464,7 @@ if (welcome && !jumpTo && location.hash === '#welcome' && document.getElementByI
   history.scrollRestoration = 'manual';
   void (document.fonts?.ready ?? Promise.resolve()).then(() => requestAnimationFrame(() => welcome.scrollIntoView({ behavior: 'instant' })));
 }
+if (!jumpTo) lastMap?.remove();
 let jumping = !!jumpTo;
 /** The map's first flight, to the card the address names: no flight. */
 let arriving = false;
@@ -2476,6 +2480,7 @@ if (jumpTo) {
     arriving = true;
     jumpTo.classList.add('seen');
     enter(Number(jumpTo.dataset.i));
+    if (lastMap) uncover(lastMap, map), markAddress(jumpTo);
     // Its flight may start a moment later (the cards swap first).
     setTimeout(() => (arriving = false), 1500);
   })();
@@ -3678,6 +3683,8 @@ const storyView = (previewing && !inDirector && !asks.has('read')) || asks.has('
     queueMicrotask(() => dispatchEvent(new Event('resize')));
   },
 });
+// Listening when the mode was changed: still listening.
+if (lastMap?.dataset.heard !== undefined) storyView?.listen();
 if (introAsked) storyView?.intro(document.querySelector('.beat')?.id ?? '');
 
 // The closing's Share this story: the phone's own share sheet, or else the
@@ -3718,18 +3725,23 @@ function endFor(who: string) {
 /** The story's versions for each level, where it has them (HomePage.astro). */
 const versions: Record<string, { href: string; ids: string[] }> | null = JSON.parse(story.dataset.versions ?? 'null');
 // The level changed, on the welcome or in the header (shared/lib/reader.ts): on
-// to the story as written for it, at the same card where it has it, or else its
-// welcome. With no version of its own, the same page in that level's view.
+// to the story as written for it, at the start of the part they're in (the
+// parts are the same in every version), the map's picture carried over
+// (mode-switch.ts). From the welcome or the story's end, to its welcome. With no
+// version of its own, the same page in that level's view.
 addEventListener('reader:level', (e) => {
   const level = (e as CustomEvent<Level>).detail;
   const to = versions && (versions[level] ?? versions['']), here = versions?.[story.dataset.level ?? ''];
   if (to && to !== here) {
-    const card = document.body.classList.contains('in-story') ? cfg.steps[current]?.id : undefined;
-    return location.assign(`${to.href}#${card && to.ids.includes(card) ? card : 'welcome'}`);
+    const part = document.body.classList.contains('in-story') && cfg.steps[current] ? cfg.steps.findLast((s, i) => i <= current && s.kind === 'act') : undefined;
+    if (!part || !to.ids.includes(part.id)) return location.assign(`${to.href}#welcome`);
+    // A panorama is over the map: the plain cover, not the map behind it.
+    return void switchTo(to.href, part.id, storyView?.hearing() === 'on', pano.active() ? undefined : () => grabMap(map));
   }
   pickWho(level);
   storyView?.set(viewOfLevel(level) === 'read');
 });
+if (versions && !previewing) fetchAhead(Object.values(versions).map((v) => v.href).filter((h) => h !== versions[story.dataset.level ?? '']?.href));
 // Counted once a visit, and only the answer they end on: trying each of the
 // three to see what it offers isn't three readers.
 let reader = '';

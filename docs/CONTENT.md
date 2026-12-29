@@ -1134,8 +1134,9 @@ story/landscapes/bear-landscapes.md          # what a Bear reads instead
   `/story/<name>/raven/` and so on.
 - The parts are the same in every mode: the Director keeps a version's part
   cards as Eagle's are and won't let them be changed, added, moved or deleted
-  there. Change the chapters and sections in them. The menus, and a reader who changes mode
-  part way, find their place by the headings. A link to a card the reader's own
+  there. Change the chapters and sections in them. The menus find their place by the
+  headings, and a reader who changes mode part way is taken to the start of the
+  part they were in, the map staying on screen while the other version opens. A link to a card the reader's own
   version hasn't got opens the version it was made in.
 - Each file is a whole story, written as any other. Left out above the first
   heading, `title:`, `intro:` and the credits are taken from `eagle-<name>.md`. Photos
