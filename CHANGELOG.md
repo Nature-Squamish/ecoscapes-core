@@ -2,6 +2,18 @@
 
 Every release of the EcoScapes core, newest first (shared/tools/release.py).
 
+## v2.17.2 (2026-12-29)
+
+- **A summary for an area you draw.** The Map's Summary can be drawn for any area, without opening the full report. It takes up to 12 indicators, and unticking one takes it off the map. Focus dims everything outside the area.
+- **Download the Summary as a PDF**: a map of the area, its boundary stats, and each indicator's chart and description.
+- **Save, Map: Each layer.** A new PDF of the same place as a map, a satellite picture, then once for each layer, with keys cut to the colours that are there. It has a link and a QR code back to the map.
+- **Name your picture.** A name box (25 characters) when saving Map: View or Map: Each layer.
+- **The EcoScapes emblem** sits faintly in the bottom left of saved maps.
+- **Links keep the Summary.** A shared link opens the Summary as it was. A link to a drawn area stays on the area and doesn't ask for the visitor's location.
+- **The Summary makes room.** It shrinks to a bar when another map tool is opened, and a drawn area stays on the map in Filter, Pizza and Opacity.
+- **Fixes:** the legend no longer scrolls sideways, and saving before the map has loaded says so.
+- **Analytics:** new event `map_summary_pdf`. Nothing for a portal to do.
+
 ## v2.17.1 (2026-12-29)
 
 - **Changing mode part way through a story is smoother.** The map stays on screen and the reader is taken to the start of the part they were in, in their mode's version. Nothing for a portal to do.
