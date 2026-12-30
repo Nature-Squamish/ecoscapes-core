@@ -213,6 +213,10 @@ export function renderLegend() {
   legendBody.innerHTML = bar + edgeCard + on
     .map((l) => {
       const key = l.legend;
+      // A unit every range ends with, as (CAD/pixel): said once under the bar, not under each colour. (Not dB(A)'s: a space comes before a unit.)
+      const unitOf = (label: string) => /\s+\(([^()]+)\)$/.exec(label)?.[1] ?? '';
+      const unit = key.length > 1 && key.every((k) => unitOf(k.label) === unitOf(key[0].label)) ? unitOf(key[0].label) : '';
+      const range = (label: string) => (unit ? label.replace(/\s+\([^()]+\)$/, '') : label).replace(/_/g, ' ');
       const body =
         l.kind === 'imagery'
           ? ''
@@ -222,9 +226,9 @@ export function renderLegend() {
               .map((k) => {
                 const picked = only.get(l.id);
                 const dim = picked && !picked.has(k.label);
-                return `<button class="lg-sg${dim ? ' lg-dim' : ''}" type="button" data-only="${esc(l.id)}" data-label="${esc(k.label)}" aria-pressed="${!!picked && !dim}" title="${picked ? (dim ? 'Show this too' : 'Hide this') : 'Show only this'}"><i style="background:${esc(k.colour)}"></i><span>${esc(k.label.replace(/_/g, ' '))}</span></button>`;
+                return `<button class="lg-sg${dim ? ' lg-dim' : ''}" type="button" data-only="${esc(l.id)}" data-label="${esc(k.label)}" aria-pressed="${!!picked && !dim}" title="${picked ? (dim ? 'Show this too' : 'Hide this') : 'Show only this'}"><i style="background:${esc(k.colour)}"></i><span>${esc(range(k.label))}</span></button>`;
               })
-              .join('')}</div>` + (only.has(l.id) ? `<button class="lg-fewer" type="button" data-only-all="${esc(l.id)}">Show all</button>` : '')
+              .join('')}</div>` + (unit ? `<div class="lg-note">In ${esc(unit.replace(/_/g, ' '))}</div>` : '') + (only.has(l.id) ? `<button class="lg-fewer" type="button" data-only-all="${esc(l.id)}">Show all</button>` : '')
           : l.kind === 'categories' || (l.kind === 'classes' && key.length > 1 && !l.stream?.together)
           ? (l.stream?.together ? '' : '<p class="lg-hint">Click a colour to see it on the map.</p>') + `<div class="lg-cats">${shortList(l.id, key)
               .map((k) => {

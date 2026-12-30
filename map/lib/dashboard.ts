@@ -36,17 +36,18 @@ function donut(bars: { label: string; colour: string; share: number; ha: number;
   return `<svg class="dash-donut" viewBox="-1 -1 2 2" role="img" aria-label="Shares as a pie"><circle class="dash-ring" r="${R}" />${arcs}</svg>`;
 }
 
-const head = (areas: DashArea[], at: string, area: number, view: DashView) =>
+const head = (areas: DashArea[], at: string, area: number, view: DashView, focus: boolean | null, edit: boolean | null) =>
   `<div class="dash-head"><select class="dash-area" data-dash-area aria-label="Area to measure">${areas
     .map((a, k) => (a.group && a.group !== areas[k - 1]?.group ? `${areas[k - 1]?.group ? '</optgroup>' : ''}<optgroup label="${esc(a.group)}">` : !a.group && areas[k - 1]?.group ? '</optgroup>' : '') + `<option value="${esc(a.value)}"${a.value === at ? ' selected' : ''}>${esc(a.label)}</option>`)
-    .join('')}${areas[areas.length - 1]?.group ? '</optgroup>' : ''}</select><button type="button" class="dash-x" data-dash-x aria-label="Close">×</button></div>` +
+    .join('')}${areas[areas.length - 1]?.group ? '</optgroup>' : ''}</select>${edit === null ? '' : `<button type="button" class="dash-focus" data-dash-edit aria-pressed="${edit}" title="${edit ? 'Put the corners away' : 'Move the corners of the area'}">${edit ? 'Done' : 'Edit'}</button>`}<button type="button" class="dash-x dash-mini" data-dash-mini aria-label="Shrink or open the summary" title="Shrink or open the summary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6" /></svg></button><button type="button" class="dash-x" data-dash-x aria-label="Close">×</button></div>` +
   `<div class="dash-sub"><p class="dash-size">${area ? `<b>${ground(area)}</b> of ground` : ''}</p>` +
+  (focus === null ? '' : `<button type="button" class="dash-focus" data-dash-focus aria-pressed="${focus}" title="${focus ? 'Show the map outside the area again' : 'Darken the map outside the area'}">Focus</button>`) +
   `<div class="dash-view" role="group" aria-label="Show as">${(['bars', 'pie'] as const)
     .map((v) => `<button type="button" data-dash-view="${v}" aria-pressed="${v === view}">${v === 'bars' ? 'Bars' : 'Pie'}</button>`)
     .join('')}</div></div>`;
 
 /** The dashboard: the figures, and a button to choose the indicators. */
-export function dashboardHtml(areas: DashArea[], at: string, area: number, layers: DashLayer[], note = '', view: DashView = 'bars') {
+export function dashboardHtml(areas: DashArea[], at: string, area: number, layers: DashLayer[], note = '', view: DashView = 'bars', /** The map darkened outside the area; null where there's no area to focus on (this view). */ focus: boolean | null = null, /** The area's corners shown to drag; null where there are none. */ edit: boolean | null = null) {
   const body = layers.length
     ? layers
         .map(({ id, layer, key, counts, picked, doc }) => {
@@ -74,9 +75,9 @@ export function dashboardHtml(areas: DashArea[], at: string, area: number, layer
         })
         .join('')
     : `<p class="dash-none">${esc(note || 'Choose some indicators to measure.')}</p>`;
-  return head(areas, at, area, view) + `<div class="dash-body">${body}</div>` +
+  return head(areas, at, area, view, focus, edit) + `<div class="dash-body">${body}</div>` +
     `<div class="dash-foot"><button type="button" class="dash-choose" data-dash-choose>Choose indicators</button>` +
-    (layers.length ? `<button type="button" class="dash-choose dash-export" data-dash-export title="Save each chart as a picture">Export as PNG</button>` : '') + `</div>`;
+    (layers.length ? `<button type="button" class="dash-choose dash-export" data-dash-pdf title="Save these graphs, with a line on each map, as one PDF">Download PDF</button><button type="button" class="dash-choose dash-export" data-dash-export title="Save each chart as a picture">Export as PNG</button>` : '') + `</div>`;
 }
 
 /** The list to choose indicators from: every map that can be counted, by theme, ticked. */

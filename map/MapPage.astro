@@ -410,6 +410,7 @@ const header = orgHeader();
       <div class="rec-box" id="rec-box"></div>
       <div class="rec-bar">
         <p id="rec-say"></p>
+        <input type="text" class="rec-name" id="rec-name" maxlength="25" placeholder="Sea-to-Sky EcoScapes map" aria-label="Name on the picture" title="Name on the picture" autocomplete="off" hidden />
         <button type="button" class="rec-go" id="rec-go">Record</button>
         <button type="button" id="rec-stop">Cancel</button>
       </div>
@@ -619,6 +620,7 @@ const header = orgHeader();
         <div class="pop-menu" id="save-menu" hidden>
           <button type="button" data-save="full" data-track="map_share" data-track-how="picture">Map: Full<small>The whole area, with its key</small></button>
           <button type="button" data-save="view" data-track="map_share" data-track-how="picture">Map: View<small>An area you frame, 4:5 upright, with its key</small></button>
+          <button type="button" data-save="mosaic" data-track="map_share" data-track-how="picture" hidden>Map: Each layer<small>A PDF: the map and satellite, then each layer on its own</small></button>
           <button type="button" data-save="grab" data-track="map_share" data-track-how="picture">Screengrab<small>The map as it is on screen</small></button>
           <button type="button" data-save="link" data-track="map_share" data-track-how="link">Copy link<small>Opens the map as it is now: its layers and view</small></button>
           <!-- Only while a layer is going through time. -->
@@ -644,7 +646,7 @@ const header = orgHeader();
       <!-- Summary: a dashboard of figures for what's on screen
            (page/area.ts, lib/dashboard.ts). -->
       {config.report && config.grid && (
-        <button class="step way" id="summary-btn" data-track="map_tool" data-track-tool="summary" type="button" aria-pressed="false" aria-label="Summary of this view" title="Summary: the figures for what is on screen">
+        <button class="step way" id="summary-btn" data-track="map_tool" data-track-tool="summary" type="button" aria-pressed="false" aria-label="Summary of this view" title="Summary: the figures for what is on screen, or for an area you draw">
           <!-- Lucide "gauge" (ISC licence: README.md, Licence) -->
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4" /><path d="M3.34 19a10 10 0 1 1 17.32 0" /></svg>
           <span class="way-label" aria-hidden="true">Summary</span>
@@ -2595,6 +2597,10 @@ const header = orgHeader();
     font: inherit;
     cursor: pointer;
   }
+  .rec-bar .rec-name { flex: 0 0 15rem; min-width: 0; box-sizing: border-box; padding: 0.4rem 0.7rem; border: 1px solid var(--line); border-radius: 9px; background: var(--bg-lift); color: var(--ink); font: inherit; }
+  .rec-bar .rec-name::placeholder { color: var(--ink-dim); }
+  .rec-bar .rec-name[hidden], .map-page.rec-busy .rec-name { display: none; }
+  @media (max-width: 40rem) { .rec-bar { flex-wrap: wrap; justify-content: center; } .rec-bar .rec-name { flex-basis: 100%; font-size: 16px; } }
   .rec-bar .rec-go { border-color: var(--accent); color: var(--accent); }
   .rec-bar button:disabled { display: none; }
   .map-page.rec-on :global(.maplibregl-marker) { visibility: hidden; }
@@ -2702,6 +2708,15 @@ const header = orgHeader();
     color: var(--ink);
   }
   .dash[hidden] { display: none; }
+  /* Framing a picture: its bar's buttons are where this is. */
+  .map-page.rec-on .dash { display: none; }
+  /* Shrunk to its first line, out of the way of the tools beside it (page/area.ts); and those open over it. */
+  .dash.mini { padding-block: 0.5rem; }
+  .dash.mini > :global(:not(.dash-head)) { display: none; }
+  .dash :global(.dash-mini) { display: grid; place-items: center; }
+  .dash :global(.dash-mini svg) { width: 16px; height: 16px; transition: transform 0.18s; }
+  .dash.mini :global(.dash-mini svg) { transform: rotate(180deg); }
+  .map-page:has(#dash:not([hidden])) .map-side { z-index: 6; }
   /* A phone: no box in the corner. The dashboard is a page under two tabs
      at the top left (Map | Dashboard), with the map put away behind it. */
   .view-tabs { display: none; }
@@ -2786,6 +2801,10 @@ const header = orgHeader();
   .dash :global(.dash-area option) { color: #111; }
   .dash :global(.dash-sub) { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.4rem; }
   .dash :global(.dash-size) { margin: 0; font-size: 0.8rem; color: var(--ink-dim); }
+  .dash :global(.dash-sub .dash-size) { margin-right: auto; }
+  .dash :global(.dash-focus) { appearance: none; flex: none; padding: 0.25rem 0.7rem; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink-dim); font: inherit; font-size: 0.72rem; cursor: pointer; }
+  .dash :global(.dash-focus:hover) { color: var(--ink); border-color: var(--ink-dim); }
+  .dash :global(.dash-focus[aria-pressed='true']) { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 700; }
   .dash :global(.dash-view) { display: flex; flex: none; padding: 2px; border: 1px solid var(--line); border-radius: 999px; }
   .dash :global(.dash-view button) { appearance: none; padding: 0.2rem 0.65rem; border: 0; border-radius: 999px; background: none; color: var(--ink-dim); font: inherit; font-size: 0.72rem; cursor: pointer; }
   .dash :global(.dash-view button[aria-pressed='true']) { background: var(--accent); color: var(--bg); font-weight: 700; }
@@ -2810,8 +2829,9 @@ const header = orgHeader();
   /* A class picked: it stays lit, the rest of that map's rows dim back. */
   .dash :global(.dash-bar[aria-pressed='true']) { background: rgba(255, 255, 255, 0.14); font-weight: 700; }
   .dash :global(.has-pick .dash-bar[aria-pressed='false']) { opacity: 0.45; }
-  .dash :global(.dash-foot) { flex: none; display: flex; gap: 0.5rem; margin-top: 0.8rem; }
+  .dash :global(.dash-foot) { flex: none; display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.8rem; }
   .dash :global(.dash-foot .dash-choose) { flex: 1 1 0; margin-top: 0; }
+  .dash :global(.dash-foot [data-dash-choose]) { flex-basis: 100%; }
   .dash :global(.dash-export) { color: var(--accent); border-color: var(--accent); }
   .dash :global(.dash-export:disabled) { opacity: 0.6; cursor: default; }
   .dash :global(.dash-choose) { appearance: none; display: block; width: 100%; margin-top: 0.8rem; padding: 0.45rem 0; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
@@ -3044,8 +3064,9 @@ const header = orgHeader();
   .legend-dots { display: none; gap: 3px; }
   .legend-head[aria-expanded='false'] .legend-dots { display: flex; }
   .legend-dots :global(i) { width: 8px; height: 8px; border-radius: 2px; }
-  /* The same room each side of the cards, whether or not there's a scrollbar. */
-  .legend-body { padding: 0 max(0px, calc(0.75rem - var(--sb, 0px))) 0.75rem 0.75rem; display: grid; gap: 0.55rem; }
+  /* The same room each side of the cards, whether or not there's a scrollbar;
+     the cards no wider than the legend, however long a word in one is. */
+  .legend-body { padding: 0 max(0px, calc(0.75rem - var(--sb, 0px))) 0.75rem 0.75rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.55rem; }
   /* Each map in a small card, as the dashboard's indicators are. */
   .legend-body :global(.lg-card) { padding: 0.6rem 0.65rem 0.55rem; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, 0.04); }
   .legend-body[hidden] { display: none; }
@@ -3085,7 +3106,7 @@ const header = orgHeader();
   .legend-body :global(.lg-cats) { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; margin-top: 0.15rem; }
   /* Ranges in order as one bar, its parts picked by clicking, each range under its colour. */
   .legend-body :global(.lg-seg) { display: flex; gap: 2px; margin-top: 0.2rem; }
-  .legend-body :global(.lg-sg) { appearance: none; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 5px; margin: 0; padding: 4px 2px 5px; border: 0; border-radius: 6px; background: none; color: var(--ink-dim); font: inherit; font-size: 0.64rem; line-height: 1.2; text-align: center; text-wrap: balance; cursor: pointer; }
+  .legend-body :global(.lg-sg) { appearance: none; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 5px; margin: 0; padding: 4px 2px 5px; border: 0; border-radius: 6px; background: none; color: var(--ink-dim); font: inherit; font-size: 0.64rem; line-height: 1.2; text-align: center; text-wrap: balance; overflow-wrap: anywhere; cursor: pointer; }
   .legend-body :global(.lg-sg i) { display: block; width: 100%; height: 10px; border-radius: 2px; }
   .legend-body :global(.lg-sg:first-child i) { border-radius: 5px 2px 2px 5px; }
   .legend-body :global(.lg-sg:last-child i) { border-radius: 2px 5px 5px 2px; }

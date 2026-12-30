@@ -126,7 +126,7 @@ export default defineConfig({
     // (shared/tools/thin-boundaries.mjs): not the portal's whole file in
     // every story page's script.
     plugins: [portalFiles(), devPortals(), thinBoundaries()],
-    optimizeDeps: { include: ['qrcode-generator', 'mediabunny', '@photo-sphere-viewer/core'], exclude: ['@jsquash/webp'] },
+    optimizeDeps: { include: ['qrcode-generator', 'mediabunny', 'jspdf', '@photo-sphere-viewer/core'], exclude: ['@jsquash/webp'] },
     // The workers' files named as the pages' are (name.hash), so a file both
     // use -- the WebP decoder, 138 KB -- is one file, fetched and kept once,
     // rather than a second copy under name-hash.

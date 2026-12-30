@@ -10,6 +10,7 @@ import * as maplibregl from 'maplibre-gl';
 import { config, el, type LngLat } from './setup';
 import { esc } from '../../shared/lib/save';
 import { map, shared } from './address';
+import { areaParam } from './colours';
 import { sheet } from './legend';
 import { arriving, following, mode, type Mode, recentre, setArriving, setFollowing, setMode } from './follow';
 import { gpsHeading, tag, updateHere } from './under-you';
@@ -116,7 +117,8 @@ export let me: maplibregl.Marker | null = null;
 let meOn = false;
 let watch: number | null = null;
 // A link's view is what was shared: found, you are shown on it, not flown to.
-let flown = !!shared.view;
+// So is an area someone drew.
+let flown = !!shared.view || shared.area;
 export const locateBtn = document.getElementById('locate')!;
 export const toast = document.getElementById('toast')!;
 let toastTimer = 0;
@@ -197,6 +199,8 @@ export const place = (at: LngLat) => {
     me.addTo(map);
     meOn = true;
   }
+  // An area drawn before you were found: the map stays on it.
+  if (areaParam()) flown = true;
   if (!flown) {
     flown = true;
     if (inside(here)) {

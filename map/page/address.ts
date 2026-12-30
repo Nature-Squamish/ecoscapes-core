@@ -19,7 +19,8 @@ import { trackError } from '../../shared/lib/track';
 // same map.
 // The map as it is, kept in the address after the #, so a link opens it the
 // same: the layers on, any opacity moved off its own, the layers showing
-// fewer colours, and the view (centre, zoom, then turn and tilt if any).
+// fewer colours, the view (centre, zoom, then turn and tilt if any), and the
+// Summary if it's open (summary=, page/area.ts).
 //   /map/#layers=a,b&opacity=a:0.6&fewer=a&boundaries=study-area&view=-123.15,49.7,11.2,30,55
 // A link is anyone's to write: an id the map does not have is dropped, and
 // a number out of range is put back in it.
@@ -67,6 +68,8 @@ export const shared = (() => {
     boundaries: list('boundaries'),
     // focus=biosphere/biosphere-boundary -- everything outside that boundary dimmed (checked against the portal's own in boundaries.ts).
     focus: q.get('focus') ?? '',
+    // area=... -- whether the link is to an area someone drew (page/area.ts reads the area itself).
+    area: !!q.get('area'),
     // bcolor=biosphere-region:ff8800 -- the colour picked for a boundary's outline.
     bcolor: list('bcolor').map((p) => p.split(':') as [string, string]).filter(([, c]) => /^[0-9a-f]{6}$/i.test(c ?? '')),
     // bline=biosphere-region:5:1 -- the width picked for a boundary's outline, and 1 if dashed.

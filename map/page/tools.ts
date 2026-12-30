@@ -20,7 +20,7 @@ import { slideTips } from '../../shared/lib/slide-tips';
 import { guide } from '../../shared/lib/guide';
 import { nudger } from '../../shared/lib/nudge';
 import { helpFits, helpSeen, startHelp } from '../../shared/lib/help-tour';
-import { map } from './address';
+import { map, shared } from './address';
 import { setFollowing } from './follow';
 import { search } from './landing';
 import { setLayer } from './lens';
@@ -488,7 +488,8 @@ if (new URLSearchParams(location.search).has('pick')) {
 }
 
 // Asked for on arrival, since being placed on the map is the point of it --
-// unless the answer is already no, in which case the button is there.
+// unless the answer is already no, or the link is to an area someone drew
+// (that's where to look, not at you): the button is there for both.
 (async () => {
   // Not before the rest of this script has run: placing you reaches the
   // tag, which is set up further down. The real
@@ -498,6 +499,7 @@ if (new URLSearchParams(location.search).has('pick')) {
     if (spoof) place(spoof);
     return;
   }
+  if (shared.area) return;
   try {
     const status = await navigator.permissions?.query({ name: 'geolocation' });
     if (status?.state === 'denied') return;

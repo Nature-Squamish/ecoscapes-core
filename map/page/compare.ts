@@ -323,6 +323,34 @@ function paneLight(p: Pane) {
   for (const id of ['relief', 'light']) m.setLayoutProperty(id, 'visibility', map.getLayoutProperty(id, 'visibility') ?? 'visible');
 }
 setLightChanged(() => panes.forEach(paneLight));
+/** Shapes the extra maps draw over their layer as the page's map does: the
+ *  area drawn, the Summary's boundary, and the veil round either (area.ts
+ *  says what they are). Each drawn in this order, the veil under the lines. */
+const PANE_SHAPES = {
+  'area-veil': { type: 'fill', paint: { 'fill-color': '#02070b', 'fill-opacity': 0.78 } },
+  'area-edge': { type: 'line', paint: { 'line-color': '#7fd1a6', 'line-width': 2.5 }, layout: { 'line-join': 'round', 'line-cap': 'round' } },
+  'dash-area': { type: 'line', paint: { 'line-color': '#fdd205', 'line-width': 2.5, 'line-dasharray': [2, 1.5] } },
+} as const;
+type PaneShape = keyof typeof PANE_SHAPES;
+const paneShapes = new Map<PaneShape, GeoJSON.Position[][][]>();
+function paneOver(p: Pane) {
+  if (!p.map || !p.styled) return;
+  for (const id of Object.keys(PANE_SHAPES) as PaneShape[]) {
+    const data = { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: paneShapes.get(id) ?? [] } } as GeoJSON.Feature;
+    const src = p.map.getSource(id) as maplibregl.GeoJSONSource | undefined;
+    if (src) src.setData(data);
+    else {
+      p.map.addSource(id, { type: 'geojson', data });
+      p.map.addLayer({ id, source: id, ...PANE_SHAPES[id] } as maplibregl.LayerSpecification);
+    }
+  }
+}
+/** One of those shapes changed (null: none). */
+export function setPaneShape(id: PaneShape, shape: GeoJSON.Position[][][] | null) {
+  if (shape?.length) paneShapes.set(id, shape);
+  else if (!paneShapes.delete(id)) return;
+  panes.forEach(paneOver);
+}
 /** Extra map `i` shown, holding `id` and nothing else; made the first time
  *  it is wanted. */
 function paneShow(i: number, id: string) {
@@ -361,6 +389,7 @@ function paneShow(i: number, id: string) {
       paneGround(pane);
       m.jumpTo(cmpCamera());
       paneLoad(pane);
+      paneOver(pane);
     });
   } else {
     // No resize here: this runs on every compare update (each slider frame,

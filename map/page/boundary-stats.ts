@@ -16,8 +16,8 @@ import { config, protocol } from './setup';
 import { say } from './here';
 import { areaHeard, mapArea } from './area';
 import { readAreaFile } from '../lib/area-file';
-import { boundaryStats, groundStats, type BoundaryStats, type GroundStats, type Spot } from '../lib/area-stats';
-import { distance } from '../lib/measure';
+import { figures, heightsNote, lngLat, metres, spots, whole } from '../lib/area-figures';
+import { boundaryStats, groundStats, type BoundaryStats, type GroundStats } from '../lib/area-stats';
 import { outlineOf } from '../lib/outlines';
 import type { Shape } from '../../shared/lib/area-count';
 import { forgetReader, readerFor } from '../../shared/lib/pmtiles';
@@ -38,11 +38,6 @@ let heights: Heights = 'reading';
 /** Drawing an area for this card: it opens again once the area is closed. */
 let waiting = false;
 
-const whole = (v: number) => Math.round(v).toLocaleString('en-CA');
-const metres = (v: number) => `${whole(v)} m`;
-const areaText = (ha: number) => (ha < 100 ? `${ha.toFixed(ha < 10 ? 2 : 1)} ha` : `${(ha / 100).toLocaleString('en-CA', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km²`);
-const lngLat = ([lng, lat]: [number, number]) => `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-
 const subject = (): Subject | null => {
   if (picked === 'file') return uploaded;
   if (picked === 'drawn') {
@@ -53,34 +48,10 @@ const subject = (): Subject | null => {
 };
 
 // ---- What it says --------------------------------------------------------------
-/** The figures, as rows of a name and a value: for the card and for Copy. */
-const figures = ({ stats: s }: Subject): [string, string][] => [
-  ['Area', areaText(s.ha)],
-  ['Perimeter', distance(s.perimeter / 1000)],
-  ['North to south', distance(s.northSouth / 1000)],
-  ['East to west', distance(s.eastWest / 1000)],
-  ...(typeof heights === 'object'
-    ? ([
-        ['Elevation', `${whole(heights.low)} to ${metres(heights.high)}`],
-        ['Median elevation', metres(heights.median)],
-        ['Mean slope', `${heights.slope.toFixed(1)}°`],
-      ] as [string, string][])
-    : []),
-];
-const spots = ({ stats: s }: Subject): { mark: string; name: string; spot: Spot }[] => [
-  { mark: 'N', name: 'Northernmost', spot: s.north },
-  { mark: 'E', name: 'Easternmost', spot: s.east },
-  { mark: 'S', name: 'Southernmost', spot: s.south },
-  { mark: 'W', name: 'Westernmost', spot: s.west },
-  { mark: 'C', name: s.centre.inside ? 'Centre' : 'Centre (outside it)', spot: s.centre },
-];
+/** Its elevations, once they're read. */
+const read = () => (typeof heights === 'object' ? heights : null);
 /** What the figures rest on, under them. */
-const notes = () =>
-  heights === 'reading' ? 'Reading elevations…'
-  : heights === 'none' ? 'No elevations: it is too small, or outside the terrain file.'
-  : heights === 'failed' ? "Couldn't read the elevations just now."
-  : `Elevations are read every ${whole(heights.cell)} m, so a sharp summit can stand higher. Water counts at its surface.` +
-    (heights.covered < 0.995 ? ` The terrain file covers ${Math.floor(heights.covered * 100)}% of this boundary.` : '');
+const notes = () => (heights === 'reading' ? 'Reading elevations…' : heightsNote(heights));
 
 function options() {
   const option = (v: string, name: string) => `<option value="${esc(v)}"${v === picked ? ' selected' : ''}>${esc(name)}</option>`;
@@ -107,11 +78,11 @@ function render() {
     `<select class="view-select" data-key="pick" aria-label="Boundary">${options()}</select>` +
     `<div class="stats-acts">${mapArea ? '<button type="button" data-key="draw">Draw</button>' : ''}<button type="button" data-key="upload">Upload</button>${s ? '<button type="button" data-key="copy">Copy</button>' : ''}</div>` +
     (s
-      ? `<dl class="stats-figs">${figures(s).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` +
+      ? `<dl class="stats-figs">${figures(s.stats, read()).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` +
         `<p class="view-note" aria-live="polite">${notes()}</p>` +
         `<p class="view-title">${esc(s.stats.crs.name)} (${s.stats.crs.code})</p>` +
         '<p class="view-note">Easting, northing in metres, with latitude, longitude under them. Press one to go there.</p>' +
-        spots(s)
+        spots(s.stats)
           .map((p) => `<button type="button" class="stats-spot" data-key="${p.mark}"><b>${p.mark}</b><span>${p.name}</span><span>${whole(p.spot.x)}, ${whole(p.spot.y)}<small>${lngLat(p.spot.at)}</small></span></button>`)
           .join('') +
         (typeof heights === 'object' ? `<button type="button" class="stats-spot" data-key="H"><b>▲</b><span>Highest</span><span>${metres(heights.high)}<small>${lngLat(heights.highAt)}</small></span></button>` : '')
@@ -123,13 +94,13 @@ function render() {
 /** The figures as a Markdown table, which pastes into notes and reads as it is anywhere else. */
 function table(s: Subject) {
   const { crs } = s.stats;
-  const rows = spots(s).map((p) => `| ${p.name} | ${p.spot.x.toFixed(1)} | ${p.spot.y.toFixed(1)} | ${p.spot.at[1].toFixed(6)} | ${p.spot.at[0].toFixed(6)} |`);
+  const rows = spots(s.stats).map((p) => `| ${p.name} | ${p.spot.x.toFixed(1)} | ${p.spot.y.toFixed(1)} | ${p.spot.at[1].toFixed(6)} | ${p.spot.at[0].toFixed(6)} |`);
   return [
     `**${s.name}**`,
     '',
     '| Measure | Value |',
     '| --- | --- |',
-    ...figures(s).map(([k, v]) => `| ${k} | ${v} |`),
+    ...figures(s.stats, read()).map(([k, v]) => `| ${k} | ${v} |`),
     ...(typeof heights === 'object' ? [`| Highest point (latitude, longitude) | ${lngLat(heights.highAt)} |`] : []),
     '',
     `| Point | Easting (${crs.code}) | Northing (${crs.code}) | Latitude | Longitude |`,
@@ -157,7 +128,7 @@ function mark() {
   if (!now) return;
   // One corner can be two of them (the north and the west): one mark, NW.
   const all = new Map<string, { mark: string; at: [number, number] }>();
-  for (const { mark: m, spot } of spots(now)) {
+  for (const { mark: m, spot } of spots(now.stats)) {
     const had = all.get(spot.at.join());
     if (!had) all.set(spot.at.join(), { mark: m, at: spot.at });
     else had.mark = m === 'S' ? m + had.mark : had.mark + m;
@@ -293,7 +264,7 @@ panel.addEventListener('click', async (e) => {
     }
     return;
   }
-  const at = key === 'H' ? (typeof heights === 'object' ? heights.highAt : null) : spots(now).find((p) => p.mark === key)?.spot.at;
+  const at = key === 'H' ? (typeof heights === 'object' ? heights.highAt : null) : spots(now.stats).find((p) => p.mark === key)?.spot.at;
   if (at) map.flyTo({ center: at, zoom: Math.max(map.getZoom(), 13) });
 });
 

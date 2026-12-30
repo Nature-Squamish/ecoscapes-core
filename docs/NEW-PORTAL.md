@@ -185,7 +185,8 @@ boundaries are ticked on and off) and a heading in the area pickers for a
 report. A file in the top of `boundaries/` goes under "Boundaries". The ones
 ticked are listed at the top, to change their order, edge colour, fill colour
 and fill opacity; a shared link keeps all four. *Boundary stats*, under
-*Interpret*, gives the furthest points, area and elevations of any of them.
+*Interpret*, gives the furthest points, area and elevations of any of them, and the
+Summary's *Download PDF* puts the same figures at its top.
 
 **A file is one boundary**, however many polygons it holds (a zone in
 thousands of pieces is fine). Its id is its path without `.geojson`
@@ -529,6 +530,7 @@ What is sent (`shared/lib/track.ts`), most once a visit:
 | `map_start` | `how`: shown, then search, place search, all layers, jump straight in, quick start guide or curated: (the map's id) | The Map's opening screen shown, and the first choice made on it |
 | `error` | `what`: page or map and the message; `page` | Something broke. Each message once a page, five at most |
 | `map_summary` | | The Map's Summary dashboard opened |
+| `map_summary_pdf` | | The Map's Summary downloaded as a PDF |
 | `map_dashboard_export` | | The Map dashboard's charts saved as PNG pictures |
 | `mode_chosen` | `to`: eagle, raven or bear | A mode picked, on a welcome, the header or the nudge |
 | `mode_time` | `mode`: eagle, raven or bear, `seconds` | As the reader leaves a page or changes mode: how long that mode was on screen, ten seconds at least. Add up the seconds for each mode |

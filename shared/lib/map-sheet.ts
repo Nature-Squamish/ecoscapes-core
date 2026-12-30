@@ -2,13 +2,14 @@
 /** A map saved as a picture, for any page with a MapLibre map (/map's Save,
  *  a story's): the view as it is with a line of words under it
  *  (screengrab), or a finished map (drawSheet) -- the picture framed, a
- *  north arrow and a scale on it, and under it the logo, the title with
- *  what's on, each layer's key and words, and the credits. The page says
+ *  north arrow, the emblem and a scale on it, and under it the logo, the
+ *  title with what's on, each layer's key and words, and the credits. The page says
  *  which layers are on and what their keys are (SheetInfo); everything else
  *  is the same everywhere. */
 import type * as maplibregl from 'maplibre-gl';
 import { stamp, settled, SAVE_FONT, downloadCanvas, wrapText, drawScale } from './save';
 import { brandColour, brandRgba } from './brand-colour';
+import { asset } from './paths';
 
 /** A layer on a saved map: its name, its words, its kind and its key (a
  *  categories layer's swatches, else a ramp from its first entry to its
@@ -18,13 +19,13 @@ export type SheetLayer = { name: string; about?: string; kind: string; legend: {
 export type SheetBoundary = { id: string; name: string; edge: string; dashed: boolean; fill: string; opacity: number };
 /** What a saved map says: its title, the layers and boundaries on it (the
  *  top one first), and the logo's address. */
-export type SheetInfo = { title: string; layers: SheetLayer[]; boundaries?: SheetBoundary[]; logo: string };
+export type SheetInfo = { title: string; layers: SheetLayer[]; boundaries?: SheetBoundary[]; logo: string; /** Whose satellite picture is under them, if one is. */ imagery?: string };
 export type Shot = { shot: HTMLCanvasElement; crop: { x: number; y: number; w: number; h: number }; zoom: number; lat: number; bearing: number; pitch: number; pxPerCss: number };
 
-/** Who the layers are from, and the map under them. */
-export const credits = (layers: SheetLayer[]) => {
+/** Who the layers are from, and the satellite picture and map under them. */
+export const credits = (layers: SheetLayer[], imagery?: string) => {
   const from = [...new Set(layers.map((l) => l.source).filter(Boolean))].join('; ');
-  return `${stamp()} · ${from ? `Layers: ${from} · ` : ''}Relief © Mapterhorn · Base map © OpenStreetMap, Protomaps`;
+  return `${stamp()} · ${from ? `Layers: ${from} · ` : ''}${imagery ? `${imagery} · ` : ''}Relief © Mapterhorn · Base map © OpenStreetMap, Protomaps`;
 };
 
 /** The map's canvas as it is drawn next: it is only readable during a render. */
@@ -43,6 +44,7 @@ export const grab = (map: maplibregl.Map) =>
 
 /** The view as it is, with the layers' names and the credits under it. */
 export async function screengrab(map: maplibregl.Map, info: SheetInfo) {
+  const emblem = await emblemImage();
   const src = await grab(map);
   const dpr = src.width / map.getContainer().clientWidth;
   const names = [...info.layers, ...(info.boundaries ?? [])].map((l) => l.name);
@@ -54,13 +56,14 @@ export async function screengrab(map: maplibregl.Map, info: SheetInfo) {
   ctx.fillStyle = brandColour('bg');
   ctx.fillRect(0, 0, out.width, out.height);
   ctx.drawImage(src, 0, 0);
+  drawMark(ctx, emblem, pad, src.height - pad, 44 * dpr);
   ctx.fillStyle = brandColour('ink');
   ctx.font = `600 ${14 * dpr}px ${SAVE_FONT}`;
   let y = src.height + pad + line * 0.8;
   ctx.fillText(`${info.title}${names.length ? `: ${names.join(', ')}` : ''}`, pad, y);
   ctx.font = `${12 * dpr}px ${SAVE_FONT}`;
   ctx.fillStyle = brandColour('ink-dim');
-  ctx.fillText(credits(info.layers), pad, (y += line * 1.2));
+  ctx.fillText(credits(info.layers, info.imagery), pad, (y += line * 1.2));
   try {
     await downloadCanvas(`ecoscapes-map-${stamp()}.png`, out);
   } finally {
@@ -104,6 +107,21 @@ export const logoImage = async (src: string) => {
   return i;
 };
 
+/** The EcoScapes emblem, for a saved map's bottom left corner. */
+export const emblemImage = () => logoImage(asset('/img/ecoscapes-emblem.png'));
+/** The emblem as a watermark, `size` across: its left edge at `x`, its foot at `foot`. Faint, so the map reads through it, with
+ *  a soft shadow so it shows on a pale map too. */
+export function drawMark(ctx: CanvasRenderingContext2D, emblem: HTMLImageElement, x: number, foot: number, size: number) {
+  if (!emblem.naturalWidth) return;
+  ctx.save();
+  ctx.globalAlpha = 0.15;
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+  // A shadow is in the canvas's own pixels, whatever its scale.
+  ctx.shadowBlur = size * 0.12 * ctx.getTransform().a;
+  ctx.drawImage(emblem, x, foot - size, size, size);
+  ctx.restore();
+}
+
 /** The words under a finished map `width` wide, measured on `ctx` and laid
  *  out in thousandths of that width (u): the logo and title, each layer's
  *  key, the credits -- and how tall they come to. */
@@ -142,7 +160,7 @@ export function sheetWords(ctx: CanvasRenderingContext2D, width: number, info: S
   // The boundaries' key: one block, a row each.
   const edges = bounds.length ? { list: bounds, ...put(20 * u + 8 * u + bounds.length * 17 * u + 22 * u) } : null;
   font(10);
-  const sources = wrap(credits(info.layers), width);
+  const sources = wrap(credits(info.layers, info.imagery), width);
   const headH = 50 * u;
   const keysH = Math.max(...colH) ? 20 * u + Math.max(...colH) : 0;
   const footH = 24 * u + headH + 20 * u + keysH + 10 * u + sources.length * lh + 6 * u;
@@ -158,24 +176,8 @@ export const sheetAspect = (info: SheetInfo) => {
   return 1000 / Math.max(450, ((1000 + 72) * 5) / 4 - 72 - footH);
 };
 
-/** A finished map: the picture framed, a north arrow and a scale on it, and
- *  under it the logo, the title with what is on, each layer's key and words,
- *  and the credits. Saved as `name`. */
-export async function drawSheet({ shot, crop, zoom, lat, bearing, pitch, pxPerCss }: Shot, info: SheetInfo, name: string) {
-  const logo = await logoImage(info.logo);
-  const out = document.createElement('canvas');
-  const ctx = out.getContext('2d')!;
-  const { u, font, shown, gap, lh, colW, placed, edges, colH, sources, headH, footH } = sheetWords(ctx, crop.w, info);
-  const M = 36 * u;
-  out.width = Math.round(crop.w + M * 2);
-  out.height = Math.round(crop.h + M * 2 + footH);
-
-  ctx.fillStyle = brandColour('bg');
-  ctx.fillRect(0, 0, out.width, out.height);
-  ctx.drawImage(shot, crop.x, crop.y, crop.w, crop.h, M, M, crop.w, crop.h);
-
-  // North, top right, inside the edge -- turned with the map.
-  const ax = M + crop.w - 44 * u, ay = M + 44 * u;
+/** A north arrow about `ax`, `ay`, turned with the map; `u` its scale. */
+export function drawNorth(ctx: CanvasRenderingContext2D, ax: number, ay: number, u: number, bearing: number) {
   ctx.fillStyle = brandRgba('bg', 0.75);
   ctx.beginPath();
   ctx.arc(ax, ay, 28 * u, 0, Math.PI * 2);
@@ -192,16 +194,40 @@ export async function drawSheet({ shot, crop, zoom, lat, bearing, pitch, pxPerCs
   ctx.lineTo(ax - 8 * u, ay + 21 * u);
   ctx.closePath();
   ctx.fill();
-  font(12, 700);
+  ctx.font = `700 ${12 * u}px ${SAVE_FONT}`;
   ctx.textAlign = 'center';
   ctx.fillText('N', ax, ay - 8 * u);
   ctx.textAlign = 'left';
   ctx.restore();
+}
 
-  // A scale, bottom left: a round distance near a fifth of the width. Not
+/** A finished map: the picture framed, a north arrow and a scale on it, and
+ *  under it the logo, the title with what is on, each layer's key and words,
+ *  and the credits. Saved as `name`. */
+export async function drawSheet({ shot, crop, zoom, lat, bearing, pitch, pxPerCss }: Shot, info: SheetInfo, name: string) {
+  const [logo, emblem] = await Promise.all([logoImage(info.logo), emblemImage()]);
+  const out = document.createElement('canvas');
+  const ctx = out.getContext('2d')!;
+  const { u, font, shown, gap, lh, colW, placed, edges, colH, sources, headH, footH } = sheetWords(ctx, crop.w, info);
+  const M = 36 * u;
+  out.width = Math.round(crop.w + M * 2);
+  out.height = Math.round(crop.h + M * 2 + footH);
+
+  ctx.fillStyle = brandColour('bg');
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(shot, crop.x, crop.y, crop.w, crop.h, M, M, crop.w, crop.h);
+
+  // North, top right, inside the edge.
+  drawNorth(ctx, M + crop.w - 44 * u, M + 44 * u, u, bearing);
+
+  // The emblem, bottom left, as tall as the scale's box beside it.
+  const mark = 44 * u;
+  drawMark(ctx, emblem, M + 18 * u, M + crop.h - 14 * u, mark);
+
+  // A scale, beside it: a round distance near a fifth of the width. Not
   // on a tilted view, whose scale changes from the near edge to the far.
   if (pitch < 1) {
-    drawScale(ctx, { lat, zoom, pxPerCss, width: crop.w, x: M + 30 * u, y: M + crop.h - 30 * u, u, font });
+    drawScale(ctx, { lat, zoom, pxPerCss, width: crop.w, x: M + 30 * u + (emblem.naturalWidth ? mark + 10 * u : 0), y: M + crop.h - 30 * u, u, font });
   }
 
   // The head: the logo, and the title with what is on the map.
@@ -213,7 +239,7 @@ export async function drawSheet({ shot, crop, zoom, lat, bearing, pitch, pxPerCs
   const tx = M + lw + 40 * u;
   ctx.fillStyle = brandColour('ink');
   font(23, 650);
-  ctx.fillText(info.title, tx, y + 22 * u);
+  ctx.fillText(info.title, tx, y + 22 * u, M + crop.w - tx);
   ctx.fillStyle = brandColour('ink-dim');
   font(13);
   const on = [...shown, ...(info.boundaries ?? [])];

@@ -5,12 +5,13 @@
  *  lists them, and why their order matters). Each has what it shares marked
  *  `export`, and names what it uses of the others below. */
 // Runs after this one: keep it the first import (see ./index.ts).
-import { mapPage, showSave } from './save';
+import { mapPage, setClassesIn, showSave } from './save';
 import { quietly, track } from '../../shared/lib/track';
 import * as maplibregl from 'maplibre-gl';
 import { decodeShape, areaTool } from '../lib/area';
 import { config } from './setup';
-import { areaClose, areaName, areaParam, saveAddress, setAreaClose, setAreaName, setAreaParam } from './colours';
+import { areaClose, areaName, areaParam, saveAddress, setAreaClose, setAreaName, setAreaParam, setSummaryParam } from './colours';
+import { setPaneShape } from './compare';
 import { map } from './address';
 import { onOrder, state } from './layers';
 import { setLayer } from './lens';
@@ -18,12 +19,13 @@ import { setOpacity, showDocs } from './legend';
 import { search } from './landing';
 import { say } from './here';
 import { comment, inspect, inspecting, ruler } from './tools';
-import { ground } from '../../shared/story/chart';
+import { classTable, ground } from '../../shared/story/chart';
 import { exportCharts } from '../lib/dashboard-png';
 import { chooserHtml, dashboardHtml, type DashArea, type DashLayer, type DashView } from '../lib/dashboard';
 import { openReportsDialog, PRESETS, type ReportChoice } from '../lib/reports-dialog';
 import { openAreaDialog } from '../lib/area-dialog';
 import { countAll, type Shape, type Source } from '../../shared/lib/area-count';
+import { boundaryStats, groundStats } from '../lib/area-stats';
 import { forgetReader, readerFor } from '../../shared/lib/pmtiles';
 import { abs } from '../../shared/lib/save';
 import { keepUnder, outlineOf } from '../lib/outlines';
@@ -66,17 +68,20 @@ const focusOn = () => {
   try { return localStorage.getItem(FOCUS_KEY) !== 'off'; } catch { return true; }
 };
 const WORLD = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
-/** The veil over all but `area` (an encoded shape); none for '' or with Focus off. */
-function veil(area: string) {
+/** The report's veil: over all but `area` (an encoded shape); none for '' or with Focus off. */
+const veil = (area: string) => veilOver(area && focusOn() ? decodeShape(area) : null);
+/** The veil over all but `shape`, on the page's map and the compare's; none for null. */
+function veilOver(shape: Shape | null) {
   quietly(() => {
-    const shape = area && focusOn() ? decodeShape(area) : null;
     if (!shape || !shape.length) {
+      setPaneShape('area-veil', null);
       if (map.getLayer(VEIL)) map.removeLayer(VEIL);
       if (map.getSource(VEIL)) map.removeSource(VEIL);
       return;
     }
     // The area's outer edges are the holes; an island in it is a veil again.
     const coordinates = [[WORLD, ...shape.map((p) => p[0])], ...shape.flatMap((p) => p.slice(1)).map((h) => [h])];
+    setPaneShape('area-veil', coordinates);
     const data = { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates } } as GeoJSON.Feature;
     const src = map.getSource(VEIL) as maplibregl.GeoJSONSource | undefined;
     if (src) return src.setData(data);
@@ -127,10 +132,11 @@ function openReport(area: string, name: string, variant: Variant = null) {
   showAreaClear();
 }
 // ---- The dashboard ---------------------------------------------------------------
-// The Summary button: a small box of figures for what's on screen -- the
-// ground in view and, for the maps on, their biggest classes -- counted from
-// the layers' area samples (as a story's chart is), again as the map moves
-// or the maps change. Not the report: that is for a drawn area.
+// The Summary button: a small box of figures for what's on screen, a
+// boundary or an area drawn for it -- the ground there and, for the maps on,
+// their biggest classes -- counted from the layers' area samples (as a
+// story's chart is), again as the map moves or the maps change. Not the
+// report: that is the long form.
 const dash = document.getElementById('dash');
 const dashBtn = document.getElementById('summary-btn');
 const dashSources = new Map<string, Source>();
@@ -169,7 +175,8 @@ let dashNow: { layers: DashLayer[]; area: number } = { layers: [], area: 0 };
 /** Bars or a pie, as the reader last had it. */
 let dashView: DashView = (() => { try { return localStorage.getItem('ecoscapes:dashboard-view') === 'pie' ? 'pie' : 'bars'; } catch { return 'bars'; } })();
 const DASH = 'ecoscapes:dashboard';
-const MOST = 6;
+/** The most indicators at once: each ticked is a map on too. */
+const MOST = 12;
 /** Indicators the reader chose, kept; none chosen yet, the maps that are on. */
 let dashChosen: string[] | null = (() => {
   try { return JSON.parse(localStorage.getItem(DASH) ?? 'null'); } catch { return null; }
@@ -178,7 +185,7 @@ const countable = (l: Layer) => (l.kind === 'classes' || l.kind === 'categories'
 /** What a report can count besides: a continuous map too, by its legend's bands. */
 const reportable = (l: Layer) => countable(l) || (l.kind === 'continuous' && !!(l as unknown as { sample?: unknown }).sample && !l.stream);
 const dashLayers = () => {
-  const ids = dashChosen ?? onOrder.filter((id) => state.get(id)?.on).slice(-3).reverse();
+  const ids = dashChosen ?? onOrder.filter((id) => state.get(id)?.on).slice(-MOST).reverse();
   return ids.map((id) => config.layers.find((l) => l.id === id)!).filter((l) => l && countable(l));
 };
 /** The area: this view, a preset boundary, or the one drawn. */
@@ -194,9 +201,24 @@ const dashShape = async (): Promise<Shape> => {
   const b = config.boundaries.find((x) => `b:${x.id}` === dashAt);
   return b ? outlineOf(b) : onScreen();
 };
+/** The Summary's area measured as Boundary stats does (page/boundary-stats.ts), for its PDF: none for the view, which has
+ *  no boundary. Without its elevations if they can't be read in 20 seconds. */
+async function dashStats(shape: Shape) {
+  if (dashAt === 'view') return undefined;
+  const of = config.boundaries.find((b) => `b:${b.id}` === dashAt)?.stats ?? boundaryStats(shape);
+  const file = readerFor(protocol, abs(config.terrain));
+  try {
+    return { of, heights: (await groundStats(shape, file, AbortSignal.timeout(20000))) ?? ('none' as const) };
+  } catch (err) {
+    console.warn('Elevations not read:', err);
+    forgetReader(protocol, file);
+    return { of, heights: 'failed' as const };
+  }
+}
 /** The area outlined on the map while it isn't the view. */
 const OUTLINE = 'dash-area';
 function outline(shape: Shape | null) {
+  setPaneShape('dash-area', shape);
   const data = { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: shape ?? [] } } as GeoJSON.Feature;
   const src = map.getSource(OUTLINE) as maplibregl.GeoJSONSource | undefined;
   if (src) return src.setData(data);
@@ -204,11 +226,33 @@ function outline(shape: Shape | null) {
   map.addSource(OUTLINE, { type: 'geojson', data });
   map.addLayer({ id: OUTLINE, type: 'line', source: OUTLINE, paint: { 'line-color': '#fdd205', 'line-width': 2.5, 'line-dasharray': [2, 1.5] } });
 }
+/** Focus: the map darkened outside the Summary's area, as the report's does. Off until asked for. */
+let dashFocus = false;
+/** For its button: null while there's no area to focus on. */
+const dashFocusNow = () => (dashAt === 'view' || (dashAt === 'drawn' && !areaParam()) ? null : dashFocus);
+/** For its Edit button: null but for an area drawn by its corners. */
+const dashEditNow = () => (dashAt === 'drawn' ? (mapArea?.editing() ?? null) : null);
+async function dashVeil() {
+  // A report open has the veil as it wants it.
+  if (!analysis.hidden) return;
+  if (!dashOpen || !dashFocusNow()) return veilOver(null);
+  const at = dashAt;
+  const shape = await dashShape().catch(() => null);
+  if (at === dashAt && dashOpen && dashFocusNow() && analysis.hidden) veilOver(shape);
+}
+/** The Summary for the address, so a link opens it as it is: summary=drawn (or view, or b:<a boundary's id>), and
+ *  what was chosen in it. Without indicators=, they are the maps that are on. */
+const summaryAddress = () =>
+  !dashOpen
+    ? ''
+    : [`summary=${encodeURIComponent(dashAt)}`, dashChosen ? `indicators=${dashLayers().map((l) => l.id).join(',')}` : '', dashView === 'pie' ? 'charts=pie' : '', dashFocus ? 'dim=1' : ''].filter(Boolean).join('&');
+setSummaryParam(summaryAddress);
 async function drawDash() {
   if (!dash || !dashOpen || dashChoosing) return;
   const ask = ++dashAsk;
   const ls = dashLayers();
   dashWas = dashSig();
+  saveAddress();
   try {
     const shape = await dashShape();
     if (ask !== dashAsk) return;
@@ -225,47 +269,91 @@ async function drawDash() {
     if (any) area = (await countAll([dashSource(any)], within)).area;
     if (ask !== dashAsk) return;
     dashNow = { layers: done, area };
-    dash.innerHTML = dashboardHtml(areaOptions(), dashAt, area, done, dashChosen ? 'None of those can be counted here.' : 'Choose some indicators to measure.', dashView);
+    dash.innerHTML = dashboardHtml(areaOptions(), dashAt, area, done, dashChosen ? 'None of those can be counted here.' : 'Choose some indicators to measure.', dashView, dashFocusNow(), dashEditNow());
   } catch (err) {
     console.warn('Dashboard not counted:', err);
-    if (ask === dashAsk) dash.innerHTML = dashboardHtml(areaOptions(), dashAt, 0, [], "Couldn't count this just now.", dashView);
+    if (ask === dashAsk) dash.innerHTML = dashboardHtml(areaOptions(), dashAt, 0, [], "Couldn't count this just now.", dashView, dashFocusNow(), dashEditNow());
   }
 }
+// For a saved picture of each layer (page/save.ts): the classes on its map, or only in the area when it's in Focus.
+const dashFocused = () => dashOpen && !!dashFocusNow() && !!analysis.hidden;
+setClassesIn({
+  focused: dashFocused,
+  of: async (id, box) => {
+    const l = config.layers.find((x) => x.id === id);
+    if (!l || !countable(l)) return null;
+    const { ha } = await countAll([dashSource(l)], dashFocused() ? [box, await dashShape()] : [box]);
+    const row = classTable({ ...specOf(id, false), name: l.name, kind: l.kind });
+    const key = shownKey(id, l.legend);
+    const there = new Set<string>();
+    for (let b = 1; b < 256; b++) if (ha[b] > 0 && row[b] >= 0) there.add(key[row[b]].label);
+    return there;
+  },
+});
 /** What the dashboard was counted from, to see when it should count again. */
 const dashSig = () => `${dashAt}|${areaParam()}|` + dashLayers().map((l) => `${l.id}:${shownKey(l.id, l.legend).map((k) => k.colour).join('')}`).join('|');
 /** A phone: the dashboard is a page under a Map | Dashboard tab. */
 const phone = matchMedia('(max-width: 56.24rem)');
 const viewTabs = document.getElementById('view-tabs');
+/** The Summary shrunk to its first line, its figures kept; not on a phone, where it's a page. */
+const shrinkDash = (on: boolean) => dash?.classList.toggle('mini', on && !phone.matches);
+// Another tool of the column's opened: the Summary shrinks to leave it room (not for the zoom and the like, which open nothing).
+document.getElementById('map-side')?.addEventListener('click', (e) => {
+  const b = (e.target as Element).closest<HTMLElement>('button[aria-controls], button[aria-haspopup], .pair-out button');
+  if (b && dashOpen && b.id !== 'summary-btn') shrinkDash(true);
+});
 const setDash = (on: boolean) => {
   dashOpen = on;
+  shrinkDash(false);
   viewTabs?.querySelectorAll<HTMLElement>('[data-tab="map"], [data-tab="dash"]').forEach((t) => t.setAttribute('aria-selected', String((t.dataset.tab === 'dash') === on)));
   if (!on) document.querySelector<HTMLElement>('.dash-tip')!.hidden = true;
   dashChoosing = false;
   if (dash) dash.hidden = !on;
   dashBtn?.setAttribute('aria-pressed', String(on));
-  if (!on) outline(null);
+  if (!on) {
+    outline(null);
+    mapArea?.edit(false);
+  }
   if (on) {
     track('map_summary');
-    dash!.innerHTML = dashboardHtml(areaOptions(), dashAt, 0, [], 'Counting…', dashView);
+    dash!.innerHTML = dashboardHtml(areaOptions(), dashAt, 0, [], 'Counting…', dashView, dashFocusNow(), dashEditNow());
     drawDash();
   }
+  void dashVeil();
+  saveAddress();
 };
-/** The area chosen: the map framed on a boundary, outlined; Draw opens the area tool. */
-async function chooseArea(v: string) {
+/** Drawing for the Summary: once drawn, its figures, not the report's dialog. */
+let forSummary = false;
+/** The area drawn for the Summary: the dashboard on it (opened again on a phone, where it was put away to draw). */
+function summariseDrawn() {
+  forSummary = false;
+  dashAt = 'drawn';
+  if (!dashOpen) dashBtn?.click();
+  void chooseDashArea('drawn');
+}
+/** The area chosen: the map framed on a boundary, outlined; Draw starts drawing one, for the Summary alone. */
+async function chooseDashArea(v: string, frame = true) {
   if (v === 'draw') {
     // A phone: back to the map to draw on it.
     if (phone.matches) setDash(false);
-    document.getElementById('area-btn')?.click();
+    // A report still open is put away: its area is about to be drawn over.
+    closeReport();
+    mapArea?.setName('');
+    mapArea?.draw();
+    forSummary = true;
     return void drawDash();
   }
+  if (v !== 'drawn') mapArea?.edit(false);
   dashAt = v;
   void drawDash();
+  void dashVeil();
   // None if its outline doesn't come: the dashboard says so.
   const shape = v === 'view' ? null : await dashShape().catch(() => null);
   // Another area chosen, or the dashboard closed, while it was coming.
   if (dashAt !== v || !dashOpen) return;
-  outline(shape);
-  if (shape) {
+  // One drawn has its own outline, which follows its corners as they're dragged.
+  outline(v === 'drawn' ? null : shape);
+  if (shape && frame) {
     const pts = shape.flatMap((p) => p[0]);
     const b = new maplibregl.LngLatBounds(pts[0], pts[0]);
     for (const p of pts) b.extend(p);
@@ -294,6 +382,8 @@ setInterval(() => dashOpen && dashSig() !== dashWas && drawDash(), 800);
 dashBtn?.addEventListener('click', () => {
   const tab = phone.matches ? viewTabs?.querySelector<HTMLElement>(`[data-tab="${dashOpen ? 'map' : 'dash'}"]`) : null;
   if (tab) tab.click();
+  // Shrunk: opened out again, not closed.
+  else if (dashOpen && dash?.classList.contains('mini')) shrinkDash(false);
   else setDash(!dashOpen);
 });
 viewTabs?.addEventListener('click', (e) => {
@@ -301,15 +391,52 @@ viewTabs?.addEventListener('click', (e) => {
   // Learn is landing.ts's; the dashboard page only steps aside for it.
   if (t) setDash(t.dataset.tab === 'dash');
 });
+/** Focus put on by the pizza, not by the reader: off again when they leave it. */
+let pizzaFocus = false;
+// Pizza chosen: Focus comes on with it, if the Summary has an area to focus on; its button still turns it off.
+// Caught on the way down, before compare.ts has marked the new mode.
+document.getElementById('cmp-bar')?.addEventListener(
+  'click',
+  (e) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-mode]');
+    if (!b || b.getAttribute('aria-pressed') === 'true') return;
+    const pizza = b.dataset.mode === 'swipe' && !!b.closest('.cmp-bar.multi');
+    if (pizza ? !dashOpen || dashFocusNow() !== false : !pizzaFocus) return;
+    dashFocus = pizzaFocus = pizza;
+    void dashVeil();
+    void drawDash();
+  },
+  true,
+);
 dash?.addEventListener('click', (e) => {
   const t = e.target as Element;
   if (t.closest('[data-dash-x]')) return setDash(false);
+  if (t.closest('[data-dash-mini]')) return void shrinkDash(!dash.classList.contains('mini'));
+  // Shrunk, a click on the bar itself opens it.
+  if (dash.classList.contains('mini') && !t.closest('select, button')) return void shrinkDash(false);
   const gone = t.closest<HTMLElement>('[data-dash-remove]');
   if (gone) {
     // Off the dashboard only: the map itself stays as it is.
     dashChosen = (dashChosen ?? dashLayers().map((l) => l.id)).filter((id) => id !== gone.dataset.dashRemove);
     try { localStorage.setItem(DASH, JSON.stringify(dashChosen)); } catch { /* private mode */ }
     return void drawDash();
+  }
+  const paper = t.closest<HTMLButtonElement>('[data-dash-pdf]');
+  if (paper && dashNow.layers.length) {
+    paper.disabled = true;
+    const was = paper.textContent;
+    paper.textContent = 'Making the PDF…';
+    const where = dashAt === 'view' ? 'The view on the map' : areaOptions().find((a) => a.value === dashAt)?.label ?? 'The view on the map';
+    const { layers, area } = dashNow;
+    Promise.all([import('../lib/summary-pdf'), dashShape().then(async (shape) => ({ shape, stats: await dashStats(shape) }))])
+      .then(([{ summaryPdf }, { shape, stats }]) => summaryPdf(layers.map((l) => ({ ...l, about: config.layers.find((x) => x.id === l.id)?.about })), { where, area, view: dashView, logo: config.logo, shape, stats, edge: dashAt !== 'view', map: { basemap: abs(config.basemap), glyphs: abs(config.glyphs), terrain: abs(config.terrain), limit: config.limit } }))
+      .catch((err) => {
+        console.warn('Summary PDF not made:', err);
+        say("Couldn't make the PDF just now. Try again.");
+      })
+      .finally(() => ((paper.disabled = false), (paper.textContent = was)));
+    track('map_summary_pdf');
+    return;
   }
   const out = t.closest<HTMLButtonElement>('[data-dash-export]');
   if (out && dashNow.layers.length) {
@@ -330,6 +457,16 @@ dash?.addEventListener('click', (e) => {
   if (v) {
     dashView = v.dataset.dashView === 'pie' ? 'pie' : 'bars';
     try { localStorage.setItem('ecoscapes:dashboard-view', dashView); } catch { /* private mode */ }
+    return void drawDash();
+  }
+  if (t.closest('[data-dash-focus]')) {
+    dashFocus = !dashFocus;
+    pizzaFocus = false;
+    void dashVeil();
+    return void drawDash();
+  }
+  if (t.closest('[data-dash-edit]')) {
+    mapArea?.edit(!mapArea.editing());
     return void drawDash();
   }
   if (t.closest('[data-dash-choose]')) return openChooser();
@@ -365,18 +502,20 @@ dash?.addEventListener('pointermove', (e) => {
 dash?.addEventListener('pointerleave', () => (tip.hidden = true));
 dash?.addEventListener('change', (e) => {
   const t = e.target as HTMLInputElement;
-  if (t.matches('[data-dash-area]')) return chooseArea((t as unknown as HTMLSelectElement).value);
+  if (t.matches('[data-dash-area]')) return chooseDashArea((t as unknown as HTMLSelectElement).value);
   if (!t.matches('.dash-pick input')) return;
-  const now = new Set(dashChosen ?? dashLayers().map((l) => l.id));
+  // Those that can still be counted: one kept from before that has gone takes no place.
+  const now = new Set(dashLayers().map((l) => l.id));
   if (t.checked) now.add(t.value);
   else now.delete(t.value);
   if (now.size > MOST) {
     t.checked = false;
     now.delete(t.value);
+    return say(`That's ${MOST}, the most at once. Untick one to add another.`);
   }
   dashChosen = [...now];
-  // Ticked: its map put on too. Unticked, the map stays as it is (as with Remove).
-  if (t.checked && !state.get(t.value)?.on) setLayer(t.value, true);
+  // Ticked, its map is put on too; unticked, taken off. (Remove, on its card, leaves the map as it is.)
+  if (!!state.get(t.value)?.on !== t.checked) setLayer(t.value, t.checked);
   try { localStorage.setItem(DASH, JSON.stringify(dashChosen)); } catch { /* private mode */ }
 });
 addEventListener('keydown', (e: KeyboardEvent) => e.key === 'Escape' && dashOpen && !(e.target as Element).closest?.('input, textarea, [contenteditable]') && setDash(false));
@@ -389,6 +528,7 @@ function closeReport() {
   mapPage.classList.remove('analysing');
   map.resize();
   veil('');
+  void dashVeil();
   showForReport(null);
   showAreaClear();
 }
@@ -499,6 +639,8 @@ export let mapArea: ReturnType<typeof areaTool> | null = null;
 export const areaHeard = new Set<() => void>();
 function areaChanged() {
   areaHeard.forEach((hear) => hear());
+  setPaneShape('area-edge', areaParam() ? decodeShape(areaParam()) : null);
+  void dashVeil();
   saveAddress();
   showAreaClear();
   if (analysis.hidden) return;
@@ -577,6 +719,7 @@ if (config.grid && config.report) {
         if (at.at === 'draw' || at.at === 'upload') {
           // A report still open is put away: the new area's is made from the dialog.
           closeReport();
+          forSummary = false;
           area.setName(at.name ?? '');
           return at.at === 'draw' ? area.draw() : area.upload();
         }
@@ -597,7 +740,7 @@ if (config.grid && config.report) {
     say,
     changed: areaChanged,
     report: (a, n) => makeReport(a, n),
-    ready: chooseArea,
+    ready: () => (forSummary ? summariseDrawn() : chooseArea()),
     boundaries: config.boundaries,
     // No area yet: the Area report button opens a dialog to pick or start one.
     empty: () => chooseReport(),
@@ -620,6 +763,24 @@ if (config.grid && config.report) {
   areaClearBtn?.addEventListener('click', removeReport);
   const h = new URLSearchParams(location.hash.slice(1));
   area.load(h.get('area'), h.get('name'));
+  setPaneShape('area-edge', areaParam() ? decodeShape(areaParam()) : null);
+  // A link with the Summary open: opened as it was, the map left where the link has it. What it
+  // shows is the link's, not kept as this reader's own choice.
+  const summary = h.get('summary');
+  if (summary) {
+    dashChosen = h.has('indicators') ? h.get('indicators')!.split(',').filter(Boolean).slice(0, MOST) : null;
+    dashView = h.get('charts') === 'pie' ? 'pie' : 'bars';
+    dashFocus = h.get('dim') === '1';
+    dashAt = areaOptions().some((a) => a.value === summary && a.value !== 'draw') ? summary : 'view';
+    const open = () => {
+      if (dashOpen) return;
+      search.close();
+      dashBtn?.click();
+      if (dashAt !== 'view') void chooseDashArea(dashAt, false);
+    };
+    if (map.loaded()) open();
+    else map.once('load', open);
+  }
   showAreaClear();
   // A link to a boundary's report (#pick=squamish-estuary&report), as a
   // story's last card gives: the boundary picked and its report opened.

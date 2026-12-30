@@ -497,6 +497,7 @@ export const ground = tilting(map, abs(config.terrain), document.getElementById(
 // Plain version: The ground as it looks from space, in place of the drawn base
 // map; tilted into 3D it lies over the mountains' shape (shared/lib/map-view.ts).
 let satellite = false;
+export const satelliteOn = () => satellite;
 /** Which names are on (the Map view's ticks, remembered), and whether any are
  *  shown at all (T, which puts them all away and back). */
 const names = keptNames();

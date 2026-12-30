@@ -9,8 +9,8 @@
  *  Click the button, then the map: each click a corner, a line following the
  *  pointer to the next. Clicking the first corner again (or Finish, or Enter)
  *  closes it; Backspace takes back the last corner; Escape (or Cancel) gives
- *  up, leaving the area drawn before, if there was one. Once drawn, each
- *  corner can be dragged. Redraw starts again, Clear takes it away.
+ *  up, leaving the area drawn before, if there was one. Once drawn, only its
+ *  outline shows; the Summary's Edit button brings the corners back to drag. Redraw starts again, Clear takes it away.
  *
  *  Its size is worked out from its corners, so it is exact however small;
  *  how much of it lies in the study area, from the share of the layers'
@@ -44,7 +44,7 @@ export type AreaOpts = {
   /** The report on an area: opened beside the map, with the area's corners
    *  (encoded, as for the address) and its name, if it has one. */
   report: (area: string, name: string) => void;
-  /** An area just drawn or uploaded: the dialog comes back, for Generate report. */
+  /** An area just drawn or uploaded: the dialog comes back, for Generate report (or the Summary, if it was drawn for that). */
   ready: () => void;
   /** Boundaries to pick from, ready drawn: the biosphere region, the Squamish
    *  Estuary, the District of Squamish. */
@@ -123,6 +123,8 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
   /** An area uploaded or picked, in place of corners drawn. */
   let fixed: { shape: Shape; name: string } | null = null;
   let drawing = false, done = false;
+  /** Its corners shown, to drag (the Summary's Edit). */
+  let editing = false;
   /** What the reader called an area drawn, or uploaded (over its file's own name). */
   let given = '';
   let pointer: LngLat | null = null;
@@ -157,10 +159,10 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
     }
     (map.getSource(SRC) as maplibregl.GeoJSONSource).setData({ type: 'FeatureCollection', features: f });
   }
-  /** Once drawn: a handle on each corner, dragged to move it. */
+  /** While it's edited: a handle on each corner, dragged to move it. */
   function placeHandles() {
     handles.forEach((h) => h.remove());
-    handles = done
+    handles = done && editing
       ? pts.map((p, k) => {
           const el = document.createElement('div');
           el.className = 'area-handle';
@@ -194,6 +196,7 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
     if (fixed) (fixedBefore = fixed), (fixed = null);
     pts = [];
     done = false;
+    editing = false;
     drawing = true;
     pointer = null;
     placeHandles();
@@ -246,6 +249,7 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
     fixed = null;
     pts = [];
     done = false;
+    editing = false;
     given = '';
     placeHandles();
     redraw();
@@ -346,6 +350,7 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
     stop();
     pts = [];
     done = false;
+    editing = false;
     fixed = { shape: s, name };
     placeHandles();
     const run = () => {
@@ -418,6 +423,10 @@ export function areaTool(map: maplibregl.Map, btn: HTMLElement, menu: HTMLElemen
     clear,
     /** Start drawing. */
     draw: start,
+    /** Its corners shown to drag, or put away. */
+    edit: (on: boolean) => ((editing = on && done), placeHandles()),
+    /** Whether they are; null where there are none to drag (none drawn, or one uploaded or picked). */
+    editing: () => (done && !fixed ? editing : null),
     /** Whether one is being drawn. */
     drawing: () => drawing,
     /** The report on the area now there is (the dialog's Generate report). */

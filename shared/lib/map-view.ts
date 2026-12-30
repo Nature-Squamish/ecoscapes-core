@@ -35,6 +35,10 @@ const SATELLITE = [
   },
 ] as const;
 
+/** Its credit in plain words, for a saved picture: whichever of the two show at a zoom. */
+export const satelliteCredit = (zoom: number) =>
+  SATELLITE.filter((l) => (l.id === 'satellite-region' ? zoom < 14.5 : zoom > 12.5)).map((l) => l.attribution.replace(/<[^>]+>/g, '')).join('; ');
+
 /** The satellite picture put on the map, or taken off it. */
 export function putSatellite(map: maplibregl.Map, on: boolean) {
   for (const l of SATELLITE) {

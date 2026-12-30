@@ -93,8 +93,9 @@ export function tilting(map: MlMap, url: string, button: HTMLElement, tilt: HTML
   // rather than arriving at the end of it.
   const raise = () => {
     if (raised) return;
-    raised = true;
+    // Throws before the map has loaded: not raised then, so it can be asked for again.
     if (!map.getSource('terrain')) map.addSource('terrain', dem(url));
+    raised = true;
     map.setTerrain({ source: 'terrain', exaggeration: EXAGGERATION });
     map.touchZoomRotate.enableRotation();
     show(true);

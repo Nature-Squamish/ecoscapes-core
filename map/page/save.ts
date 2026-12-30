@@ -6,12 +6,17 @@
  *  `export`, and names what it uses of the others below. */
 // Runs after this one: keep it the first import (see ./index.ts).
 import './under-you';
-import { stamp, settled as settledOn, SAVE_FONT, download, downloadCanvas } from '../../shared/lib/save';
+import { abs, stamp, settled as settledOn, SAVE_FONT, download, downloadCanvas } from '../../shared/lib/save';
 import { drawSheet, grab as grabOf, logoImage, screengrab, sheetAspect, shoot, type SheetInfo, type Shot } from '../../shared/lib/map-sheet';
 import { config, el } from './setup';
 import { areaClose, boundaryKeys, pickedKey, shownKey, writeAddress } from './colours';
 import { map, holdToLimit } from './address';
-import { ground } from './light';
+import { shownOpacity, state } from './layers';
+import { snapOpacity } from '../lib/lens';
+import type { Shape } from '../../shared/lib/area-count';
+import { ground, satelliteOn } from './light';
+import { satelliteCredit } from '../../shared/lib/map-view';
+import type { LayersInfo } from '../lib/layers-pdf';
 import { YEAR_FADE } from './time';
 import { legendLayers, years } from './legend';
 import { say } from './here';
@@ -27,10 +32,12 @@ import { brandRgba } from '../../shared/lib/brand-colour';
 const saveWrap = document.getElementById('save-wrap')!;
 export const saveBtn = document.getElementById('save-btn')!;
 const saveMenu = document.getElementById('save-menu')!;
+const mosaicItem = saveMenu.querySelector<HTMLButtonElement>('[data-save="mosaic"]')!;
 const recItem = saveMenu.querySelector<HTMLButtonElement>('[data-save="years"]')!;
 export const showSave = (open: boolean) => {
   if (open) areaClose();
   recItem.hidden = !years.active();
+  mosaicItem.hidden = !layersOn().length;
   saveMenu.hidden = !open;
   saveBtn.setAttribute('aria-expanded', String(open));
 };
@@ -43,9 +50,17 @@ saveMenu.addEventListener('click', async (e) => {
     showSave(false);
     return copyLink();
   }
-  if (b.dataset.save === 'years' || b.dataset.save === 'view') {
+  if (b.dataset.save === 'years' || b.dataset.save === 'view' || b.dataset.save === 'mosaic') {
     showSave(false);
-    return frameBox(b.dataset.save);
+    try {
+      frameBox(b.dataset.save);
+    } catch (err) {
+      // Asked for before the map has loaded, most often: said, and put back as it was.
+      console.error(err);
+      endFrame();
+      say('The map is still loading. Try again in a moment.');
+    }
+    return;
   }
   const all = saveMenu.querySelectorAll('button');
   saving = true;
@@ -80,13 +95,30 @@ async function copyLink() {
     say('Copy the address bar to share this map.');
   }
 }
+/** The map as it is, as a link for a PDF: the layers, the view, the area and the Summary if it's open, and nothing of the
+ *  visit (?back=, ?embed). `qr`: for a phone, so always on the site's own address (a phone can't reach a copy on someone's
+ *  computer), and without the Summary's own list of maps or the area's name, so the code has fewer squares to it. */
+const pdfLink = () => {
+  writeAddress();
+  const parts = location.hash.slice(1).split('&');
+  const own = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && import.meta.env.SITE;
+  const site = own ? new URL(import.meta.env.SITE).origin : location.origin;
+  return {
+    href: `${location.origin}${location.pathname}#${parts.join('&')}`,
+    qr: `${site}${location.pathname}#${parts.filter((p) => !/^(name|indicators)=/.test(p)).join('&')}`,
+  };
+};
+/** The layers on the map itself (the legend lists the lens's too), top first. */
+const layersOn = () => legendLayers().filter((l) => state.get(l.id)?.on);
 /** What a saved map says (shared/lib/map-sheet.ts): the layers on, each
  *  with its key as the legend shows it. */
-const sheetInfo = (title = 'Sea-to-Sky EcoScapes map'): SheetInfo => ({
+const TITLE = 'Sea-to-Sky EcoScapes map';
+const sheetInfo = (title = TITLE, layers = legendLayers()): SheetInfo => ({
   title,
   logo: config.logo,
+  imagery: satelliteOn() ? satelliteCredit(map.getZoom()) : undefined,
   boundaries: boundaryKeys.list(),
-  layers: legendLayers().map((l) => ({ name: l.name, about: l.about, kind: l.kind, legend: pickedKey(l.id, l.legend), source: l.source })),
+  layers: layers.map((l) => ({ name: l.name, about: l.about, kind: l.kind, legend: pickedKey(l.id, l.legend), source: l.source })),
 });
 /** The canvas as it is drawn next: it is only readable during a render. */
 const grab = () => grabOf(map);
@@ -130,7 +162,78 @@ async function saveMapView() {
   // taken again, about its middle.
   const h = box.width / viewAspect();
   const s = await shoot(map, { x: box.left - at0.left, y: box.top - at0.top + (box.height - h) / 2, w: box.width, h }, 2400);
-  await drawSheet(s, sheetInfo(), `ecoscapes-map-view-${stamp()}.png`);
+  await drawSheet(s, sheetInfo(named()), `ecoscapes-map-view-${stamp()}.png`);
+}
+
+/** Which of a layer's classes are on the ground in a shape, by name (null: can't be told); and whether that's only in the
+ *  area in Focus. Counted by the Summary's own counting, which comes after this (page/area.ts sets it). */
+type ClassesIn = (id: string, box: Shape) => Promise<Set<string> | null>;
+let classesIn: { of: ClassesIn; focused: () => boolean } | null = null;
+export const setClassesIn = (c: typeof classesIn) => (classesIn = c);
+/** What Each layer says: each key of swatches cut to the colours on its map (in Focus, in the area), so a long one doesn't
+ *  crowd the rest. A ramp is kept whole: it's one line, and its ends say what the colours mean. */
+async function mosaicInfo(on: ReturnType<typeof layersOn>, box: Shape): Promise<LayersInfo> {
+  const info: LayersInfo = { ...sheetInfo(named(), on), imagery: satelliteCredit(map.getZoom()) };
+  const c = classesIn;
+  if (!c) return info;
+  let cut = false;
+  const layers = await Promise.all(
+    info.layers.map(async (l, i) => {
+      // A year on show is another file than the one counted.
+      if (l.kind !== 'categories' || years.active()?.series.layer === on[i].id) return l;
+      const there = await c.of(on[i].id, box).catch(() => null);
+      if (!there) return l;
+      cut = true;
+      const legend = l.legend.filter((k) => there.has(k.label));
+      return { ...l, legend, none: legend.length ? undefined : c.focused() ? 'None in the area' : 'None on this map' };
+    }),
+  );
+  return { ...info, layers, note: cut && c.focused() ? 'Keys show the colours in the area' : undefined };
+}
+
+/** Map: Each layer -- the box framed on screen as a plain map and from space,
+ *  then once for every layer on, each drawn alone, in a PDF (lib/layers-pdf.ts). The layers are only hidden from
+ *  the map while it's drawn, not switched off. Each is at full strength,
+ *  whatever its slider says: alone, there's nothing under it to see. */
+async function saveMosaic() {
+  const box = recBox.getBoundingClientRect(), at0 = el.getBoundingClientRect();
+  const at = { x: box.left - at0.left, y: box.top - at0.top, w: box.width, h: box.height };
+  const on = layersOn();
+  const mid = [at.x + at.w / 2, at.y + at.h / 2], far = [at.x + at.w, at.y + at.h];
+  const edge = ([[at.x, at.y], [mid[0], at.y], [far[0], at.y], [far[0], mid[1]], far, [mid[0], far[1]], [at.x, far[1]], [at.x, mid[1]]] as [number, number][]).map((p) => map.unproject(p).toArray() as [number, number]);
+  const link = pdfLink();
+  const info = { ...(await mosaicInfo(on, [[[...edge, edge[0]]]])), link };
+  // Saved as the page opens, a layer's file may still be on its way: waited for, or it would land on every map.
+  for (let i = 0; i < 100 && !on.every((l) => map.getLayer(l.id)); i++) await new Promise((r) => setTimeout(r, 100));
+  // A layer's own, and its years' (id@year).
+  const drawn = on.map((l) => map.getLayersOrder().filter((x) => x === l.id || x.startsWith(`${l.id}@`)));
+  const was = new Map(drawn.flat().map((x) => [x, map.getLayoutProperty(x, 'visibility') as 'visible' | 'none' | undefined]));
+  // What shows of each: the layer, or the year it's at (the rest of its years wait at nothing).
+  const now = years.active();
+  const top = on.map((l) => (now?.series.layer === l.id ? `${l.id}@${now.year}` : l.id));
+  const strength = (of: (id: string) => number) => on.forEach((l, i) => map.getLayer(top[i]) && snapOpacity(map, top[i], of(l.id)));
+  try {
+    strength(() => 1);
+    const [{ layersPdf }, { groundShot }] = await Promise.all([import('../lib/layers-pdf'), import('../lib/ground-maps')]);
+    const gone = new Set(config.layers.map((l) => l.id));
+    const plain = (kind: 'map' | 'satellite') => () => {
+      recSay.textContent = kind === 'map' ? 'Drawing the map…' : 'Drawing the satellite picture…';
+      return groundShot(map, kind, at, { basemap: abs(config.basemap), glyphs: abs(config.glyphs), limit: config.limit, without: (id) => id === 'area-veil' || gone.has(id.split('@')[0]), long: 1300 });
+    };
+    await layersPdf(
+      [{ name: 'OpenStreetMap', shot: plain('map') }, { name: 'Satellite', shot: plain('satellite') }],
+      (i) => {
+        recSay.textContent = `Drawing layer ${i + 1} of ${on.length}…`;
+        drawn.forEach((ids, k) => ids.forEach((x) => map.setLayoutProperty(x, 'visibility', k === i ? 'visible' : 'none')));
+        return shoot(map, at, 800);
+      },
+      info,
+      `ecoscapes-map-layers-${stamp()}.pdf`,
+    );
+  } finally {
+    strength(shownOpacity);
+    for (const [x, v] of was) if (map.getLayer(x)) map.setLayoutProperty(x, 'visibility', v ?? 'visible');
+  }
 }
 
 // ---- The years, as a video for a post --------------------------------------
@@ -156,14 +259,21 @@ const rec = document.getElementById('rec')!;
 const recBox = document.getElementById('rec-box')!;
 const recSay = document.getElementById('rec-say')!;
 const recGo = document.getElementById('rec-go') as HTMLButtonElement;
+/** The picture's name, typed as it's framed: kept for the next one until the page is left. Empty, the usual title. */
+const recName = document.getElementById('rec-name') as HTMLInputElement;
+const named = () => recName.value.trim() || TITLE;
+recName.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.isComposing) recGo.click();
+});
 const recStop = document.getElementById('rec-stop')!;
 export const mapPage = el.closest('.map-page')!;
 let recording = false;
 let recCancel = false;
-/** What the box is being framed for: the years' video, or Map: View. */
-export let framing: 'years' | 'view' | null = null;
+/** What the box is being framed for: the years' video, Map: View, or Map: Each layer. */
+export let framing: 'years' | 'view' | 'mosaic' | null = null;
 let boxAspect = 4 / 3;
 const RECORD_HINT = 'Move the map to frame it: the box is what the video shows.';
+const MOSAIC_HINT = 'Move the map to frame it: each layer gets a map of what is in the box.';
 const VIEW_HINT = 'Move the map to frame it: the box is the map in the picture.';
 
 /** The largest box of its shape clear of the bar above and the controls
@@ -174,6 +284,8 @@ const placeBox = () => {
   // Under the site's header, which the bar sits below (--nav-h, as MapPage.astro's --safe-t).
   const nav = parseFloat(getComputedStyle(mapPage).getPropertyValue('--nav-h')) || 0;
   let top = 80 + nav;
+  // The bar's taller where its words and the name wrap.
+  if (framing) top = Math.max(top, rec.querySelector('.rec-bar')!.getBoundingClientRect().bottom - rec.getBoundingClientRect().top + 12);
   if (framing && !sunBarEl.hidden) {
     const under = rec.querySelector('.rec-bar')!.getBoundingClientRect().bottom - rec.getBoundingClientRect().top;
     sunBarEl.style.top = `${under + 8}px`;
@@ -183,22 +295,24 @@ const placeBox = () => {
   const bw = Math.min(w, h * boxAspect), bh = bw / boxAspect;
   Object.assign(recBox.style, { left: `${(el.clientWidth - bw) / 2}px`, top: `${top + (h - bh) / 2}px`, width: `${bw}px`, height: `${bh}px` });
 };
-function frameBox(kind: 'years' | 'view') {
+function frameBox(kind: 'years' | 'view' | 'mosaic') {
   if (kind === 'years' && !years.active()) return;
   framing = kind;
-  boxAspect = kind === 'years' ? 4 / 3 : viewAspect();
+  boxAspect = kind === 'view' ? viewAspect() : 4 / 3;
   // The view as it is, tilted and turned or not; flat, from straight above
   // with the ground raised, as Map: Full is.
-  if (kind === 'view') ground.hold(true);
-  recSay.textContent = kind === 'years' ? RECORD_HINT : VIEW_HINT;
+  if (kind !== 'years') ground.hold(true);
+  recSay.textContent = kind === 'years' ? RECORD_HINT : kind === 'mosaic' ? MOSAIC_HINT : VIEW_HINT;
   recGo.textContent = kind === 'years' ? 'Record' : 'Save';
   recGo.disabled = false;
+  // The video has its own words.
+  recName.hidden = kind === 'years';
   rec.hidden = false;
   mapPage.classList.add('rec-on');
   placeBox();
 }
 export const endFrame = () => {
-  if (framing === 'view') ground.hold(false);
+  if (framing === 'view' || framing === 'mosaic') ground.hold(false);
   framing = null;
   rec.hidden = true;
   mapPage.classList.remove('rec-on', 'rec-busy');
@@ -215,7 +329,7 @@ recGo.addEventListener('click', async () => {
   mapPage.classList.add('rec-busy');
   recSay.textContent = 'Drawing the map…';
   try {
-    await saveMapView();
+    await (framing === 'mosaic' ? saveMosaic() : saveMapView());
   } catch (err) {
     say(`The map could not be saved: ${(err as Error).message}`);
   } finally {

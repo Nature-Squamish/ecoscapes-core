@@ -38,6 +38,7 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | --- | --- |
 | `map/MapPage.astro` | The whole /map/ page. |
 | `map/lib/area-dialog.ts` | The dialog for choosing the area a report is on: draw it, upload a shape, the one already on the map, or a boundary EcoScapes has; and what to call it. |
+| `map/lib/area-figures.ts` | How a boundary's figures are worded: its area, perimeter, extents, elevations and furthest points, the same in Boundary stats and the Summary's PDF. |
 | `map/lib/area-file.ts` | Reads an area from a file someone uploads -- GeoJSON, KML or KMZ, or a zipped shapefile -- into the shape the area reports count inside, in longitude and latitude whatever projection it came in, thinned if it has more corners than a link can carry. |
 | `map/lib/area-stats.ts` | The figures for any boundary: its northernmost, easternmost, southernmost and westernmost points and its centre in BC Albers, its area, perimeter and how far it reaches north to south and east to west; and, read from the terrain file, its elevations and slope. |
 | `map/lib/area.ts` | Drawing an area on the map -- a site, a watershed, anywhere -- for a report on what EcoScapes knows about it; or uploading one from a file, or picking a boundary EcoScapes has (the whole study area, the biosphere region, the Squamish Estuary, the District of Squamish). |
@@ -45,11 +46,14 @@ One short file for each, loading its part's page. Square brackets mean a module 
 | `map/lib/dashboard.ts` | The Map's dashboard: figures for an area of interest (the view, a preset boundary or one drawn), for indicators the reader picks. |
 | `map/lib/explore.ts` | The map's front door: one question and a forgiving search box, plus the other ways in. |
 | `map/lib/gpx.ts` | A GPX file (a track, route or waypoints from a GPS app) drawn on the Map. |
+| `map/lib/ground-maps.ts` | The same view with no layers on it, as a light OpenStreetMap map or a satellite picture: the first two maps of a saved Each layer. |
+| `map/lib/layers-pdf.ts` | Save, Each layer: a PDF of the same place as a map and from space, then once for each layer, with its key. |
 | `map/lib/lens.ts` | The old lens: a circle dragged over the map that shows another layer through it. |
 | `map/lib/map-themes.ts` | Reads a portal's MAP_THEMES.md: the preset map views shown as cards on the map's search page. |
 | `map/lib/measure.ts` | Measuring a distance on the map: click points along a route, and the length of the line through them is shown at its end. |
 | `map/lib/outlines.ts` | The outlines of the portal's boundaries, each fetched the first time it's needed; and a dark veil kept under one. |
 | `map/lib/reports-dialog.ts` | The Area report button's dialog: preset reports and a custom one on the left, the indicators of the one picked on the right, and one button to go on to choosing the area. |
+| `map/lib/summary-pdf.ts` | The Summary's Download PDF: a short report of the area, a map of it and each indicator's graph with a line on what it shows. |
 | `map/lib/web-graph.ts` | The web as an explorable graph: every map a dot, pulled together by its links, to pan, zoom, pick and follow. |
 | `map/lib/web-network.ts` | The web as a network of themes: each ontology theme one big node, the strongest links between themes as ribbons, and a click opens a theme into its maps. |
 | `map/lib/web-space-floating.ts` | The floating-nodes 3D web (press W on the 3D view): every map a node in open space, no threads at rest, its threads lit on pointing. |

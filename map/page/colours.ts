@@ -261,6 +261,8 @@ export let areaName = () => '';
 export let areaClose = () => {};
 /** The ruler's finished lines, for the address (The ruler, below). */
 export let measureParam = () => '';
+/** The Summary while it's open: its area, indicators, chart and Focus, for the address (page/area.ts). */
+export let summaryParam = () => '';
 export function saveAddress() {
   clearTimeout(addressTimer);
   addressTimer = window.setTimeout(writeAddress, 300);
@@ -288,6 +290,7 @@ export function writeAddress() {
     areaParam() ? `area=${encodeURIComponent(areaParam())}` : '',
     measureParam() ? `measure=${encodeURIComponent(measureParam())}` : '',
     areaParam() && areaName() ? `name=${encodeURIComponent(areaName())}` : '',
+    summaryParam(),
   ].filter(Boolean);
   const q = new URLSearchParams(location.search);
   q.delete('layers');
@@ -317,4 +320,5 @@ export const panLimit: [LngLat, LngLat] = [[w - 0.1, s - 0.06], [e + 0.1, n + 0.
 export const setAreaName = (v: typeof areaName) => (areaName = v);
 export const setAreaParam = (v: typeof areaParam) => (areaParam = v);
 export const setAreaClose = (v: typeof areaClose) => (areaClose = v);
+export const setSummaryParam = (v: typeof summaryParam) => (summaryParam = v);
 export const setMeasureParam = (v: typeof measureParam) => (measureParam = v);
